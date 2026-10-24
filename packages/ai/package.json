@@ -1,0 +1,28 @@
+{
+  "name": "@a-grid/ai",
+  "version": "0.1.0",
+  "description": "A Grid AI: offline data analysis, insights, chart suggestions, and an optional LLM provider interface.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,182 @@
+import type { RowNode } from './row-node.js';
+import type { Column } from './column.js';
+import type {
+  AnyColDef,
+  ApplyColumnStateParams,
+  CellPosition,
+  ColDef,
+  ColumnFilterModel,
+  ColumnState,
+  FilterModel,
+  GridEventListener,
+  GridEventType,
+  GridOptions,
+  GridState,
+  RowTransaction,
+  RowTransactionResult,
+  SortModelItem,
+  ThemeTokens,
+} from './types.js';
+
+export interface CsvExportParams {
+  fileName?: string;
+  columnKeys?: string[];
+  onlySelected?: boolean;
+  skipHeader?: boolean;
+  /** Use valueFormatter output instead of raw values. Default true. */
+  useFormatted?: boolean;
+  separator?: string;
+  /** Return the string instead of triggering a download. */
+  returnOnly?: boolean;
+}
+
+export interface AuditEntry {
+  at: number;
+  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel';
+  rowId?: string;
+  colId?: string;
+  oldValue?: unknown;
+  newValue?: unknown;
+  detail?: string;
+}
+
+/**
+ * The public grid API. Method names follow AG Grid's GridApi where an
+ * equivalent exists. Enterprise modules add methods via interface merging.
+ */
+export interface GridApi<T = any> {
+  // lifecycle & options
+  readonly gridId: string;
+  getGridOption<K extends keyof GridOptions<T>>(key: K): GridOptions<T>[K];
+  setGridOption<K extends keyof GridOptions<T>>(key: K, value: GridOptions<T>[K]): void;
+  updateGridOptions(options: Partial<GridOptions<T>>): void;
+  addEventListener(type: GridEventType | '*', listener: GridEventListener<T>): () => void;
+  removeEventListener(type: GridEventType | '*', listener: GridEventListener<T>): void;
+  isDestroyed(): boolean;
+  destroy(): void;
+  getRootElement(): HTMLElement;
+
+  // columns
+  setColumnDefs(defs: AnyColDef<T>[]): void;
+  getColumnDefs(): AnyColDef<T>[];
+  getColumns(): Column<T>[];
+  getAllDisplayedColumns(): Column<T>[];
+  getColumn(colId: string): Column<T> | undefined;
+  setColumnsVisible(colIds: string[], visible: boolean): void;
+  setColumnsPinned(colIds: string[], pinned: 'left' | 'right' | null): void;
+  setColumnWidths(widths: Array<{ key: string; newWidth: number }>): void;
+  moveColumns(colIds: string[], toIndex: number): void;
+  autoSizeColumns(colIds?: string[]): void;
+  autoSizeAllColumns(): void;
+  sizeColumnsToFit(): void;
+  getColumnState(): ColumnState[];
+  applyColumnState(params: ApplyColumnStateParams): boolean;
+  resetColumnState(): void;
+
+  // rows
+  setRowData(rows: T[]): void;
+  applyTransaction(tx: RowTransaction<T>): RowTransactionResult<T>;
+  applyTransactionAsync(tx: RowTransaction<T>, callback?: (res: RowTransactionResult<T>) => void): void;
+  flushAsyncTransactions(): void;
+  getRowNode(id: string): RowNode<T> | undefined;
+  forEachNode(cb: (node: RowNode<T>, index: number) => void): void;
+  forEachNodeAfterFilterAndSort(cb: (node: RowNode<T>, index: number) => void): void;
+  forEachLeafNode(cb: (node: RowNode<T>) => void): void;
+  getDisplayedRowCount(): number;
+  getDisplayedRowAtIndex(index: number): RowNode<T> | undefined;
+  getRowData(): T[];
+  refreshCells(params?: { rowNodes?: RowNode<T>[]; columns?: string[]; force?: boolean }): void;
+  redrawRows(): void;
+  resetRowHeights(): void;
+  onRowHeightChanged(): void;
+
+  // selection
+  selectAll(): void;
+  deselectAll(): void;
+  selectAllFiltered(): void;
+  setNodesSelected(params: { nodes: RowNode<T>[]; newValue: boolean }): void;
+  getSelectedNodes(): RowNode<T>[];
+  getSelectedRows(): T[];
+
+  // sort & filter
+  getSortModel(): SortModelItem[];
+  setSortModel(model: SortModelItem[]): void;
+  getFilterModel(): FilterModel;
+  setFilterModel(model: FilterModel | null): void;
+  setColumnFilterModel(colId: string, model: ColumnFilterModel | null): void;
+  isAnyFilterPresent(): boolean;
+  onFilterChanged(): void;
+  setQuickFilter(text: string): void;
+  addFilterHook(id: string, fn: ((node: RowNode<T>) => boolean) | null): void;
+
+  // grouping
+  setRowGroupColumns(colIds: string[]): void;
+  getRowGroupColumns(): Column<T>[];
+  setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void;
+  expandAll(): void;
+  collapseAll(): void;
+
+  // editing
+  startEditingCell(params: { rowIndex: number; colKey: string; key?: string }): void;
+  stopEditing(cancel?: boolean): void;
+  getEditingCells(): CellPosition[];
+  setCellValue(node: RowNode<T>, colId: string, value: unknown, source?: string): boolean;
+  undoCellEditing(): void;
+  redoCellEditing(): void;
+  getCurrentUndoSize(): number;
+  getCurrentRedoSize(): number;
+  getPendingEdits(): Array<{ rowId: string; colId: string; value: unknown }>;
+  commitPendingEdits(): number;
+  cancelPendingEdits(): number;
+
+  // navigation
+  setFocusedCell(rowIndex: number, colKey: string): void;
+  getFocusedCell(): CellPosition | null;
+  clearFocusedCell(): void;
+  ensureIndexVisible(index: number, position?: 'top' | 'middle' | 'bottom'): void;
+  ensureColumnVisible(colId: string): void;
+  getVerticalPixelRange(): { top: number; bottom: number };
+  getRenderedRange(): { first: number; last: number };
+
+  // pagination
+  paginationGetCurrentPage(): number;
+  paginationGetTotalPages(): number;
+  paginationGetPageSize(): number;
+  paginationGoToPage(page: number): void;
+  paginationGoToNextPage(): void;
+  paginationGoToPreviousPage(): void;
+  paginationGoToFirstPage(): void;
+  paginationGoToLastPage(): void;
+  setPaginationPageSize(size: number): void;
+
+  // export & clipboard
+  getDataAsCsv(params?: CsvExportParams): string;
+  exportDataAsCsv(params?: CsvExportParams): string;
+  getDataAsJson(params?: { onlySelected?: boolean }): string;
+  getDataAsXml(params?: { onlySelected?: boolean; rootTag?: string; rowTag?: string }): string;
+  copySelectedRowsToClipboard(params?: { includeHeaders?: boolean }): Promise<string>;
+  copyFocusedCellToClipboard(): Promise<string>;
+  pasteFromText(text: string): number;
+
+  // infinite / server
+  refreshInfiniteCache(): void;
+  purgeInfiniteCache(): void;
+  setDatasource(ds: GridOptions<T>['datasource']): void;
+
+  // theme, state, views, audit
+  setTheme(theme: string | Partial<ThemeTokens>): void;
+  getTheme(): ThemeTokens;
+  getState(): GridState;
+  setState(state: Partial<GridState>): void;
+  setViewMode(mode: string): void;
+  getViewMode(): string;
+  getAuditLog(): AuditEntry[];
+  showLoadingOverlay(): void;
+  hideOverlay(): void;
+  announce(message: string): void;
+
+  /** Used by modules: computed formatted value for a cell. */
+  getCellFormatted(node: RowNode<T>, colId: string): string;
+  getCellValue(node: RowNode<T>, colId: string): unknown;
+  defaultColDef(): ColDef<T>;
+}

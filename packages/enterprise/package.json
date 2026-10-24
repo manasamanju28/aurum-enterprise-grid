@@ -1,0 +1,43 @@
+{
+  "name": "@a-grid/enterprise",
+  "version": "0.1.0",
+  "description": "A Grid Enterprise modules: pivot, range selection, Excel export, status bar, side bar, advanced filter.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@a-grid/core": "workspace:*",
+    "@a-grid/license": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "data grid",
+    "datagrid",
+    "table",
+    "enterprise",
+    "pivot",
+    "ag-grid alternative"
+  ]
+}

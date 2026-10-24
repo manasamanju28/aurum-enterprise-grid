@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@a-grid/core": ["../../packages/core/src/index.ts"],
+      "@a-grid/license": ["../../packages/license/src/index.ts"],
+      "@a-grid/enterprise": ["../../packages/enterprise/src/index.ts"],
+      "@a-grid/charts": ["../../packages/charts/src/index.ts"],
+      "@a-grid/react": ["../../packages/react/src/index.tsx"],
+      "@a-grid/ai": ["../../packages/ai/src/index.ts"],
+      "@a-grid/dashboard": ["../../packages/dashboard/src/index.ts"],
+      "@a-grid/gantt": ["../../packages/gantt/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}

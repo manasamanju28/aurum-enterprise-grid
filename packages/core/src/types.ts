@@ -1,0 +1,446 @@
+/* A Grid public types. Names intentionally mirror the AG Grid API so that
+ * existing column definitions and grid options port with minimal change. */
+
+import type { GridApi } from './api.js';
+import type { RowNode } from './row-node.js';
+import type { Column } from './column.js';
+
+export type SortDirection = 'asc' | 'desc' | null;
+export type PinnedSide = 'left' | 'right' | null;
+export type AggFuncName = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'first' | 'last';
+export type AggFunc = AggFuncName | ((values: unknown[]) => unknown);
+
+export interface ValueGetterParams<T = any> {
+  data: T | undefined;
+  node: RowNode<T>;
+  colDef: ColDef<T>;
+  column: Column<T>;
+  api: GridApi<T>;
+  getValue: (field: string) => unknown;
+}
+
+export interface ValueFormatterParams<T = any> extends Omit<ValueGetterParams<T>, 'getValue'> {
+  value: unknown;
+}
+
+export interface ValueSetterParams<T = any> extends Omit<ValueGetterParams<T>, 'getValue'> {
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+export type ValueParserParams<T = any> = ValueSetterParams<T>;
+
+export interface CellRendererParams<T = any> extends ValueFormatterParams<T> {
+  valueFormatted: string;
+  eGridCell: HTMLElement;
+  /** Programmatically set this cell's value (goes through validation / undo). */
+  setValue: (value: unknown) => void;
+}
+
+/** Imperative (class-style) cell renderer, AG Grid ICellRendererComp compatible. */
+export interface ICellRendererComp<T = any> {
+  init?(params: CellRendererParams<T>): void;
+  getGui(): HTMLElement;
+  refresh?(params: CellRendererParams<T>): boolean;
+  destroy?(): void;
+}
+
+export interface FrameworkRendererResult {
+  element: HTMLElement;
+  /** Called by the grid when the cell is recycled or the grid is destroyed. */
+  destroy?: () => void;
+  update?: (params: CellRendererParams) => void;
+}
+
+export type CellRendererFunc<T = any> = (
+  params: CellRendererParams<T>,
+) => string | number | null | undefined | Node | FrameworkRendererResult;
+
+export type CellRenderer<T = any> =
+  | string
+  | CellRendererFunc<T>
+  | (new () => ICellRendererComp<T>);
+
+export type CellEditorKind = 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'largeText';
+
+export type CellClassParams<T = any> = ValueFormatterParams<T>;
+
+export type FilterKind = 'text' | 'number' | 'date' | 'set' | 'boolean';
+
+export interface ColDef<T = any> {
+  colId?: string;
+  field?: string;
+  headerName?: string;
+  headerTooltip?: string;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  flex?: number;
+  hide?: boolean;
+  pinned?: PinnedSide | boolean;
+  lockPosition?: boolean;
+  resizable?: boolean;
+  sortable?: boolean;
+  sort?: SortDirection;
+  sortIndex?: number;
+  comparator?: (a: unknown, b: unknown, nodeA: RowNode<T>, nodeB: RowNode<T>, isDescending: boolean) => number;
+  filter?: FilterKind | boolean;
+  filterParams?: { values?: unknown[]; textFormatter?: (v: string) => string };
+  floatingFilter?: boolean;
+  editable?: boolean | ((params: ValueFormatterParams<T>) => boolean);
+  cellEditor?: CellEditorKind;
+  cellEditorParams?: { values?: unknown[]; min?: number; max?: number };
+  /** Return an error message to reject an edit, or null to accept. */
+  validator?: (value: unknown, params: ValueSetterParams<T>) => string | null;
+  valueGetter?: string | ((params: ValueGetterParams<T>) => unknown);
+  valueFormatter?: (params: ValueFormatterParams<T>) => string;
+  valueSetter?: (params: ValueSetterParams<T>) => boolean;
+  valueParser?: (params: ValueParserParams<T>) => unknown;
+  cellRenderer?: CellRenderer<T>;
+  cellRendererParams?: Record<string, unknown>;
+  cellClass?: string | string[] | ((params: CellClassParams<T>) => string | string[] | undefined);
+  cellClassRules?: Record<string, (params: CellClassParams<T>) => boolean>;
+  cellStyle?: Partial<CSSStyleDeclaration> | ((params: CellClassParams<T>) => Partial<CSSStyleDeclaration> | undefined);
+  headerClass?: string;
+  type?: 'numericColumn' | 'rightAligned' | 'dateColumn' | string;
+  aggFunc?: AggFunc;
+  enableValue?: boolean;
+  rowGroup?: boolean;
+  rowGroupIndex?: number;
+  enableRowGroup?: boolean;
+  pivot?: boolean;
+  enablePivot?: boolean;
+  checkboxSelection?: boolean;
+  headerCheckboxSelection?: boolean;
+  rowDrag?: boolean;
+  suppressMovable?: boolean;
+  suppressMenu?: boolean;
+  /** Spreadsheet-style formula evaluated per row, e.g. "=quantity*price". */
+  formula?: string;
+  showRowGroup?: boolean;
+  cellRendererSelector?: never;
+}
+
+export interface ColGroupDef<T = any> {
+  groupId?: string;
+  headerName: string;
+  children: Array<ColDef<T> | ColGroupDef<T>>;
+  headerClass?: string;
+}
+
+export type AnyColDef<T = any> = ColDef<T> | ColGroupDef<T>;
+
+export interface RowTransaction<T = any> {
+  add?: T[];
+  addIndex?: number;
+  update?: T[];
+  remove?: Array<T | { id: string }>;
+}
+
+export interface RowTransactionResult<T = any> {
+  add: RowNode<T>[];
+  update: RowNode<T>[];
+  remove: RowNode<T>[];
+}
+
+export interface SortModelItem {
+  colId: string;
+  sort: 'asc' | 'desc';
+}
+
+export type TextFilterType = 'contains' | 'notContains' | 'equals' | 'notEqual' | 'startsWith' | 'endsWith' | 'blank' | 'notBlank';
+export type NumberFilterType = 'equals' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'inRange' | 'blank' | 'notBlank';
+
+export interface TextFilterModel {
+  filterType: 'text';
+  type: TextFilterType;
+  filter?: string;
+}
+export interface NumberFilterModel {
+  filterType: 'number';
+  type: NumberFilterType;
+  filter?: number;
+  filterTo?: number;
+}
+export interface DateFilterModel {
+  filterType: 'date';
+  type: NumberFilterType;
+  dateFrom?: string;
+  dateTo?: string;
+}
+export interface SetFilterModel {
+  filterType: 'set';
+  values: unknown[];
+}
+export interface BooleanFilterModel {
+  filterType: 'boolean';
+  value: boolean | null;
+}
+export type SimpleFilterModel = TextFilterModel | NumberFilterModel | DateFilterModel | SetFilterModel | BooleanFilterModel;
+export interface CombinedFilterModel {
+  filterType: 'combined';
+  operator: 'AND' | 'OR';
+  conditions: SimpleFilterModel[];
+}
+export type ColumnFilterModel = SimpleFilterModel | CombinedFilterModel;
+export type FilterModel = Record<string, ColumnFilterModel>;
+
+export interface ColumnState {
+  colId: string;
+  width?: number;
+  hide?: boolean;
+  pinned?: PinnedSide;
+  sort?: SortDirection;
+  sortIndex?: number | null;
+  rowGroup?: boolean;
+  rowGroupIndex?: number | null;
+  flex?: number | null;
+  aggFunc?: AggFuncName | null;
+}
+
+export interface ApplyColumnStateParams {
+  state?: ColumnState[];
+  applyOrder?: boolean;
+  defaultState?: Partial<ColumnState>;
+}
+
+export interface GridState {
+  version: 1;
+  columnState: ColumnState[];
+  filterModel: FilterModel;
+  quickFilterText: string;
+  pagination?: { page: number; pageSize: number };
+  selectedRowIds: string[];
+  expandedGroupIds: string[];
+  focusedCell?: { rowIndex: number; colId: string } | null;
+  viewMode?: string;
+  extra?: Record<string, unknown>;
+}
+
+export interface CellPosition {
+  rowIndex: number;
+  colId: string;
+}
+
+export interface IGetRowsParams<T = any> {
+  startRow: number;
+  endRow: number;
+  sortModel: SortModelItem[];
+  filterModel: FilterModel;
+  quickFilterText: string;
+  successCallback: (rows: T[], lastRow?: number) => void;
+  failCallback: (error?: unknown) => void;
+}
+
+export interface IDatasource<T = any> {
+  rowCount?: number;
+  getRows(params: IGetRowsParams<T>): void;
+  destroy?(): void;
+}
+
+export interface MenuItemDef {
+  name: string;
+  action?: () => void;
+  disabled?: boolean;
+  checked?: boolean;
+  shortcut?: string;
+  subMenu?: MenuItemDef[];
+  /** Separator line */
+  separator?: boolean;
+  cssClasses?: string[];
+}
+
+export interface GetContextMenuItemsParams<T = any> {
+  node: RowNode<T> | null;
+  column: Column<T> | null;
+  value: unknown;
+  api: GridApi<T>;
+  defaultItems: MenuItemDef[];
+}
+
+export interface ThemeTokens {
+  name: string;
+  label: string;
+  scheme: 'light' | 'dark';
+  bg: string;
+  fg: string;
+  muted: string;
+  rowBg: string;
+  rowAltBg: string;
+  rowHoverBg: string;
+  headerBg: string;
+  headerFg: string;
+  border: string;
+  accent: string;
+  accentFg: string;
+  selectedBg: string;
+  rangeBg: string;
+  focus: string;
+  danger: string;
+  success: string;
+  warning: string;
+  popupBg: string;
+  inputBg: string;
+  font: string;
+  fontSize: number;
+  rowHeight: number;
+  headerHeight: number;
+  radius: number;
+}
+
+export type GridEventType =
+  | 'gridReady'
+  | 'gridPreDestroyed'
+  | 'rowDataUpdated'
+  | 'modelUpdated'
+  | 'selectionChanged'
+  | 'rowSelected'
+  | 'cellValueChanged'
+  | 'cellEditingStarted'
+  | 'cellEditingStopped'
+  | 'cellEditRejected'
+  | 'sortChanged'
+  | 'filterChanged'
+  | 'columnResized'
+  | 'columnMoved'
+  | 'columnVisible'
+  | 'columnPinned'
+  | 'columnRowGroupChanged'
+  | 'displayedColumnsChanged'
+  | 'rowGroupOpened'
+  | 'rowDragEnter'
+  | 'rowDragMove'
+  | 'rowDragEnd'
+  | 'rowDragCancel'
+  | 'cellClicked'
+  | 'cellDoubleClicked'
+  | 'cellContextMenu'
+  | 'rowClicked'
+  | 'cellFocused'
+  | 'paginationChanged'
+  | 'bodyScroll'
+  | 'themeChanged'
+  | 'undoRedoChanged'
+  | 'pendingEditsChanged'
+  | 'viewportChanged'
+  | 'rangeSelectionChanged'
+  | 'stateUpdated'
+  | 'loadError';
+
+export interface GridEvent<T = any> {
+  type: GridEventType;
+  api: GridApi<T>;
+  node?: RowNode<T> | null;
+  data?: T;
+  column?: Column<T> | null;
+  colId?: string;
+  value?: unknown;
+  oldValue?: unknown;
+  newValue?: unknown;
+  rowIndex?: number | null;
+  source?: string;
+  event?: Event;
+  overIndex?: number;
+  [key: string]: unknown;
+}
+
+export type GridEventListener<T = any> = (event: GridEvent<T>) => void;
+
+export interface GridOptions<T = any> {
+  columnDefs?: AnyColDef<T>[];
+  defaultColDef?: ColDef<T>;
+  rowData?: T[] | null;
+  getRowId?: (params: { data: T }) => string;
+  rowModelType?: 'clientSide' | 'infinite' | 'serverSide' | 'viewport';
+  datasource?: IDatasource<T>;
+  cacheBlockSize?: number;
+
+  rowSelection?: 'single' | 'multiple';
+  rowMultiSelectWithClick?: boolean;
+  suppressRowClickSelection?: boolean;
+  isRowSelectable?: (node: RowNode<T>) => boolean;
+
+  rowHeight?: number;
+  getRowHeight?: (params: { node: RowNode<T>; data: T | undefined }) => number | undefined;
+  headerHeight?: number;
+  floatingFiltersHeight?: number;
+
+  quickFilterText?: string;
+  isExternalFilterPresent?: () => boolean;
+  doesExternalFilterPass?: (node: RowNode<T>) => boolean;
+
+  pagination?: boolean;
+  paginationPageSize?: number;
+  paginationPageSizeSelector?: number[];
+
+  treeData?: boolean;
+  getDataPath?: (data: T) => string[];
+  groupDefaultExpanded?: number;
+  autoGroupColumnDef?: ColDef<T>;
+  groupDisplayType?: 'singleColumn';
+  rowGroupPanelShow?: 'always' | 'never';
+  suppressAggFuncInHeader?: boolean;
+  groupIncludeTotalFooter?: boolean;
+
+  masterDetail?: boolean;
+  isRowMaster?: (data: T) => boolean;
+  detailRowHeight?: number;
+  detailCellRenderer?: (params: { data: T; node: RowNode<T>; api: GridApi<T> }) => Node | FrameworkRendererResult;
+
+  rowDragManaged?: boolean;
+  suppressMoveWhenRowDragging?: boolean;
+
+  undoRedoCellEditing?: boolean;
+  undoRedoCellEditingLimit?: number;
+  /** Edits are held as pending (highlighted) until api.commitPendingEdits(). */
+  batchEditing?: boolean;
+  singleClickEdit?: boolean;
+  stopEditingWhenCellsLoseFocus?: boolean;
+  enableCellChangeFlash?: boolean;
+
+  suppressRowVirtualisation?: boolean;
+  suppressColumnVirtualisation?: boolean;
+  rowBuffer?: number;
+  animateRows?: boolean;
+
+  components?: Record<string, CellRenderer<T>>;
+  getRowClass?: (params: { node: RowNode<T>; data: T | undefined; rowIndex: number }) => string | string[] | undefined;
+  rowClassRules?: Record<string, (params: { node: RowNode<T>; data: T | undefined }) => boolean>;
+
+  getContextMenuItems?: (params: GetContextMenuItemsParams<T>) => MenuItemDef[];
+  suppressContextMenu?: boolean;
+
+  theme?: string | Partial<ThemeTokens>;
+  /** Show a compact status bar (rows / filtered / selected). Enterprise adds aggregations. */
+  statusBar?: boolean;
+  loading?: boolean;
+  overlayNoRowsText?: string;
+  overlayLoadingText?: string;
+  ariaLabel?: string;
+  /** Spreadsheet-like zebra striping */
+  zebraRows?: boolean;
+  domLayout?: 'normal' | 'autoHeight';
+  licenseKey?: string;
+
+  // Event callbacks (AG Grid style)
+  onGridReady?: GridEventListener<T>;
+  onRowDataUpdated?: GridEventListener<T>;
+  onModelUpdated?: GridEventListener<T>;
+  onSelectionChanged?: GridEventListener<T>;
+  onRowSelected?: GridEventListener<T>;
+  onCellValueChanged?: GridEventListener<T>;
+  onCellEditingStarted?: GridEventListener<T>;
+  onCellEditingStopped?: GridEventListener<T>;
+  onSortChanged?: GridEventListener<T>;
+  onFilterChanged?: GridEventListener<T>;
+  onColumnResized?: GridEventListener<T>;
+  onColumnMoved?: GridEventListener<T>;
+  onRowGroupOpened?: GridEventListener<T>;
+  onRowDragEnd?: GridEventListener<T>;
+  onCellClicked?: GridEventListener<T>;
+  onCellDoubleClicked?: GridEventListener<T>;
+  onRowClicked?: GridEventListener<T>;
+  onCellFocused?: GridEventListener<T>;
+  onPaginationChanged?: GridEventListener<T>;
+  onStateUpdated?: GridEventListener<T>;
+}

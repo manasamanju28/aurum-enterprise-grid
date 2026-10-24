@@ -1,0 +1,181 @@
+import {
+  forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@a-grid/core';
+
+/* ------------------------------------------------------------------ *
+ * React cell renderers rendered through portals (keeps React context).
+ * ------------------------------------------------------------------ */
+
+interface PortalEntry {
+  id: number;
+  el: HTMLElement;
+  Comp: ComponentType<any>;
+  props: CellRendererParams;
+}
+
+class PortalRegistry {
+  entries = new Map<number, PortalEntry>();
+  private seq = 0;
+  private scheduled = false;
+  constructor(private notify: () => void) {}
+  add(el: HTMLElement, Comp: ComponentType<any>, props: CellRendererParams): number {
+    const id = ++this.seq;
+    this.entries.set(id, { id, el, Comp, props });
+    this.schedule();
+    return id;
+  }
+  update(id: number, props: CellRendererParams): void {
+    const e = this.entries.get(id);
+    if (e) {
+      e.props = props;
+      this.schedule();
+    }
+  }
+  remove(id: number): void {
+    if (this.entries.delete(id)) this.schedule();
+  }
+  private schedule(): void {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    queueMicrotask(() => {
+      this.scheduled = false;
+      this.notify();
+    });
+  }
+}
+
+const registries = new WeakMap<object, PortalRegistry>();
+
+/**
+ * Wrap a React component for use as `colDef.cellRenderer`:
+ *   cellRenderer: reactCellRenderer(StatusBadge)
+ */
+export function reactCellRenderer<P extends CellRendererParams = CellRendererParams>(Comp: ComponentType<P>) {
+  return (params: CellRendererParams): FrameworkRendererResult | string => {
+    const reg = registries.get(params.api);
+    if (!reg) return params.valueFormatted;
+    const el = document.createElement('span');
+    el.className = 'agr-react-cell';
+    const id = reg.add(el, Comp as ComponentType<any>, params);
+    return { element: el, destroy: () => reg.remove(id), update: (p) => reg.update(id, p) };
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * <AGrid />
+ * ------------------------------------------------------------------ */
+
+export interface AGridProps<T> extends GridOptions<T> {
+  className?: string;
+  style?: CSSProperties;
+  /** Height when not provided by style/className. */
+  height?: number | string;
+  /** Options that should NOT trigger updates when their identity changes. */
+  'data-testid'?: string;
+}
+
+export type AGridRef<T = any> = { api: Grid<T> | null };
+
+const NON_OPTION_PROPS = new Set(['className', 'style', 'height', 'data-testid']);
+
+function AGridInner<T>(props: AGridProps<T>, ref: React.ForwardedRef<AGridRef<T>>) {
+  const host = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<Grid<T> | null>(null);
+  const prev = useRef<Partial<GridOptions<T>>>({});
+  const [, force] = useState(0);
+  const registry = useRef<PortalRegistry | null>(null);
+  if (!registry.current) registry.current = new PortalRegistry(() => force((n) => n + 1));
+
+  useImperativeHandle(ref, () => ({
+    get api() {
+      return gridRef.current;
+    },
+  }), []);
+
+  useLayoutEffect(() => {
+    if (!host.current) return;
+    const options: GridOptions<T> = {};
+    for (const [k, v] of Object.entries(props)) if (!NON_OPTION_PROPS.has(k)) (options as Record<string, unknown>)[k] = v;
+    // Register before cells render so React renderers can find their portal registry.
+    // Fire onGridReady only once the initial rows are loaded (AG Grid semantics).
+    const userReady = options.onGridReady;
+    options.onGridReady = undefined;
+    const g = createGridDeferred(host.current, options, (api) => {
+      registries.set(api, registry.current!);
+    });
+    g.options.onGridReady = userReady;
+    userReady?.({ type: 'gridReady', api: g });
+    gridRef.current = g;
+    prev.current = options;
+    return () => {
+      g.destroy();
+      registries.delete(g);
+      gridRef.current = null;
+      registry.current!.entries.clear();
+    };
+    // mount once; updates handled below
+  }, []);
+
+  useEffect(() => {
+    const g = gridRef.current;
+    if (!g) return;
+    const patch: Partial<GridOptions<T>> = {};
+    let changed = false;
+    for (const [k, v] of Object.entries(props)) {
+      if (NON_OPTION_PROPS.has(k)) continue;
+      if ((prev.current as Record<string, unknown>)[k] !== v) {
+        (patch as Record<string, unknown>)[k] = v;
+        changed = true;
+      }
+    }
+    if (changed) {
+      prev.current = { ...prev.current, ...patch };
+      g.updateGridOptions(patch);
+    }
+  });
+
+  const style: CSSProperties = { height: props.height ?? '100%', width: '100%', ...props.style };
+  return (
+    <div ref={host} className={props.className} style={style} data-testid={props['data-testid']}>
+      {[...registry.current.entries.values()].map((e) => createPortal(<e.Comp {...e.props} />, e.el, String(e.id)))}
+    </div>
+  );
+}
+
+/** createGrid, but lets us register the API before the first cell render. */
+function createGridDeferred<T>(el: HTMLElement, options: GridOptions<T>, beforeRender: (api: Grid<T>) => void): Grid<T> {
+  const rowData = options.rowData;
+  const datasource = options.datasource;
+  const g = createGrid<T>(el, { ...options, rowData: [], datasource: undefined, rowModelType: options.rowModelType === 'infinite' ? undefined : options.rowModelType });
+  beforeRender(g);
+  if (options.rowModelType === 'infinite') g.setDatasource(datasource);
+  else g.setRowData(rowData ?? []);
+  return g;
+}
+
+export const AGrid = forwardRef(AGridInner) as <T>(
+  props: AGridProps<T> & { ref?: React.Ref<AGridRef<T>> },
+) => ReturnType<typeof AGridInner>;
+
+/** Hook form: returns a ref callback and the grid API once mounted. */
+export function useAGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivElement | null) => void; api: Grid<T> | null } {
+  const [api, setApi] = useState<Grid<T> | null>(null);
+  const optsRef = useRef(options);
+  optsRef.current = options;
+  const gridRef = useRef<Grid<T> | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (el && !gridRef.current) {
+      gridRef.current = createGrid<T>(el, optsRef.current);
+      setApi(gridRef.current);
+    } else if (!el && gridRef.current) {
+      gridRef.current.destroy();
+      gridRef.current = null;
+      setApi(null);
+    }
+  }, []);
+  return { ref, api };
+}
+
+export type { Grid, GridOptions } from '@a-grid/core';

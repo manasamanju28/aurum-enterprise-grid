@@ -1,0 +1,12 @@
+node_modules
+dist
+.turbo
+coverage
+test-results
+playwright-report
+*.log
+# NEVER commit the license signing private key
+keys/
+*.private.pem
+.env
+dist-single
