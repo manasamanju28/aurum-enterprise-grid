@@ -1,6 +1,6 @@
 {
   "name": "@a-grid/ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Grid AI: offline data analysis, insights, chart suggestions, and an optional LLM provider interface.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
@@ -21,7 +21,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@a-grid/charts": "workspace:*"
+  },
   "publishConfig": {
     "access": "public"
   }

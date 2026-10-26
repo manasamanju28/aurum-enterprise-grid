@@ -12,6 +12,8 @@ export * from './excel.js';
 export * from './advanced-filter.js';
 export * from './sidebar.js';
 export * from './extras.js';
+export * from './import.js';
+export * from './sync.js';
 
 export const AllEnterpriseModules: GridModule[] = [
   RangeSelectionModule,

@@ -187,3 +187,120 @@ export function aggregateBy(rows: Datum[], categoryKey: string, measures: Array<
     return out;
   });
 }
+
+/* ---------------- statistics for smart charts ---------------- */
+
+export interface Regression {
+  slope: number;
+  intercept: number;
+  r2: number;
+  at: (x: number) => number;
+}
+
+/** Ordinary least squares over x = 0..n-1 (or the supplied xs). */
+export function linearRegression(ys: number[], xs?: number[]): Regression {
+  const n = ys.length;
+  const X = xs ?? ys.map((_, i) => i);
+  if (n < 2) return { slope: 0, intercept: ys[0] ?? 0, r2: 0, at: () => ys[0] ?? 0 };
+  const mx = X.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0;
+  let sxx = 0;
+  let syy = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (X[i] - mx) * (ys[i] - my);
+    sxx += (X[i] - mx) ** 2;
+    syy += (ys[i] - my) ** 2;
+  }
+  const slope = sxx ? sxy / sxx : 0;
+  const intercept = my - slope * mx;
+  const r2 = sxx && syy ? (sxy * sxy) / (sxx * syy) : 0;
+  return { slope, intercept, r2, at: (x) => intercept + slope * x };
+}
+
+export interface ForecastPoint {
+  value: number;
+  low: number;
+  high: number;
+}
+
+/**
+ * Holt's linear (double exponential) smoothing forecast with an approximate
+ * 95% interval that widens with the horizon. Deterministic and dependency-free.
+ */
+export function holtForecast(ys: number[], periods: number, alpha = 0.5, beta = 0.3): ForecastPoint[] {
+  const clean = ys.filter((v) => Number.isFinite(v));
+  if (!clean.length || periods <= 0) return [];
+  if (clean.length === 1) return Array.from({ length: periods }, () => ({ value: clean[0], low: clean[0], high: clean[0] }));
+  let level = clean[0];
+  let trend = clean[1] - clean[0];
+  const residuals: number[] = [];
+  for (let i = 1; i < clean.length; i++) {
+    const predicted = level + trend;
+    residuals.push(clean[i] - predicted);
+    const prevLevel = level;
+    level = alpha * clean[i] + (1 - alpha) * (level + trend);
+    trend = beta * (level - prevLevel) + (1 - beta) * trend;
+  }
+  const sigma = Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / Math.max(1, residuals.length));
+  return Array.from({ length: periods }, (_, i) => {
+    const h = i + 1;
+    const value = level + h * trend;
+    const spread = 1.96 * sigma * Math.sqrt(h);
+    return { value, low: value - spread, high: value + spread };
+  });
+}
+
+/** Labels for future periods: continues YYYY-MM, YYYY-MM-DD, YYYY and Qn sequences; falls back to "+1". */
+export function nextLabels(labels: string[], periods: number): string[] {
+  const last = labels[labels.length - 1] ?? '';
+  const out: string[] = [];
+  let m = /^(\d{4})-(\d{2})$/.exec(last);
+  if (m) {
+    let y = Number(m[1]);
+    let mo = Number(m[2]);
+    for (let i = 0; i < periods; i++) {
+      mo++;
+      if (mo > 12) {
+        mo = 1;
+        y++;
+      }
+      out.push(`${y}-${String(mo).padStart(2, '0')}`);
+    }
+    return out;
+  }
+  m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(last);
+  if (m) {
+    const step = labels.length > 1 ? Date.parse(last) - Date.parse(labels[labels.length - 2]) : 86_400_000;
+    for (let i = 1; i <= periods; i++) out.push(new Date(Date.parse(last) + i * (step || 86_400_000)).toISOString().slice(0, 10));
+    return out;
+  }
+  if (/^\d{4}$/.test(last)) return Array.from({ length: periods }, (_, i) => String(Number(last) + i + 1));
+  m = /^Q([1-4])\s*(\d{4})$/.exec(last);
+  if (m) {
+    let q = Number(m[1]);
+    let y = Number(m[2]);
+    for (let i = 0; i < periods; i++) {
+      q++;
+      if (q > 4) {
+        q = 1;
+        y++;
+      }
+      out.push(`Q${q} ${y}`);
+    }
+    return out;
+  }
+  return Array.from({ length: periods }, (_, i) => `+${i + 1}`);
+}
+
+/** Index of the max and min values (ignores non-finite). */
+export function extremes(values: number[]): { maxIndex: number; minIndex: number } {
+  let maxIndex = -1;
+  let minIndex = -1;
+  values.forEach((v, i) => {
+    if (!Number.isFinite(v)) return;
+    if (maxIndex < 0 || v > values[maxIndex]) maxIndex = i;
+    if (minIndex < 0 || v < values[minIndex]) minIndex = i;
+  });
+  return { maxIndex, minIndex };
+}

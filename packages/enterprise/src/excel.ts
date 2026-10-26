@@ -66,7 +66,10 @@ export function zipStore(files: Array<{ name: string; data: Uint8Array }>): Uint
   return out;
 }
 
-export async function unzip(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
+/** Refuse archives that would expand beyond this many bytes (zip-bomb guard). */
+export const MAX_UNZIPPED_BYTES = 200 * 1024 * 1024;
+
+export async function unzip(buf: Uint8Array, maxTotal = MAX_UNZIPPED_BYTES): Promise<Map<string, Uint8Array>> {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
@@ -80,10 +83,14 @@ export async function unzip(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
   let p = dv.getUint32(eocd + 16, true);
   const dec = new TextDecoder();
   const out = new Map<string, Uint8Array>();
+  let total = 0;
   for (let i = 0; i < count; i++) {
     if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt ZIP central directory');
     const method = dv.getUint16(p + 10, true);
     const csize = dv.getUint32(p + 20, true);
+    const usize = dv.getUint32(p + 24, true);
+    total += usize;
+    if (total > maxTotal) throw new Error('This file expands to more data than allowed. It may be corrupt or malicious.');
     const nlen = dv.getUint16(p + 28, true);
     const elen = dv.getUint16(p + 30, true);
     const clen = dv.getUint16(p + 32, true);
@@ -97,7 +104,9 @@ export async function unzip(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
     else if (method === 8) {
       if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot read compressed XLSX files');
       const stream = new Blob([raw.slice()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      out.set(name, new Uint8Array(await new Response(stream).arrayBuffer()));
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (bytes.length > usize + 1024) throw new Error('Workbook entry is larger than declared. The file may be corrupt.');
+      out.set(name, bytes);
     } else throw new Error(`Unsupported ZIP compression method ${method}`);
     p += 46 + nlen + elen + clen;
   }
@@ -185,46 +194,123 @@ export function buildXlsx(sheets: XlsxSheet[]): Uint8Array<ArrayBuffer> {
 
 /* ---------------- XLSX reader (first sheet) ---------------- */
 
-export async function readXlsx(input: ArrayBuffer | Uint8Array): Promise<{ header: string[]; rows: Array<Array<string | number | boolean | null>> }> {
+export type XlsxCell = string | number | boolean | null;
+
+export interface WorkbookSheet {
+  name: string;
+  header: string[];
+  rows: XlsxCell[][];
+}
+
+const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
+
+/** Excel serial date (1900 system) → ISO date or date-time string. */
+export function excelSerialToIso(serial: number): string {
+  const ms = Math.round((serial - 25569) * 86_400_000);
+  const iso = new Date(ms).toISOString();
+  return serial % 1 === 0 ? iso.slice(0, 10) : iso.slice(0, 19).replace('T', ' ');
+}
+
+/**
+ * Read every worksheet in an .xlsx workbook (names in workbook order).
+ * Handles shared strings, inline strings, booleans and date-formatted numbers.
+ */
+export async function readWorkbook(input: ArrayBuffer | Uint8Array, opts: { maxRows?: number } = {}): Promise<WorkbookSheet[]> {
   const files = await unzip(input instanceof Uint8Array ? input : new Uint8Array(input));
   const dec = new TextDecoder();
   const parse = (name: string) => {
     const f = files.get(name);
-    return f ? new DOMParser().parseFromString(dec.decode(f), 'application/xml') : null;
+    if (!f) return null;
+    const doc = new DOMParser().parseFromString(dec.decode(f), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error(`The workbook part ${name} is not valid XML`);
+    return doc;
   };
+  const byTag = (root: Document | Element, tag: string) => [...root.getElementsByTagName(tag)];
   const shared: string[] = [];
   const ss = parse('xl/sharedStrings.xml');
-  ss?.querySelectorAll('si').forEach((si) => shared.push([...si.querySelectorAll('t')].map((t) => t.textContent ?? '').join('')));
-  const sheetName = [...files.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
-  const sheet = sheetName ? parse(sheetName) : null;
-  if (!sheet) throw new Error('No worksheet found');
-  const grid: Array<Array<string | number | boolean | null>> = [];
+  if (ss) for (const si of byTag(ss, 'si')) shared.push(byTag(si, 't').filter((t) => t.parentElement?.tagName !== 'rPh').map((t) => t.textContent ?? '').join(''));
+  // date styles
+  const dateStyles = new Set<number>();
+  const styles = parse('xl/styles.xml');
+  if (styles) {
+    const custom = new Map<number, string>();
+    for (const nf of byTag(styles, 'numFmt')) custom.set(Number(nf.getAttribute('numFmtId')), nf.getAttribute('formatCode') ?? '');
+    const xfs = byTag(styles, 'cellXfs')[0];
+    if (xfs) byTag(xfs, 'xf').forEach((xf, i) => {
+      const id = Number(xf.getAttribute('numFmtId') ?? 0);
+      const code = custom.get(id) ?? '';
+      if (BUILTIN_DATE_FORMATS.has(id) || (/[dmyh]/i.test(code.replace(/\[[^\]]*\]|"[^"]*"/g, '')) && !/^[#0.,%]+$/.test(code))) dateStyles.add(i);
+    });
+  }
+  // sheet names → paths
+  const wb = parse('xl/workbook.xml');
+  const rels = parse('xl/_rels/workbook.xml.rels');
+  const relTarget = new Map<string, string>();
+  if (rels) for (const r of byTag(rels, 'Relationship')) relTarget.set(r.getAttribute('Id') ?? '', r.getAttribute('Target') ?? '');
+  let entries: Array<{ name: string; path: string }> = [];
+  if (wb) {
+    entries = byTag(wb, 'sheet').map((s, i) => {
+      const rid = s.getAttribute('r:id') ?? s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? '';
+      let target = relTarget.get(rid) ?? `worksheets/sheet${i + 1}.xml`;
+      target = target.replace(/^\/?xl\//, '').replace(/^\//, '');
+      return { name: s.getAttribute('name') ?? `Sheet${i + 1}`, path: `xl/${target}` };
+    });
+  }
+  if (!entries.length) {
+    entries = [...files.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort().map((path, i) => ({ name: `Sheet${i + 1}`, path }));
+  }
+  if (!entries.length) throw new Error('No worksheets found in this workbook.');
   const colIdx = (ref: string) => {
     const letters = /^[A-Z]+/.exec(ref)?.[0] ?? 'A';
     let n = 0;
     for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
     return n - 1;
   };
-  sheet.querySelectorAll('sheetData > row').forEach((rowEl) => {
-    const r = Number(rowEl.getAttribute('r') ?? grid.length + 1) - 1;
-    const row: Array<string | number | boolean | null> = [];
-    rowEl.querySelectorAll('c').forEach((c) => {
-      const ci = colIdx(c.getAttribute('r') ?? 'A');
-      const t = c.getAttribute('t');
-      const v = c.querySelector('v')?.textContent ?? null;
-      let val: string | number | boolean | null = null;
-      if (t === 's') val = v != null ? shared[Number(v)] ?? '' : '';
-      else if (t === 'inlineStr') val = [...c.querySelectorAll('is t')].map((x) => x.textContent ?? '').join('');
-      else if (t === 'b') val = v === '1';
-      else if (t === 'str') val = v ?? '';
-      else if (v != null) val = Number(v);
-      row[ci] = val;
-    });
-    grid[r] = row;
+  const maxRows = opts.maxRows ?? 1_000_000;
+  return entries.map(({ name, path }) => {
+    const sheet = parse(path);
+    if (!sheet) return { name, header: [], rows: [] };
+    const grid: XlsxCell[][] = [];
+    let width = 0;
+    let rowIndex = 0;
+    for (const rowEl of byTag(sheet, 'row')) {
+      const r = rowEl.getAttribute('r') ? Number(rowEl.getAttribute('r')) - 1 : rowIndex;
+      rowIndex = r + 1;
+      if (r > maxRows) break;
+      const row: XlsxCell[] = [];
+      let ci = 0;
+      for (const c of byTag(rowEl, 'c')) {
+        ci = c.getAttribute('r') ? colIdx(c.getAttribute('r')!) : ci;
+        const t = c.getAttribute('t');
+        const v = byTag(c, 'v')[0]?.textContent ?? null;
+        let val: XlsxCell = null;
+        if (t === 's') val = v != null ? shared[Number(v)] ?? '' : '';
+        else if (t === 'inlineStr') val = byTag(c, 't').map((x) => x.textContent ?? '').join('');
+        else if (t === 'b') val = v === '1';
+        else if (t === 'str' || t === 'e') val = v ?? '';
+        else if (v != null) {
+          const n = Number(v);
+          val = dateStyles.has(Number(c.getAttribute('s') ?? -1)) && Number.isFinite(n) ? excelSerialToIso(n) : n;
+        }
+        row[ci] = val;
+        width = Math.max(width, ci + 1);
+        ci++;
+      }
+      grid[r] = row;
+    }
+    const dense: XlsxCell[][] = [];
+    for (let i = 0; i < grid.length; i++) dense.push(Array.from({ length: width }, (_, j) => grid[i]?.[j] ?? null));
+    // drop trailing empty rows
+    while (dense.length && dense[dense.length - 1].every((v) => v == null || v === '')) dense.pop();
+    const [header = [], ...rows] = dense;
+    return { name, header: header.map((h) => (h == null ? '' : String(h))), rows };
   });
-  const dense = grid.map((r) => Array.from({ length: r?.length ?? 0 }, (_, i) => r?.[i] ?? null));
-  const [header = [], ...rows] = dense;
-  return { header: header.map((h) => String(h ?? '')), rows };
+}
+
+/** First worksheet only (kept for compatibility). */
+export async function readXlsx(input: ArrayBuffer | Uint8Array): Promise<{ header: string[]; rows: XlsxCell[][] }> {
+  const [first] = await readWorkbook(input);
+  return { header: first.header, rows: first.rows };
 }
 
 declare module '@a-grid/core' {
@@ -265,7 +351,7 @@ export const ExcelExportModule: GridModule = {
         return bytes;
       },
       async importExcel(file: Blob | ArrayBuffer, p: { mode?: 'replace' | 'append' } = {}) {
-        const buf = file instanceof Blob ? await file.arrayBuffer() : file;
+        const buf = file instanceof Blob ? await (typeof file.arrayBuffer === 'function' ? file.arrayBuffer() : new Response(file).arrayBuffer()) : file;
         const { header, rows } = await readXlsx(buf);
         const cols = grid.getColumns();
         const map = header.map((h) => cols.find((c) => c.headerName === h || c.colDef.field === h || c.colId === h));

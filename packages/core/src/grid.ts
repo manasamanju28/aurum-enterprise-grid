@@ -2262,14 +2262,14 @@ export class Grid<T = any> implements GridApi<T> {
     const items: MenuItemDef[] = [];
     if (col.sortable) {
       items.push(
-        { name: 'Sort ascending', checked: col.sort === 'asc', action: () => this.setSortModel([{ colId: col.colId, sort: 'asc' }]) },
+        { name: 'Sort ascending', checked: col.sort === 'asc', shortcut: 'Enter', action: () => this.setSortModel([{ colId: col.colId, sort: 'asc' }]) },
         { name: 'Sort descending', checked: col.sort === 'desc', action: () => this.setSortModel([{ colId: col.colId, sort: 'desc' }]) },
         { name: 'Clear sort', disabled: !col.sort, action: () => this.setSortModel(this.getSortModel().filter((m) => m.colId !== col.colId)) },
         { name: '', separator: true },
       );
     }
     items.push({
-      name: 'Pin column',
+      name: 'Pin column', icon: 'pin',
       subMenu: [
         { name: 'Pin left', checked: col.pinned === 'left', action: () => this.setColumnsPinned([col.colId], 'left') },
         { name: 'Pin right', checked: col.pinned === 'right', action: () => this.setColumnsPinned([col.colId], 'right') },
@@ -2287,10 +2287,10 @@ export class Grid<T = any> implements GridApi<T> {
       items.push({ name: 'Expand all', action: () => this.expandAll() }, { name: 'Collapse all', action: () => this.collapseAll() });
     }
     items.push(
-      { name: 'Autosize this column', action: () => this.autoSizeColumns([col.colId]) },
+      { name: 'Autosize this column', icon: 'expand', action: () => this.autoSizeColumns([col.colId]) },
       { name: 'Autosize all columns', action: () => this.autoSizeAllColumns() },
       {
-        name: 'Choose columns',
+        name: 'Choose columns', icon: 'columns',
         subMenu: this.columns.map((c) => ({
           name: c.headerName,
           checked: c.visible,
@@ -2305,7 +2305,7 @@ export class Grid<T = any> implements GridApi<T> {
     const close = () => this.popups.close();
     const content = h('div', { class: 'agr-column-menu' }, [
       h('div', { class: 'agr-popup-title', text: col.headerName }),
-      buildMenu(items, close),
+      buildMenu(items, close, `${col.headerName} column menu`),
     ]);
     if (filterKindFor(col) && !col.isAutoGroup) {
       content.append(h('div', { class: 'agr-menu-sep', role: 'separator' }), h('div', { class: 'agr-popup-subtitle', text: 'Filter' }), buildFilterPanel(this, col));
@@ -2429,7 +2429,7 @@ export class Grid<T = any> implements GridApi<T> {
       if (!items.length) return;
       e.preventDefault();
       if (hit.colId) this.setFocusedCell(hit.index, hit.colId, false);
-      this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close()), { label: 'Context menu', role: 'presentation', restoreFocus: vp });
+      this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close(), 'Cell actions'), { label: 'Context menu', role: 'presentation', restoreFocus: vp, className: 'agr-context-popup' });
     });
     // group panel drop target
     on(this.eGroupPanel, 'dragover', (e) => {
@@ -2461,10 +2461,17 @@ export class Grid<T = any> implements GridApi<T> {
 
   contextMenuItems(node: RowNode<T> | null, col: Column<T> | null): MenuItemDef[] {
     const defaults: MenuItemDef[] = [
-      { name: 'Copy', shortcut: 'Ctrl+C', action: () => void this.copyFocusedCellToClipboard() },
-      { name: 'Copy rows with headers', disabled: !this.getSelectedNodes().length, action: () => void this.copySelectedRowsToClipboard({ includeHeaders: true }) },
+      { name: 'Copy', icon: 'copy', shortcut: 'Ctrl+C', action: () => void this.copyFocusedCellToClipboard() },
+      { name: 'Copy rows with headers', icon: 'table', disabled: !this.getSelectedNodes().length, action: () => void this.copySelectedRowsToClipboard({ includeHeaders: true }) },
       { name: '', separator: true },
-      { name: 'Export CSV', action: () => this.exportDataAsCsv() },
+      {
+        name: 'Export', icon: 'download',
+        subMenu: [
+          { name: 'CSV (.csv)', action: () => this.exportDataAsCsv() },
+          { name: 'JSON (.json)', action: () => downloadText('a-grid-export.json', this.getDataAsJson(), 'application/json') },
+          { name: 'XML (.xml)', action: () => downloadText('a-grid-export.xml', this.getDataAsXml(), 'application/xml') },
+        ],
+      },
     ];
     const params: GetContextMenuItemsParams<T> = { node, column: col, value: node && col ? this.valueOf(col, node) : undefined, api: this, defaultItems: defaults };
     let extra: MenuItemDef[] = [];

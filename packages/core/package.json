@@ -1,6 +1,6 @@
 {
   "name": "@a-grid/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic enterprise data grid engine (A Grid).",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

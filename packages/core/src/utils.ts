@@ -94,6 +94,16 @@ const ICONS: Record<string, string> = {
   next: 'M9 6l6 6-6 6',
   group: 'M4 6h10M4 12h16M8 18h12',
   block: 'M5 5l14 14M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  collapse: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  table: 'M4 5h16v14H4zM4 10h16M10 5v14',
+  sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
 };
 
 export function icon(name: keyof typeof ICONS | string, size = 14): SVGSVGElement {

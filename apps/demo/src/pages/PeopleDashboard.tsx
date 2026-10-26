@@ -1,0 +1,157 @@
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ColDef, Grid } from '@a-grid/core';
+import { CrossFilterState, formatKpi, runQuery, type CrossFilter, type LayoutItem, type WidgetConfig } from '@a-grid/dashboard';
+import { generateInsights, inferSchema } from '@a-grid/ai';
+import { PageHeader, GridView, Btn, Select, Field, Kpi, ChartView, ChartStudioView, Panel, Empty } from '../components';
+import { useBoard, BoardGrid, BoardToolbar, FilterChips } from '../board';
+import { usePageMarkdown } from '../ai-context';
+import { makePeople, type Person } from '../data';
+
+type Row = Person & Record<string, unknown>;
+
+const DEFAULT_WIDGETS: WidgetConfig[] = [
+  { id: 'k-count', type: 'kpi', title: 'Employees', props: { measure: 'count' } },
+  { id: 'k-salary', type: 'kpi', title: 'Average salary', props: { measure: 'avgSalary' } },
+  { id: 'k-active', type: 'kpi', title: 'Active employees', props: { measure: 'active' } },
+  { id: 'c-dept', type: 'chart', title: 'Headcount by department', props: { dimension: 'department', chartType: 'bar' } },
+  { id: 'c-loc', type: 'chart', title: 'People by location', props: { dimension: 'location', chartType: 'column' } },
+  { id: 'ai-ins', type: 'insights', title: 'People insights' },
+  { id: 'x-explorer', type: 'explorer', title: 'People data explorer', props: { dimension: 'status', measure: 'salary', agg: 'avg', chartType: 'column' } },
+];
+const DEFAULT_LAYOUT: LayoutItem[] = [
+  { i: 'k-count', x: 0, y: 0, w: 4, h: 2, minW: 2, minH: 2 }, { i: 'k-salary', x: 4, y: 0, w: 4, h: 2, minW: 2, minH: 2 },
+  { i: 'k-active', x: 8, y: 0, w: 4, h: 2, minW: 2, minH: 2 },
+  { i: 'c-dept', x: 0, y: 2, w: 5, h: 6, minW: 3, minH: 4 }, { i: 'c-loc', x: 5, y: 2, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'ai-ins', x: 9, y: 2, w: 3, h: 6, minW: 3, minH: 4 },
+  { i: 'x-explorer', x: 0, y: 8, w: 12, h: 7, minW: 4, minH: 6 },
+];
+const DIMS = [{ value: 'department', label: 'Department' }, { value: 'location', label: 'Location' }, { value: 'status', label: 'Status' }, { value: 'title', label: 'Role' }, { value: 'manager', label: 'Manager' }];
+const MEASURES = [{ value: 'salary', label: 'Salary' }, { value: 'tenure', label: 'Tenure' }, { value: 'rating', label: 'Rating' }, { value: 'count', label: 'Headcount' }];
+const labelOf = (list: Array<{ value: string; label: string }>, v: string) => list.find((x) => x.value === v)?.label ?? v;
+
+const statusRenderer = (p: { value: unknown }) => {
+  const s = document.createElement('span');
+  const v = String(p.value ?? '');
+  s.className = `status-chip st-${v.toLowerCase().replace(/\s+/g, '-')}`;
+  s.textContent = v;
+  return s;
+};
+
+const orgColumns: ColDef<Person>[] = [
+  { field: 'title', headerName: 'Role', width: 190, filter: 'text' },
+  { field: 'department', width: 135, filter: 'set' },
+  { field: 'location', width: 120, filter: 'set' },
+  { field: 'manager', width: 150, filter: 'text' },
+  { field: 'salary', type: 'numericColumn', width: 120, aggFunc: 'avg', filter: 'number', valueFormatter: (p) => (typeof p.value === 'number' ? formatKpi(p.value, 'currency', { currency: 'GBP' }) : '') },
+  { field: 'status', width: 120, filter: 'set', cellRenderer: statusRenderer },
+  { field: 'id', headerName: 'Employee ID', width: 120 },
+];
+
+const Widget = memo(function Widget({ w, rows, cf, selected, updateProps }: { w: WidgetConfig; rows: Row[]; cf: CrossFilterState; selected: string; updateProps: (id: string, p: Record<string, unknown>) => void }) {
+  const p = (w.props ?? {}) as Record<string, any>;
+  if (w.type === 'kpi') {
+    const active = rows.filter((r) => r.status === 'Active').length;
+    if (p.measure === 'count') return <Kpi bare label={`${new Set(rows.map((r) => r.department)).size} departments`} value={formatKpi(rows.length, 'number')} />;
+    if (p.measure === 'active') return <Kpi bare label={`${rows.length ? Math.round((active / rows.length) * 100) : 0}% of people in view`} value={formatKpi(active, 'number')} />;
+    const avg = rows.reduce((s, r) => s + r.salary, 0) / Math.max(1, rows.length);
+    return <Kpi bare label="Base salary, GBP" value={formatKpi(avg, 'currency', { currency: 'GBP' })} />;
+  }
+  if (w.type === 'chart') {
+    const data = runQuery(rows, { groupBy: [p.dimension], measures: [{ field: 'id', agg: 'count', as: 'people' }], sort: [{ field: 'people', dir: 'desc' }] });
+    return (
+      <ChartView options={{
+        type: p.chartType, data, categoryKey: p.dimension, series: [{ key: 'people', name: 'People' }], height: 'fill', legend: false, dataLabels: true,
+        selectedCategory: selected || null, onPointClick: (pt) => cf.toggle(p.dimension, pt.category, w.id), emptyText: 'No people match the current filters',
+      }} />
+    );
+  }
+  if (w.type === 'insights') {
+    const ins = generateInsights(rows, inferSchema(rows), 6).filter((i) => i.kind !== 'kpi').slice(0, 4);
+    return ins.length ? <ul className="insight-list">{ins.map((i) => <li key={i.title}><strong>{i.title}</strong><span>{i.detail}</span></li>)}</ul> : <Empty>No insights for the current filters.</Empty>;
+  }
+  if (w.type === 'explorer') {
+    const data = runQuery(rows, {
+      groupBy: [p.dimension],
+      measures: [p.measure === 'count' ? { field: 'id', agg: 'count', as: 'value' } : { field: p.measure, agg: p.agg, as: 'value' }],
+      sort: [{ field: 'value', dir: 'desc' }], limit: 15,
+    });
+    return (
+      <div className="explorer">
+        <div className="toolbar">
+          <Select label="By:" value={p.dimension} onChange={(e) => updateProps(w.id, { dimension: e.target.value })} options={DIMS} />
+          <Select label="Measure:" value={p.measure} onChange={(e) => updateProps(w.id, { measure: e.target.value })} options={MEASURES} />
+          <Select label="Agg:" value={p.agg} onChange={(e) => updateProps(w.id, { agg: e.target.value })} options={['avg', 'sum', 'min', 'max'].map((a) => ({ value: a, label: a }))} disabled={p.measure === 'count'} />
+        </div>
+        <div className="explorer-chart">
+          <ChartStudioView options={{ type: p.chartType, data, categoryKey: p.dimension, series: [{ key: 'value', name: p.measure === 'count' ? 'Headcount' : `${p.agg} ${labelOf(MEASURES, p.measure)}` }], height: 'fill', legend: false, valueFormat: (n) => formatKpi(n, 'compact') }}
+            types={['column', 'bar', 'pie', 'donut', 'treemap', 'line']} tools={['explain', 'bestFit', 'data', 'svg', 'png']} fileName={`people-${p.dimension}`}
+            onChange={(o) => o.type !== p.chartType && updateProps(w.id, { chartType: o.type })} />
+        </div>
+      </div>
+    );
+  }
+  return null;
+});
+
+export default function PeopleDashboardPage() {
+  const people = useMemo(() => makePeople() as Row[], []);
+  const board = useBoard('people', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
+  const cf = useMemo(() => new CrossFilterState(), []);
+  const [filters, setFilters] = useState<CrossFilter[]>([]);
+  const [dept, setDept] = useState('');
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [api, setApi] = useState<Grid<Person> | null>(null);
+  useEffect(() => cf.subscribe(setFilters), [cf]);
+  const depts = useMemo(() => [...new Set(people.map((p) => p.department))].sort(), [people]);
+  const base = useMemo(() => people.filter((p) => !dept || p.department === dept), [people, dept]);
+  const rowsById = useMemo(() => new Map(board.widgets.map((w) => [w.id, cf.apply(base, w.id)])), [base, filters, board.widgets, cf]);
+  const updateProps = useCallback((id: string, patch: Record<string, unknown>) => board.setWidgets((ws) => ws.map((w) => (w.id === id ? { ...w, props: { ...w.props, ...patch } } : w))), [board.setWidgets]);
+
+  // The org tree follows the department picker and the dashboard's cross-filters.
+  useEffect(() => {
+    if (!api) return;
+    const model: Record<string, unknown> = {};
+    if (dept) model.department = { filterType: 'set', values: [dept] };
+    for (const f of filters) model[f.field] = { filterType: 'set', values: f.values };
+    api.setFilterModel(model as never);
+  }, [api, dept, filters]);
+  useEffect(() => api?.setQuickFilter(search), [api, search]);
+
+  usePageMarkdown(() => `People & HR dashboard. Department: ${dept || 'all'}. ${base.length} people, ${base.filter((p) => p.status === 'Active').length} active. Cross-filters: ${filters.map((f) => `${f.field}=${f.values.join('/')}`).join(', ') || 'none'}.`);
+
+  return (
+    <div className="stack">
+      <PageHeader title="People & HR" actions={<BoardToolbar board={board} editing={editing} setEditing={setEditing} />}>
+        {people.length} employees across {depts.length} departments. Click a bar to cross-filter the widgets and the org tree below.
+      </PageHeader>
+      <div className="dash-filters">
+        <Select label="Department:" value={dept} onChange={(e) => setDept(e.target.value)} options={[{ value: '', label: 'All departments' }, ...depts.map((d) => ({ value: d, label: d }))]} data-testid="dept-filter" />
+      </div>
+      <FilterChips cf={cf} filters={filters} label={(f) => labelOf(DIMS, f)} />
+      <BoardGrid board={board} editing={editing} render={(w) => (
+        <Widget w={w} rows={rowsById.get(w.id) ?? base} cf={cf} updateProps={updateProps}
+          selected={w.type === 'chart' ? cf.selectedFor(String(w.props?.dimension ?? '')).join('|') : ''} />
+      )} />
+
+      <Panel title="Organisation" actions={
+        <>
+          <Field label="Search:">{(id) => <input id={id} className="control" type="search" placeholder="Name, role or manager" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
+          <Btn onClick={() => api?.expandAll()}>Expand all</Btn>
+          <Btn onClick={() => api?.collapseAll()}>Collapse all</Btn>
+          <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'people.xlsx', sheetName: 'People' })}>Export Excel</Btn>
+        </>
+      }>
+        <div className="grid-frame" style={{ height: 520 }}>
+          <GridView<Person>
+            height="100%" onReady={setApi} columnDefs={orgColumns} rowData={people} treeData getDataPath={(p) => p.path} groupDefaultExpanded={2}
+            getRowId={({ data }) => data.id}
+            autoGroupColumnDef={{ headerName: 'Employee', width: 250, pinned: 'left', valueFormatter: (p) => (p.data as Person | undefined)?.name ?? String(p.value ?? '') }}
+            defaultColDef={{ sortable: true, resizable: true }} statusBar ariaLabel="Organisation tree"
+          />
+        </div>
+        <p className="hint">Filters keep managers visible so every match stays in its reporting line.</p>
+      </Panel>
+    </div>
+  );
+}

@@ -1,0 +1,23 @@
+import { createGrid } from '@a-grid/core';
+
+// Calculated columns use a safe formula language (parsed, never eval'd).
+export default function example(container, { theme }) {
+  const rowData = ['Widget', 'Gadget', 'Sprocket', 'Flange', 'Gizmo'].map((name, i) => ({
+    sku: `SKU-${100 + i}`, name, quantity: 5 + i * 7, price: 9.5 + i * 3.25, discount: (i % 3) * 0.05,
+  }));
+  const grid = createGrid(container, {
+    theme,
+    rowData,
+    getRowId: ({ data }) => data.sku,
+    enableCellChangeFlash: true,
+    columnDefs: [
+      { field: 'sku', width: 100 },
+      { field: 'name', width: 120 },
+      { field: 'quantity', type: 'numericColumn', editable: true },
+      { field: 'price', type: 'numericColumn', editable: true },
+      { field: 'discount', type: 'numericColumn', editable: true },
+      { colId: 'total', headerName: 'Total', type: 'numericColumn', formula: '=ROUND(quantity*price*(1-discount), 2)' },
+    ],
+  });
+  return () => grid.destroy();
+}

@@ -7,6 +7,8 @@
  * plain text — nothing it returns is executed.
  */
 
+import { isBlank, DATE_RE, fmt, prettify } from './util.js';
+
 export type Row = Record<string, unknown>;
 export type FieldKind = 'number' | 'category' | 'date' | 'boolean' | 'id' | 'text';
 
@@ -31,8 +33,8 @@ export interface Schema {
   dates: string[];
 }
 
-const isBlank = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v));
-const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+
 
 export function inferSchema(rows: Row[], sampleSize = 5000): Schema {
   const sample = rows.length > sampleSize ? rows.filter((_, i) => i % Math.ceil(rows.length / sampleSize) === 0) : rows;
@@ -127,13 +129,7 @@ function pearson(xs: number[], ys: number[]): number {
   return dx && dy ? num / Math.sqrt(dx * dy) : 0;
 }
 
-const fmt = (n: number) => {
-  const a = Math.abs(n);
-  if (a >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
-  if (a >= 1e4) return `${(n / 1e3).toFixed(1)}K`;
-  return Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-};
+
 
 /* ---------------- data quality ---------------- */
 
@@ -215,7 +211,7 @@ export interface Insight {
   chart?: ChartSpec;
 }
 
-const prettify = (k: string) => /^p&?n?l$/i.test(k) ? 'P&L' : k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
 
 export function generateInsights(rows: Row[], schema = inferSchema(rows), max = 8): Insight[] {
   const out: Insight[] = [];
@@ -467,19 +463,46 @@ export function createOpenAICompatibleProvider(cfg: OpenAICompatibleConfig): Llm
   };
 }
 
-/** Compact, non-identifying summary sent to an LLM (aggregates only, no raw rows). */
-export function buildLlmContext(rows: Row[], schema = inferSchema(rows)): string {
+export interface ContextPolicy {
+  /** Redacted example values per text/id field (0 = none). Default 0. */
+  samplesPerField?: number;
+}
+
+/** Mask a value so it shows shape but not content: "Stark Industries" → "S••••••••••••••s (16)". */
+export function redactValue(v: unknown): string {
+  if (v == null || v === '') return '(blank)';
+  if (typeof v === 'number') return `~${Number(v.toPrecision(2))}`;
+  const s = String(v);
+  const email = /^([^@\s]+)@([^@\s]+)$/.exec(s);
+  if (email) return `${email[1][0]}•••@${email[2].replace(/^[^.]+/, '•••')}`;
+  if (s.length <= 2) return '••';
+  return `${s[0]}${'•'.repeat(Math.min(12, s.length - 2))}${s[s.length - 1]} (${s.length})`;
+}
+
+/**
+ * Compact summary sent to an external model: schema, aggregates and top category counts.
+ * Raw rows are never included. Optional redacted samples show value shapes only.
+ */
+export function buildLlmContext(rows: Row[], schema = inferSchema(rows), policy: ContextPolicy = {}): string {
   const lines = [`Rows: ${rows.length}`];
   for (const f of schema.fields) {
     if (f.kind === 'number') lines.push(`- ${f.key} (number): sum ${fmt(f.sum ?? 0)}, mean ${fmt(f.mean ?? 0)}, min ${fmt(f.min ?? 0)}, max ${fmt(f.max ?? 0)}`);
-    else if (f.topValues) lines.push(`- ${f.key} (category, ${f.distinct} values): ${f.topValues.map((t) => `${t.value}=${t.count}`).join(', ')}`);
+    // category values are shared only when at least 3 rows share them (small groups are redacted)
+    else if (f.topValues) lines.push(`- ${f.key} (category, ${f.distinct} values): ${f.topValues.map((t) => `${t.count >= 3 ? t.value : redactValue(t.value)}=${t.count}`).join(', ')}`);
     else lines.push(`- ${f.key} (${f.kind}, ${f.distinct} distinct)`);
   }
   const m = schema.measures[0];
   for (const d of schema.dimensions.slice(0, 3)) {
     if (!m) break;
     const g = groupAggregate(rows, d, m, 'sum').sort((a, b) => b.value - a.value).slice(0, 10);
-    lines.push(`Sum of ${m} by ${d}: ${g.map((x) => `${x.key}=${fmt(x.value)}`).join(', ')}`);
+    lines.push(`Sum of ${m} by ${d}: ${g.map((x) => `${x.count >= 3 ? x.key : redactValue(x.key)}=${fmt(x.value)}`).join(', ')}`);
+  }
+  const n = Math.max(0, Math.min(5, policy.samplesPerField ?? 0));
+  if (n) {
+    for (const f of schema.fields.filter((x) => x.kind === 'text' || x.kind === 'id')) {
+      const samples = rows.slice(0, 200).map((r) => r[f.key]).filter((v) => !isBlank(v)).slice(0, n).map(redactValue);
+      lines.push(`Redacted samples of ${f.key}: ${samples.join(', ')}`);
+    }
   }
   return lines.join('\n');
 }
@@ -537,3 +560,7 @@ export function parseCsv(text: string): Row[] {
     return o;
   });
 }
+
+export * from './commands.js';
+export * from './cleaning.js';
+export * from './copilot.js';

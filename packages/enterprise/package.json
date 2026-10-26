@@ -1,6 +1,6 @@
 {
   "name": "@a-grid/enterprise",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Grid Enterprise modules: pivot, range selection, Excel export, status bar, side bar, advanced filter.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

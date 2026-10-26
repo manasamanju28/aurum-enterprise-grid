@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { compileFormula, createGrid, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@a-grid/core';
 import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../components';
+import { Playground, CodeBlock, type ExampleFn } from '../playground';
+import { ImportStudio } from '../import-studio';
 import { makeTrades, rng, type Trade } from '../data';
 import { useTheme } from '../theme';
 
@@ -414,47 +416,149 @@ function AccessibilityExample() {
   );
 }
 
-const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element }> = [
-  { id: 'tree', label: 'Tree data', C: TreeExample },
-  { id: 'grouping', label: 'Grouping & aggregation', C: GroupingExample },
-  { id: 'pivot', label: 'Pivoting', C: PivotExample },
-  { id: 'formulas', label: 'Calculated columns', C: FormulaExample },
-  { id: 'drag', label: 'Row dragging', C: RowDragExample },
-  { id: 'views', label: 'Saved views', C: SavedViewsExample },
-  { id: 'master', label: 'Master / detail', C: MasterDetailExample },
-  { id: 'selection', label: 'Selection & clipboard', C: SelectionExample },
-  { id: 'filtering', label: 'Filtering', C: FilteringExample },
-  { id: 'exports', label: 'Exports', C: ExportExample },
-  { id: 'infinite', label: 'Infinite scrolling', C: InfiniteExample },
-  { id: 'editing', label: 'Editing & undo', C: EditingExample },
-  { id: 'pinning', label: 'Pinning & column groups', C: PinningExample },
-  { id: 'a11y', label: 'Keyboard & accessibility', C: AccessibilityExample },
+/* ---------------- runnable examples (Preview + Code) ---------------- */
+
+const SOURCES = import.meta.glob('../examples/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const MODULES = import.meta.glob('../examples/*.js', { eager: true }) as Record<string, { default?: ExampleFn }>;
+const sourceOf = (id: string) => SOURCES[`../examples/${id}.js`];
+const moduleOf = (id: string) => MODULES[`../examples/${id}.js`]?.default;
+
+/** Runs a vanilla example module as-is (used where the preview *is* the code). */
+function RunExample({ id, height = 420 }: { id: string; height?: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const { tokens } = useTheme();
+  const [out, setOut] = useState<string[]>([]);
+  useEffect(() => {
+    const fn = moduleOf(id);
+    const el = document.createElement('div');
+    el.style.height = '100%';
+    host.current!.replaceChildren(el);
+    setOut([]);
+    const cleanup = fn?.(el, { theme: tokens, log: (m) => setOut((o) => [...o.slice(-20), m]) });
+    return () => cleanup?.();
+  }, [id, tokens]);
+  return (
+    <>
+      <div ref={host} style={{ height }} />
+      {out.length > 0 && <pre className="playground-log" role="log" aria-label="Example output">{out.join('\n')}</pre>}
+    </>
+  );
+}
+
+function ChartsExample() {
+  return (
+    <Example title="Integrated charts" note="Tick rows to chart their P&L by desk; with nothing selected the chart shows a prompt. Filters in the floating row update the chart too.">
+      <RunExample id="charts" height={520} />
+    </Example>
+  );
+}
+
+function ImportExample() {
+  return <ImportStudio />;
+}
+
+const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
+  { id: 'import', label: 'Import & export studio', C: ImportExample, group: 'Data' },
+  { id: 'exports', label: 'Exports', C: ExportExample, group: 'Data' },
+  { id: 'infinite', label: 'Infinite scrolling', C: InfiniteExample, group: 'Data' },
+  { id: 'tree', label: 'Tree data', C: TreeExample, group: 'Data' },
+  { id: 'grouping', label: 'Grouping & aggregation', C: GroupingExample, group: 'Analysis' },
+  { id: 'pivot', label: 'Pivoting', C: PivotExample, group: 'Analysis' },
+  { id: 'charts', label: 'Integrated charts', C: ChartsExample, group: 'Analysis' },
+  { id: 'formulas', label: 'Calculated columns', C: FormulaExample, group: 'Analysis' },
+  { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
+  { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
+  { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },
+  { id: 'editing', label: 'Editing & undo', C: EditingExample, group: 'Interaction' },
+  { id: 'drag', label: 'Row dragging', C: RowDragExample, group: 'Interaction' },
+  { id: 'master', label: 'Master / detail', C: MasterDetailExample, group: 'Layout' },
+  { id: 'pinning', label: 'Pinning & column groups', C: PinningExample, group: 'Layout' },
+  { id: 'a11y', label: 'Keyboard & accessibility', C: AccessibilityExample, group: 'Layout' },
 ];
+const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
+
+const INSTALL = `npm install a-grid
+
+// or pick only what you need
+npm install @a-grid/core @a-grid/enterprise @a-grid/charts`;
+
+function readHash() {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  return { f: q.get('f'), tab: q.get('tab') === 'code' ? 'code' as const : 'preview' as const };
+}
 
 export default function FeaturesPage() {
-  const initial = new URLSearchParams(location.hash.split('?')[1] ?? '').get('f') ?? 'tree';
-  const [active, setActive] = useState(FEATURES.some((f) => f.id === initial) ? initial : 'tree');
+  const init = readHash();
+  const [active, setActive] = useState(FEATURES.some((f) => f.id === init.f) ? init.f! : 'import');
+  const [tab, setTab] = useState<'preview' | 'code'>(init.tab);
   const F = FEATURES.find((f) => f.id === active)!;
+  const source = sourceOf(active);
   useEffect(() => {
     const on = () => {
-      const f = new URLSearchParams(location.hash.split('?')[1] ?? '').get('f');
-      if (f && FEATURES.some((x) => x.id === f)) setActive(f);
+      const h = readHash();
+      if (h.f && FEATURES.some((x) => x.id === h.f)) setActive(h.f);
+      setTab(h.tab);
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  const select = (id: string) => {
+  const go = (id: string, t: 'preview' | 'code') => {
     setActive(id);
-    history.replaceState(null, '', `#/features?f=${id}`);
+    setTab(t);
+    history.replaceState(null, '', `#/features?f=${id}${t === 'code' ? '&tab=code' : ''}`);
+  };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = tab === 'preview' ? 'code' : 'preview';
+      go(active, next);
+      requestAnimationFrame(() => document.getElementById(`tab-${next}`)?.focus());
+    }
   };
   return (
     <div className="stack">
-      <PageHeader title="Feature catalog">Every example is a live grid. Pick a feature to try it.</PageHeader>
-      <div className="cols-side-main" style={{ gridTemplateColumns: undefined }}>
+      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app.</PageHeader>
+      <div className="cols-side-main">
         <nav className="feature-nav" aria-label="Features">
-          {FEATURES.map((f) => <button key={f.id} type="button" aria-current={f.id === active} onClick={() => select(f.id)}>{f.label}</button>)}
+          {GROUPS.map((g) => (
+            <div key={g} className="feature-group">
+              <p className="feature-group-label">{g}</p>
+              {FEATURES.filter((f) => f.group === g).map((f) => <button key={f.id} type="button" aria-current={f.id === active} onClick={() => go(f.id, tab)}>{f.label}</button>)}
+            </div>
+          ))}
         </nav>
-        <div key={F.id}><F.C /></div>
+        <div className="stack" style={{ minWidth: 0 }}>
+          <div className="tabs" role="tablist" aria-label={`${F.label} views`} onKeyDown={onTabKey}>
+            <button id="tab-preview" role="tab" type="button" aria-selected={tab === 'preview'} aria-controls="feature-panel" tabIndex={tab === 'preview' ? 0 : -1} onClick={() => go(active, 'preview')}>Preview</button>
+            <button id="tab-code" role="tab" type="button" aria-selected={tab === 'code'} aria-controls="feature-panel" tabIndex={tab === 'code' ? 0 : -1} onClick={() => go(active, 'code')} data-testid="tab-code">Code</button>
+          </div>
+          <div id="feature-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} key={`${F.id}-${tab}`}>
+            {tab === 'preview' ? <F.C /> : (
+              <div className="stack">
+                <Panel title={`${F.label} — JavaScript`}>
+                  {source ? <Playground source={source} fileName={`${F.id}.js`} fallback={moduleOf(F.id)} /> : <p className="hint">No code sample for this feature yet.</p>}
+                </Panel>
+                <div className="cols-2">
+                  <Panel title="Install"><CodeBlock code={INSTALL} label="Install commands" /></Panel>
+                  <Panel title="Using React, Vue or a web component?">
+                    <CodeBlock label="Framework usage" code={`// React
+import { AGrid } from '@a-grid/react';
+<AGrid columnDefs={columnDefs} rowData={rowData} style={{ height: 400 }} />
+
+// Vue
+import { AGrid } from '@a-grid/vue';
+<AGrid :column-defs="columnDefs" :row-data="rowData" style="height: 400px" />
+
+// Any framework / plain HTML
+import '@a-grid/vanilla'; // registers <a-grid>
+document.querySelector('a-grid').options = { columnDefs, rowData };`} />
+                    <p className="hint">The options object is identical in every framework, so the example above ports directly.</p>
+                  </Panel>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,219 +1,194 @@
-import { useMemo, useRef, useState } from 'react';
-import {
-  inferSchema, dataQuality, generateInsights, suggestCharts, answerQuestion, askWithProvider, createOpenAICompatibleProvider,
-  parseCsv, sanitizeQuestion, MAX_QUESTION_LENGTH, type Answer, type LlmProvider, type Row, type ChartSpec,
-} from '@a-grid/ai';
+import { useCallback, useMemo, useState } from 'react';
+import type { ColDef, Grid } from '@a-grid/core';
+import { planCleaning, applyCleaning, inferSchema, dataQuality, type CleaningPlan, type CleaningRule, type Row } from '@a-grid/ai';
+import { recommendCharts, type ChartOptions, type ChartType } from '@a-grid/charts';
 import { formatKpi } from '@a-grid/dashboard';
-import { PageHeader, Panel, Select, Btn, Field, ChartView, Empty } from '../components';
-import { makeTrades, makePeople } from '../data';
+import { PageHeader, Panel, GridView, ChartStudioView, ChartView, Btn, StatusPill } from '../components';
+import { CopilotPanel } from '../copilot-panel';
+import { useAi, usePageMarkdown } from '../ai-context';
+import { makeTrades, makeMessyOrders, monthlyPnl, DESKS, type Order } from '../data';
 
-type Mode = 'offline' | 'llm';
-const MAX_UPLOAD = 5 * 1024 * 1024;
+const compact = (n: number) => formatKpi(n, 'compact');
 
-function dirtyTrades(): Row[] {
-  const rows: Row[] = makeTrades(2000, 3).map((t) => ({ ...t, notional: t.quantity * t.price }));
-  for (let i = 0; i < 60; i++) rows[i * 31].counterparty = '';
-  for (let i = 0; i < 25; i++) rows[i * 7 + 3].pnl = null;
-  rows.push({ ...rows[10] }, { ...rows[11] }, { ...rows[12] });
-  rows[400].pnl = 92_000_000;
-  rows[401].quantity = -5000;
-  return rows;
-}
+const orderCols: ColDef<Order>[] = [
+  { field: 'order', headerName: 'Order', width: 100, pinned: 'left' },
+  { field: 'customer', width: 170, filter: 'text', editable: true },
+  { field: 'region', width: 110, filter: 'set', editable: true },
+  { field: 'product', width: 140, filter: 'text', editable: true },
+  { field: 'quantity', width: 110, editable: true, cellClassRules: { 'cell-warn': (p) => typeof p.value === 'string' } },
+  { field: 'price', width: 110, editable: true, cellClassRules: { 'cell-warn': (p) => typeof p.value === 'string' } },
+  { field: 'trader', width: 140, filter: 'text', editable: true, cellClassRules: { 'cell-warn': (p) => p.value == null || String(p.value).trim() === '' } },
+];
 
-function SpecChart({ spec, height = 220 }: { spec: ChartSpec; height?: number }) {
-  return <ChartView options={{ type: spec.type, data: spec.data, categoryKey: spec.categoryKey, series: spec.series, height, legend: false, title: undefined, valueFormat: (n) => formatKpi(n, 'compact') }} />;
+function ChartCard({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
+  return (
+    <article className="chart-card">
+      <header>
+        <h3>{title}</h3>
+        <p>{blurb}</p>
+      </header>
+      {children}
+    </article>
+  );
 }
 
 export default function AiLabPage() {
-  const [dataset, setDataset] = useState('trades');
-  const [upload, setUpload] = useState<{ name: string; rows: Row[] } | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const rows: Row[] = useMemo(() => {
-    if (dataset === 'upload' && upload) return upload.rows;
-    if (dataset === 'people') return makePeople().map(({ path: _p, managerId: _m, ...p }) => p);
-    if (dataset === 'dirty') return dirtyTrades();
-    return makeTrades(2000, 3).map((t) => ({ ...t, notional: t.quantity * t.price }));
-  }, [dataset, upload]);
-  const schema = useMemo(() => inferSchema(rows), [rows]);
-  const quality = useMemo(() => dataQuality(rows, schema), [rows, schema]);
-  const insights = useMemo(() => generateInsights(rows, schema, 8), [rows, schema]);
-  const suggestions = useMemo(() => suggestCharts(rows, schema).slice(0, 6), [rows, schema]);
+  const ai = useAi();
+  const trades = useMemo(() => makeTrades(6000, 5), []);
 
-  const [mode, setMode] = useState<Mode>('offline');
-  const [endpoint, setEndpoint] = useState('');
-  const [model, setModel] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [provider, setProvider] = useState<LlmProvider | null>(null);
-  const [providerError, setProviderError] = useState<string | null>(null);
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [busy, setBusy] = useState(false);
-  const abort = useRef<AbortController | null>(null);
+  /* ---------- chart gallery data ---------- */
+  const monthly = useMemo(() => monthlyPnl(trades).slice(-12), [trades]);
+  const funnel = useMemo(() => {
+    const total = trades.length;
+    const booked = trades.filter((t) => t.status !== 'Cancelled').length;
+    const confirmed = trades.filter((t) => t.status === 'Confirmed' || t.status === 'Settled').length;
+    const settled = trades.filter((t) => t.status === 'Settled').length;
+    return [{ stage: 'Orders received', n: total }, { stage: 'Booked', n: booked }, { stage: 'Confirmed', n: confirmed }, { stage: 'Settled', n: settled }];
+  }, [trades]);
+  const fillRate = useMemo(() => Math.round((trades.filter((t) => t.status === 'Confirmed' || t.status === 'Settled').length / trades.length) * 1000) / 10, [trades]);
+  const scorecard = useMemo(() => {
+    const metrics = ['pnl', 'trades', 'notional', 'winRate'] as const;
+    const byDesk = DESKS.map((d) => {
+      const ts = trades.filter((t) => t.desk === d);
+      return { desk: d, pnl: ts.reduce((s, t) => s + t.pnl, 0), trades: ts.length, notional: ts.reduce((s, t) => s + t.quantity * t.price, 0), winRate: ts.filter((t) => t.pnl > 0).length / Math.max(1, ts.length) };
+    });
+    // radar: one axis per metric, one series per desk (normalised so units compare)
+    return {
+      data: metrics.map((m) => ({ metric: m === 'pnl' ? 'P&L' : m === 'winRate' ? 'Win rate' : m === 'trades' ? 'Trades' : 'Notional', ...Object.fromEntries(byDesk.map((d) => [d.desk, Math.max(0, d[m])])) })),
+      series: DESKS.slice(0, 4).map((d) => ({ key: d, name: d })),
+    };
+  }, [trades]);
+  const treemap = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of trades) m.set(t.instrument, (m.get(t.instrument) ?? 0) + t.quantity * t.price);
+    return [...m].map(([instrument, notional]) => ({ instrument, notional })).sort((a, b) => b.notional - a.notional).slice(0, 14);
+  }, [trades]);
 
-  const connect = () => {
-    setProviderError(null);
-    try {
-      if (!endpoint.trim() || !model.trim()) throw new Error('Enter an endpoint URL and a model name.');
-      setProvider(createOpenAICompatibleProvider({ endpoint: endpoint.trim(), model: model.trim(), apiKey: apiKey || undefined, timeoutMs: 20_000 }));
-    } catch (e) {
-      setProvider(null);
-      setProviderError((e as Error).message);
-    }
-  };
-  const disconnect = () => {
-    setProvider(null);
-    setApiKey('');
-  };
+  /* ---------- recommender ---------- */
+  const deskData = useMemo(() => DESKS.map((d) => {
+    const ts = trades.filter((t) => t.desk === d);
+    return { desk: d, pnl: ts.reduce((s, t) => s + t.pnl, 0), trades: ts.length };
+  }), [trades]);
+  const recs = useMemo(() => recommendCharts(deskData, 'desk', ['pnl', 'trades']).slice(0, 6), [deskData]);
+  const [recType, setRecType] = useState<ChartType>('combo');
+  const recOptions = useMemo<ChartOptions>(() => ({
+    type: recType, data: deskData, categoryKey: 'desk', series: [{ key: 'pnl', name: 'P&L' }, { key: 'trades', name: 'Trades' }],
+    secondaryAxis: recType === 'combo' || recType === 'column' || recType === 'line' ? ['trades'] : undefined, height: 300, valueFormat: compact, legend: true,
+  }), [recType, deskData]);
 
-  const ask = async (q = question) => {
-    const clean = sanitizeQuestion(q);
-    if (!clean) return;
-    setQuestion(clean);
-    if (mode === 'llm' && provider) {
-      abort.current?.abort();
-      abort.current = new AbortController();
-      setBusy(true);
-      try {
-        setAnswer(await askWithProvider(provider, clean, rows, { signal: abort.current.signal }));
-      } finally {
-        setBusy(false);
-      }
-    } else setAnswer(answerQuestion(clean, rows, schema));
-  };
+  /* ---------- data quality example ---------- */
+  const [orders, setOrders] = useState<Order[]>(() => makeMessyOrders());
+  const [api, setApi] = useState<Grid<Order> | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const issues = useMemo(() => dataQuality(orders as unknown as Row[], inferSchema(orders as unknown as Row[])).filter((q) => q.severity !== 'info').length, [orders]);
+  const getRows = useCallback(() => orders as unknown as Row[], [orders]);
+  const onApplyCleaning = useCallback((plan: CleaningPlan, rules: CleaningRule[]) => {
+    const before = orders;
+    const res = applyCleaning(orders as unknown as Row[], plan, rules);
+    const next = res.rows as unknown as Order[];
+    setOrders(next);
+    api?.setGridOption('rowData', next);
+    setDataVersion((v) => v + 1);
+    return {
+      summary: `Fixed ${res.appliedFixes} cell${res.appliedFixes === 1 ? '' : 's'} and removed ${res.removedRows} duplicate row${res.removedRows === 1 ? '' : 's'}.`,
+      undo: () => {
+        setOrders(before);
+        api?.setGridOption('rowData', before);
+        setDataVersion((v) => v + 1);
+      },
+    };
+  }, [orders, api]);
+  void planCleaning;
 
-  const onFile = async (file: File | undefined) => {
-    setUploadError(null);
-    if (!file) return;
-    if (file.size > MAX_UPLOAD) return setUploadError('That file is larger than 5 MB. Upload a smaller CSV or JSON file.');
-    try {
-      const text = await file.text();
-      const parsed = file.name.toLowerCase().endsWith('.json') ? JSON.parse(text) : parseCsv(text);
-      if (!Array.isArray(parsed) || !parsed.length || typeof parsed[0] !== 'object') throw new Error('Expected a CSV with a header row, or a JSON array of objects.');
-      setUpload({ name: file.name, rows: parsed.slice(0, 50_000) });
-      setDataset('upload');
-      setAnswer(null);
-    } catch (e) {
-      setUploadError(`Couldn't read ${file.name}: ${(e as Error).message}`);
-    }
-  };
+  usePageMarkdown(() => `AI Lab. Provider: ${ai.activeLabel}. Raw rows are never sent. Fill rate ${fillRate}%. Chart recommender for P&L and trade count by desk: ${recs.map((r) => `${r.type} ${r.score}%`).join(', ')}. Data-quality example: ${orders.length} messy orders with ${issues} issues to review.`);
 
-  const examples = answerQuestion('', rows, schema).followUps;
+  const local = ai.activeId === 'local';
 
   return (
     <div className="stack">
-      <PageHeader title="AI Lab" actions={
-        <div className="mode-switch" role="group" aria-label="Analysis mode">
-          <button type="button" aria-pressed={mode === 'offline'} onClick={() => setMode('offline')}>Offline analysis</button>
-          <button type="button" aria-pressed={mode === 'llm'} onClick={() => setMode('llm')}>External LLM</button>
-        </div>
-      }>
-        Profiling, data-quality checks, insights and chart suggestions run in your browser. An external model is optional and only ever receives aggregates.
+      <PageHeader title="AI Lab" actions={<StatusPill tone={local ? 'ok' : 'warn'}>{local ? 'Local rules active' : `Gateway: ${ai.activeLabel}`}</StatusPill>}>
+        Charts with forecasts and annotations, a chart recommender, and AI agents that check and clean data with your approval.
       </PageHeader>
 
-      <div className="toolbar">
-        <Select label="Dataset:" value={dataset} onChange={(e) => { setDataset(e.target.value); setAnswer(null); }} options={[
-          { value: 'trades', label: 'Trades (2,000 rows)' }, { value: 'dirty', label: 'Trades with data issues' }, { value: 'people', label: 'People' },
-          ...(upload ? [{ value: 'upload', label: `Uploaded: ${upload.name}` }] : []),
-        ]} />
-        <Field label="Upload:">{(id) => <input id={id} className="control" type="file" accept=".csv,.json,text/csv,application/json" onChange={(e) => void onFile(e.target.files?.[0])} />}</Field>
-        <span className="hint" style={{ margin: 0 }}>{rows.length.toLocaleString()} rows · {schema.measures.length} measures · {schema.dimensions.length} dimensions{schema.dates.length ? ' · dated' : ''}</span>
-      </div>
-      {uploadError && <p className="notice" role="alert">{uploadError}</p>}
-
-      {mode === 'llm' && (
-        <Panel title="External LLM provider" id="llm">
-          <p className="notice notice-info" style={{ marginTop: 0 }}>
-            Any OpenAI-compatible chat-completions endpoint works. The key stays in this tab's memory and is never saved. In production, point the endpoint at your own backend so keys never reach the browser. Only a summary of field statistics and group totals is sent — never raw rows.
-          </p>
-          {provider ? (
-            <div className="toolbar"><span className="pill pill-ok"><span className="pill-dot" />Connected: {provider.name}</span><Btn onClick={disconnect}>Disconnect</Btn></div>
-          ) : (
-            <form className="form-grid" onSubmit={(e) => { e.preventDefault(); connect(); }}>
-              <Field label="Endpoint:">{(id) => <input id={id} className="control" type="url" placeholder="https://your-proxy.example.com/v1/chat/completions" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />}</Field>
-              <Field label="Model:">{(id) => <input id={id} className="control" placeholder="model name" value={model} onChange={(e) => setModel(e.target.value)} />}</Field>
-              <Field label="API key:">{(id) => <input id={id} className="control" type="password" autoComplete="off" placeholder="Optional when using a proxy" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}</Field>
-              <div><Btn type="submit" variant="primary">Use this provider</Btn></div>
-            </form>
-          )}
-          {providerError && <p className="notice" role="alert">{providerError}</p>}
-          {!provider && <p className="hint">No provider is configured, so questions are answered offline.</p>}
-        </Panel>
-      )}
-
-      <Panel title="Ask about this data" id="ask">
-        <form className="ask" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-          <label htmlFor="ai-q" className="field-label">Question:</label>
-          <input id="ai-q" className="control" maxLength={MAX_QUESTION_LENGTH} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={examples[0] ? `e.g. ${examples[0]}` : 'Ask a question'} />
-          <Btn type="submit" variant="primary" disabled={busy || !question.trim()}>{busy ? 'Asking…' : 'Ask'}</Btn>
-          {busy && <Btn onClick={() => abort.current?.abort()}>Cancel</Btn>}
-        </form>
-        <div className="chip-row" style={{ marginTop: 8 }}>
-          {examples.map((x) => <button key={x} type="button" className="chip" onClick={() => void ask(x)}>{x}</button>)}
-        </div>
-        {answer && (
-          <div className="stack" style={{ marginTop: 12, gap: 10 }} aria-live="polite">
-            <p className={`ask-result ${answer.ok ? '' : 'is-error'}`} style={{ margin: 0 }}>
-              <strong>{answer.source === 'llm' ? 'Model answer: ' : 'Offline answer: '}</strong>{answer.text}
-            </p>
-            {answer.rationale && <p className="hint" style={{ margin: 0 }}>How: {answer.rationale}</p>}
-            {answer.chart && <SpecChart spec={answer.chart} height={260} />}
-            {answer.followUps.length > 0 && (
-              <div className="chip-row" aria-label="Follow-up questions">
-                {answer.followUps.map((f) => <button key={f} type="button" className="chip" onClick={() => void ask(f)}>{f}</button>)}
-              </div>
-            )}
-          </div>
+      <div className={`notice ${local ? 'notice-info' : ''}`} role="note" data-testid="ai-mode">
+        {local ? (
+          <><strong>Local deterministic rules are active.</strong> Every answer, insight and fix on this page is computed in your browser. Nothing is sent anywhere. Add a secure server gateway from <em>AI Options</em> in the header to use a model.</>
+        ) : (
+          <><strong>Secure gateway active: {ai.activeLabel}.</strong> Questions are sent with an aggregate summary (field names, totals, category counts{ai.policy.samplesPerField ? ', plus redacted sample values' : ''}). Raw rows are never sent. Model keys stay on your server. Switch back to Local rules any time from <em>AI Options</em>.</>
         )}
-      </Panel>
-
-      <div className="cols-2">
-        <Panel title={`Data quality (${quality.filter((q) => q.severity !== 'info').length} to review)`} id="dq">
-          <div role="list">
-            {quality.map((q) => (
-              <div className="issue" role="listitem" key={q.title}>
-                <span className={`sev sev-${q.severity}`}>{q.severity}</span>
-                <strong>{q.title}</strong>
-                <span className="issue-detail">{q.detail}</span>
-              </div>
-            ))}
-          </div>
-        </Panel>
-        <Panel title="Insights" id="ins">
-          {insights.length ? (
-            <ul className="insight-list">
-              {insights.map((i) => <li key={i.title}><strong>{i.title}</strong><span>{i.detail}</span></li>)}
-            </ul>
-          ) : <Empty>Not enough data for insights.</Empty>}
-        </Panel>
       </div>
 
-      <Panel title="Suggested charts" id="sug">
-        {suggestions.length ? (
-          <div className="suggestions">
-            {suggestions.map((s) => (
-              <article className="suggestion" key={s.title}>
-                <h3>{s.title}</h3>
-                <p>{s.rationale}</p>
-                <SpecChart spec={s} />
-              </article>
+      <section aria-labelledby="gallery-t" className="stack" style={{ gap: 12 }}>
+        <h2 id="gallery-t" className="section-title">Chart gallery</h2>
+        <div className="chart-gallery">
+          <ChartCard title="Monthly P&L with 3-month forecast" blurb="Trend line, automatic high/low highlights and a break-even reference line. The shaded band is the 95% forecast range.">
+            <ChartStudioView options={{ type: 'line', data: monthly, categoryKey: 'month', series: [{ key: 'pnl', name: 'P&L' }], height: 280, forecast: 3, trendline: true, highlights: true, referenceLines: [{ value: 0, label: 'Break-even' }], valueFormat: compact }}
+              types={['line', 'area', 'column']} tools={['customize', 'data', 'svg', 'png', 'explain', 'trend', 'forecast', 'highlights']} fileName="monthly-pnl" forecastPeriods={3} />
+          </ChartCard>
+          <ChartCard title="Order funnel" blurb="How many orders survive each stage, with conversion between steps.">
+            <ChartStudioView options={{ type: 'funnel', data: funnel, categoryKey: 'stage', series: [{ key: 'n', name: 'Orders' }], height: 280, valueFormat: (n) => n.toLocaleString() }}
+              types={['funnel', 'bar', 'column']} tools={['customize', 'data', 'svg', 'png', 'explain']} fileName="order-funnel" />
+          </ChartCard>
+          <ChartCard title="Fill rate" blurb="Confirmed or settled orders as a share of all orders, against a 60% target with red/amber/green bands.">
+            <ChartStudioView options={{ type: 'gauge', data: [{ label: 'Fill rate', value: fillRate }], categoryKey: 'label', series: [{ key: 'value', name: 'Fill rate %' }], max: 100, target: 60,
+              thresholds: [{ from: 0, to: 40, tone: 'bad', label: 'Below plan' }, { from: 40, to: 60, tone: 'warn', label: 'Watch' }, { from: 60, to: 100, tone: 'good', label: 'On target' }], height: 280, valueFormat: (n) => `${n.toFixed(1)}%` }}
+              types={['gauge']} tools={['customize', 'data', 'svg', 'png', 'explain']} fileName="fill-rate" />
+          </ChartCard>
+          <ChartCard title="Desk scorecard" blurb="Each axis is normalised to 0–100 so P&L, trade count, notional and win rate compare on one shape.">
+            <ChartStudioView options={{ type: 'radar', data: scorecard.data, categoryKey: 'metric', series: scorecard.series, normalize: true, height: 300, legend: true, valueFormat: (n) => n.toFixed(0) }}
+              types={['radar', 'column']} tools={['customize', 'data', 'svg', 'png', 'explain']} fileName="desk-scorecard" />
+          </ChartCard>
+          <ChartCard title="Notional by instrument" blurb="Area is proportional to notional; the largest instruments are top-left.">
+            <ChartStudioView options={{ type: 'treemap', data: treemap, categoryKey: 'instrument', series: [{ key: 'notional', name: 'Notional' }], height: 300, valueFormat: compact }}
+              types={['treemap', 'bar', 'pie', 'donut']} tools={['customize', 'data', 'svg', 'png', 'explain', 'bestFit']} fileName="notional-treemap" />
+          </ChartCard>
+        </div>
+      </section>
+
+      <Panel title="Chart recommender · P&L and trade count by desk" id="rec">
+        <div className="recommender">
+          <ol className="rec-list" aria-label="Recommended chart types">
+            {recs.map((r) => (
+              <li key={r.type}>
+                <button type="button" className="rec-item" aria-pressed={recType === r.type} onClick={() => setRecType(r.type)}>
+                  <span className="rec-type">{r.type}</span>
+                  <span className="rec-score" aria-label={`score ${r.score} percent`}>{r.score}%</span>
+                  <span className="rec-bar" aria-hidden="true"><span style={{ width: `${r.score}%` }} /></span>
+                  <span className="rec-reason">{r.reason}</span>
+                </button>
+              </li>
             ))}
+            <li>
+              <button type="button" className="rec-item" aria-pressed={recType === 'combo'} onClick={() => setRecType('combo')}>
+                <span className="rec-type">combo</span><span className="rec-score">—</span>
+                <span className="rec-reason">P&L bars with trade count as a line on a right-hand axis — two units, one chart.</span>
+              </button>
+            </li>
+          </ol>
+          <div className="rec-preview">
+            <ChartView options={recOptions} />
           </div>
-        ) : <Empty>No numeric or categorical fields to chart.</Empty>}
+        </div>
       </Panel>
 
-      <Panel title="Field profile" id="schema">
-        <div style={{ overflowX: 'auto' }}>
-          <table className="detail-table">
-            <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Distinct</th><th scope="col">Missing</th><th scope="col">Range / top values</th></tr></thead>
-            <tbody>
-              {schema.fields.map((f) => (
-                <tr key={f.key}>
-                  <td>{f.key}</td><td>{f.kind}</td><td>{f.distinct.toLocaleString()}</td><td>{(f.missingPct * 100).toFixed(1)}%</td>
-                  <td>{f.kind === 'number' ? `${formatKpi(f.min ?? 0, 'compact')} – ${formatKpi(f.max ?? 0, 'compact')}` : (f.topValues ?? []).slice(0, 4).map((t) => `${t.value} (${t.count})`).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <Panel title="Data quality · messy order data" id="dq" actions={
+        <>
+          <StatusPill tone={issues ? 'warn' : 'ok'}>{issues ? `${issues} issue type${issues === 1 ? '' : 's'} to review` : 'Clean'}</StatusPill>
+          <Btn onClick={() => { const fresh = makeMessyOrders(); setOrders(fresh); api?.setGridOption('rowData', fresh); setDataVersion((v) => v + 1); }}>Reload messy data</Btn>
+          {!panelOpen && <Btn variant="primary" onClick={() => setPanelOpen(true)}><span aria-hidden="true">✦</span> Open AI panel</Btn>}
+        </>
+      }>
+        <p className="hint" style={{ marginTop: 0 }}>Inconsistent spellings, stray spaces, numbers stored as text, gaps and duplicate rows. Ask the agent to check quality, review the proposed fixes, approve, and undo if needed.</p>
+        <div className={`dq-layout ${panelOpen ? 'has-panel' : ''}`}>
+          <div className="grid-frame" style={{ height: 520 }}>
+            <GridView<Order> height="100%" onReady={setApi} columnDefs={orderCols} rowData={orders} getRowId={undefined}
+              defaultColDef={{ sortable: true, resizable: true, flex: 1, minWidth: 100 }} statusBar ariaLabel="Messy orders" />
+          </div>
+          {panelOpen && (
+            <CopilotPanel title="Data quality" variant="inline" agents={['quality', 'analyst', 'general']} initialAgent="quality" noun="orders" promptKey="ai-lab-quality"
+              getRows={getRows} onApplyCleaning={onApplyCleaning} onClose={() => setPanelOpen(false)} dataVersion={dataVersion} />
+          )}
         </div>
       </Panel>
     </div>

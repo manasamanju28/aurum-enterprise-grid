@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
 import { AGrid, type AGridRef } from '@a-grid/react';
-import { createChart, CHART_TYPES, type Chart, type ChartOptions, type ChartType } from '@a-grid/charts';
+import { createChart, createChartStudio, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@a-grid/charts';
+import { downloadBlob } from '@a-grid/core';
 import type { Grid, GridOptions } from '@a-grid/core';
 import { useTheme } from './theme';
 
@@ -90,6 +91,32 @@ export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T
     }
   });
   return <AGrid<T> ref={ref} {...options} theme={tokens} height={height} />;
+}
+
+/** A chart with the full studio toolbar (Chart: type, Customize, Show data, SVG, PNG, Explain, Trend, Forecast, Highlights, Best fit). */
+export function ChartStudioView({ options, types, tools, fileName, className = '', forecastPeriods, onChange }: { options: ChartOptions; types?: ChartType[]; tools?: StudioTool[]; fileName?: string; className?: string; forecastPeriods?: number; onChange?: (o: ChartOptions) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const studio = useRef<ChartStudio | null>(null);
+  const { tokens } = useTheme();
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    studio.current = createChartStudio(host.current!, {
+      chart: options, types, tools, fileName, forecastPeriods,
+      download: (name, blob) => downloadBlob(name, blob),
+      onChange: (o) => onChangeRef.current?.(o),
+    });
+    return () => {
+      studio.current?.destroy();
+      studio.current = null;
+    };
+  }, []);
+  // data/series/handlers from the parent; user-chosen type/overlays live in the studio
+  useEffect(() => {
+    const { data, series, categoryKey, onPointClick, selectedCategory, valueFormat, emptyText } = options;
+    studio.current?.update({ data, series, categoryKey, onPointClick, selectedCategory, valueFormat, emptyText });
+  }, [options, tokens]);
+  return <div ref={host} className={`chart-studio-host ${className}`} data-agr-theme={tokens.name} />;
 }
 
 export function ChartView({ options, className = '' }: { options: ChartOptions; className?: string }) {

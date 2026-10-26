@@ -1,0 +1,18 @@
+import { createGrid } from '@a-grid/core';
+import { makeTrades } from './data.js';
+
+// Saved views capture columns, sort, filters and grouping (stored per gridKey).
+export default function example(container, { theme, log }) {
+  const grid = createGrid(container, {
+    theme,
+    gridKey: 'docs-views',
+    rowData: makeTrades(300, 12),
+    defaultColDef: { sortable: true, resizable: true, floatingFilter: true },
+    columnDefs: [{ field: 'tradeId' }, { field: 'desk', filter: 'set' }, { field: 'region', filter: 'set' }, { field: 'pnl', type: 'numericColumn' }],
+  });
+  grid.setSortModel([{ colId: 'pnl', sort: 'desc' }]);
+  grid.setColumnFilterModel('region', { filterType: 'set', values: ['EMEA'] });
+  grid.saveView('Top EMEA P&L');
+  log(`Saved views: ${grid.listViews().map((v) => v.name).join(', ')}`);
+  return () => grid.destroy();
+}

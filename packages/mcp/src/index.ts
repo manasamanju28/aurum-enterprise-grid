@@ -161,7 +161,7 @@ export function createMcpServer(opts: McpServerOptions) {
         return ok(msg.id, {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'a-grid-mcp', version: '0.1.0' },
+          serverInfo: { name: 'a-grid-mcp', version: '0.2.0' },
           instructions: `Read-only analytics over "${opts.datasetName ?? 'dataset'}" (${rows.length} rows).${opts.allowWrite ? ' update_rows edits are in-memory only.' : ''}`,
         });
       case 'notifications/initialized':

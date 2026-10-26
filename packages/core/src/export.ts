@@ -19,8 +19,32 @@ export function xmlTagName(name: string): string {
   return /^[A-Za-z_]/.test(cleaned) ? cleaned : `_${cleaned}`;
 }
 
+type DownloadHandler = (fileName: string, blob: Blob) => void | Promise<void>;
+let downloadHandler: DownloadHandler | null = null;
+
+/**
+ * Replace how files are saved (e.g. to route through a host app, an Electron
+ * dialog, or a sandboxed viewer's download API). Pass null to restore the default.
+ */
+export function setDownloadHandler(fn: DownloadHandler | null): void {
+  downloadHandler = fn;
+}
+
+/** Strip path separators and control characters from a suggested file name. */
+export function safeFileName(name: string, fallback = 'export'): string {
+  // eslint-disable-next-line no-control-regex
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+/, '').trim().slice(0, 120);
+  return cleaned || fallback;
+}
+
 export function downloadBlob(fileName: string, blob: Blob): void {
+  const name = safeFileName(fileName);
+  if (downloadHandler) {
+    void downloadHandler(name, blob);
+    return;
+  }
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+  fileName = name;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

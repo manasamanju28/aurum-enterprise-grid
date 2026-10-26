@@ -247,6 +247,8 @@ export interface MenuItemDef {
   subMenu?: MenuItemDef[];
   /** Separator line */
   separator?: boolean;
+  /** Icon name from the built-in set (shown in the leading column) */
+  icon?: string;
   cssClasses?: string[];
 }
 

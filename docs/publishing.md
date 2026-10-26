@@ -1,12 +1,38 @@
 # Publishing to GitHub and npm
 
+## 1. Push to GitHub
 ```bash
-# GitHub
-gh repo create a-grid --private --source=. --push      # or: git remote add origin … && git push -u origin main
-
-# npm (one-time): create the @a-grid organisation at npmjs.com, then
-npm login
-pnpm build && pnpm test
-pnpm -r --filter "./packages/*" publish --access public  # pnpm rewrites workspace:* to real versions
+gh repo create YOUR-ORG/a-grid --private --source=. --push
+# or: git remote add origin git@github.com:YOUR-ORG/a-grid.git && git push -u origin main
 ```
-Bump versions with `pnpm -r exec npm version patch` (or adopt Changesets). Packages ship only `dist/`, README and LICENSE.
+Replace `YOUR-ORG` in `packages/a-grid/package.json` (repository/homepage) and the contact address in `SECURITY.md`.
+
+## 2. Reserve the names on npm (one time)
+1. Create an npm account and enable 2FA.
+2. Create the organisation **a-grid** at npmjs.com → Add organisation. This gives you the `@a-grid/*` scope.
+3. Check the unscoped name: `npm view a-grid`. If it is taken, rename `packages/a-grid` to something like
+   `@a-grid/all`, and update the README snippets.
+
+## 3. Publish from your machine
+```bash
+npm login
+pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
+pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites workspace:* to 0.2.0
+```
+
+## 4. Or publish from CI (recommended)
+1. Create an npm **automation** token and add it to GitHub as the `NPM_TOKEN` secret, in an environment named `npm`.
+2. Bump versions: `pnpm -r exec npm version 0.2.1 --no-git-tag-version`.
+3. Commit, then tag and push: `git tag v0.2.1 && git push --tags`.
+4. `.github/workflows/release.yml` then:
+   - audits dependencies;
+   - runs every check;
+   - publishes with npm provenance;
+   - attaches the `.tgz` tarballs to a GitHub release.
+
+## Try the tarballs locally first
+```bash
+mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$PWD/release"
+cd /some/app && npm install /path/to/release/a-grid-0.2.0.tgz /path/to/release/a-grid-core-0.2.0.tgz …
+```
+Packages ship only `dist/`, README and LICENSE.

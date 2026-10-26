@@ -1,0 +1,59 @@
+# a-grid
+
+**A Grid** is an enterprise JavaScript data grid with an AG Grid–style API, plus:
+- pivoting and range selection;
+- integrated charts and dashboards;
+- a Gantt view;
+- private AI tools that run in the browser.
+
+This package installs the whole suite with one import.
+
+```bash
+npm install a-grid
+```
+
+```js
+import { createGrid } from 'a-grid';
+import 'a-grid/styles.css';
+
+const grid = createGrid(document.querySelector('#grid'), {
+  theme: 'aurum',
+  columnDefs: [
+    { field: 'desk', rowGroup: true },
+    { field: 'qty', type: 'numericColumn', editable: true, aggFunc: 'sum' },
+    { colId: 'notional', formula: '=qty*price', type: 'numericColumn' },
+  ],
+  rowData,
+  rowSelection: 'multiple',
+  statusBar: true,
+});
+```
+
+Enterprise modules are registered automatically. AI helpers are under the `ai` namespace:
+`import { ai } from 'a-grid'; ai.parseGridCommand('only EMEA', columns)`.
+
+## From a CDN
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/a-grid@0.2.0/dist/a-grid.css">
+<script src="https://cdn.jsdelivr.net/npm/a-grid@0.2.0/dist/a-grid.umd.js"></script>
+<script>
+  AGrid.createGrid(document.getElementById('grid'), { columnDefs, rowData });
+</script>
+```
+
+## Frameworks
+
+Use `@a-grid/react`, `@a-grid/vue`, or `@a-grid/vanilla` (the `<a-grid>` web component, which also works in Angular).
+They accept the same options object.
+
+## Licence
+
+You can evaluate free for 30 days. After that, a licence costs **$50 per developer per year**.
+
+```js
+import { LicenseManager } from 'a-grid';
+LicenseManager.setLicenseKey('AGRID1....');
+```
+
+An unlicensed or expired copy shows a small watermark. It never breaks your app. See LICENSE.md.

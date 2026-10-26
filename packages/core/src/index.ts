@@ -12,8 +12,8 @@ export { THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, read
 export type { ContrastIssue } from './themes.js';
 export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor } from './filters.js';
 export { compileFormula, evaluateFormula, FormulaError } from './formula.js';
-export { toCsv, csvEscape, downloadText, downloadBlob, parseTsv, xmlEscape } from './export.js';
-export { PopupManager, buildMenu } from './menus.js';
+export { toCsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
+export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';
 export { h, icon, getPath, setPath, defaultCompare, formatDefault, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
 export { LicenseManager, TRIAL_DAYS } from '@a-grid/license';

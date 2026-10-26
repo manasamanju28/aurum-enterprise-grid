@@ -79,6 +79,8 @@ export interface Person {
   department: string;
   location: string;
   managerId: string | null;
+  manager: string;
+  status: 'Active' | 'On leave' | 'Contractor';
   salary: number;
   tenure: number;
   remote: boolean;
@@ -98,7 +100,8 @@ export function makePeople(seed = 11): Person[] {
   const add = (title: string, department: string, manager: Person | null, base: number): Person => {
     const p: Person = {
       id: `E${String(++n).padStart(3, '0')}`, name: name(), title, department, location: pick(r, LOCATIONS),
-      managerId: manager?.id ?? null, salary: Math.round((base * (0.85 + r() * 0.4)) / 1000) * 1000,
+      managerId: manager?.id ?? null, manager: manager?.name ?? '—',
+      status: (() => { const x = r(); return x > 0.92 ? 'On leave' : x > 0.82 ? 'Contractor' : 'Active'; })(), salary: Math.round((base * (0.85 + r() * 0.4)) / 1000) * 1000,
       tenure: Math.round(r() * 14 * 10) / 10, remote: r() > 0.62, rating: 1 + Math.floor(r() * 5), path: [],
     };
     p.path = manager ? [...manager.path, p.id] : [p.id];
@@ -140,4 +143,84 @@ export function makeProject(): GanttTask[] {
     { id: 'L1', name: 'Docs & examples', start: '2026-11-04', end: '2026-11-18', progress: 15, parent: 'L', assignee: 'Lena', dependencies: ['B3'] },
     { id: 'L2', name: 'Publish to npm', start: '2026-11-19', end: '2026-11-19', progress: 0, parent: 'L', milestone: true, dependencies: ['Q1', 'Q2', 'L1', 'B4'] },
   ];
+}
+
+
+/* ---------------- price history (deterministic, generated on demand) ---------------- */
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** 16 recent prices ending at the trade's current price. Cheap enough to compute per visible cell. */
+export function priceHistory(t: Pick<Trade, 'tradeId' | 'price'> & { history?: number[] }): number[] {
+  if (t.history) return t.history;
+  const r = rng(hash(t.tradeId));
+  const out = [t.price];
+  for (let i = 0; i < 15; i++) out.unshift(Math.max(1, out[0] * (1 + (r() - 0.5) * 0.035)));
+  return out.map((v) => Math.round(v * 100) / 100);
+}
+
+/* ---------------- deliberately messy order data ---------------- */
+
+export interface Order {
+  order: string;
+  customer: string;
+  region: string;
+  product: string;
+  quantity: string | number;
+  price: string | number;
+  trader: string;
+}
+
+export function makeMessyOrders(): Order[] {
+  const r = rng(99);
+  const customers: Array<[string[], string]> = [
+    [['Acme Corp', 'acme corp', 'Acme Corp ', 'ACME Corp'], 'APAC'],
+    [['Stark Industries', 'Stark  Industries', 'stark industries'], 'EMEA'],
+    [['Globex', 'Globex', 'Glbex'], 'Americas'],
+    [['Wayne Enterprises', 'Wayne Enterprises'], 'Americas'],
+    [['Initech', ' Initech'], 'EMEA'],
+    [['Umbrella Group', 'Umbrella group'], 'APAC'],
+  ];
+  const products = ['FX Forwards', 'Swaps', 'Bonds', 'Options', 'Swaps ', 'fx forwards'];
+  const traders = ['D. Rossi', 'B. Okafor', 'G. Chen', 'J. Dubois'];
+  const regionSpelling: Record<string, string[]> = { APAC: ['APAC', 'APAC', 'apac'], EMEA: ['EMEA', 'EMEA', 'emea'], Americas: ['Americas', 'Americas', 'americas '] };
+  const rows: Order[] = [];
+  for (let i = 0; i < 46; i++) {
+    const [names, region] = customers[Math.floor(r() * customers.length)];
+    const qty = Math.round(1 + r() * 60) * 50;
+    const price = Math.round((90 + r() * 30) * 100) / 100;
+    const asText = r() < 0.22;
+    rows.push({
+      order: `O-${String(i + 1).padStart(4, '0')}`,
+      customer: names[Math.floor(r() * names.length)],
+      region: r() < 0.08 ? '' : regionSpelling[region][Math.floor(r() * 3)],
+      product: products[Math.floor(r() * products.length)],
+      quantity: asText ? qty.toLocaleString('en-GB') : qty,
+      price: r() < 0.15 ? ` ${price} ` : price,
+      trader: traders[Math.floor(r() * traders.length)],
+    });
+  }
+  // exact duplicates (double-booked)
+  rows.splice(9, 0, { ...rows[8] });
+  rows.splice(21, 0, { ...rows[20] });
+  rows.push({ ...rows[33] });
+  return rows;
+}
+
+/* ---------------- monthly figures for smart-chart examples ---------------- */
+
+export function monthlyPnl(trades: Trade[]): Array<{ month: string; pnl: number; trades: number }> {
+  const m = new Map<string, { pnl: number; trades: number }>();
+  for (const t of trades) {
+    const k = t.tradeDate.slice(0, 7);
+    const e = m.get(k) ?? { pnl: 0, trades: 0 };
+    e.pnl += t.pnl;
+    e.trades++;
+    m.set(k, e);
+  }
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, e]) => ({ month, ...e }));
 }

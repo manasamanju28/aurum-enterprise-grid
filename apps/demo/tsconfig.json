@@ -3,6 +3,8 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
     "types": ["vite/client"],
     "paths": {
       "@a-grid/core": ["../../packages/core/src/index.ts"],

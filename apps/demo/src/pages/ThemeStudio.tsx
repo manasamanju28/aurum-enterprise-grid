@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { THEMES, THEME_NAMES, auditThemeContrast, contrastRatio, readableOn, themeToCssVars, type ColDef, type ThemeTokens } from '@a-grid/core';
 import { AGrid } from '@a-grid/react';
+import { copyText } from '../toast';
 import { PageHeader, Panel, Select, Btn, Field, ChartView, ChartToolbar } from '../components';
 import { makeTrades, type Trade } from '../data';
 import { baseTokens, useTheme, BRAND_FONT } from '../theme';
@@ -56,7 +57,7 @@ export default function ThemeStudioPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Theme Studio" actions={
+      <PageHeader title="Theme builder" actions={
         <>
           <Btn variant="primary" onClick={() => app.setCustom({ ...tokens })} data-testid="apply-app">Apply to whole app</Btn>
           {app.custom && <Btn onClick={() => app.setTheme(base)}>Use built-in theme</Btn>}
@@ -109,7 +110,7 @@ export default function ThemeStudioPage() {
         </div>
 
         <div className="stack">
-          <Panel title="Live preview" id="preview">
+          <Panel title="Live preview" id="preview" actions={<span className="hint" style={{ margin: 0 }}>Right-click a cell to preview the themed context menu</span>}>
             <div style={{ height: 380 }} data-testid="studio-preview">
               <AGrid<Trade> theme={tokens} height="100%" columnDefs={cols} rowData={rows} getRowId={({ data }) => data.tradeId}
                 rowSelection="multiple" rowDragManaged statusBar defaultColDef={{ sortable: true, resizable: true, filter: true }}
@@ -135,7 +136,7 @@ export default function ThemeStudioPage() {
                 </Btn>
               )}
             </Panel>
-            <Panel title="CSS variables" id="css" actions={<Btn className="btn-sm" onClick={() => { void navigator.clipboard?.writeText(css).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy CSS'}</Btn>}>
+            <Panel title="CSS variables" id="css" actions={<Btn className="btn-sm" onClick={() => { void copyText(css).then(setCopied); }}>{copied ? 'Copied' : 'Copy CSS'}</Btn>}>
               <textarea className="control code" readOnly value={css} aria-label="Theme CSS" />
             </Panel>
           </div>

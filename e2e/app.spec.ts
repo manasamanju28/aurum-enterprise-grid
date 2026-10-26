@@ -19,7 +19,7 @@ const PAGES = ['trades', 'dashboard', 'people', 'ai', 'themes', 'features', 'gan
 test('every navigation item loads its page without errors', async ({ page }) => {
   const errors = await collectErrors(page);
   await page.goto('/');
-  for (const name of ['Trades', 'Dashboard', 'People', 'AI Lab', 'Theme Studio', 'Features', 'Gantt', 'License']) {
+  for (const name of ['Trade blotter', 'Finance dashboard', 'People dashboard', 'AI Lab', 'Feature catalog', 'Gantt', 'Theme builder', 'License']) {
     await page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
@@ -46,7 +46,7 @@ test('theme switching applies a coordinated, legible palette (dark & high-contra
   }
 });
 
-test('Theme Studio: base theme replaces every token and the preview follows', async ({ page }) => {
+test('Theme builder: base theme replaces every token and the preview follows', async ({ page }) => {
   await page.goto('/#/themes');
   await page.getByTestId('studio-theme').selectOption('light');
   await page.getByTestId('studio-theme').selectOption('dark');
@@ -69,21 +69,22 @@ test('chart toolbar: inline "Chart:" label and aligned controls that wrap cleanl
   for (const width of [1440, 700]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/trades');
-    const bar = page.locator('.chart-toolbar').first();
+    await page.reload();
+    await page.getByTestId('pnl-chart-toggle').click();
+    const bar = page.getByTestId('pnl-chart').locator('[aria-label="Chart controls"]');
     await expect(bar).toBeVisible();
     const label = bar.getByText('Chart:', { exact: true });
     const select = bar.getByLabel('Chart:');
     const [lb, sb] = [await label.boundingBox(), await select.boundingBox()];
-    expect(Math.abs(lb!.y + lb!.height / 2 - (sb!.y + sb!.height / 2))).toBeLessThan(3); // same line
-    expect(sb!.x - (lb!.x + lb!.width)).toBeLessThan(16); // adjacent
+    expect(Math.abs(lb!.y + lb!.height / 2 - (sb!.y + sb!.height / 2))).toBeLessThan(3);
+    expect(sb!.x - (lb!.x + lb!.width)).toBeLessThan(16);
     const boxes = await bar.locator('.agc-control').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: r.top, h: r.height, left: r.left, right: r.right })));
     for (const b of boxes) expect(b.h).toBe(boxes[0].h);
-    // no overlaps within a row
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       if (Math.abs(boxes[i].top - boxes[j].top) < 2) expect(boxes[i].right <= boxes[j].left || boxes[j].right <= boxes[i].left).toBe(true);
     }
     await select.selectOption('line');
-    await expect(page.locator('.agc-line')).toHaveCount(1);
+    await expect(page.getByTestId('pnl-chart').locator('.agc-line')).toHaveCount(1);
   }
 });
 
@@ -154,7 +155,7 @@ test('blotter: quick filter, column filter, sorting, selection and editing', asy
   await expect(grid.locator('.agr-header-cell[data-col-id="quantity"]')).toHaveAttribute('aria-sort', 'ascending');
   // checkbox selection updates toolbar actions
   await grid.locator('.agr-row[data-row-index="0"] .agr-row-checkbox').check();
-  await expect(page.getByText('1 selected')).toBeVisible();
+  await expect(grid.locator('.agr-status-bar')).toContainText('Selected: 1');
   // edit with validation
   const cell = grid.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="price"]');
   await cell.dblclick();
@@ -171,66 +172,245 @@ test('blotter: quick filter, column filter, sorting, selection and editing', asy
   await expect(page.getByRole('button', { name: 'Undo edit' })).toBeEnabled();
 });
 
-test('chart click filters the grid and live stream reports status', async ({ page }) => {
+test('integrated P&L chart filters the grid; WebSocket feed validates and reports status', async ({ page }) => {
   await page.goto('/#/trades');
-  const bars = page.locator('.chart-host, .panel').locator('.agc-mark');
-  await bars.first().click();
+  await page.getByTestId('pnl-chart-toggle').click();
+  await page.getByTestId('pnl-chart').locator('.agc-mark').first().click();
   await expect(page.locator('.agr-header-cell[data-col-id="desk"]')).toHaveClass(/agr-header-filtered/);
   await page.getByTestId('stream-toggle').click();
-  await expect(page.getByText(/Live · \d+ updates\/s/)).toBeVisible();
+  await expect(page.getByText(/Simulator live · \d+ updates\/s/)).toBeVisible();
   await page.getByTestId('stream-toggle').click();
-  await expect(page.getByText('Stream paused')).toBeVisible();
+  await expect(page.getByText('Disconnected')).toBeVisible();
+  await page.getByLabel('WebSocket URL:').fill('ws://feed.example.com/trades');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByRole('alert')).toContainText('wss');
 });
 
-test('dashboard: cross-filter chips, clear all, and layout editing', async ({ page }) => {
+test('chart placement: selection chart and integrated P&L chart are separate', async ({ page }) => {
+  await page.goto('/#/trades');
+  await page.getByTestId('sel-chart-toggle').click();
+  const sel = page.getByTestId('selection-chart');
+  await expect(sel).toContainText('Select rows to chart them');
+  await expect(page.getByTestId('pnl-chart')).toHaveCount(0);
+  const grid = page.locator('.agr-root').first();
+  for (const i of [0, 1, 2]) await grid.locator(`.agr-row[data-row-index="${i}"] .agr-row-checkbox`).check();
+  await expect(sel.locator('.agc-mark')).toHaveCount(3);
+  // beside: same row as the grid; above: stacked above it
+  const gb = await grid.boundingBox();
+  let sb = await sel.boundingBox();
+  expect(sb!.x).toBeGreaterThan(gb!.x + gb!.width - 2);
+  await page.getByTestId('chart-placement').selectOption('above');
+  sb = await sel.boundingBox();
+  const gb2 = await grid.boundingBox();
+  expect(sb!.y + sb!.height).toBeLessThanOrEqual(gb2!.y + 1);
+  // the P&L chart opens independently and the selection chart keeps its placement
+  await page.getByTestId('pnl-chart-toggle').click();
+  await expect(page.getByTestId('pnl-chart')).toBeVisible();
+  await expect(sel).toHaveClass(/is-above/);
+  await sel.getByRole('button', { name: 'Close selection chart' }).click();
+  await expect(sel).toHaveCount(0);
+  await expect(page.getByTestId('pnl-chart')).toBeVisible();
+});
+
+test('Ask the grid: commands with row count, undo, saved prompts; questions go to Copilot', async ({ page }) => {
+  await page.goto('/#/trades');
+  await page.evaluate(() => localStorage.clear());
+  await page.getByTestId('ask-input').fill('Desk FX or Rates, sort by pnl desc');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  const res = page.getByTestId('ask-result');
+  await expect(res).toContainText('desk is FX or Rates');
+  await expect(res).toContainText(/[\d,]+ rows shown/);
+  await page.getByRole('button', { name: 'Top 10 P&L' }).click();
+  await expect(res).toContainText('10 rows shown');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(res).toContainText('Undid');
+  await page.getByTestId('ask-input').fill('Only EMEA');
+  await page.getByRole('button', { name: 'Save prompt' }).click();
+  await expect(page.getByRole('button', { name: 'Remove saved prompt Only EMEA' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove saved prompt Only EMEA' }).click();
+  await expect(page.getByRole('button', { name: 'Remove saved prompt Only EMEA' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Which desk made the most money?' }).click();
+  const copilot = page.getByTestId('copilot');
+  await expect(copilot).toBeVisible();
+  await expect(copilot.locator('.msg-user')).toContainText('Which desk made the most money?');
+  await expect(copilot.locator('.reply-chart, .reply-table').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('Copilot: Ctrl+I, quick prompts, slash commands, new conversation', async ({ page }) => {
+  await page.goto('/#/trades');
+  await page.locator('body').press('Control+i');
+  const c = page.getByTestId('copilot');
+  await expect(c).toBeVisible();
+  await c.getByRole('button', { name: /Quick prompts/ }).click();
+  await expect(c.locator('.qp-title').first()).toBeVisible();
+  await c.getByRole('textbox', { name: 'Message' }).fill('/');
+  await expect(c.getByRole('listbox', { name: 'Commands' })).toBeVisible();
+  await c.getByRole('textbox', { name: 'Message' }).fill('/help');
+  await c.getByRole('textbox', { name: 'Message' }).press('Enter');
+  await c.getByRole('textbox', { name: 'Message' }).press('Enter');
+  await expect(c.locator('.msg-user').last()).toContainText('/help');
+  await c.getByRole('button', { name: 'New conversation' }).click();
+  await expect(c.locator('.msg-user')).toHaveCount(0);
+  await c.getByRole('button', { name: 'Close AI panel' }).click();
+  await expect(c).toHaveCount(0);
+});
+
+test('AI Options menu: provider, markdown, keyboard and outside click', async ({ page }) => {
+  await page.goto('/#/trades');
+  const btn = page.getByRole('button', { name: /AI Options/ });
+  await btn.click();
+  const menu = page.getByRole('menu', { name: 'AI options' });
+  await expect(menu.getByRole('menuitemradio', { name: /Local rules/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByRole('menuitem', { name: /Open in Claude/ })).toHaveAttribute('href', /^https:\/\/claude\.ai\/new\?q=/);
+  await expect(menu.getByRole('menuitem', { name: /Open in ChatGPT/ })).toHaveAttribute('rel', /noopener/);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(btn).toBeFocused();
+  await btn.click();
+  await page.locator('h1').click();
+  await expect(menu).toHaveCount(0);
+  await btn.click();
+  await menu.getByRole('menuitem', { name: /View as Markdown/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Page as Markdown' })).toHaveValue(/Trade blotter/);
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  // invalid gateway is rejected, local rules stay active
+  await btn.click();
+  await menu.getByRole('menuitem', { name: /Add secure gateway/ }).click();
+  await page.getByLabel('Name').fill('Bad');
+  await page.getByLabel('Endpoint (https)').fill('http://evil.example.com/ask');
+  await page.getByRole('button', { name: 'Add gateway' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await btn.click();
+  await expect(menu.getByText('Active: Local rules')).toBeVisible();
+});
+
+test('nested context menu: flyout opens beside parent, keyboard and Escape', async ({ page }) => {
+  await page.goto('/#/trades');
+  await page.locator('.agr-row[data-row-index="2"] .agr-cell[data-col-id="desk"]').click({ button: 'right' });
+  const root = page.getByRole('menu').first();
+  const exp = root.getByRole('menuitem', { name: /Export/ });
+  await exp.hover();
+  const sub = page.locator('.agr-menu-flyout');
+  await expect(sub).toBeVisible();
+  const [pb, sb] = [await root.boundingBox(), await sub.boundingBox()];
+  expect(sb!.x >= pb!.x + pb!.width - 4 || sb!.x + sb!.width <= pb!.x + 4).toBe(true);
+  expect(sb!.x + sb!.width).toBeLessThanOrEqual(1440);
+  await sub.getByRole('menuitem').first().hover();
+  await expect(sub).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sub).toBeHidden();
+  await expect(root).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+test('Finance dashboard: cross-filter, AI widget, layout editing, reset and persistence', async ({ page }) => {
   await page.goto('/#/dashboard');
-  const deskChart = page.locator('.widget', { hasText: 'P&L by desk' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const deskChart = page.locator('.widget', { hasText: 'P&L by desk and region' });
   await deskChart.locator('.agc-mark').first().click();
-  const chip = page.locator('.chip-active');
-  await expect(chip).toHaveCount(1);
-  const tradesKpi = page.locator('.widget', { hasText: 'Trades' }).first();
-  await expect(tradesKpi.locator('.kpi-value')).not.toHaveText('6,000');
-  await page.getByRole('button', { name: 'Clear all' }).click();
-  await expect(chip).toHaveCount(0);
-  await page.getByTestId('edit-layout').click();
-  const handle = page.getByRole('button', { name: /^Move Total P&L/ });
-  const before = await page.locator('.widget').first().boundingBox();
-  await handle.focus();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.waitForTimeout(300);
-  const after = await page.locator('.widget').first().boundingBox();
-  expect(after!.y).toBeGreaterThan(before!.y);
-  await page.getByRole('combobox', { name: 'Add widget:' }).selectOption('text');
-  await expect(page.locator('.widget')).toHaveCount(12);
-});
-
-test('dashboard save and restore', async ({ page }) => {
-  await page.goto('/#/dashboard');
-  await page.locator('.widget', { hasText: 'Notional by region' }).locator('.agc-mark').first().dispatchEvent('click'); // slice centroid can fall in the donut hole
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Reset' }).click();
-  await expect(page.locator('.chip-active')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Restore saved' }).click();
   await expect(page.locator('.chip-active')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.locator('.chip-active')).toHaveCount(0);
+  await page.getByTestId('region-filter').selectOption('EMEA');
+  await page.getByLabel('Build a widget:').fill('Trades by status');
+  await page.getByRole('button', { name: /Generate with AI/ }).click();
+  await expect(page.locator('.widget')).toHaveCount(12);
+  await expect(page.getByText('Why these widgets were chosen')).toBeVisible();
+  await page.getByTestId('edit-layout').click();
+  const before = await page.locator('.widget').first().boundingBox();
+  await page.getByRole('button', { name: /^Move Total P&L/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(400);
+  expect((await page.locator('.widget').first().boundingBox())!.y).toBeGreaterThan(before!.y);
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.locator('.widget')).toHaveCount(12);
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await expect(page.locator('.widget')).toHaveCount(11);
 });
 
-test('AI lab: offline answers, data-quality issues and unconfigured provider state', async ({ page }) => {
+test('People dashboard: KPIs, department filter and org tree', async ({ page }) => {
+  await page.goto('/#/people');
+  await expect(page.locator('.widget', { hasText: 'Employees' }).locator('.kpi-value').first()).toHaveText(/\d+/);
+  await page.getByTestId('dept-filter').selectOption('Risk');
+  await expect(page.locator('.widget', { hasText: 'Headcount by department' }).locator('.agc-mark')).toHaveCount(1);
+  await expect(page.getByRole('treegrid', { name: 'Organisation tree' }).or(page.getByRole('grid', { name: 'Organisation tree' }))).toContainText('Risk');
+});
+
+test('dashboards do not clip or overflow at narrow widths @mobile', async ({ page }) => {
+  for (const p of ['dashboard', 'people']) {
+    await page.goto(`/#/${p}`);
+    await page.waitForTimeout(500);
+    const bad = await page.locator('.widget').evaluateAll((ws) => ws.filter((w) => w.scrollWidth > w.clientWidth + 1 || w.getBoundingClientRect().right > window.innerWidth + 1).length);
+    expect(bad, p).toBe(0);
+  }
+});
+
+test('AI lab: charts, recommender, and the data-quality agent with approval and undo', async ({ page }) => {
   await page.goto('/#/ai');
-  await page.getByLabel('Question:').fill('which desk made the most money?');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.locator('.ask-result')).toContainText('has the highest');
-  await page.getByLabel('Dataset:').selectOption('dirty');
-  await expect(page.getByText(/duplicate tradeId/)).toBeVisible();
-  await page.getByRole('button', { name: 'External LLM' }).click();
-  await expect(page.getByText('No provider is configured, so questions are answered offline.')).toBeVisible();
-  await page.getByLabel('Endpoint:').fill('http://insecure.example.com/v1');
-  await page.getByLabel('Model:').fill('m');
-  await page.getByRole('button', { name: 'Use this provider' }).click();
-  await expect(page.getByRole('alert')).toContainText('https');
-  await page.getByLabel('Question:').fill('what is the meaning of life');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.locator('.ask-result.is-error')).toBeVisible();
+  await expect(page.getByTestId('ai-mode')).toContainText('Local deterministic rules are active');
+  await expect(page.locator('.chart-card')).toHaveCount(5);
+  await page.getByRole('button', { name: /stackedColumn/ }).click();
+  await expect(page.getByRole('button', { name: /stackedColumn/ })).toHaveAttribute('aria-pressed', 'true');
+  const agent = page.getByTestId('copilot');
+  await expect(agent).toBeVisible();
+  const grid = page.getByRole('grid', { name: 'Messy orders' });
+  const before = await grid.getAttribute('aria-rowcount');
+  await agent.getByRole('button', { name: 'Fix all fixable issues' }).click();
+  const approve = agent.getByRole('button', { name: /^Approve \d+ change/ });
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(agent.getByText(/Fixed \d+ cell/)).toBeVisible();
+  await expect(grid).not.toHaveAttribute('aria-rowcount', before!);
+  await agent.getByRole('button', { name: 'Undo fixes' }).click();
+  await expect(grid).toHaveAttribute('aria-rowcount', before!);
+});
+
+test('import studio: CSV upload, inferred schema, editable grid, POST then ordered PUT', async ({ page }) => {
+  await page.goto('/#/features?f=import');
+  await page.getByTestId('import-file').setInputFiles({ name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from('Trade ID,Notional (USD),Trade date,__proto__\nT-1,"1,000",2026-01-02,a\nT-2,2500,2026-01-03,b\n') });
+  await expect(page.locator('.chip-static', { hasText: 'notionalUsd' })).toContainText('number');
+  await expect(page.locator('.chip-static', { hasText: 'Trade date' })).toContainText('date');
+  await expect(page.locator('.chip-static', { hasText: 'proto_' })).toBeVisible();
+  await expect(page.getByTestId('sync-status')).toContainText(/Created|Saved/);
+  const cell = page.getByRole('grid', { name: 'Imported data' }).locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="notionalUSD"]');
+  await cell.dblclick();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('4200');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('sync-status')).toContainText(/saved \(revision [1-9]/i, { timeout: 8000 });
+  await expect(page.getByRole('log', { name: 'Server requests' })).toContainText('PUT');
+  await expect(page.getByLabel('Grid payload JSON')).toContainText('4200');
+  await page.getByTestId('sync-target').selectOption('local');
+  await expect(page.getByTestId('sync-status')).toContainText('Remote saving is off');
+  await page.getByTestId('import-file').setInputFiles({ name: 'bad.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
+  await expect(page.getByRole('alert').first()).toBeVisible();
+});
+
+test('feature catalog: Preview/Code tabs; code runs and edits re-run', async ({ page }) => {
+  await page.goto('/#/features?f=formulas');
+  await page.getByTestId('tab-code').click();
+  const editor = page.getByRole('textbox', { name: /formulas\.js source/ });
+  await expect(editor).toHaveValue(/createGrid/);
+  const host = page.locator('.playground-host');
+  await expect(host.locator('.agr-header-cell', { hasText: 'Total' })).toBeVisible();
+  const src = await editor.inputValue();
+  await editor.fill(src.replace("headerName: 'Total'", "headerName: 'Grand total'"));
+  await page.getByRole('button', { name: /Run/ }).click();
+  await expect(host.locator('.agr-header-cell', { hasText: 'Grand total' })).toBeVisible();
+  await editor.fill('this is not javascript (');
+  await page.getByRole('button', { name: /Run/ }).click();
+  await expect(page.locator('.playground-result').getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(host.locator('.agr-header-cell', { hasText: 'Total' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Preview' }).click();
+  await expect(page.getByText('Apply formula')).toBeVisible();
 });
 
 test('features: pivot, infinite scrolling error state, master/detail', async ({ page }) => {

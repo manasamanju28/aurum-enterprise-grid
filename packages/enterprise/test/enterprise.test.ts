@@ -164,7 +164,9 @@ describe('side bar & context menu', () => {
   });
   it('adds enterprise items to the context menu', () => {
     const items = grid.contextMenuItems(grid.getRowNode('1')!, grid.getColumn('pnl')!);
-    expect(items.map((i) => i.name)).toEqual(expect.arrayContaining(['Copy', 'Export CSV', 'Export Excel (.xlsx)']));
+    expect(items.map((i) => i.name)).toEqual(expect.arrayContaining(['Copy', 'Export', 'View']));
+    const exp = items.find((i) => i.name === 'Export')!;
+    expect(exp.subMenu!.map((i) => i.name)).toEqual(expect.arrayContaining(['CSV (.csv)', 'Excel (.xlsx)', 'Print / Save as PDF']));
   });
 });
 
