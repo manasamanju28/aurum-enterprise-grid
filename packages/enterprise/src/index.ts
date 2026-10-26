@@ -1,4 +1,4 @@
-import { ModuleRegistry, type GridModule } from '@a-grid/core';
+import { ModuleRegistry, type GridModule } from '@aurum-grid/core';
 import { PivotModule } from './pivot.js';
 import { RangeSelectionModule } from './range.js';
 import { ExcelExportModule } from './excel.js';
@@ -27,8 +27,8 @@ export const AllEnterpriseModules: GridModule[] = [
 
 /**
  * Opt in to every enterprise feature. Call once before creating grids:
- *   import { registerEnterprise } from '@a-grid/enterprise';
- *   import '@a-grid/enterprise/styles.css';
+ *   import { registerEnterprise } from '@aurum-grid/enterprise';
+ *   import '@aurum-grid/enterprise/styles.css';
  *   registerEnterprise();
  */
 export function registerEnterprise(modules: GridModule[] = AllEnterpriseModules): void {

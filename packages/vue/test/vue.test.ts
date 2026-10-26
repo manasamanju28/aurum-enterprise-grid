@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createApp, h, reactive, nextTick, defineComponent } from 'vue';
-import { AGrid, vueCellRenderer } from '../src/index';
+import { AurumGrid, vueCellRenderer } from '../src/index';
 
 describe('Vue adapter', () => {
   it('mounts, reacts to option changes, renders Vue cells and destroys on unmount', async () => {
@@ -11,7 +11,7 @@ describe('Vue adapter', () => {
       rowData: [{ n: 1 }, { n: 2 }],
     });
     let api: any;
-    const app = createApp({ render: () => h(AGrid, { options, height: 300, onGridReady: (a: any) => (api = a) }) });
+    const app = createApp({ render: () => h(AurumGrid, { options, height: 300, onGridReady: (a: any) => (api = a) }) });
     app.mount(host);
     await nextTick();
     expect(api.getDisplayedRowCount()).toBe(2);

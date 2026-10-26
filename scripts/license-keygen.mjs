@@ -1,4 +1,4 @@
-// Generates a NEW Ed25519 signing key pair for issuing A Grid licenses.
+// Generates a NEW Ed25519 signing key pair for issuing Aurum Grid licenses.
 // The private key is written to keys/ (git-ignored). Back it up somewhere safe —
 // if you lose it you cannot issue renewals; if it leaks anyone can mint keys.
 import { generateKeyPairSync } from 'node:crypto';
@@ -14,5 +14,5 @@ writeFileSync('keys/license-signing.private.pem', privateKey.export({ type: 'pkc
 const raw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
 const b64 = Buffer.from(raw).toString('base64url');
 writeFileSync('packages/license/src/public-key.ts',
-  `// Public half of the A Grid license signing key. Safe to publish.\nexport const PUBLIC_KEY_B64 = '${b64}';\n`);
+  `// Public half of the Aurum Grid license signing key. Safe to publish.\nexport const PUBLIC_KEY_B64 = '${b64}';\n`);
 console.log('New key pair created. Public key embedded in packages/license/src/public-key.ts');

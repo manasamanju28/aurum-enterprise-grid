@@ -1,6 +1,6 @@
-# a-grid
+# aurum-grid
 
-**A Grid** is an enterprise JavaScript data grid with an AG Grid–style API, plus:
+**Aurum Grid** is an enterprise JavaScript data grid with an AG Grid–style API, plus:
 - pivoting and range selection;
 - integrated charts and dashboards;
 - a Gantt view;
@@ -9,12 +9,12 @@
 This package installs the whole suite with one import.
 
 ```bash
-npm install a-grid
+npm install aurum-grid
 ```
 
 ```js
-import { createGrid } from 'a-grid';
-import 'a-grid/styles.css';
+import { createGrid } from 'aurum-grid';
+import 'aurum-grid/styles.css';
 
 const grid = createGrid(document.querySelector('#grid'), {
   theme: 'aurum',
@@ -30,21 +30,21 @@ const grid = createGrid(document.querySelector('#grid'), {
 ```
 
 Enterprise modules are registered automatically. AI helpers are under the `ai` namespace:
-`import { ai } from 'a-grid'; ai.parseGridCommand('only EMEA', columns)`.
+`import { ai } from 'aurum-grid'; ai.parseGridCommand('only EMEA', columns)`.
 
 ## From a CDN
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/a-grid@0.2.0/dist/a-grid.css">
-<script src="https://cdn.jsdelivr.net/npm/a-grid@0.2.0/dist/a-grid.umd.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aurum-grid@0.2.0/dist/aurum-grid.css">
+<script src="https://cdn.jsdelivr.net/npm/aurum-grid@0.2.0/dist/aurum-grid.umd.js"></script>
 <script>
-  AGrid.createGrid(document.getElementById('grid'), { columnDefs, rowData });
+  AurumGrid.createGrid(document.getElementById('grid'), { columnDefs, rowData });
 </script>
 ```
 
 ## Frameworks
 
-Use `@a-grid/react`, `@a-grid/vue`, or `@a-grid/vanilla` (the `<a-grid>` web component, which also works in Angular).
+Use `@aurum-grid/react`, `@aurum-grid/vue`, or `@aurum-grid/vanilla` (the `<aurum-grid>` web component, which also works in Angular).
 They accept the same options object.
 
 ## Licence
@@ -52,7 +52,7 @@ They accept the same options object.
 You can evaluate free for 30 days. After that, a licence costs **$50 per developer per year**.
 
 ```js
-import { LicenseManager } from 'a-grid';
+import { LicenseManager } from 'aurum-grid';
 LicenseManager.setLicenseKey('AGRID1....');
 ```
 

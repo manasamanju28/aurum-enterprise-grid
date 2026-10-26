@@ -1,5 +1,5 @@
 /**
- * A Grid licensing.
+ * Aurum Grid licensing.
  *
  * Model: every install gets a 30-day evaluation trial. After that a signed
  * annual license key ($50/year) removes the watermark and console notices.
@@ -15,11 +15,11 @@ import { PUBLIC_KEY_B64 } from './public-key.js';
 
 export const TRIAL_DAYS = 30;
 const DAY = 86_400_000;
-const TRIAL_STORAGE_KEY = 'a-grid.trial-start';
+const TRIAL_STORAGE_KEY = 'aurum-grid.trial-start';
 
 export interface LicensePayload {
   v: 1;
-  product: 'a-grid-enterprise';
+  product: 'aurum-grid-enterprise';
   licensee: string;
   /** ISO date (YYYY-MM-DD) */
   issued: string;
@@ -61,7 +61,7 @@ export function parseLicenseKey(key: string): { payload: LicensePayload; body: s
   try {
     const json = new TextDecoder().decode(base64UrlToBytes(parts[1]));
     const payload = JSON.parse(json) as LicensePayload;
-    if (payload.v !== 1 || payload.product !== 'a-grid-enterprise' || !payload.expires) return null;
+    if (payload.v !== 1 || payload.product !== 'aurum-grid-enterprise' || !payload.expires) return null;
     return { payload, body: `${parts[0]}.${parts[1]}`, sig: base64UrlToBytes(parts[2]) };
   } catch {
     return null;
@@ -144,21 +144,21 @@ class LicenseManagerImpl {
       if (this.key) {
         const payload = await verifyLicenseSignature(this.key);
         if (!payload) {
-          next = { state: 'invalid', message: 'A Grid: the license key is not valid. Showing evaluation watermark.' };
+          next = { state: 'invalid', message: 'Aurum Grid: the license key is not valid. Showing evaluation watermark.' };
         } else {
           const expMs = Date.parse(payload.expires + 'T23:59:59Z');
           const daysLeft = Math.ceil((expMs - this.now()) / DAY);
           next =
             daysLeft > 0
               ? { state: 'valid', licensee: payload.licensee, expires: payload.expires, daysLeft, message: `Licensed to ${payload.licensee} until ${payload.expires}` }
-              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `A Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $50/year.` };
+              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `Aurum Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $50/year.` };
         }
       } else {
         const left = trialDaysLeft(this.trialStart(), this.now());
         next =
           left > 0
-            ? { state: 'trial', daysLeft: left, message: `A Grid evaluation: ${left} day${left === 1 ? '' : 's'} left` }
-            : { state: 'trial-expired', daysLeft: 0, message: 'A Grid: the 30-day evaluation has ended. Purchase a $50/year license to remove the watermark.' };
+            ? { state: 'trial', daysLeft: left, message: `Aurum Grid evaluation: ${left} day${left === 1 ? '' : 's'} left` }
+            : { state: 'trial-expired', daysLeft: 0, message: 'Aurum Grid: the 30-day evaluation has ended. Purchase a $50/year license to remove the watermark.' };
       }
       this.status = next;
       if (next.state !== 'valid' && next.state !== 'trial' && typeof console !== 'undefined') {

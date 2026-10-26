@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/react",
+  "name": "@aurum-grid/react",
   "version": "0.2.0",
-  "description": "A Grid React adapter.",
+  "description": "Aurum Grid React adapter.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,7 +25,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/core": "workspace:*"
+    "@aurum-grid/core": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

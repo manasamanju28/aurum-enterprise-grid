@@ -15,7 +15,7 @@ export const ModuleRegistry = {
     for (const m of modules) {
       for (const dep of m.dependsOn ?? []) {
         if (!registered.has(dep) && !modules.some((x) => x.name === dep)) {
-          throw new Error(`A Grid: module "${m.name}" requires "${dep}" to be registered first.`);
+          throw new Error(`Aurum Grid: module "${m.name}" requires "${dep}" to be registered first.`);
         }
       }
       registered.set(m.name, m);

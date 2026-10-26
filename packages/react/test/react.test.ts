@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement, act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AGrid, reactCellRenderer, type AGridRef } from '../src/index';
+import { AurumGrid, reactCellRenderer, type AurumGridRef } from '../src/index';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -10,14 +10,14 @@ describe('React adapter', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
-    const ref = { current: null as AGridRef | null };
+    const ref = { current: null as AurumGridRef | null };
     let destroyedCount = 0;
     const Badge = (p: { value: unknown }) => createElement('b', { className: 'badge' }, String(p.value));
     let setRows: (r: any[]) => void = () => {};
     function App() {
       const [rows, set] = useState([{ id: 'a', status: 'Open' }, { id: 'b', status: 'Closed' }]);
       setRows = set;
-      return createElement(AGrid as any, {
+      return createElement(AurumGrid as any, {
         ref, height: 300, rowData: rows, getRowId: ({ data }: any) => data.id,
         columnDefs: [{ field: 'id' }, { field: 'status', cellRenderer: reactCellRenderer(Badge as any) }],
         onGridPreDestroyed: () => destroyedCount++,

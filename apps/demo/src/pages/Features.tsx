@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { compileFormula, createGrid, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@a-grid/core';
+import { compileFormula, createGrid, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@aurum-grid/core';
 import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../components';
 import { Playground, CodeBlock, type ExampleFn } from '../playground';
 import { ImportStudio } from '../import-studio';
@@ -27,7 +27,7 @@ function TreeExample() {
     const r = rng(3);
     const dirs: Record<string, string[]> = { src: ['grid.ts', 'row-model.ts', 'themes.ts', 'filters.ts'], 'src/enterprise': ['pivot.ts', 'range.ts', 'excel.ts'], docs: ['guide.md', 'api.md'], tests: ['grid.test.ts', 'pivot.test.ts'] };
     for (const [dir, files] of Object.entries(dirs)) for (const f of files) {
-      out.push({ path: ['a-grid', ...dir.split('/'), f], size: Math.round(2 + r() * 80) * 1024, modified: `2026-10-${String(1 + Math.floor(r() * 23)).padStart(2, '0')}`, kind: f.split('.').pop()! });
+      out.push({ path: ['aurum-grid', ...dir.split('/'), f], size: Math.round(2 + r() * 80) * 1024, modified: `2026-10-${String(1 + Math.floor(r() * 23)).padStart(2, '0')}`, kind: f.split('.').pop()! });
     }
     return out;
   }, []);
@@ -189,7 +189,7 @@ function MasterDetailExample() {
     });
   }, []);
   return (
-    <Example title="Master / detail" note="Each order expands to a nested A Grid with its line items. Press Enter on a focused order to toggle it.">
+    <Example title="Master / detail" note="Each order expands to a nested Aurum Grid with its line items. Press Enter on a focused order to toggle it.">
       <div style={{ height: 420 }}>
         <GridView<Order> height="100%" rowData={rows} masterDetail detailRowHeight={190} getRowId={({ data }) => data.id}
           columnDefs={[{ field: 'id', headerName: 'Order', width: 150 }, { field: 'customer', width: 150 }, { field: 'date', width: 120 }, { field: 'total', type: 'numericColumn', valueFormatter: (p) => `£${money(p.value)}` }]}
@@ -477,10 +477,10 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
 ];
 const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
 
-const INSTALL = `npm install a-grid
+const INSTALL = `npm install aurum-grid
 
 // or pick only what you need
-npm install @a-grid/core @a-grid/enterprise @a-grid/charts`;
+npm install @aurum-grid/core @aurum-grid/enterprise @aurum-grid/charts`;
 
 function readHash() {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -542,16 +542,16 @@ export default function FeaturesPage() {
                   <Panel title="Install"><CodeBlock code={INSTALL} label="Install commands" /></Panel>
                   <Panel title="Using React, Vue or a web component?">
                     <CodeBlock label="Framework usage" code={`// React
-import { AGrid } from '@a-grid/react';
-<AGrid columnDefs={columnDefs} rowData={rowData} style={{ height: 400 }} />
+import { AurumGrid } from '@aurum-grid/react';
+<AurumGrid columnDefs={columnDefs} rowData={rowData} style={{ height: 400 }} />
 
 // Vue
-import { AGrid } from '@a-grid/vue';
-<AGrid :column-defs="columnDefs" :row-data="rowData" style="height: 400px" />
+import { AurumGrid } from '@aurum-grid/vue';
+<AurumGrid :column-defs="columnDefs" :row-data="rowData" style="height: 400px" />
 
 // Any framework / plain HTML
-import '@a-grid/vanilla'; // registers <a-grid>
-document.querySelector('a-grid').options = { columnDefs, rowData };`} />
+import '@aurum-grid/vanilla'; // registers <aurum-grid>
+document.querySelector('aurum-grid').options = { columnDefs, rowData };`} />
                     <p className="hint">The options object is identical in every framework, so the example above ports directly.</p>
                   </Panel>
                 </div>

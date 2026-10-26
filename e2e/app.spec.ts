@@ -19,7 +19,7 @@ const PAGES = ['trades', 'dashboard', 'people', 'ai', 'themes', 'features', 'gan
 test('every navigation item loads its page without errors', async ({ page }) => {
   const errors = await collectErrors(page);
   await page.goto('/');
-  for (const name of ['Trade blotter', 'Finance dashboard', 'People dashboard', 'AI Lab', 'Feature catalog', 'Gantt', 'Theme builder', 'License']) {
+  for (const name of ['Trade blotter', 'Finance', 'People & HR', 'AI Lab', 'Features', 'Gantt', 'Themes', 'License']) {
     await page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
@@ -319,7 +319,7 @@ test('Finance dashboard: cross-filter, AI widget, layout editing, reset and pers
   await page.getByTestId('region-filter').selectOption('EMEA');
   await page.getByLabel('Build a widget:').fill('Trades by status');
   await page.getByRole('button', { name: /Generate with AI/ }).click();
-  await expect(page.locator('.widget')).toHaveCount(12);
+  await expect(page.locator('.widget')).toHaveCount(19);
   await expect(page.getByText('Why these widgets were chosen')).toBeVisible();
   await page.getByTestId('edit-layout').click();
   const before = await page.locator('.widget').first().boundingBox();
@@ -330,9 +330,9 @@ test('Finance dashboard: cross-filter, AI widget, layout editing, reset and pers
   expect((await page.locator('.widget').first().boundingBox())!.y).toBeGreaterThan(before!.y);
   await page.waitForTimeout(500);
   await page.reload();
-  await expect(page.locator('.widget')).toHaveCount(12);
+  await expect(page.locator('.widget')).toHaveCount(19);
   await page.getByRole('button', { name: 'Reset layout' }).click();
-  await expect(page.locator('.widget')).toHaveCount(11);
+  await expect(page.locator('.widget')).toHaveCount(18);
 });
 
 test('People dashboard: KPIs, department filter and org tree', async ({ page }) => {
@@ -455,4 +455,57 @@ test('narrow layout has no horizontal page overflow @mobile', async ({ page }) =
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, p).toBeLessThanOrEqual(1);
   }
+});
+
+test('integrated chart window: right-click selected rows, opens over the grid with a chart-type panel', async ({ page }) => {
+  await page.goto('/#/trades');
+  const grid = page.locator('.agr-root').first();
+  for (const i of [0, 1, 2, 3]) await grid.locator(`.agr-row[data-row-index="${i}"] .agr-row-checkbox`).check();
+  await grid.locator('.agr-row[data-row-index="1"] .agr-cell[data-col-id="desk"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Chart 4 selected rows/ }).hover();
+  await page.getByRole('menuitem', { name: 'Pie', exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'Donut' }).click();
+  const dlg = page.getByRole('dialog', { name: /P&L by desk/i });
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('4 selected rows');
+  await expect(dlg.getByRole('button', { name: 'Donut' })).toHaveAttribute('aria-pressed', 'true');
+  // the window sits on top of the grid
+  const [gb, db] = [await grid.boundingBox(), await dlg.boundingBox()];
+  expect(db!.y).toBeGreaterThanOrEqual(gb!.y - 120);
+  expect(db!.x + db!.width / 2).toBeGreaterThan(gb!.x);
+  // at least 20 chart types in the gallery, and switching renders them
+  expect(await dlg.locator('.agc-ic-type').count()).toBeGreaterThanOrEqual(20);
+  for (const name of ['Sunburst', 'Box plot', 'Nightingale rose', 'Radial bar', 'Pyramid', '100% stacked bar', 'Treemap']) {
+    await dlg.getByRole('button', { name, exact: true }).click();
+    await expect(dlg.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(await dlg.locator('.agc-ic-chart svg *').count()).toBeGreaterThan(3);
+  }
+  // reopen from the toolbar button
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.getByTestId('open-chart-window').click();
+  await expect(page.getByRole('dialog')).toContainText('4 selected rows');
+  // arrow hides and shows the panel
+  await page.getByRole('button', { name: 'Hide chart settings' }).click();
+  await expect(page.locator('.agc-ic-panel')).toBeHidden();
+  await page.getByRole('button', { name: 'Show chart settings' }).click();
+  await page.getByRole('tab', { name: 'Set up' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Series');
+  await page.getByRole('button', { name: 'Close chart' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('AI Copilot builds a chart from a plain-English request', async ({ page }) => {
+  await page.goto('/#/trades');
+  await page.getByTestId('ask-ai-fab').click();
+  const c = page.getByTestId('copilot');
+  const box = c.getByRole('textbox', { name: 'Message' });
+  await box.fill('Show P&L by desk as a donut chart');
+  await box.press('Enter');
+  await expect(c.locator('.reply-chart[data-chart-type="donut"]')).toBeVisible();
+  await c.locator('.reply-chart').last().getByLabel('Chart type').selectOption('treemap');
+  await expect(c.locator('.reply-chart[data-chart-type="treemap"]')).toBeVisible();
+  await box.fill('heatmap of notional by desk and region');
+  await box.press('Enter');
+  await expect(c.locator('.reply-chart[data-chart-type="heatmap"]')).toBeVisible();
 });

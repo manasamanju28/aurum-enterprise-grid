@@ -19,7 +19,7 @@ export class EventService<T = any> {
       try {
         fn(event);
       } catch (err) {
-        console.error(`A Grid: error in "${event.type}" listener`, err);
+        console.error(`Aurum Grid: error in "${event.type}" listener`, err);
       }
     };
     if (callback) run(callback);

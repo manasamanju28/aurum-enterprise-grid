@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { THEMES, applyThemeVars, type ThemeTokens } from '@a-grid/core';
+import { THEMES, applyThemeVars, type ThemeTokens } from '@aurum-grid/core';
 
 export const BRAND_FONT = `"Hanken Grotesk", "Inter", "Segoe UI", system-ui, sans-serif`;
 
@@ -21,7 +21,7 @@ const Ctx = createContext<ThemeCtx | null>(null);
 
 function readStored(): string {
   try {
-    const v = localStorage.getItem('a-grid-demo.theme');
+    const v = localStorage.getItem('aurum-grid-demo.theme');
     return v && THEMES[v] ? v : 'aurum';
   } catch {
     return 'aurum';
@@ -37,7 +37,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyThemeVars(document.documentElement, tokens);
     document.documentElement.dataset.scheme = tokens.scheme;
     try {
-      localStorage.setItem('a-grid-demo.theme', name);
+      localStorage.setItem('aurum-grid-demo.theme', name);
     } catch {
       /* storage unavailable */
     }

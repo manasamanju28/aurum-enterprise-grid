@@ -1,4 +1,4 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 
 // Calculated columns use a safe formula language (parsed, never eval'd).
 export default function example(container, { theme }) {

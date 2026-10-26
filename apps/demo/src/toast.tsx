@@ -23,8 +23,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const d = (e as CustomEvent<{ text: string; tone?: Tone }>).detail;
       if (d?.text) push(d.text, d.tone);
     };
-    window.addEventListener('a-grid-demo:toast', on);
-    return () => window.removeEventListener('a-grid-demo:toast', on);
+    window.addEventListener('aurum-grid-demo:toast', on);
+    return () => window.removeEventListener('aurum-grid-demo:toast', on);
   }, [push]);
   return (
     <Ctx.Provider value={push}>

@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/vanilla",
+  "name": "@aurum-grid/vanilla",
   "version": "0.2.0",
-  "description": "A Grid web component <a-grid> and plain-JS entry point.",
+  "description": "Aurum Grid web component <aurum-grid> and plain-JS entry point.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,7 +25,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/core": "workspace:*"
+    "@aurum-grid/core": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

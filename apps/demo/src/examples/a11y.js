@@ -1,4 +1,4 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 import { makeTrades } from './data.js';
 
 // Full keyboard support and ARIA grid semantics are on by default.

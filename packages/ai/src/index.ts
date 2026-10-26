@@ -1,5 +1,5 @@
 /**
- * A Grid AI — transparent, offline-first data analysis.
+ * Aurum Grid AI — transparent, offline-first data analysis.
  *
  * Everything in this module runs locally on the rows you pass in. An optional
  * LLM provider can be plugged in for free-form questions; it receives a compact
@@ -195,7 +195,8 @@ export function dataQuality(rows: Row[], schema = inferSchema(rows), idKey?: str
 /* ---------------- insights & chart suggestions ---------------- */
 
 export interface ChartSpec {
-  type: 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'scatter' | 'histogram' | 'treemap';
+  /** Any chart type the charts package supports. */
+  type: import('@aurum-grid/charts').ChartType;
   title: string;
   categoryKey: string;
   series: Array<{ key: string; name?: string }>;
@@ -312,7 +313,7 @@ export function sanitizeQuestion(q: string): string {
   return q.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_QUESTION_LENGTH);
 }
 
-function matchField(text: string, keys: string[]): string | undefined {
+export function matchField(text: string, keys: string[]): string | undefined {
   const t = text.toLowerCase();
   const norm = (k: string) => prettify(k).toLowerCase();
   const synonyms: Record<string, string[]> = { pnl: ['p&l', 'profit', 'pnl', 'money', 'p and l'], notional: ['notional', 'size', 'exposure'], salary: ['salary', 'pay', 'compensation'] };

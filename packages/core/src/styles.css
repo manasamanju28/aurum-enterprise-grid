@@ -1,4 +1,4 @@
-/* A Grid core styles. Every colour comes from a theme custom property (--agr-*),
+/* Aurum Grid core styles. Every colour comes from a theme custom property (--agr-*),
  * set on .agr-root by the grid (see themes.ts). Override any token in CSS:
  *   .my-grid .agr-root { --agr-accent: #c9a227; }
  */

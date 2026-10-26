@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/migrate",
+  "name": "@aurum-grid/migrate",
   "version": "0.2.0",
-  "description": "A Grid migration codemods for AG Grid applications.",
+  "description": "Aurum Grid migration codemods for AG Grid applications.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -13,7 +13,7 @@
     }
   },
   "bin": {
-    "a-grid-migrate": "./dist/cli.js"
+    "aurum-grid-migrate": "./dist/cli.js"
   },
   "files": [
     "dist",

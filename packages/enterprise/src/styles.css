@@ -1,4 +1,4 @@
-/* A Grid Enterprise styles — opt-in. Uses the same --agr-* theme tokens as core. */
+/* Aurum Grid Enterprise styles — opt-in. Uses the same --agr-* theme tokens as core. */
 
 /* range selection */
 .agr-cell-range { background-image: linear-gradient(var(--agr-range-bg), var(--agr-range-bg)); }

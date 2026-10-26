@@ -1,4 +1,4 @@
-/* A Grid Dashboard — framework-agnostic engines (layout, query, KPI, cross-filter, state). */
+/* Aurum Grid Dashboard — framework-agnostic engines (layout, query, KPI, cross-filter, state). */
 
 export type Row = Record<string, unknown>;
 

@@ -2,7 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@a-grid/core';
+import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@aurum-grid/core';
 
 /* ------------------------------------------------------------------ *
  * React cell renderers rendered through portals (keeps React context).
@@ -64,10 +64,10 @@ export function reactCellRenderer<P extends CellRendererParams = CellRendererPar
 }
 
 /* ------------------------------------------------------------------ *
- * <AGrid />
+ * <AurumGrid />
  * ------------------------------------------------------------------ */
 
-export interface AGridProps<T> extends GridOptions<T> {
+export interface AurumGridProps<T> extends GridOptions<T> {
   className?: string;
   style?: CSSProperties;
   /** Height when not provided by style/className. */
@@ -76,11 +76,11 @@ export interface AGridProps<T> extends GridOptions<T> {
   'data-testid'?: string;
 }
 
-export type AGridRef<T = any> = { api: Grid<T> | null };
+export type AurumGridRef<T = any> = { api: Grid<T> | null };
 
 const NON_OPTION_PROPS = new Set(['className', 'style', 'height', 'data-testid']);
 
-function AGridInner<T>(props: AGridProps<T>, ref: React.ForwardedRef<AGridRef<T>>) {
+function AurumGridInner<T>(props: AurumGridProps<T>, ref: React.ForwardedRef<AurumGridRef<T>>) {
   const host = useRef<HTMLDivElement>(null);
   const gridRef = useRef<Grid<T> | null>(null);
   const prev = useRef<Partial<GridOptions<T>>>({});
@@ -155,12 +155,12 @@ function createGridDeferred<T>(el: HTMLElement, options: GridOptions<T>, beforeR
   return g;
 }
 
-export const AGrid = forwardRef(AGridInner) as <T>(
-  props: AGridProps<T> & { ref?: React.Ref<AGridRef<T>> },
-) => ReturnType<typeof AGridInner>;
+export const AurumGrid = forwardRef(AurumGridInner) as <T>(
+  props: AurumGridProps<T> & { ref?: React.Ref<AurumGridRef<T>> },
+) => ReturnType<typeof AurumGridInner>;
 
 /** Hook form: returns a ref callback and the grid API once mounted. */
-export function useAGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivElement | null) => void; api: Grid<T> | null } {
+export function useAurumGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivElement | null) => void; api: Grid<T> | null } {
   const [api, setApi] = useState<Grid<T> | null>(null);
   const optsRef = useRef(options);
   optsRef.current = options;
@@ -178,4 +178,4 @@ export function useAGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivElement
   return { ref, api };
 }
 
-export type { Grid, GridOptions } from '@a-grid/core';
+export type { Grid, GridOptions } from '@aurum-grid/core';

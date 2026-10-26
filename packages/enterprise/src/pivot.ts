@@ -1,4 +1,4 @@
-import { aggregate, type AggFuncName, type ColDef, type GridModule, type Grid } from '@a-grid/core';
+import { aggregate, type AggFuncName, type ColDef, type GridModule, type Grid } from '@aurum-grid/core';
 
 export interface PivotValue {
   colId: string;
@@ -87,7 +87,7 @@ interface PivotState {
   saved: { columnDefs: unknown; rowData: unknown; columnState: unknown } | null;
 }
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface Grid<T> {
     setPivotMode(on: boolean, config?: PivotConfig): void;
     isPivotMode(): boolean;

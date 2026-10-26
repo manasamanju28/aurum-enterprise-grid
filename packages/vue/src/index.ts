@@ -1,12 +1,12 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, render, type Component, type PropType } from 'vue';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@a-grid/core';
+import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@aurum-grid/core';
 
 /**
- * <AGrid :options="gridOptions" @grid-ready="onReady" />
+ * <AurumGrid :options="gridOptions" @grid-ready="onReady" />
  * Options are watched shallowly; replacing `rowData`, `columnDefs`, `theme`, etc. updates the grid.
  */
-export const AGrid = defineComponent({
-  name: 'AGrid',
+export const AurumGrid = defineComponent({
+  name: 'AurumGrid',
   props: {
     options: { type: Object as PropType<GridOptions<any>>, required: true },
     height: { type: [String, Number], default: '100%' },

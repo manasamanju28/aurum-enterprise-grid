@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { LicenseManager, TRIAL_DAYS, type LicenseStatus } from '@a-grid/core';
+import { LicenseManager, TRIAL_DAYS, type LicenseStatus } from '@aurum-grid/core';
 import { PageHeader, Panel, Btn, StatusPill } from '../components';
 
-const INSTALL = `npm install @a-grid/core @a-grid/react @a-grid/enterprise
+const INSTALL = `npm install @aurum-grid/core @aurum-grid/react @aurum-grid/enterprise
 
-import { createGrid, LicenseManager } from '@a-grid/core';
-import { registerEnterprise } from '@a-grid/enterprise';
-import '@a-grid/core/styles.css';
-import '@a-grid/enterprise/styles.css';
+import { createGrid, LicenseManager } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
+import '@aurum-grid/core/styles.css';
+import '@aurum-grid/enterprise/styles.css';
 
 LicenseManager.setLicenseKey('AGRID1.…');   // omit during your 30-day trial
 registerEnterprise();
@@ -30,7 +30,7 @@ export default function LicensePage() {
     <div className="stack">
       <PageHeader title="Licensing">Try every feature free for {TRIAL_DAYS} days. After that, one annual licence per developer removes the watermark.</PageHeader>
       <div className="cols-2">
-        <Panel title="A Grid Enterprise" id="price">
+        <Panel title="Aurum Grid Enterprise" id="price">
           <div className="price">$50 <small>per developer, per year</small></div>
           <ul className="check-list">
             <li>Core grid, React, Vue and web-component adapters</li>

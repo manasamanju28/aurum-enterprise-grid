@@ -1,8 +1,8 @@
 # Enterprise modules (opt-in)
 
 ```ts
-import { registerEnterprise, RangeSelectionModule, ExcelExportModule } from '@a-grid/enterprise';
-import '@a-grid/enterprise/styles.css';
+import { registerEnterprise, RangeSelectionModule, ExcelExportModule } from '@aurum-grid/enterprise';
+import '@aurum-grid/enterprise/styles.css';
 registerEnterprise();                        // all modules
 // or ModuleRegistry.register(RangeSelectionModule, ExcelExportModule)
 ```

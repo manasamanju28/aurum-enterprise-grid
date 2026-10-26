@@ -1,4 +1,4 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 import { makeTrades } from './data.js';
 
 // Infinite row model: rows load in blocks from your server as the user scrolls.

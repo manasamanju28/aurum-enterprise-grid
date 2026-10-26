@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/core",
+  "name": "@aurum-grid/core",
   "version": "0.2.0",
-  "description": "Framework-agnostic enterprise data grid engine (A Grid).",
+  "description": "Framework-agnostic enterprise data grid engine (Aurum Grid).",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -26,7 +26,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/license": "workspace:*"
+    "@aurum-grid/license": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

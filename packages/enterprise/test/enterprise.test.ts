@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { createGrid, ModuleRegistry, type Grid } from '@a-grid/core';
+import { createGrid, ModuleRegistry, type Grid } from '@aurum-grid/core';
 import {
   registerEnterprise, computePivot, buildXlsx, readXlsx, describeAdvancedFilter, evaluateAdvancedFilter,
   createServerSideDatasource, colLetter, crc32,

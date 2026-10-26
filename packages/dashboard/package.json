@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/dashboard",
+  "name": "@aurum-grid/dashboard",
   "version": "0.2.0",
-  "description": "A Grid Dashboard: layout engine, query engine, KPI formatting, cross-filter state.",
+  "description": "Aurum Grid Dashboard: layout engine, query engine, KPI formatting, cross-filter state.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",

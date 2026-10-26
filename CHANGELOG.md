@@ -2,8 +2,27 @@
 
 ## 0.2.0 — 2026-10-26
 
+### Renamed
+- The product is now **Aurum Grid**. Packages: `aurum-grid` (everything) and `@aurum-grid/*`; React/Vue component `AurumGrid`; web component `<aurum-grid>`; CDN global `window.AurumGrid`.
+
+### Integrated charts
+- Right-click selected rows or a cell range → **Chart** submenu (Column, Bar, Pie, Line, Area, X Y, Polar, Statistical, Hierarchical, Specialized, Funnel, Combination). It opens a chart window over the grid.
+- The window's side panel (arrow toggle) has three tabs: **Chart** (every type, grouped with icons), **Set up** (category, series, aggregation, rows, live link) and **Customize** (title, palette, legend, labels, trend, forecast, highlights). It also exports PNG/SVG, maximises, drags and is keyboard accessible.
+- `openIntegratedChart(api, options)` in `@aurum-grid/charts`.
+- 10 new chart types, 29 in all: 100% stacked bar, stacked area, 100% stacked area, nightingale rose, radar area, radial bar, box plot, range bar, sunburst, pyramid.
+
+### AI Copilot
+- Builds charts from plain English, e.g. "Show P&L by desk as a donut", "heatmap of notional by desk and region", "box plot of salary by department".
+- Every chart in a reply has a type picker.
+
+### Dashboards
+- Finance and People dashboards rebuilt with 18 and 15 widgets:
+  - KPI tiles with sparklines;
+  - stacked, waterfall, heatmap, gauge, cumulative area, box plot, treemap, nightingale, sunburst and scatter charts.
+
+
 ### New
-- **`a-grid` package**: the whole suite in one install, plus a CDN build (`a-grid/umd` exposes `window.AGrid`) and one combined stylesheet (`a-grid/styles.css`).
+- **`aurum-grid` package**: the whole suite in one install, plus a CDN build (`aurum-grid/umd` exposes `window.AurumGrid`) and one combined stylesheet (`aurum-grid/styles.css`).
 - **AI**
   - Natural-language grid commands (`parseGridCommand` / `applyGridActions`) with undo. Examples: "Desk FX or Rates, sort by pnl desc", "Top 10 P&L".
   - AI Copilot engine with General, Analyst and Data-quality agents, slash commands, grouped quick prompts, saved prompts, and replies containing insight cards, tables and charts.

@@ -1,4 +1,4 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 
 // Managed row dragging. Keyboard: Alt+Shift+Up/Down moves the focused row.
 export default function example(container, { theme, log }) {

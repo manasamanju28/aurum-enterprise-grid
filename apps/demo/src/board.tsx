@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { compact, moveItem, resizeItem, addItem, stackLayout, layoutHeight, type LayoutItem, type WidgetConfig, type CrossFilter, type CrossFilterState } from '@a-grid/dashboard';
+import { compact, moveItem, resizeItem, addItem, stackLayout, layoutHeight, type LayoutItem, type WidgetConfig, type CrossFilter, type CrossFilterState } from '@aurum-grid/dashboard';
 import { Btn, Toggle } from './components';
 
 export const ROW_H = 56;
@@ -28,7 +28,7 @@ function loadBoard(key: string, fallback: BoardState): BoardState {
 
 /** Board state persisted per dashboard; returns setters and a reset. */
 export function useBoard(key: string, defaults: BoardState) {
-  const storageKey = `a-grid-demo.board.${key}`;
+  const storageKey = `aurum-grid-demo.board.${key}`;
   const [state, setState] = useState<BoardState>(() => loadBoard(storageKey, defaults));
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const first = useRef(true);

@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/ai",
+  "name": "@aurum-grid/ai",
   "version": "0.2.0",
-  "description": "A Grid AI: offline data analysis, insights, chart suggestions, and an optional LLM provider interface.",
+  "description": "Aurum Grid AI: offline data analysis, insights, chart suggestions, and an optional LLM provider interface.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/charts": "workspace:*"
+    "@aurum-grid/charts": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

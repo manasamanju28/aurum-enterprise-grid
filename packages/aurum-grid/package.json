@@ -1,21 +1,21 @@
 {
-  "name": "a-grid",
+  "name": "aurum-grid",
   "version": "0.2.0",
-  "description": "A Grid — enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
+  "description": "Aurum Grid — enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "unpkg": "./dist/a-grid.umd.js",
-  "jsdelivr": "./dist/a-grid.umd.js",
+  "unpkg": "./dist/aurum-grid.umd.js",
+  "jsdelivr": "./dist/aurum-grid.umd.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./umd": "./dist/a-grid.umd.js",
-    "./styles.css": "./dist/a-grid.css",
+    "./umd": "./dist/aurum-grid.umd.js",
+    "./styles.css": "./dist/aurum-grid.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -26,20 +26,20 @@
   "sideEffects": [
     "*.css",
     "./dist/index.js",
-    "./dist/a-grid.umd.js"
+    "./dist/aurum-grid.umd.js"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/ai": "workspace:*",
-    "@a-grid/charts": "workspace:*",
-    "@a-grid/core": "workspace:*",
-    "@a-grid/dashboard": "workspace:*",
-    "@a-grid/enterprise": "workspace:*",
-    "@a-grid/gantt": "workspace:*",
-    "@a-grid/license": "workspace:*"
+    "@aurum-grid/ai": "workspace:*",
+    "@aurum-grid/charts": "workspace:*",
+    "@aurum-grid/core": "workspace:*",
+    "@aurum-grid/dashboard": "workspace:*",
+    "@aurum-grid/enterprise": "workspace:*",
+    "@aurum-grid/gantt": "workspace:*",
+    "@aurum-grid/license": "workspace:*"
   },
   "devDependencies": {
     "esbuild": "^0.21.5"
@@ -50,10 +50,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/YOUR-ORG/a-grid.git",
-    "directory": "packages/a-grid"
+    "url": "git+https://github.com/YOUR-ORG/aurum-grid.git",
+    "directory": "packages/aurum-grid"
   },
-  "homepage": "https://github.com/YOUR-ORG/a-grid#readme",
+  "homepage": "https://github.com/YOUR-ORG/aurum-grid#readme",
   "keywords": ["data grid", "datagrid", "table", "spreadsheet", "pivot", "enterprise", "charts", "dashboard", "ag-grid alternative", "react", "vue"],
   "engines": { "node": ">=18" }
 }

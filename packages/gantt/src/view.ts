@@ -1,4 +1,4 @@
-import { createGrid, h, downloadText, type Grid, type RowNode, type ThemeTokens } from '@a-grid/core';
+import { createGrid, h, downloadText, type Grid, type RowNode, type ThemeTokens } from '@aurum-grid/core';
 import {
   type GanttTask, addDays, diffDays, duration, toTime, toIso, autoSchedule, moveTask, resizeTask, pathOf, criticalPath,
   validateTasks, tasksToCsv,

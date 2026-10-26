@@ -1,5 +1,5 @@
 {
-  "name": "@a-grid/demo",
+  "name": "@aurum-grid/demo",
   "private": true,
   "version": "0.2.0",
   "type": "module",
@@ -11,14 +11,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@a-grid/ai": "workspace:*",
-    "@a-grid/charts": "workspace:*",
-    "@a-grid/core": "workspace:*",
-    "@a-grid/dashboard": "workspace:*",
-    "@a-grid/enterprise": "workspace:*",
-    "@a-grid/gantt": "workspace:*",
-    "@a-grid/license": "workspace:*",
-    "@a-grid/react": "workspace:*",
+    "@aurum-grid/ai": "workspace:*",
+    "@aurum-grid/charts": "workspace:*",
+    "@aurum-grid/core": "workspace:*",
+    "@aurum-grid/dashboard": "workspace:*",
+    "@aurum-grid/enterprise": "workspace:*",
+    "@aurum-grid/gantt": "workspace:*",
+    "@aurum-grid/license": "workspace:*",
+    "@aurum-grid/react": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

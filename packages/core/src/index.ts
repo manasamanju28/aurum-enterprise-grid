@@ -16,6 +16,6 @@ export { toCsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeF
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';
 export { h, icon, getPath, setPath, defaultCompare, formatDefault, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
-export { LicenseManager, TRIAL_DAYS } from '@a-grid/license';
-export type { LicenseStatus } from '@a-grid/license';
+export { LicenseManager, TRIAL_DAYS } from '@aurum-grid/license';
+export type { LicenseStatus } from '@aurum-grid/license';
 export * from './types.js';

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
-import { AGrid, type AGridRef } from '@a-grid/react';
-import { createChart, createChartStudio, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@a-grid/charts';
-import { downloadBlob } from '@a-grid/core';
-import type { Grid, GridOptions } from '@a-grid/core';
+import { AurumGrid, type AurumGridRef } from '@aurum-grid/react';
+import { createChart, createChartStudio, createSparkline, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@aurum-grid/charts';
+import { downloadBlob } from '@aurum-grid/core';
+import type { Grid, GridOptions } from '@aurum-grid/core';
 import { useTheme } from './theme';
 
 /* ---------------- layout ---------------- */
@@ -82,7 +82,7 @@ export function StatusPill({ tone, children }: { tone: 'ok' | 'warn' | 'off' | '
 
 export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T> & { height?: number | string; onReady?: (api: Grid<T>) => void }) {
   const { tokens } = useTheme();
-  const ref = useRef<AGridRef<T>>(null);
+  const ref = useRef<AurumGridRef<T>>(null);
   const readyCalled = useRef(false);
   useEffect(() => {
     if (ref.current?.api && !readyCalled.current) {
@@ -90,7 +90,7 @@ export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T
       onReady?.(ref.current.api);
     }
   });
-  return <AGrid<T> ref={ref} {...options} theme={tokens} height={height} />;
+  return <AurumGrid<T> ref={ref} {...options} theme={tokens} height={height} />;
 }
 
 /** A chart with the full studio toolbar (Chart: type, Customize, Show data, SVG, PNG, Explain, Trend, Forecast, Highlights, Best fit). */
@@ -154,12 +154,26 @@ export function ChartToolbar({ value, onChange, types, children }: { value: Char
   );
 }
 
-export function Kpi({ label, value, delta, tone, bare }: { label: string; value: string; delta?: { label: string; direction: 'up' | 'down' | 'flat' } | null; tone?: 'good' | 'bad'; bare?: boolean }) {
+/** Small trend line (no axes) for KPI tiles. */
+export function Spark({ values, width = 120, height = 34, label }: { values: number[]; width?: number; height?: number; label?: string }) {
+  const host = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const svg = createSparkline(values, { width, height, area: true });
+    if (label) svg.setAttribute('aria-label', `${label}: ${svg.getAttribute('aria-label') ?? ''}`);
+    host.current?.replaceChildren(svg);
+  }, [values, width, height, label]);
+  return <span ref={host} className="kpi-spark" />;
+}
+
+export function Kpi({ label, value, delta, tone, bare, spark }: { label: string; value: string; delta?: { label: string; direction: 'up' | 'down' | 'flat' } | null; tone?: 'good' | 'bad'; bare?: boolean; spark?: number[] }) {
   return (
-    <div className={`kpi ${bare ? 'kpi-bare' : ''}`}>
+    <div className={`kpi ${bare ? 'kpi-bare' : ''} ${spark ? 'kpi-has-spark' : ''}`}>
       <div className="kpi-label">{label}</div>
-      <div className="kpi-value">{value}</div>
-      {delta && <div className={`kpi-delta kpi-${delta.direction} ${tone ? `kpi-${tone}` : ''}`}>{delta.label} <span className="sr">vs previous period</span></div>}
+      <div className="kpi-main">
+        <div className="kpi-value">{value}</div>
+        {delta && <div className={`kpi-delta kpi-${delta.direction} ${tone ? `kpi-${tone}` : ''}`}>{delta.label} <span className="sr">vs previous period</span></div>}
+      </div>
+      {spark && spark.length > 1 && <Spark values={spark} label={label} />}
     </div>
   );
 }

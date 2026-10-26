@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createGantt, duration, type GanttApi, type GanttTask, type GanttZoom } from '@a-grid/gantt';
+import { createGantt, duration, type GanttApi, type GanttTask, type GanttZoom } from '@aurum-grid/gantt';
 import { PageHeader, Btn, Select, Toggle, Panel, Field } from '../components';
 import { makeProject } from '../data';
 import { useTheme } from '../theme';
@@ -52,10 +52,10 @@ export default function GanttPage() {
           <Select label="Zoom:" value={zoom} onChange={(e) => setZoom(e.target.value as GanttZoom)} options={[{ value: 'day', label: 'Days' }, { value: 'week', label: 'Weeks' }, { value: 'month', label: 'Months' }]} />
           <Toggle pressed={critical} onChange={setCritical}>Critical path</Toggle>
           <Btn onClick={() => gantt.current?.scrollToDate('2026-10-24')}>Today</Btn>
-          <Btn onClick={() => gantt.current?.exportCsv('a-grid-launch-plan.csv')}>Export CSV</Btn>
+          <Btn onClick={() => gantt.current?.exportCsv('aurum-grid-launch-plan.csv')}>Export CSV</Btn>
         </>
       }>
-        {leafTasks.length} tasks · {done} complete. The task list is an A Grid tree; edit dates, progress or dependencies there and the timeline follows.
+        {leafTasks.length} tasks · {done} complete. The task list is an Aurum Grid tree; edit dates, progress or dependencies there and the timeline follows.
       </PageHeader>
       <p className="hint" role="status" style={{ margin: 0 }}>{log}</p>
       <div ref={host} style={{ height: 560 }} />

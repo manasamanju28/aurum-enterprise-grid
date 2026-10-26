@@ -1,4 +1,4 @@
-/* A Grid public types. Names intentionally mirror the AG Grid API so that
+/* Aurum Grid public types. Names intentionally mirror the AG Grid API so that
  * existing column definitions and grid options port with minimal change. */
 
 import type { GridApi } from './api.js';

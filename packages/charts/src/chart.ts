@@ -4,18 +4,37 @@ import {
 } from './transform.js';
 
 export type ChartType =
-  | 'column' | 'bar' | 'stackedColumn' | 'stackedBar' | 'normalizedColumn' | 'line' | 'area' | 'pie' | 'donut' | 'scatter'
-  | 'bubble' | 'histogram' | 'heatmap' | 'waterfall' | 'funnel' | 'gauge' | 'radar' | 'treemap' | 'combo';
+  | 'column' | 'bar' | 'stackedColumn' | 'stackedBar' | 'normalizedColumn' | 'normalizedBar' | 'line' | 'area' | 'stackedArea'
+  | 'normalizedArea' | 'pie' | 'donut' | 'nightingale' | 'scatter' | 'bubble' | 'histogram' | 'boxPlot' | 'rangeBar' | 'heatmap'
+  | 'waterfall' | 'funnel' | 'pyramid' | 'gauge' | 'radar' | 'radarArea' | 'radialBar' | 'treemap' | 'sunburst' | 'combo';
 
 export const CHART_TYPES: Array<{ value: ChartType; label: string }> = [
-  { value: 'column', label: 'Column' }, { value: 'bar', label: 'Bar' },
-  { value: 'stackedColumn', label: 'Stacked column' }, { value: 'stackedBar', label: 'Stacked bar' },
-  { value: 'normalizedColumn', label: '100% stacked column' },
-  { value: 'line', label: 'Line' }, { value: 'area', label: 'Area' }, { value: 'combo', label: 'Combo (column + line)' },
-  { value: 'pie', label: 'Pie' }, { value: 'donut', label: 'Donut' },
-  { value: 'scatter', label: 'Scatter' }, { value: 'bubble', label: 'Bubble' }, { value: 'histogram', label: 'Histogram' },
-  { value: 'heatmap', label: 'Heatmap' }, { value: 'waterfall', label: 'Waterfall' }, { value: 'funnel', label: 'Funnel' },
-  { value: 'gauge', label: 'Gauge' }, { value: 'radar', label: 'Radar' }, { value: 'treemap', label: 'Treemap' },
+  { value: 'column', label: 'Column' }, { value: 'stackedColumn', label: 'Stacked column' }, { value: 'normalizedColumn', label: '100% stacked column' },
+  { value: 'bar', label: 'Bar' }, { value: 'stackedBar', label: 'Stacked bar' }, { value: 'normalizedBar', label: '100% stacked bar' },
+  { value: 'pie', label: 'Pie' }, { value: 'donut', label: 'Donut' }, { value: 'nightingale', label: 'Nightingale rose' },
+  { value: 'line', label: 'Line' }, { value: 'area', label: 'Area' }, { value: 'stackedArea', label: 'Stacked area' }, { value: 'normalizedArea', label: '100% stacked area' },
+  { value: 'scatter', label: 'Scatter' }, { value: 'bubble', label: 'Bubble' },
+  { value: 'radar', label: 'Radar line' }, { value: 'radarArea', label: 'Radar area' }, { value: 'radialBar', label: 'Radial bar' },
+  { value: 'histogram', label: 'Histogram' }, { value: 'boxPlot', label: 'Box plot' }, { value: 'rangeBar', label: 'Range bar' },
+  { value: 'treemap', label: 'Treemap' }, { value: 'sunburst', label: 'Sunburst' },
+  { value: 'heatmap', label: 'Heatmap' }, { value: 'waterfall', label: 'Waterfall' }, { value: 'gauge', label: 'Gauge' },
+  { value: 'funnel', label: 'Funnel' }, { value: 'pyramid', label: 'Pyramid' },
+  { value: 'combo', label: 'Combo (column + line)' },
+];
+
+/** Chart types grouped the way the chart gallery shows them. */
+export const CHART_GROUPS: Array<{ group: string; types: ChartType[] }> = [
+  { group: 'Column', types: ['column', 'stackedColumn', 'normalizedColumn'] },
+  { group: 'Bar', types: ['bar', 'stackedBar', 'normalizedBar'] },
+  { group: 'Pie', types: ['pie', 'donut', 'nightingale'] },
+  { group: 'Line & area', types: ['line', 'area', 'stackedArea', 'normalizedArea'] },
+  { group: 'X Y', types: ['scatter', 'bubble'] },
+  { group: 'Polar', types: ['radar', 'radarArea', 'radialBar'] },
+  { group: 'Statistical', types: ['histogram', 'boxPlot', 'rangeBar'] },
+  { group: 'Hierarchical', types: ['treemap', 'sunburst'] },
+  { group: 'Specialized', types: ['heatmap', 'waterfall', 'gauge'] },
+  { group: 'Funnel', types: ['funnel', 'pyramid'] },
+  { group: 'Combination', types: ['combo'] },
 ];
 
 export const PALETTES: Record<string, string[] | null> = {
@@ -88,6 +107,8 @@ export interface ChartOptions {
   normalize?: boolean;
   /** Series keys drawn against a right-hand axis (as lines). */
   secondaryAxis?: string[];
+  /** Sunburst: a second category field for the outer ring (raw, non-aggregated rows). */
+  subCategoryKey?: string;
   dataLabels?: boolean;
   palette?: string[] | null;
   axisLabel?: string;
@@ -287,6 +308,17 @@ export class Chart {
       case 'pie':
       case 'donut':
         return this.renderPie(box, o.type === 'donut');
+      case 'nightingale':
+        return this.renderNightingale(box);
+      case 'radialBar':
+        return this.renderRadialBar(box);
+      case 'sunburst':
+        return this.renderSunburst(box);
+      case 'pyramid':
+        return this.renderPyramid(box);
+      case 'boxPlot':
+      case 'rangeBar':
+        return this.renderStat(box, o.type);
       case 'funnel':
         return this.renderFunnel(box);
       case 'treemap':
@@ -296,7 +328,8 @@ export class Chart {
       case 'gauge':
         return this.renderGauge(box);
       case 'radar':
-        return this.renderRadar(box);
+      case 'radarArea':
+        return this.renderRadar(box, o.type === 'radarArea');
       case 'scatter':
       case 'bubble':
         return this.renderScatter(box, o.type === 'bubble');
@@ -313,12 +346,13 @@ export class Chart {
 
   private renderLegend(): void {
     const o = this.options;
-    const show = o.legend !== false && !['gauge', 'histogram', 'waterfall', 'treemap', 'funnel', 'scatter', 'bubble'].includes(o.type);
+    const show = o.legend !== false && !['gauge', 'heatmap', 'histogram', 'waterfall', 'treemap', 'funnel', 'pyramid', 'scatter', 'bubble', 'boxPlot', 'rangeBar'].includes(o.type);
     this.legendEl.replaceChildren();
     this.legendEl.hidden = !show;
     if (!show) return;
-    const items = o.type === 'pie' || o.type === 'donut'
-      ? o.data.map((d, i) => ({ key: String(d[o.categoryKey]), name: String(d[o.categoryKey]), color: this.catColor(i), toggle: false, dash: false }))
+    const cats = [...new Set(o.data.map((d) => String(d[o.categoryKey])))];
+    const items = ['pie', 'donut', 'nightingale', 'radialBar', 'sunburst'].includes(o.type)
+      ? cats.slice(0, 24).map((c, i) => ({ key: c, name: c, color: this.catColor(i), toggle: false, dash: false }))
       : o.series.map((s) => ({ key: s.key, name: s.name ?? s.key, color: this.color(s), toggle: o.series.length > 1, dash: false }));
     if (o.forecast && ['line', 'area', 'column', 'combo'].includes(o.type)) items.push({ key: '__fc', name: 'Forecast', color: this.color(o.series[0]), toggle: false, dash: true });
     if (o.trendline && ['line', 'area', 'column', 'combo', 'bar'].includes(o.type)) items.push({ key: '__tr', name: 'Trend', color: 'var(--agr-muted, #777)', toggle: false, dash: true });
@@ -457,13 +491,13 @@ export class Chart {
       wf = waterfall(categories, values[0] ?? []);
       categories = wf.map((s) => s.label);
     }
-    const normalized = type === 'normalizedColumn';
+    const normalized = type === 'normalizedColumn' || type === 'normalizedBar' || type === 'normalizedArea';
     if (normalized) {
       const totals = categories.map((_, c) => values.reduce((s, v) => s + Math.max(0, v[c]), 0) || 1);
       values = values.map((v) => v.map((x, c) => (Math.max(0, x) / totals[c]) * 100));
     }
-    const horizontal = type === 'bar' || type === 'stackedBar';
-    const stacked = type === 'stackedColumn' || type === 'stackedBar' || normalized;
+    const horizontal = type === 'bar' || type === 'stackedBar' || type === 'normalizedBar';
+    const stacked = type === 'stackedColumn' || type === 'stackedBar' || type === 'stackedArea' || normalized;
     const secondaryKeys = new Set(type === 'combo' || type === 'line' || type === 'column' ? o.secondaryAxis ?? [] : []);
     const primaryIdx = series.map((s, i) => (secondaryKeys.has(s.key) ? -1 : i)).filter((i) => i >= 0);
     const secondaryIdx = series.map((s, i) => (secondaryKeys.has(s.key) ? i : -1)).filter((i) => i >= 0);
@@ -589,7 +623,8 @@ export class Chart {
       this.drawReferenceLines(g, vScale, plotW, horizontal);
       return;
     }
-    const isLineType = type === 'line' || type === 'area';
+    const isLineType = type === 'line' || type === 'area' || type === 'stackedArea' || type === 'normalizedArea';
+    const isAreaType = type === 'area' || type === 'stackedArea' || type === 'normalizedArea';
     const barSeries = type === 'combo' ? primaryIdx.slice(0, 1).map((i) => series[i]) : isLineType ? [] : primaryIdx.map((i) => series[i]);
     const lineSeries = type === 'combo'
       ? series.filter((s) => !barSeries.includes(s))
@@ -629,12 +664,19 @@ export class Chart {
       const idx = series.indexOf(s);
       const onSecondary = secondaryKeys.has(s.key);
       const scale = onSecondary ? sScale : vScale;
-      const pts = values[idx].map((v, ci) => [mid(ci), scale(v)] as [number, number]);
+      const stackTop = stacks && isAreaType ? stacks[idx] : null;
+      const pts = values[idx].map((v, ci) => [mid(ci), stackTop ? vScale(stackTop[ci][1]) : scale(v)] as [number, number]);
       lineSeriesPts.push({ s, pts });
       const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-      if (type === 'area' && !onSecondary) {
-        const base = vScale(Math.max(vMin, 0));
-        const area = svg('path', { d: `${d}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`, class: 'agc-area' }, g);
+      if (isAreaType && !onSecondary) {
+        let closing: string;
+        if (stackTop) {
+          closing = pts.map((p, i) => [p[0], vScale(stackTop[i][0])]).reverse().map((p) => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('') + 'Z';
+        } else {
+          const base = vScale(Math.max(vMin, 0));
+          closing = `L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`;
+        }
+        const area = svg('path', { d: `${d}${closing}`, class: `agc-area ${stackTop ? 'agc-area-stacked' : ''}` }, g);
         area.style.fill = this.color(s);
       }
       const path = svg('path', { d, class: `agc-line ${onSecondary ? 'agc-line-secondary' : ''}` }, g);
@@ -643,7 +685,7 @@ export class Chart {
         const dot = svg('circle', { cx: p[0], cy: p[1], r: pts.length > 60 ? 2 : 3.5, class: 'agc-dot' }, g);
         dot.style.fill = this.color(s);
         const v = values[idx][ci];
-        this.bindMark(dot, { category: categories[ci], seriesKey: s.key, value: v, datum: o.data[ci] ?? null }, `${categories[ci]} · ${s.name ?? s.key}: ${this.fmt(v)}`);
+        this.bindMark(dot, { category: categories[ci], seriesKey: s.key, value: v, datum: o.data[ci] ?? null }, `${categories[ci]} · ${s.name ?? s.key}: ${normalized ? `${v.toFixed(1)}%` : this.fmt(v)}`);
         if (o.dataLabels && pts.length <= 24) this.text(g, p[0], p[1] - 8, this.fmt(v), { 'text-anchor': 'middle', class: 'agc-data-label' });
       });
     });
@@ -867,7 +909,7 @@ export class Chart {
     this.text(this.svgEl, cx + r, cy + 18, this.fmt(max), { 'text-anchor': 'middle', class: 'agc-axis-text' });
   }
 
-  private renderRadar(box: { w: number; h: number }): void {
+  private renderRadar(box: { w: number; h: number }, filled = true): void {
     const o = this.options;
     const series = this.visibleSeries();
     const cats = o.data.map((d) => String(d[o.categoryKey]));
@@ -896,8 +938,8 @@ export class Chart {
     });
     series.forEach((s, si) => {
       const pts = vals.map((row, i) => pt(i, row[si] / max));
-      const poly = svg('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: 'agc-radar-area' }, this.svgEl);
-      poly.style.fill = this.color(s);
+      const poly = svg('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: filled ? 'agc-radar-area' : 'agc-radar-line' }, this.svgEl);
+      poly.style.fill = filled ? this.color(s) : 'none';
       poly.style.stroke = this.color(s);
       pts.forEach((p, i) => {
         const dot = svg('circle', { cx: p[0], cy: p[1], r: 3.5, class: 'agc-dot' }, this.svgEl);
@@ -905,6 +947,226 @@ export class Chart {
         const shown = o.normalize ? `${vals[i][si].toFixed(0)} / 100 (actual ${this.fmt(raw[i][si])})` : this.fmt(raw[i][si]);
         this.bindMark(dot, { category: cats[i], seriesKey: s.key, value: raw[i][si], datum: o.data[i] }, `${cats[i]} · ${s.name ?? s.key}: ${shown}`);
       });
+    });
+  }
+
+  /* ---------- polar, hierarchical, statistical, pyramid ---------- */
+
+  private arcPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
+    const p = (rad: number, a: number) => `${(cx + rad * Math.cos(a)).toFixed(2)},${(cy + rad * Math.sin(a)).toFixed(2)}`;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    if (a1 - a0 >= Math.PI * 2 - 1e-6) a1 = a0 + Math.PI * 2 - 1e-4;
+    return r0 > 0
+      ? `M${p(r1, a0)}A${r1},${r1} 0 ${large} 1 ${p(r1, a1)}L${p(r0, a1)}A${r0},${r0} 0 ${large} 0 ${p(r0, a0)}Z`
+      : `M${cx},${cy}L${p(r1, a0)}A${r1},${r1} 0 ${large} 1 ${p(r1, a1)}Z`;
+  }
+
+  /** Nightingale rose: equal angles, radius ∝ √value so area stays proportional. */
+  private renderNightingale(box: { w: number; h: number }): void {
+    const o = this.options;
+    const s = o.series[0];
+    const vals = o.data.map((d) => Math.max(0, toNumber(d[s.key])));
+    const max = Math.max(...vals, 1e-9);
+    const cx = box.w / 2;
+    const cy = box.h / 2;
+    const R = Math.max(10, Math.min(box.w * 0.34, box.h / 2 - 22));
+    const step = (Math.PI * 2) / Math.max(1, vals.length);
+    const g = svg('g', {}, this.svgEl);
+    for (const f of [0.25, 0.5, 0.75, 1]) svg('circle', { cx, cy, r: R * Math.sqrt(f), class: 'agc-grid', fill: 'none' }, g);
+    o.data.forEach((d, i) => {
+      const a0 = -Math.PI / 2 + i * step + 0.01;
+      const a1 = a0 + step - 0.02;
+      const r = R * Math.sqrt(vals[i] / max);
+      const el = svg('path', { d: this.arcPath(cx, cy, 0, Math.max(1, r), a0, a1), class: 'agc-slice' }, g);
+      el.style.fill = this.catColor(i);
+      const cat = String(d[o.categoryKey]);
+      this.bindMark(el, { category: cat, seriesKey: s.key, value: vals[i], datum: d }, `${cat}: ${this.fmt(vals[i])}`);
+      const midA = (a0 + a1) / 2;
+      const lr = Math.max(r, R * 0.35) + 12;
+      const x = cx + lr * Math.cos(midA);
+      if (vals.length <= 16) this.text(g, x, cy + lr * Math.sin(midA) + 4, cat, { 'text-anchor': x < cx - 2 ? 'end' : x > cx + 2 ? 'start' : 'middle', class: 'agc-axis-text' });
+    });
+  }
+
+  /** Radial bar: one ring per category, arc length ∝ value. */
+  private renderRadialBar(box: { w: number; h: number }): void {
+    const o = this.options;
+    const s = o.series[0];
+    const vals = o.data.map((d) => Math.max(0, toNumber(d[s.key])));
+    const max = niceTicks(0, Math.max(...vals, 1), 4).pop()!;
+    const cx = box.w / 2;
+    const cy = box.h / 2;
+    const R = Math.max(20, Math.min(box.w / 2 - 20, box.h / 2 - 12));
+    const inner = R * 0.28;
+    const n = Math.max(1, vals.length);
+    const ring = (R - inner) / n;
+    const g = svg('g', {}, this.svgEl);
+    o.data.forEach((d, i) => {
+      const r1 = R - i * ring - 1;
+      const r0 = Math.max(inner, r1 - ring + 3);
+      svg('path', { d: this.arcPath(cx, cy, r0, r1, -Math.PI / 2, Math.PI * 1.5 - 0.001), class: 'agc-gauge-track-fill' }, g);
+      const a1 = -Math.PI / 2 + Math.max(0.002, vals[i] / max) * Math.PI * 1.5;
+      const el = svg('path', { d: this.arcPath(cx, cy, r0, r1, -Math.PI / 2, a1), class: 'agc-slice' }, g);
+      el.style.fill = this.catColor(i);
+      const cat = String(d[o.categoryKey]);
+      this.bindMark(el, { category: cat, seriesKey: s.key, value: vals[i], datum: d }, `${cat}: ${this.fmt(vals[i])}`);
+      if (ring >= 11) this.text(g, cx - 6, cy - (r0 + r1) / 2 + 4, `${cat.length > 14 ? cat.slice(0, 13) + '…' : cat}  ${this.fmt(vals[i])}`, { 'text-anchor': 'end', class: 'agc-axis-text' });
+    });
+  }
+
+  /**
+   * Sunburst: inner ring = categories, outer ring = each category split by series
+   * (or by `subCategoryKey` when the data is not pre-aggregated).
+   */
+  private renderSunburst(box: { w: number; h: number }): void {
+    const o = this.options;
+    const series = this.visibleSeries();
+    const sub = o.subCategoryKey;
+    type Node = { name: string; value: number; children: Array<{ name: string; value: number; key: string }> };
+    const nodes: Node[] = [];
+    if (sub) {
+      const map = new Map<string, Map<string, number>>();
+      for (const d of o.data) {
+        const c = String(d[o.categoryKey]);
+        const k = String(d[sub]);
+        const m = map.get(c) ?? new Map<string, number>();
+        m.set(k, (m.get(k) ?? 0) + Math.max(0, toNumber(d[series[0].key])));
+        map.set(c, m);
+      }
+      for (const [c, m] of map) nodes.push({ name: c, value: [...m.values()].reduce((a, b) => a + b, 0), children: [...m].map(([k, v]) => ({ name: k, value: v, key: series[0].key })) });
+    } else {
+      for (const d of o.data) {
+        const children = series.map((s) => ({ name: s.name ?? s.key, value: Math.max(0, toNumber(d[s.key])), key: s.key }));
+        nodes.push({ name: String(d[o.categoryKey]), value: children.reduce((a, c) => a + c.value, 0), children });
+      }
+    }
+    const total = nodes.reduce((a, n) => a + n.value, 0) || 1;
+    const cx = box.w / 2;
+    const cy = box.h / 2;
+    const R = Math.max(20, Math.min(box.w * 0.36, box.h / 2 - 8));
+    const r0 = R * 0.22;
+    const r1 = R * 0.6;
+    const g = svg('g', {}, this.svgEl);
+    let a = -Math.PI / 2;
+    nodes.forEach((n, i) => {
+      const span = (n.value / total) * Math.PI * 2;
+      if (span <= 0) return;
+      const el = svg('path', { d: this.arcPath(cx, cy, r0, r1, a, a + span), class: 'agc-slice agc-sun-inner' }, g);
+      el.style.fill = this.catColor(i);
+      this.bindMark(el, { category: n.name, seriesKey: series[0]?.key ?? '', value: n.value, datum: null }, `${n.name}: ${this.fmt(n.value)} (${((n.value / total) * 100).toFixed(1)}%)`);
+      if (span > 0.35) {
+        const m = a + span / 2;
+        this.text(g, cx + ((r0 + r1) / 2) * Math.cos(m), cy + ((r0 + r1) / 2) * Math.sin(m) + 4, n.name.length > 10 ? n.name.slice(0, 9) + '…' : n.name, { 'text-anchor': 'middle', class: 'agc-on-mark' });
+      }
+      let b = a;
+      const nt = n.value || 1;
+      n.children.forEach((c, k) => {
+        const cs = (c.value / nt) * span;
+        if (cs <= 0) return;
+        const ce = svg('path', { d: this.arcPath(cx, cy, r1 + 2, R, b, b + cs), class: 'agc-slice agc-sun-outer' }, g);
+        ce.style.fill = `color-mix(in srgb, ${this.catColor(i)} ${Math.max(35, 85 - k * 14)}%, var(--agr-bg, #fff))`;
+        this.bindMark(ce, { category: n.name, seriesKey: c.key, value: c.value, datum: null }, `${n.name} › ${c.name}: ${this.fmt(c.value)}`);
+        b += cs;
+      });
+      a += span;
+    });
+    this.text(g, cx, cy + 4, this.fmt(total), { 'text-anchor': 'middle', class: 'agc-axis-text agc-sun-total' });
+  }
+
+  /** Pyramid: segments stacked into a triangle, height ∝ value. */
+  private renderPyramid(box: { w: number; h: number }): void {
+    const o = this.options;
+    const s = o.series[0];
+    const rows = o.data.map((d) => ({ d, c: String(d[o.categoryKey]), v: Math.max(0, toNumber(d[s.key])) })).sort((a, b) => a.v - b.v);
+    const total = rows.reduce((a, r) => a + r.v, 0) || 1;
+    const labelW = 150;
+    const H = box.h - 10;
+    const W = Math.max(60, Math.min(box.w - labelW - 20, H * 1.3));
+    const x0 = (box.w - labelW - W) / 2;
+    const cx = x0 + W / 2;
+    const g = svg('g', { transform: 'translate(0,5)' }, this.svgEl);
+    let y = 0;
+    rows.forEach((r, i) => {
+      const h = (r.v / total) * H;
+      const wTop = (y / H) * W;
+      const wBot = ((y + h) / H) * W;
+      const pts = [[cx - wTop / 2, y], [cx + wTop / 2, y], [cx + wBot / 2, y + h - 1], [cx - wBot / 2, y + h - 1]];
+      const el = svg('polygon', { points: pts.map((p) => p.join(',')).join(' ') }, g);
+      el.style.fill = this.catColor(i);
+      this.bindMark(el, { category: r.c, seriesKey: s.key, value: r.v, datum: r.d }, `${r.c}: ${this.fmt(r.v)} (${((r.v / total) * 100).toFixed(1)}%)`);
+      if (h >= 12) this.text(g, cx + W / 2 + 14, y + h / 2 + 4, `${r.c} · ${this.fmt(r.v)}`, { class: 'agc-axis-text' });
+      y += h;
+    });
+  }
+
+  /**
+   * Box plot (quartiles) and range bar (min–max with mean) per category, computed from raw rows:
+   * every row is one observation of series[0] in its category.
+   */
+  private renderStat(box: { w: number; h: number }, kind: 'boxPlot' | 'rangeBar'): void {
+    const o = this.options;
+    const s = o.series[0];
+    const groups = new Map<string, number[]>();
+    for (const d of o.data) {
+      const v = toNumber(d[s.key]);
+      if (!Number.isFinite(v)) continue;
+      const c = String(d[o.categoryKey]);
+      (groups.get(c) ?? groups.set(c, []).get(c)!).push(v);
+    }
+    const q = (sorted: number[], p: number) => {
+      const i = (sorted.length - 1) * p;
+      const lo = Math.floor(i);
+      return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (i - lo);
+    };
+    const stats = [...groups].map(([c, vs]) => {
+      const v = [...vs].sort((a, b) => a - b);
+      return { c, min: v[0], q1: q(v, 0.25), med: q(v, 0.5), q3: q(v, 0.75), max: v[v.length - 1], mean: v.reduce((a, b) => a + b, 0) / v.length, n: v.length };
+    });
+    if (!stats.length) return;
+    const ticks = niceTicks(Math.min(...stats.map((x) => x.min)), Math.max(...stats.map((x) => x.max)), 5);
+    const lo = ticks[0];
+    const hi = ticks[ticks.length - 1];
+    const horizontal = kind === 'rangeBar';
+    const catW = Math.min(150, Math.max(...stats.map((x) => x.c.length)) * 7 + 16);
+    const valW = Math.max(...ticks.map((t) => this.fmt(t).length)) * 7 + 14;
+    const m = { top: 12, right: 16, bottom: 28, left: horizontal ? catW : valW };
+    const pw = box.w - m.left - m.right;
+    const ph = box.h - m.top - m.bottom;
+    const g = svg('g', { transform: `translate(${m.left},${m.top})` }, this.svgEl);
+    const vs = (v: number) => (horizontal ? ((v - lo) / (hi - lo || 1)) * pw : ph - ((v - lo) / (hi - lo || 1)) * ph);
+    const band = (horizontal ? ph : pw) / stats.length;
+    for (const t of ticks) {
+      const p = vs(t);
+      if (horizontal) {
+        svg('line', { x1: p, x2: p, y1: 0, y2: ph, class: 'agc-grid' }, g);
+        this.text(g, p, ph + 16, this.fmt(t), { 'text-anchor': 'middle', class: 'agc-axis-text' });
+      } else {
+        svg('line', { x1: 0, x2: pw, y1: p, y2: p, class: 'agc-grid' }, g);
+        this.text(g, -8, p + 4, this.fmt(t), { 'text-anchor': 'end', class: 'agc-axis-text' });
+      }
+    }
+    stats.forEach((st, i) => {
+      const c0 = i * band;
+      const midP = c0 + band / 2;
+      const thick = Math.max(4, Math.min(40, band * 0.5));
+      const color = this.catColor(i);
+      const label = st.c.length > 16 ? st.c.slice(0, 15) + '…' : st.c;
+      if (horizontal) {
+        this.text(g, -8, midP + 4, label, { 'text-anchor': 'end', class: 'agc-axis-text' });
+        const r = svg('rect', { x: vs(st.min), y: midP - thick / 2, width: Math.max(2, vs(st.max) - vs(st.min)), height: thick, rx: thick / 2 }, g);
+        r.style.fill = color;
+        svg('line', { x1: vs(st.mean), x2: vs(st.mean), y1: midP - thick / 2 - 3, y2: midP + thick / 2 + 3, class: 'agc-stat-mean' }, g);
+        this.bindMark(r, { category: st.c, seriesKey: s.key, value: st.mean, datum: null }, `${st.c}: ${this.fmt(st.min)} – ${this.fmt(st.max)}, mean ${this.fmt(st.mean)} (${st.n} rows)`);
+      } else {
+        this.text(g, midP, ph + 18, label, { 'text-anchor': 'middle', class: 'agc-axis-text' });
+        svg('line', { x1: midP, x2: midP, y1: vs(st.max), y2: vs(st.q3), class: 'agc-stat-whisker' }, g);
+        svg('line', { x1: midP, x2: midP, y1: vs(st.q1), y2: vs(st.min), class: 'agc-stat-whisker' }, g);
+        for (const v of [st.min, st.max]) svg('line', { x1: midP - thick / 4, x2: midP + thick / 4, y1: vs(v), y2: vs(v), class: 'agc-stat-whisker' }, g);
+        const r = svg('rect', { x: midP - thick / 2, y: vs(st.q3), width: thick, height: Math.max(1, vs(st.q1) - vs(st.q3)), rx: 2, class: 'agc-stat-box' }, g);
+        r.style.fill = color;
+        svg('line', { x1: midP - thick / 2, x2: midP + thick / 2, y1: vs(st.med), y2: vs(st.med), class: 'agc-stat-median' }, g);
+        this.bindMark(r, { category: st.c, seriesKey: s.key, value: st.med, datum: null }, `${st.c}: median ${this.fmt(st.med)}, Q1 ${this.fmt(st.q1)}, Q3 ${this.fmt(st.q3)}, range ${this.fmt(st.min)} – ${this.fmt(st.max)} (${st.n} rows)`);
+      }
     });
   }
 

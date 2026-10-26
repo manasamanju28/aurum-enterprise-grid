@@ -1,4 +1,4 @@
-/* A Grid Gantt — uses the shared --agr-* theme tokens. */
+/* Aurum Grid Gantt — uses the shared --agr-* theme tokens. */
 .agg-root { display: flex; height: 100%; min-height: 320px; border: 1px solid var(--agr-border); border-radius: var(--agr-radius, 6px); overflow: hidden; background: var(--agr-bg); color: var(--agr-fg); font-family: var(--agr-font); }
 .agg-grid { flex: 0 0 46%; min-width: 240px; display: flex; }
 .agg-grid > .agr-root { border: 0; border-radius: 0; flex: 1 1 auto; }

@@ -1,17 +1,17 @@
 {
-  "name": "a-grid-monorepo",
+  "name": "aurum-grid-monorepo",
   "private": true,
   "version": "0.2.0",
-  "description": "A Grid — Enterprise Data Grid",
+  "description": "Aurum Grid — Enterprise Data Grid",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "vitest run",
     "lint": "eslint \"packages/*/src/**/*.ts\" \"apps/demo/src/**/*.{ts,tsx}\"",
-    "dev": "pnpm --filter @a-grid/demo dev",
+    "dev": "pnpm --filter @aurum-grid/demo dev",
     "e2e": "playwright test",
-    "build:preview": "pnpm --filter @a-grid/demo build:single",
+    "build:preview": "pnpm --filter @aurum-grid/demo build:single",
     "license:keygen": "node scripts/license-keygen.mjs",
     "license:issue": "node scripts/license-issue.mjs"
   },

@@ -1,4 +1,4 @@
-import { downloadBlob, type Grid, type GridModule } from '@a-grid/core';
+import { downloadBlob, type Grid, type GridModule } from '@aurum-grid/core';
 
 /* ---------------- minimal ZIP (store) writer & reader ---------------- */
 
@@ -313,7 +313,7 @@ export async function readXlsx(input: ArrayBuffer | Uint8Array): Promise<{ heade
   return { header: first.header, rows: first.rows };
 }
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface Grid<T> {
     getDataAsExcel(params?: ExcelExportParams): Uint8Array;
     exportDataAsExcel(params?: ExcelExportParams): Uint8Array;
@@ -340,13 +340,13 @@ export const ExcelExportModule: GridModule = {
         return typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? '' : c.colDef.valueFormatter ? grid.getCellFormatted(n, c.colId) : v instanceof Date ? v : String(v);
       }));
       const widths = m.columns.map((c) => Math.round(c.actualWidth / 7));
-      return buildXlsx([{ name: p.sheetName ?? 'A Grid', header: m.header, rows, widths }]);
+      return buildXlsx([{ name: p.sheetName ?? 'Aurum Grid', header: m.header, rows, widths }]);
     };
     const api = {
       getDataAsExcel: (p?: ExcelExportParams) => build(p),
       exportDataAsExcel(p: ExcelExportParams = {}) {
         const bytes = build(p);
-        downloadBlob(p.fileName ?? 'a-grid-export.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        downloadBlob(p.fileName ?? 'aurum-grid-export.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
         grid.announce('Excel export ready');
         return bytes;
       },
@@ -379,7 +379,7 @@ export const ExcelExportModule: GridModule = {
         style.textContent = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
         doc.head.append(style);
         const h1 = doc.createElement('h1');
-        h1.textContent = p.title ?? 'A Grid export';
+        h1.textContent = p.title ?? 'Aurum Grid export';
         const table = doc.createElement('table');
         const thead = doc.createElement('thead');
         const trh = doc.createElement('tr');

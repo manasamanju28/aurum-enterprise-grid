@@ -1,19 +1,19 @@
-import { createGrid, type Grid, type GridOptions } from '@a-grid/core';
+import { createGrid, type Grid, type GridOptions } from '@aurum-grid/core';
 
-export { createGrid } from '@a-grid/core';
+export { createGrid } from '@aurum-grid/core';
 
 /**
- * <a-grid> custom element. Works in plain HTML, Angular (CUSTOM_ELEMENTS_SCHEMA),
+ * <aurum-grid> custom element. Works in plain HTML, Angular (CUSTOM_ELEMENTS_SCHEMA),
  * Svelte, Lit, etc.
  *
- *   const el = document.querySelector('a-grid');
+ *   const el = document.querySelector('aurum-grid');
  *   el.options = { columnDefs, rowData };
  *   el.api.setQuickFilter('emea');
  *
  * Attributes: theme, quick-filter, aria-label.
  * Events: every grid event is re-dispatched as a DOM CustomEvent named `agrid-<type>`.
  */
-export class AGridElement<T = any> extends HTMLElement {
+export class AurumGridElement<T = any> extends HTMLElement {
   static observedAttributes = ['theme', 'quick-filter', 'aria-label'];
   private grid: Grid<T> | null = null;
   private opts: GridOptions<T> = {};
@@ -82,7 +82,7 @@ export class AGridElement<T = any> extends HTMLElement {
   }
 }
 
-export function defineAGridElement(tag = 'a-grid'): void {
+export function defineAurumGridElement(tag = 'aurum-grid'): void {
   if (typeof customElements === 'undefined') return;
-  if (!customElements.get(tag)) customElements.define(tag, class extends AGridElement {});
+  if (!customElements.get(tag)) customElements.define(tag, class extends AurumGridElement {});
 }

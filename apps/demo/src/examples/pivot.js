@@ -1,5 +1,5 @@
-import { createGrid } from '@a-grid/core';
-import { registerEnterprise } from '@a-grid/enterprise';
+import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
 import { makeTrades } from './data.js';
 
 registerEnterprise();

@@ -33,7 +33,7 @@ export function Modal({ open, title, onClose, children, actions, wide }: { open:
 }
 
 function buildPrompt(page: string, md: string, max = 6000): string {
-  return `I'm exploring the "${page}" page of A Grid, an enterprise JavaScript data grid (AG Grid-style API with pivoting, charts, dashboards and AI tools). Here is the page content in Markdown:\n\n${md.slice(0, max)}\n\nHelp me understand what it shows and how I'd build this with the A Grid API.`;
+  return `I'm exploring the "${page}" page of Aurum Grid, an enterprise JavaScript data grid (AG Grid-style API with pivoting, charts, dashboards and AI tools). Here is the page content in Markdown:\n\n${md.slice(0, max)}\n\nHelp me understand what it shows and how I'd build this with the Aurum Grid API.`;
 }
 
 interface Item {
@@ -181,7 +181,7 @@ function GatewayDialog({ open, onClose }: { open: boolean; onClose: () => void }
           calls the model with keys kept on the server, and returns <code>{'{ "answer": "…" }'}</code>. Raw grid rows are never sent.
         </p>
         <label className="field-stack"><span className="field-label">Name</span><input className="control" value={name} onChange={(e) => setName(e.target.value)} placeholder="Desk AI gateway" maxLength={40} /></label>
-        <label className="field-stack"><span className="field-label">Endpoint (https)</span><input className="control" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="https://ai.example.com/a-grid/ask" inputMode="url" required aria-invalid={!!error} /></label>
+        <label className="field-stack"><span className="field-label">Endpoint (https)</span><input className="control" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="https://ai.example.com/aurum-grid/ask" inputMode="url" required aria-invalid={!!error} /></label>
         <label className="check"><input type="checkbox" checked={samples} onChange={(e) => setSamples(e.target.checked)} /> Also share up to 3 redacted sample values per text field (e.g. "S••••s (16)")</label>
         {error && <p className="notice" role="alert">{error}</p>}
         {ai.gateways.length > 0 && (

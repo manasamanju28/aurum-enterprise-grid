@@ -123,11 +123,11 @@ export function makePeople(seed = 11): Person[] {
 
 /* ---------------- project tasks ---------------- */
 
-import type { GanttTask } from '@a-grid/gantt';
+import type { GanttTask } from '@aurum-grid/gantt';
 
 export function makeProject(): GanttTask[] {
   return [
-    { id: 'P1', name: 'A Grid 1.0 launch', start: '2026-10-01', end: '2026-10-01', progress: 0 },
+    { id: 'P1', name: 'Aurum Grid 1.0 launch', start: '2026-10-01', end: '2026-10-01', progress: 0 },
     { id: 'D', name: 'Design', start: '2026-10-01', end: '2026-10-01', progress: 0, parent: 'P1' },
     { id: 'D1', name: 'Brand & theme tokens', start: '2026-10-01', end: '2026-10-07', progress: 100, parent: 'D', assignee: 'Maya' },
     { id: 'D2', name: 'Interaction specs', start: '2026-10-05', end: '2026-10-14', progress: 80, parent: 'D', assignee: 'Leo', dependencies: ['D1'] },

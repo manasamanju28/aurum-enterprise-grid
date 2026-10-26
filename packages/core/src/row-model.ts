@@ -90,7 +90,7 @@ export class ClientRowModel<T = any> {
   addRows(rows: T[], index?: number): RowNode<T>[] {
     const added = rows.map((data) => {
       const node = new RowNode<T>(this.makeId(data), data);
-      if (this.byId.has(node.id)) throw new Error(`A Grid: duplicate row id "${node.id}"`);
+      if (this.byId.has(node.id)) throw new Error(`Aurum Grid: duplicate row id "${node.id}"`);
       this.byId.set(node.id, node);
       return node;
     });

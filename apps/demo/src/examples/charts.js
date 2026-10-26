@@ -1,5 +1,5 @@
-import { createGrid } from '@a-grid/core';
-import { createGridChart } from '@a-grid/charts';
+import { createGrid } from '@aurum-grid/core';
+import { createGridChart } from '@aurum-grid/charts';
 import { makeTrades } from './data.js';
 
 // An integrated chart that follows the grid's filters and selection.

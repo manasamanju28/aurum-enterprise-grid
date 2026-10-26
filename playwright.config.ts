@@ -16,7 +16,7 @@ export default defineConfig({
     { name: 'mobile', use: { viewport: { width: 390, height: 844 }, hasTouch: true, launchOptions: { executablePath } }, grep: /@mobile/ },
   ],
   webServer: {
-    command: 'pnpm --filter @a-grid/demo build && pnpm --filter @a-grid/demo preview --strictPort',
+    command: 'pnpm --filter @aurum-grid/demo build && pnpm --filter @aurum-grid/demo preview --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: true,
     timeout: 120_000,

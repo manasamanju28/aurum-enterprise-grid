@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ColDef, Grid } from '@a-grid/core';
-import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type StreamStatus } from '@a-grid/enterprise';
-import { sparklineRenderer, type ChartOptions } from '@a-grid/charts';
-import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@a-grid/ai';
-import { formatKpi } from '@a-grid/dashboard';
+import { downloadBlob, type ColDef, type Grid } from '@aurum-grid/core';
+import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type StreamStatus } from '@aurum-grid/enterprise';
+import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartType, type IntegratedGrid } from '@aurum-grid/charts';
+import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
+import { formatKpi } from '@aurum-grid/dashboard';
 import { PageHeader, GridView, Btn, Select, Field, StatusPill, Toggle, ChartStudioView } from '../components';
 import { CopilotPanel } from '../copilot-panel';
 import { usePageMarkdown } from '../ai-context';
@@ -109,6 +109,14 @@ export default function TradesPage() {
   const [undoState, setUndoState] = useState({ undo: 0, redo: 0 });
 
   const onReady = useCallback((g: Grid<Trade>) => setApi(g), []);
+  /** The integrated chart window: opens over the grid, linked to the selection / range. */
+  const openChartWindow = useCallback((g: Grid<Trade>, chartType?: ChartType) => {
+    const ranged = g.getCellRanges().some((r) => r.endRow !== r.startRow || r.columns.length > 1);
+    openIntegratedChart(g as unknown as IntegratedGrid, {
+      chartType: chartType ?? 'column', ...(ranged ? {} : { categoryColId: 'desk', valueColIds: ['pnl'] }), download: (name, blob) => downloadBlob(name, blob),
+      valueFormat: (n) => formatKpi(n, 'compact'),
+    });
+  }, []);
 
   // Re-read grid state for the charts at most once per frame.
   useEffect(() => {
@@ -342,6 +350,7 @@ export default function TradesPage() {
         <Btn onClick={() => api?.undoCellEditing()} disabled={!undoState.undo} title="Ctrl+Z">Undo edit</Btn>
         <Btn onClick={() => api?.redoCellEditing()} disabled={!undoState.redo} title="Ctrl+Y">Redo edit</Btn>
         <span className="toolbar-sep" aria-hidden="true" />
+        <Btn variant="primary" onClick={() => api && openChartWindow(api)} data-testid="open-chart-window" title="Charts the selected rows (or the cell range) in a window over the grid. Also on the right-click menu."><span aria-hidden="true">▦</span> Open integrated chart</Btn>
         <Toggle pressed={pnlChartOpen} onChange={setPnlChartOpen} data-testid="pnl-chart-toggle">Integrated P&L chart</Toggle>
         <Toggle pressed={selChartOpen} onChange={setSelChartOpen} data-testid="sel-chart-toggle">Chart selected rows</Toggle>
         <Select label="Selection chart:" value={placement} onChange={(e) => setPlacement(e.target.value as Placement)} options={[{ value: 'beside', label: 'Beside grid' }, { value: 'above', label: 'Above grid' }]} data-testid="chart-placement" />
@@ -369,7 +378,7 @@ export default function TradesPage() {
               rowGroupPanelShow="always"
               gridKey="trades"
               ariaLabel="Trades"
-              onChartRequest={() => setSelChartOpen(true)}
+              onChartRequest={({ api: g, chartType }) => openChartWindow(g, chartType as ChartType | undefined)}
             />
             <button type="button" className="ask-ai-fab" onClick={() => setCopilotOpen(true)} aria-label="Ask AI (Ctrl+I)" data-testid="ask-ai-fab">
               <span aria-hidden="true">✦</span> Ask AI

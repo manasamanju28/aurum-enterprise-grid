@@ -7,14 +7,14 @@
     "checkJs": false,
     "types": ["vite/client"],
     "paths": {
-      "@a-grid/core": ["../../packages/core/src/index.ts"],
-      "@a-grid/license": ["../../packages/license/src/index.ts"],
-      "@a-grid/enterprise": ["../../packages/enterprise/src/index.ts"],
-      "@a-grid/charts": ["../../packages/charts/src/index.ts"],
-      "@a-grid/react": ["../../packages/react/src/index.tsx"],
-      "@a-grid/ai": ["../../packages/ai/src/index.ts"],
-      "@a-grid/dashboard": ["../../packages/dashboard/src/index.ts"],
-      "@a-grid/gantt": ["../../packages/gantt/src/index.ts"]
+      "@aurum-grid/core": ["../../packages/core/src/index.ts"],
+      "@aurum-grid/license": ["../../packages/license/src/index.ts"],
+      "@aurum-grid/enterprise": ["../../packages/enterprise/src/index.ts"],
+      "@aurum-grid/charts": ["../../packages/charts/src/index.ts"],
+      "@aurum-grid/react": ["../../packages/react/src/index.tsx"],
+      "@aurum-grid/ai": ["../../packages/ai/src/index.ts"],
+      "@aurum-grid/dashboard": ["../../packages/dashboard/src/index.ts"],
+      "@aurum-grid/gantt": ["../../packages/gantt/src/index.ts"]
     }
   },
   "include": ["src"]

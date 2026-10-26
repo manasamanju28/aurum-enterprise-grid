@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { ColDef, Grid } from '@a-grid/core';
-import { planCleaning, applyCleaning, inferSchema, dataQuality, type CleaningPlan, type CleaningRule, type Row } from '@a-grid/ai';
-import { recommendCharts, type ChartOptions, type ChartType } from '@a-grid/charts';
-import { formatKpi } from '@a-grid/dashboard';
+import type { ColDef, Grid } from '@aurum-grid/core';
+import { planCleaning, applyCleaning, inferSchema, dataQuality, type CleaningPlan, type CleaningRule, type Row } from '@aurum-grid/ai';
+import { recommendCharts, type ChartOptions, type ChartType } from '@aurum-grid/charts';
+import { formatKpi } from '@aurum-grid/dashboard';
 import { PageHeader, Panel, GridView, ChartStudioView, ChartView, Btn, StatusPill } from '../components';
 import { CopilotPanel } from '../copilot-panel';
 import { useAi, usePageMarkdown } from '../ai-context';

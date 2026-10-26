@@ -5,9 +5,9 @@
  * can't answer are sent with an aggregate summary only — never raw rows — and the
  * reply says exactly what was shared.
  */
-import { holtForecast, nextLabels } from '@a-grid/charts';
+import { holtForecast, nextLabels, CHART_TYPES, type ChartType } from '@aurum-grid/charts';
 import {
-  inferSchema, dataQuality, generateInsights, suggestCharts, answerQuestion, sanitizeQuestion, timeSeries,
+  inferSchema, dataQuality, generateInsights, suggestCharts, answerQuestion, sanitizeQuestion, timeSeries, matchField, groupAggregate,
   buildLlmContext, type Row, type Schema, type ChartSpec, type LlmProvider, type ContextPolicy,
 } from './index.js';
 import { planCleaning, type CleaningPlan, type CleaningRule } from './cleaning.js';
@@ -85,6 +85,24 @@ const FORECAST_RE = /\b(forecast|predict|projection|project|next (month|quarter|
 const ANOMALY_RE = /\b(anomal\w*|outliers?|unusual|spikes?|odd values)\b/;
 const SUMMARY_RE = /\b(summar\w+|overview|describe|profile|what('s| is) in)\b/;
 const CHART_RE = /\b(chart|plot|graph|visuali[sz]e|visual)\b/;
+
+/** Words people use for chart types, most specific first. */
+const TYPE_WORDS: Array<[RegExp, ChartType]> = [
+  [/\b100\s*%?\s*stacked (column|columns)\b/, 'normalizedColumn'], [/\b100\s*%?\s*stacked bars?\b/, 'normalizedBar'], [/\b100\s*%?\s*stacked area\b/, 'normalizedArea'],
+  [/\bstacked bars?\b/, 'stackedBar'], [/\bstacked area\b/, 'stackedArea'], [/\bstacked( column)?s?\b/, 'stackedColumn'],
+  [/\b(doughnut|donut)\b/, 'donut'], [/\b(nightingale|rose)\b/, 'nightingale'], [/\bpie\b/, 'pie'],
+  [/\bsunburst\b/, 'sunburst'], [/\btree\s?map\b/, 'treemap'], [/\bheat\s?map\b/, 'heatmap'],
+  [/\bwaterfall|bridge\b/, 'waterfall'], [/\bpyramid\b/, 'pyramid'], [/\bfunnel\b/, 'funnel'],
+  [/\bradar area\b/, 'radarArea'], [/\b(radar|spider)\b/, 'radar'], [/\bradial\b/, 'radialBar'],
+  [/\bbox\s?(plot|and whisker)s?\b/, 'boxPlot'], [/\brange bar\b/, 'rangeBar'], [/\bhistogram|distribution\b/, 'histogram'],
+  [/\bbubble\b/, 'bubble'], [/\bscatter\b/, 'scatter'], [/\bgauge\b/, 'gauge'], [/\bcombo\b/, 'combo'],
+  [/\barea\b/, 'area'], [/\b(line|trend)\b/, 'line'], [/\bbar\b/, 'bar'], [/\bcolumns?\b/, 'column'],
+];
+export function chartTypeFromText(q: string): ChartType | null {
+  for (const [re, t] of TYPE_WORDS) if (re.test(q)) return t;
+  return null;
+}
+const chartLabel = (t: ChartType) => CHART_TYPES.find((x) => x.value === t)?.label ?? t;
 const INSIGHT_RE = /\b(insights?|findings|what stands out|interesting)\b/;
 const HELP_RE = /\b(how do i|how to|shortcut|keyboard|export|undo|group|pivot|filter)\b/;
 
@@ -124,6 +142,11 @@ export class Copilot {
     if (ANOMALY_RE.test(q)) return this.anomalies(rows, schema, agent, q);
     if (SUMMARY_RE.test(q)) return this.summary(rows, schema, agent);
     if (INSIGHT_RE.test(q)) return this.insights(rows, schema, agent);
+    const wantedType = chartTypeFromText(q);
+    if ((CHART_RE.test(q) || wantedType) && /\b(by|over time|per|across)\b/.test(q)) {
+      const built = this.buildChart(text, rows, schema, agent, wantedType);
+      if (built) return built;
+    }
     if (CHART_RE.test(q) && !/\bby\b/.test(q)) return this.charts(rows, schema, agent);
     const ans = answerQuestion(text, rows, schema);
     if (ans.ok) {
@@ -271,6 +294,82 @@ export class Copilot {
       blocks: [
         { kind: 'cards', cards: ins.map((i) => ({ title: i.title, detail: i.detail, tone: i.kind === 'concentration' ? 'warn' : 'info' })) },
         ...(chart ? [{ kind: 'chart' as const, spec: chart }] : []),
+      ],
+    };
+  }
+
+  /**
+   * "Show P&L by desk as a donut", "heatmap of notional by desk and region", "box plot of salary by department".
+   * Picks the measure, one or two dimensions and the aggregation from the text, then shapes the data
+   * for the requested chart type (raw rows for statistical charts, a pivot for two dimensions).
+   */
+  private buildChart(text: string, rows: Row[], schema: Schema, agent: AgentId, wanted: ChartType | null): CopilotReply | null {
+    const q = text.toLowerCase();
+    const dimKeys = [...schema.dimensions, ...schema.fields.filter((f) => f.kind === 'text' && f.distinct < 200).map((f) => f.key)];
+    const measure = matchField(q, schema.measures) ?? (/\b(count|how many|number of)\b/.test(q) ? undefined : schema.measures[0]);
+    const byPart = q.split(/\bby\b/).slice(1).join(' by ');
+    const parts = byPart.split(/\band\b|,|\bthen\b/);
+    const dim1 = matchField(parts[0] ?? '', dimKeys.filter((k) => k !== measure));
+    const dim2 = parts[1] ? matchField(parts[1], dimKeys.filter((k) => k !== dim1 && k !== measure)) : undefined;
+    const agg: 'sum' | 'avg' | 'count' | 'min' | 'max' = /\b(average|avg|mean)\b/.test(q) ? 'avg' : /\b(count|how many|number of)\b/.test(q) || !measure ? 'count' : /\b(min|minimum|lowest)\b/.test(q) ? 'min' : /\b(max|maximum|highest)\b/.test(q) ? 'max' : 'sum';
+    const timeWanted = /\b(over time|by month|monthly|trend|timeline)\b/.test(q) && schema.dates[0];
+    const mLabel = measure ? prettify(measure) : 'Count';
+    const aggLabel = agg === 'sum' ? 'Total ' : agg === 'avg' ? 'Average ' : agg === 'count' ? '' : `${agg[0].toUpperCase()}${agg.slice(1)} `;
+    let type: ChartType = wanted ?? (timeWanted ? 'line' : dim2 ? 'stackedColumn' : 'column');
+    let spec: ChartSpec & { forecast?: number; trendline?: boolean };
+    if (timeWanted && !dim1) {
+      const ts = timeSeries(rows, schema.dates[0], (measure ?? null) as string, agg === 'count' ? 'count' : agg === 'avg' ? 'avg' : 'sum');
+      if (!ts.length) return null;
+      const key = measure ?? 'count';
+      if (!wanted) type = 'line';
+      spec = { type, title: `${aggLabel}${mLabel} by month`, categoryKey: 'month', series: [{ key, name: mLabel }], data: ts.map((t) => ({ month: t.key, [key]: t.value })), rationale: 'Monthly totals in date order.' };
+    } else if (!dim1) {
+      return null;
+    } else if (['boxPlot', 'rangeBar', 'histogram'].includes(type) && measure) {
+      spec = { type, title: `${mLabel} distribution by ${prettify(dim1)}`, categoryKey: dim1, series: [{ key: measure, name: mLabel }], data: rows.map((r) => ({ [dim1]: String(r[dim1] ?? '(blank)'), [measure]: r[measure] })), rationale: 'Uses every row, so you see the spread, not just a total.' };
+    } else if (type === 'scatter' || type === 'bubble') {
+      const ms = schema.measures.filter((m) => q.includes(prettify(m).toLowerCase()) || q.includes(m.toLowerCase()));
+      const [x, y] = ms.length >= 2 ? ms : schema.measures;
+      if (!x || !y) return null;
+      spec = { type, title: `${prettify(y)} vs ${prettify(x)}`, categoryKey: dim1, series: [{ key: x, name: prettify(x) }, { key: y, name: prettify(y) }], data: rows.slice(0, 2000), rationale: 'Each point is one row.' };
+    } else if (dim2) {
+      const values = [...new Set(rows.map((r) => String(r[dim2] ?? '(blank)')))].slice(0, 12);
+      const groups = new Map<string, Row>();
+      const counts = new Map<string, number>();
+      for (const r of rows) {
+        const a = String(r[dim1] ?? '(blank)');
+        const b = String(r[dim2] ?? '(blank)');
+        if (!values.includes(b)) continue;
+        const g = groups.get(a) ?? { [dim1]: a, ...Object.fromEntries(values.map((v) => [v, 0])) };
+        const v = measure ? Number(r[measure]) || 0 : 1;
+        const k = `${a}\u0000${b}`;
+        counts.set(k, (counts.get(k) ?? 0) + 1);
+        const cur = Number(g[b]) || 0;
+        g[b] = agg === 'max' ? Math.max(counts.get(k) === 1 ? -Infinity : cur, v) : agg === 'min' ? Math.min(counts.get(k) === 1 ? Infinity : cur, v) : cur + (agg === 'count' ? 1 : v);
+        groups.set(a, g);
+      }
+      if (agg === 'avg') for (const [a, g] of groups) for (const b of values) g[b] = (Number(g[b]) || 0) / (counts.get(`${a}\u0000${b}`) || 1);
+      if (!wanted || ['column', 'bar', 'pie', 'donut'].includes(type)) type = wanted === 'bar' ? 'stackedBar' : wanted === 'pie' || wanted === 'donut' ? 'sunburst' : wanted && wanted !== 'column' ? wanted : 'stackedColumn';
+      spec = { type, title: `${aggLabel}${mLabel} by ${prettify(dim1)} and ${prettify(dim2)}`, categoryKey: dim1, series: values.map((v) => ({ key: v, name: v })), data: [...groups.values()], rationale: `Rows grouped by ${prettify(dim1)}, split by ${prettify(dim2)}.` };
+    } else {
+      const g = groupAggregate(rows, dim1, measure ?? null, agg).sort((a, b) => b.value - a.value).slice(0, 30);
+      const key = measure ?? 'count';
+      if (type === 'gauge') {
+        const total = g.reduce((s2, x) => s2 + x.value, 0);
+        spec = { type, title: `${aggLabel}${mLabel}`, categoryKey: 'label', series: [{ key, name: mLabel }], data: [{ label: 'Total', [key]: total }], rationale: 'One number on a dial.' };
+      } else {
+        spec = { type, title: `${aggLabel}${mLabel} by ${prettify(dim1)}`, categoryKey: dim1, series: [{ key, name: mLabel }], data: g.map((x) => ({ [dim1]: x.key, [key]: x.value })), rationale: `Rows grouped by ${prettify(dim1)}${measure ? ` with the ${agg} of ${mLabel}` : ' and counted'}.` };
+      }
+    }
+    const alt = ((spec.series.length > 1 ? ['stackedColumn', 'heatmap', 'stackedBar', 'radar', 'normalizedColumn'] : spec.categoryKey === 'month' ? ['area', 'column', 'line'] : ['column', 'donut', 'treemap', 'bar', 'funnel']) as ChartType[]).filter((t) => t !== spec.type);
+    return {
+      agent,
+      source: 'local',
+      blocks: [
+        { kind: 'text', text: `Here's a ${chartLabel(spec.type).toLowerCase()} chart of ${spec.title.charAt(0).toLowerCase()}${spec.title.slice(1)}${wanted && wanted !== spec.type ? ` (${chartLabel(wanted).toLowerCase()} needs a single breakdown, so I used ${chartLabel(spec.type).toLowerCase()})` : ''}. Change the type with the picker on the chart.` },
+        { kind: 'chart', spec },
+        { kind: 'text', text: `How: ${spec.rationale} Built locally from ${rows.length.toLocaleString()} ${this.opts.noun ?? 'rows'}.` },
+        { kind: 'suggestions', prompts: alt.slice(0, 3).map((t) => `Show ${spec.title.charAt(0).toLowerCase()}${spec.title.slice(1)} as a ${chartLabel(t).toLowerCase()}`) },
       ],
     };
   }
@@ -449,7 +548,7 @@ export function suggestPrompts(schema: Schema): PromptGroup[] {
   const groups: PromptGroup[] = [
     { category: 'Insights', prompts: ['Summarize this data', 'What stands out?', ...(m && d ? [`Which ${D} has the highest ${M}?`, `Average ${M} by ${D}`] : [])] },
     { category: 'Data quality', prompts: ['Check data quality', 'Fix all fixable issues', 'Remove duplicates', 'Unify inconsistent spellings'] },
-    { category: 'Charts', prompts: ['Suggest charts', ...(m && d ? [`Chart ${M} by ${D}`] : []), ...(m && d2 ? [`Total ${M} by ${prettify(d2).toLowerCase()}`] : [])] },
+    { category: 'Charts', prompts: ['Suggest charts', ...(m && d ? [`Show ${M} by ${D} as a donut`, `Box plot of ${M} by ${D}`] : []), ...(m && d && d2 ? [`Heatmap of ${M} by ${D} and ${prettify(d2).toLowerCase()}`] : []), ...(m && d2 ? [`${M} by ${prettify(d2).toLowerCase()} as a treemap`] : [])] },
   ];
   if (schema.dates[0] && m) groups.push({ category: 'Forecasts & anomalies', prompts: [`Forecast ${M}`, `${prettify(m)} over time`, `Find unusual ${M} values`] });
   else if (m) groups.push({ category: 'Anomalies', prompts: [`Find unusual ${M} values`] });
@@ -473,7 +572,7 @@ export function createPromptStore(key: string, storage?: Pick<Storage, 'getItem'
   } catch {
     store = null;
   }
-  const k = `a-grid.prompts.${key}`;
+  const k = `aurum-grid.prompts.${key}`;
   const read = (): string[] => {
     if (!store) return mem;
     try {

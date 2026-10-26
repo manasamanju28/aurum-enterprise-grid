@@ -1,11 +1,11 @@
-# A Grid Commercial License (draft template)
+# Aurum Grid Commercial License (draft template)
 
 > This is a starting-point template, not legal advice. Have a lawyer review it before you sell licences.
 
-Copyright (c) 2026 the A Grid authors. All rights reserved.
+Copyright (c) 2026 the Aurum Grid authors. All rights reserved.
 
 ## 1. Evaluation
-You may install and use A Grid ("the Software") free of charge for **30 days** to evaluate it. During and after
+You may install and use Aurum Grid ("the Software") free of charge for **30 days** to evaluate it. During and after
 evaluation the Software runs unmodified; after 30 days without a valid licence key it displays an
 "unlicensed" watermark and console notice.
 

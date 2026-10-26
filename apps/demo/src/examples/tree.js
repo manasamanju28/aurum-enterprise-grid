@@ -1,14 +1,14 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 
 // Tree data: each row carries its path; folders are created automatically.
 export default function example(container, { theme }) {
   const rowData = [
-    { path: ['a-grid', 'src', 'grid.ts'], size: 84_000, kind: 'ts' },
-    { path: ['a-grid', 'src', 'filters.ts'], size: 31_000, kind: 'ts' },
-    { path: ['a-grid', 'src', 'enterprise', 'pivot.ts'], size: 22_000, kind: 'ts' },
-    { path: ['a-grid', 'src', 'enterprise', 'excel.ts'], size: 18_000, kind: 'ts' },
-    { path: ['a-grid', 'docs', 'guide.md'], size: 9_000, kind: 'md' },
-    { path: ['a-grid', 'tests', 'grid.test.ts'], size: 26_000, kind: 'ts' },
+    { path: ['aurum-grid', 'src', 'grid.ts'], size: 84_000, kind: 'ts' },
+    { path: ['aurum-grid', 'src', 'filters.ts'], size: 31_000, kind: 'ts' },
+    { path: ['aurum-grid', 'src', 'enterprise', 'pivot.ts'], size: 22_000, kind: 'ts' },
+    { path: ['aurum-grid', 'src', 'enterprise', 'excel.ts'], size: 18_000, kind: 'ts' },
+    { path: ['aurum-grid', 'docs', 'guide.md'], size: 9_000, kind: 'md' },
+    { path: ['aurum-grid', 'tests', 'grid.test.ts'], size: 26_000, kind: 'ts' },
   ];
 
   const grid = createGrid(container, {

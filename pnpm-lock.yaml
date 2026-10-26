@@ -35,28 +35,28 @@ importers:
 
   apps/demo:
     dependencies:
-      '@a-grid/ai':
+      '@aurum-grid/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@a-grid/charts':
+      '@aurum-grid/charts':
         specifier: workspace:*
         version: link:../../packages/charts
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@a-grid/dashboard':
+      '@aurum-grid/dashboard':
         specifier: workspace:*
         version: link:../../packages/dashboard
-      '@a-grid/enterprise':
+      '@aurum-grid/enterprise':
         specifier: workspace:*
         version: link:../../packages/enterprise
-      '@a-grid/gantt':
+      '@aurum-grid/gantt':
         specifier: workspace:*
         version: link:../../packages/gantt
-      '@a-grid/license':
+      '@aurum-grid/license':
         specifier: workspace:*
         version: link:../../packages/license
-      '@a-grid/react':
+      '@aurum-grid/react':
         specifier: workspace:*
         version: link:../../packages/react
       react:
@@ -82,27 +82,33 @@ importers:
         specifier: ^2.0.3
         version: 2.3.4(rollup@4.65.0)(vite@5.4.21(@types/node@22.20.5))
 
-  packages/a-grid:
+  packages/ai:
     dependencies:
-      '@a-grid/ai':
-        specifier: workspace:*
-        version: link:../ai
-      '@a-grid/charts':
+      '@aurum-grid/charts':
         specifier: workspace:*
         version: link:../charts
-      '@a-grid/core':
+
+  packages/aurum-grid:
+    dependencies:
+      '@aurum-grid/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@aurum-grid/charts':
+        specifier: workspace:*
+        version: link:../charts
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
-      '@a-grid/dashboard':
+      '@aurum-grid/dashboard':
         specifier: workspace:*
         version: link:../dashboard
-      '@a-grid/enterprise':
+      '@aurum-grid/enterprise':
         specifier: workspace:*
         version: link:../enterprise
-      '@a-grid/gantt':
+      '@aurum-grid/gantt':
         specifier: workspace:*
         version: link:../gantt
-      '@a-grid/license':
+      '@aurum-grid/license':
         specifier: workspace:*
         version: link:../license
     devDependencies:
@@ -110,17 +116,11 @@ importers:
         specifier: ^0.21.5
         version: 0.21.5
 
-  packages/ai:
-    dependencies:
-      '@a-grid/charts':
-        specifier: workspace:*
-        version: link:../charts
-
   packages/charts: {}
 
   packages/core:
     dependencies:
-      '@a-grid/license':
+      '@aurum-grid/license':
         specifier: workspace:*
         version: link:../license
 
@@ -128,16 +128,16 @@ importers:
 
   packages/enterprise:
     dependencies:
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
-      '@a-grid/license':
+      '@aurum-grid/license':
         specifier: workspace:*
         version: link:../license
 
   packages/gantt:
     dependencies:
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
 
@@ -145,10 +145,10 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@a-grid/ai':
+      '@aurum-grid/ai':
         specifier: workspace:*
         version: link:../ai
-      '@a-grid/dashboard':
+      '@aurum-grid/dashboard':
         specifier: workspace:*
         version: link:../dashboard
     devDependencies:
@@ -164,7 +164,7 @@ importers:
 
   packages/react:
     dependencies:
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -183,13 +183,13 @@ importers:
 
   packages/vanilla:
     dependencies:
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
 
   packages/vue:
     dependencies:
-      '@a-grid/core':
+      '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:

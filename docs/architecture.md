@@ -1,9 +1,9 @@
 # Architecture
 
 ```
-@a-grid/license ─┐
+@aurum-grid/license ─┐
                  ▼
-@a-grid/core  (engine, no framework deps) ──► enterprise (modules via ModuleRegistry + grid.hooks)
+@aurum-grid/core  (engine, no framework deps) ──► enterprise (modules via ModuleRegistry + grid.hooks)
      ▲   ▲                                 └► gantt (uses core grid)
      │   └── react / vue / vanilla adapters (mount/update/destroy, framework renderers)
 charts, dashboard, ai — framework-free libraries; mcp uses ai + dashboard; migrate is standalone.

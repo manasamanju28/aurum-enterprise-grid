@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/vue",
+  "name": "@aurum-grid/vue",
   "version": "0.2.0",
-  "description": "A Grid Vue 3 adapter.",
+  "description": "Aurum Grid Vue 3 adapter.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",
@@ -9,7 +9,7 @@
   "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
   "files": ["dist", "LICENSE.md", "README.md"],
   "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" },
-  "dependencies": { "@a-grid/core": "workspace:*" },
+  "dependencies": { "@aurum-grid/core": "workspace:*" },
   "peerDependencies": { "vue": ">=3.3" },
   "devDependencies": { "vue": "^3.5.12" },
   "publishConfig": { "access": "public" }

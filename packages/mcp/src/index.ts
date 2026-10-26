@@ -1,5 +1,5 @@
 /**
- * A Grid MCP server — exposes a dataset to AI assistants through the Model
+ * Aurum Grid MCP server — exposes a dataset to AI assistants through the Model
  * Context Protocol (JSON-RPC 2.0 over stdio).
  *
  * Safety model:
@@ -9,8 +9,8 @@
  *    is started with allowWrite, edits in memory only, and is capped per call.
  *  - All tool arguments are validated; results are size-limited.
  */
-import { inferSchema, dataQuality, suggestCharts, answerQuestion, sanitizeQuestion, type Row } from '@a-grid/ai';
-import { runQuery, type Query, type QueryFilter, type Agg } from '@a-grid/dashboard';
+import { inferSchema, dataQuality, suggestCharts, answerQuestion, sanitizeQuestion, type Row } from '@aurum-grid/ai';
+import { runQuery, type Query, type QueryFilter, type Agg } from '@aurum-grid/dashboard';
 
 export const PROTOCOL_VERSION = '2024-11-05';
 
@@ -161,7 +161,7 @@ export function createMcpServer(opts: McpServerOptions) {
         return ok(msg.id, {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'a-grid-mcp', version: '0.2.0' },
+          serverInfo: { name: 'aurum-grid-mcp', version: '0.2.0' },
           instructions: `Read-only analytics over "${opts.datasetName ?? 'dataset'}" (${rows.length} rows).${opts.allowWrite ? ' update_rows edits are in-memory only.' : ''}`,
         });
       case 'notifications/initialized':
@@ -192,4 +192,4 @@ export function createMcpServer(opts: McpServerOptions) {
   return { handle, tools: () => tools.map((t) => t.name) };
 }
 
-export { parseCsv } from '@a-grid/ai';
+export { parseCsv } from '@aurum-grid/ai';

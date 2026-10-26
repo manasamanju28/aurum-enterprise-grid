@@ -1,4 +1,4 @@
-import { createGrid } from '@a-grid/core';
+import { createGrid } from '@aurum-grid/core';
 import { makeTrades } from './data.js';
 
 // Floating filters, set filters and the quick filter.

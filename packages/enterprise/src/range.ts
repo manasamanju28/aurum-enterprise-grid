@@ -1,4 +1,4 @@
-import type { Grid, GridModule } from '@a-grid/core';
+import type { Grid, GridModule } from '@aurum-grid/core';
 
 export interface CellRange {
   startRow: number;
@@ -7,7 +7,7 @@ export interface CellRange {
   columns: string[];
 }
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface Grid<T> {
     getCellRanges(): CellRange[];
     clearRangeSelection(): void;

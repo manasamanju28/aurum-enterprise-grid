@@ -1,4 +1,4 @@
-# Licensing & selling A Grid
+# Licensing & selling Aurum Grid
 
 ## How it works
 - No key → a 30-day evaluation starts on first use in each browser (stored in `localStorage`). After 30 days the grid shows a

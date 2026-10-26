@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * a-grid-mcp --data ./trades.json [--name trades] [--allow-write] [--max-rows 200]
- * Add to an MCP client config as: { "command": "npx", "args": ["@a-grid/mcp", "--data", "/abs/path/trades.json"] }
+ * aurum-grid-mcp --data ./trades.json [--name trades] [--allow-write] [--max-rows 200]
+ * Add to an MCP client config as: { "command": "npx", "args": ["@aurum-grid/mcp", "--data", "/abs/path/trades.json"] }
  */
 import { readFileSync } from 'node:fs';
 import { resolve, basename, extname } from 'node:path';
@@ -15,7 +15,7 @@ const arg = (name: string) => {
 };
 const dataPath = arg('--data');
 if (!dataPath) {
-  process.stderr.write('Usage: a-grid-mcp --data <file.json|file.csv> [--name <dataset>] [--allow-write] [--max-rows N]\n');
+  process.stderr.write('Usage: aurum-grid-mcp --data <file.json|file.csv> [--name <dataset>] [--allow-write] [--max-rows N]\n');
   process.exit(2);
 }
 const abs = resolve(dataPath);
@@ -26,7 +26,7 @@ if (!Array.isArray(rows)) {
   process.exit(2);
 }
 const server = createMcpServer({ rows, datasetName: arg('--name') ?? basename(abs), allowWrite: args.includes('--allow-write'), maxRows: Number(arg('--max-rows') ?? 200) });
-process.stderr.write(`a-grid-mcp: serving ${rows.length} rows from ${basename(abs)} (${args.includes('--allow-write') ? 'read/write in memory' : 'read-only'})\n`);
+process.stderr.write(`aurum-grid-mcp: serving ${rows.length} rows from ${basename(abs)} (${args.includes('--allow-write') ? 'read/write in memory' : 'read-only'})\n`);
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;

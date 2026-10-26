@@ -2,16 +2,16 @@
 
 ## 1. Push to GitHub
 ```bash
-gh repo create YOUR-ORG/a-grid --private --source=. --push
-# or: git remote add origin git@github.com:YOUR-ORG/a-grid.git && git push -u origin main
+gh repo create YOUR-ORG/aurum-grid --private --source=. --push
+# or: git remote add origin git@github.com:YOUR-ORG/aurum-grid.git && git push -u origin main
 ```
-Replace `YOUR-ORG` in `packages/a-grid/package.json` (repository/homepage) and the contact address in `SECURITY.md`.
+Replace `YOUR-ORG` in `packages/aurum-grid/package.json` (repository/homepage) and the contact address in `SECURITY.md`.
 
 ## 2. Reserve the names on npm (one time)
 1. Create an npm account and enable 2FA.
-2. Create the organisation **a-grid** at npmjs.com → Add organisation. This gives you the `@a-grid/*` scope.
-3. Check the unscoped name: `npm view a-grid`. If it is taken, rename `packages/a-grid` to something like
-   `@a-grid/all`, and update the README snippets.
+2. Create the organisation **aurum-grid** at npmjs.com → Add organisation. This gives you the `@aurum-grid/*` scope.
+3. Check the unscoped name: `npm view aurum-grid`. If it is taken, rename `packages/aurum-grid` to something like
+   `@aurum-grid/all`, and update the README snippets.
 
 ## 3. Publish from your machine
 ```bash
@@ -33,6 +33,6 @@ pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites works
 ## Try the tarballs locally first
 ```bash
 mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$PWD/release"
-cd /some/app && npm install /path/to/release/a-grid-0.2.0.tgz /path/to/release/a-grid-core-0.2.0.tgz …
+cd /some/app && npm install /path/to/release/aurum-grid-0.2.0.tgz /path/to/release/aurum-grid-core-0.2.0.tgz …
 ```
 Packages ship only `dist/`, README and LICENSE.

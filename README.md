@@ -1,6 +1,6 @@
-<p align="center"><img src="apps/demo/src/assets/logo-full.png" width="160" alt="A Grid"></p>
+<p align="center"><img src="apps/demo/src/assets/logo-full.png" width="160" alt="Aurum Grid"></p>
 
-# A Grid — Enterprise Data Grid
+# Aurum Grid — Enterprise Data Grid
 
 A framework-agnostic, AG Grid–compatible data grid for JavaScript, React, Vue and web components,
 with enterprise modules (pivot, range selection, Excel, advanced filter, tool panels, saved views),
@@ -11,19 +11,19 @@ charts, dashboards, offline AI analysis, a Gantt scheduler, an AG Grid migration
 ## Quick start
 
 ```bash
-npm install a-grid                  # everything: grid, enterprise, charts, dashboards, Gantt, AI
+npm install aurum-grid                  # everything: grid, enterprise, charts, dashboards, Gantt, AI
 # or pick packages:
-npm install @a-grid/core            # + @a-grid/react | @a-grid/vue | @a-grid/vanilla
-npm install @a-grid/enterprise      # optional modules
+npm install @aurum-grid/core            # + @aurum-grid/react | @aurum-grid/vue | @aurum-grid/vanilla
+npm install @aurum-grid/enterprise      # optional modules
 ```
 
-CDN: `https://cdn.jsdelivr.net/npm/a-grid/dist/a-grid.umd.js` (exposes `window.AGrid`) + `dist/a-grid.css`.
+CDN: `https://cdn.jsdelivr.net/npm/aurum-grid/dist/aurum-grid.umd.js` (exposes `window.AurumGrid`) + `dist/aurum-grid.css`.
 
 ```ts
-import { createGrid, LicenseManager } from '@a-grid/core';
-import { registerEnterprise } from '@a-grid/enterprise';
-import '@a-grid/core/styles.css';
-import '@a-grid/enterprise/styles.css';
+import { createGrid, LicenseManager } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
+import '@aurum-grid/core/styles.css';
+import '@aurum-grid/enterprise/styles.css';
 
 LicenseManager.setLicenseKey(import.meta.env.VITE_AGRID_KEY); // optional during the trial
 registerEnterprise();
@@ -45,25 +45,25 @@ api.setQuickFilter('emea');
 React:
 
 ```tsx
-import { AGrid, reactCellRenderer } from '@a-grid/react';
-<AGrid rowData={rows} columnDefs={cols} theme="dark" height={500} onGridReady={(e) => e.api.sizeColumnsToFit()} />
+import { AurumGrid, reactCellRenderer } from '@aurum-grid/react';
+<AurumGrid rowData={rows} columnDefs={cols} theme="dark" height={500} onGridReady={(e) => e.api.sizeColumnsToFit()} />
 ```
 
 ## Packages
 
 | Package | What it is |
 | --- | --- |
-| `a-grid` | Umbrella: everything above in one import, plus an ESM + CDN (UMD) bundle and combined CSS |
-| `@a-grid/core` | Grid engine, DOM renderer, row models (client, infinite), themes, API |
-| `@a-grid/license` | 30-day trial + Ed25519-signed annual keys |
-| `@a-grid/enterprise` | Pivot, range selection, Excel import/export, PDF print, advanced filter, side bar, context menu, saved views, streaming & server-side helpers |
-| `@a-grid/charts` | 19 SVG chart types, forecasts, trend lines, annotations, recommender, sparklines, ChartStudio toolbar, grid-integrated charts |
-| `@a-grid/react` / `@a-grid/vue` / `@a-grid/vanilla` | Adapters and the `<a-grid>` web component (use the web component in Angular) |
-| `@a-grid/dashboard` | Layout engine, query engine, KPI formatting, cross-filter state |
-| `@a-grid/ai` | Local grid commands, Copilot agents, data cleaning with approval and undo, insights, Q&A; optional secure gateway (aggregates only) |
-| `@a-grid/gantt` | Scheduling engine + Gantt view built on A Grid |
-| `@a-grid/migrate` | `a-grid-migrate` codemod for AG Grid apps |
-| `@a-grid/mcp` | `a-grid-mcp` read-only-by-default MCP server over a dataset |
+| `aurum-grid` | Umbrella: everything above in one import, plus an ESM + CDN (UMD) bundle and combined CSS |
+| `@aurum-grid/core` | Grid engine, DOM renderer, row models (client, infinite), themes, API |
+| `@aurum-grid/license` | 30-day trial + Ed25519-signed annual keys |
+| `@aurum-grid/enterprise` | Pivot, range selection, Excel import/export, PDF print, advanced filter, side bar, context menu, saved views, streaming & server-side helpers |
+| `@aurum-grid/charts` | 19 SVG chart types, forecasts, trend lines, annotations, recommender, sparklines, ChartStudio toolbar, grid-integrated charts |
+| `@aurum-grid/react` / `@aurum-grid/vue` / `@aurum-grid/vanilla` | Adapters and the `<aurum-grid>` web component (use the web component in Angular) |
+| `@aurum-grid/dashboard` | Layout engine, query engine, KPI formatting, cross-filter state |
+| `@aurum-grid/ai` | Local grid commands, Copilot agents, data cleaning with approval and undo, insights, Q&A; optional secure gateway (aggregates only) |
+| `@aurum-grid/gantt` | Scheduling engine + Gantt view built on Aurum Grid |
+| `@aurum-grid/migrate` | `aurum-grid-migrate` codemod for AG Grid apps |
+| `@aurum-grid/mcp` | `aurum-grid-mcp` read-only-by-default MCP server over a dataset |
 
 ## Develop
 

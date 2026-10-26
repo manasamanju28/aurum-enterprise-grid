@@ -6,7 +6,7 @@ Please email **security@your-domain.example** (replace before publishing) with s
 Do not open a public issue. We aim to acknowledge reports within 2 working days and to ship a fix
 for confirmed high-severity issues within 14 days. Supported versions: the latest minor release.
 
-## How A Grid is built to be safe by default
+## How Aurum Grid is built to be safe by default
 
 **Rendering**
 - The libraries never assign `innerHTML`; an ESLint rule (`no-restricted-properties`) blocks it in CI.
@@ -34,7 +34,7 @@ for confirmed high-severity issues within 14 days. Supported versions: the lates
 
 **AI and privacy**
 - With no gateway configured, every AI feature runs locally with deterministic rules. Nothing leaves the browser.
-- With a gateway, A Grid sends the question plus an aggregate summary (field names, types, totals,
+- With a gateway, Aurum Grid sends the question plus an aggregate summary (field names, types, totals,
   category counts). Raw rows are never sent. Category values that occur fewer than 3 times are redacted.
   Sample values are off by default; when enabled they are masked (e.g. `S••••s`).
 - Every request states its policy (`rawRows: false`) so your gateway can enforce it.
@@ -45,11 +45,11 @@ for confirmed high-severity issues within 14 days. Supported versions: the lates
 - An expired or invalid licence shows a watermark and console notice. It never breaks your application.
 
 **Supply chain**
-- Zero runtime dependencies outside the `@a-grid/*` packages (React/Vue adapters use your framework as a peer).
+- Zero runtime dependencies outside the `@aurum-grid/*` packages (React/Vue adapters use your framework as a peer).
 - Releases are published from CI with npm provenance (`--provenance`), after `pnpm audit`, type-checks, lint,
   unit tests and end-to-end tests.
 
 ## Content Security Policy
 
-A Grid works under a strict CSP: `script-src 'self'` (no `unsafe-eval`) and `style-src 'self' 'unsafe-inline'`.
+Aurum Grid works under a strict CSP: `script-src 'self'` (no `unsafe-eval`) and `style-src 'self' 'unsafe-inline'`.
 Inline styles are used for column widths and virtual-scroll positions.

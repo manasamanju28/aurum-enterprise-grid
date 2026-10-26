@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createGatewayProvider, validateEndpoint, type LlmProvider, type ContextPolicy } from '@a-grid/ai';
+import { createGatewayProvider, validateEndpoint, type LlmProvider, type ContextPolicy } from '@aurum-grid/ai';
 
 /** A secure gateway the user configured: their own server that holds model keys. */
 export interface GatewayEntry {
@@ -25,7 +25,7 @@ interface AiState {
 }
 
 const Ctx = createContext<AiState | null>(null);
-const KEY = 'a-grid-demo.ai';
+const KEY = 'aurum-grid-demo.ai';
 
 function load(): { activeId: string; gateways: GatewayEntry[] } {
   try {

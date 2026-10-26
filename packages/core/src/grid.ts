@@ -15,7 +15,7 @@ import { toCsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } 
 import {
   h, icon, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
 } from './utils.js';
-import { LicenseManager, needsWatermark, type LicenseStatus } from '@a-grid/license';
+import { LicenseManager, needsWatermark, type LicenseStatus } from '@aurum-grid/license';
 import type {
   AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
   ColumnState, FilterModel, FrameworkRendererResult, GridEvent, GridEventListener, GridEventType, GridOptions,
@@ -207,7 +207,7 @@ export class Grid<T = any> implements GridApi<T> {
         const dispose = m.install(this);
         if (typeof dispose === 'function') this.moduleDisposers.push(dispose);
       } catch (err) {
-        console.error(`A Grid: module "${m.name}" failed to install`, err);
+        console.error(`Aurum Grid: module "${m.name}" failed to install`, err);
       }
     }
     this.refreshModel({ resetScroll: true });
@@ -1733,7 +1733,7 @@ export class Grid<T = any> implements GridApi<T> {
 
   exportDataAsCsv(params: CsvExportParams = {}): string {
     const csv = this.getDataAsCsv(params);
-    if (!params.returnOnly) downloadText(params.fileName ?? 'a-grid-export.csv', '\ufeff' + csv, 'text/csv');
+    if (!params.returnOnly) downloadText(params.fileName ?? 'aurum-grid-export.csv', '\ufeff' + csv, 'text/csv');
     this.announce('CSV export ready');
     return csv;
   }
@@ -2468,8 +2468,8 @@ export class Grid<T = any> implements GridApi<T> {
         name: 'Export', icon: 'download',
         subMenu: [
           { name: 'CSV (.csv)', action: () => this.exportDataAsCsv() },
-          { name: 'JSON (.json)', action: () => downloadText('a-grid-export.json', this.getDataAsJson(), 'application/json') },
-          { name: 'XML (.xml)', action: () => downloadText('a-grid-export.xml', this.getDataAsXml(), 'application/xml') },
+          { name: 'JSON (.json)', action: () => downloadText('aurum-grid-export.json', this.getDataAsJson(), 'application/json') },
+          { name: 'XML (.xml)', action: () => downloadText('aurum-grid-export.xml', this.getDataAsXml(), 'application/xml') },
         ],
       },
     ];
@@ -2664,7 +2664,7 @@ export class Grid<T = any> implements GridApi<T> {
       try {
         d();
       } catch (err) {
-        console.error('A Grid: cell renderer destroy failed', err);
+        console.error('Aurum Grid: cell renderer destroy failed', err);
       }
       this.cellDestroyers.delete(cell);
     }
@@ -2791,7 +2791,7 @@ export class Grid<T = any> implements GridApi<T> {
       }
       return [h('span', { class: 'agr-cell-value', text: String(out) })];
     } catch (err) {
-      console.error('A Grid: cell renderer threw', err);
+      console.error('Aurum Grid: cell renderer threw', err);
       return [h('span', { class: 'agr-cell-value agr-cell-error-text', text: '#ERROR' })];
     }
   }
@@ -2936,7 +2936,7 @@ export class Grid<T = any> implements GridApi<T> {
     this.eRoot.classList.toggle('agr-unlicensed', show);
     if (show) {
       this.eWatermark.replaceChildren(
-        h('strong', { text: 'A Grid Enterprise' }),
+        h('strong', { text: 'Aurum Grid Enterprise' }),
         h('span', { text: status.state === 'trial-expired' ? ' · 30-day evaluation ended — license required' : ' · License invalid or expired' }),
       );
     }
@@ -2959,7 +2959,7 @@ export class Grid<T = any> implements GridApi<T> {
       try {
         d();
       } catch (err) {
-        console.error('A Grid: module dispose failed', err);
+        console.error('Aurum Grid: module dispose failed', err);
       }
     }
     for (const d of this.disposers.splice(0)) d();
@@ -3002,7 +3002,7 @@ function cssEscape(s: string): string {
 
 /** Create a grid inside `container`. Returns the grid API. */
 export function createGrid<T = any>(container: HTMLElement, options: GridOptions<T>): Grid<T> {
-  if (!container) throw new Error('A Grid: createGrid requires a container element');
+  if (!container) throw new Error('Aurum Grid: createGrid requires a container element');
   return new Grid<T>(container, options);
 }
 

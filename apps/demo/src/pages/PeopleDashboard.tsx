@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import type { ColDef, Grid } from '@a-grid/core';
-import { CrossFilterState, formatKpi, runQuery, type CrossFilter, type LayoutItem, type WidgetConfig } from '@a-grid/dashboard';
-import { generateInsights, inferSchema } from '@a-grid/ai';
+import type { ColDef, Grid } from '@aurum-grid/core';
+import { CrossFilterState, formatKpi, runQuery, type CrossFilter, type LayoutItem, type WidgetConfig } from '@aurum-grid/dashboard';
+import { generateInsights, inferSchema } from '@aurum-grid/ai';
 import { PageHeader, GridView, Btn, Select, Field, Kpi, ChartView, ChartStudioView, Panel, Empty } from '../components';
 import { useBoard, BoardGrid, BoardToolbar, FilterChips } from '../board';
 import { usePageMarkdown } from '../ai-context';
@@ -13,17 +13,29 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'k-count', type: 'kpi', title: 'Employees', props: { measure: 'count' } },
   { id: 'k-salary', type: 'kpi', title: 'Average salary', props: { measure: 'avgSalary' } },
   { id: 'k-active', type: 'kpi', title: 'Active employees', props: { measure: 'active' } },
+  { id: 'k-tenure', type: 'kpi', title: 'Average tenure', props: { measure: 'tenure' } },
   { id: 'c-dept', type: 'chart', title: 'Headcount by department', props: { dimension: 'department', chartType: 'bar' } },
   { id: 'c-loc', type: 'chart', title: 'People by location', props: { dimension: 'location', chartType: 'column' } },
   { id: 'ai-ins', type: 'insights', title: 'People insights' },
+  { id: 'c-salbox', type: 'chart', title: 'Salary range by department', props: { kind: 'salaryBox' } },
+  { id: 'c-scatter', type: 'chart', title: 'Tenure vs salary', props: { kind: 'tenureSalary' } },
+  { id: 'c-heat', type: 'chart', title: 'Headcount: department × location', props: { kind: 'deptLoc' } },
+  { id: 'c-status', type: 'chart', title: 'Employment status', props: { dimension: 'status', chartType: 'donut' } },
+  { id: 'c-mode', type: 'chart', title: 'Work mode', props: { kind: 'mode' } },
+  { id: 'c-rating', type: 'chart', title: 'Performance ratings', props: { kind: 'rating' } },
+  { id: 'c-sun', type: 'chart', title: 'Department › status', props: { kind: 'sunburst' } },
   { id: 'x-explorer', type: 'explorer', title: 'People data explorer', props: { dimension: 'status', measure: 'salary', agg: 'avg', chartType: 'column' } },
 ];
 const DEFAULT_LAYOUT: LayoutItem[] = [
-  { i: 'k-count', x: 0, y: 0, w: 4, h: 2, minW: 2, minH: 2 }, { i: 'k-salary', x: 4, y: 0, w: 4, h: 2, minW: 2, minH: 2 },
-  { i: 'k-active', x: 8, y: 0, w: 4, h: 2, minW: 2, minH: 2 },
-  { i: 'c-dept', x: 0, y: 2, w: 5, h: 6, minW: 3, minH: 4 }, { i: 'c-loc', x: 5, y: 2, w: 4, h: 6, minW: 3, minH: 4 },
-  { i: 'ai-ins', x: 9, y: 2, w: 3, h: 6, minW: 3, minH: 4 },
-  { i: 'x-explorer', x: 0, y: 8, w: 12, h: 7, minW: 4, minH: 6 },
+  { i: 'k-count', x: 0, y: 0, w: 3, h: 2, minW: 2, minH: 2 }, { i: 'k-salary', x: 3, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: 'k-active', x: 6, y: 0, w: 3, h: 2, minW: 2, minH: 2 }, { i: 'k-tenure', x: 9, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: 'c-dept', x: 0, y: 2, w: 4, h: 6, minW: 3, minH: 4 }, { i: 'c-loc', x: 4, y: 2, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'ai-ins', x: 8, y: 2, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-salbox', x: 0, y: 8, w: 6, h: 6, minW: 4, minH: 4 }, { i: 'c-scatter', x: 6, y: 8, w: 6, h: 6, minW: 4, minH: 4 },
+  { i: 'c-heat', x: 0, y: 14, w: 6, h: 6, minW: 4, minH: 4 }, { i: 'c-status', x: 6, y: 14, w: 3, h: 6, minW: 3, minH: 4 },
+  { i: 'c-mode', x: 9, y: 14, w: 3, h: 6, minW: 3, minH: 4 },
+  { i: 'c-rating', x: 0, y: 20, w: 6, h: 6, minW: 3, minH: 4 }, { i: 'c-sun', x: 6, y: 20, w: 6, h: 6, minW: 3, minH: 4 },
+  { i: 'x-explorer', x: 0, y: 26, w: 12, h: 7, minW: 4, minH: 6 },
 ];
 const DIMS = [{ value: 'department', label: 'Department' }, { value: 'location', label: 'Location' }, { value: 'status', label: 'Status' }, { value: 'title', label: 'Role' }, { value: 'manager', label: 'Manager' }];
 const MEASURES = [{ value: 'salary', label: 'Salary' }, { value: 'tenure', label: 'Tenure' }, { value: 'rating', label: 'Rating' }, { value: 'count', label: 'Headcount' }];
@@ -52,15 +64,38 @@ const Widget = memo(function Widget({ w, rows, cf, selected, updateProps }: { w:
   if (w.type === 'kpi') {
     const active = rows.filter((r) => r.status === 'Active').length;
     if (p.measure === 'count') return <Kpi bare label={`${new Set(rows.map((r) => r.department)).size} departments`} value={formatKpi(rows.length, 'number')} />;
+    if (p.measure === 'tenure') return <Kpi bare label="Years at the company" value={`${(rows.reduce((a, r) => a + r.tenure, 0) / Math.max(1, rows.length)).toFixed(1)} yrs`} />;
     if (p.measure === 'active') return <Kpi bare label={`${rows.length ? Math.round((active / rows.length) * 100) : 0}% of people in view`} value={formatKpi(active, 'number')} />;
     const avg = rows.reduce((s, r) => s + r.salary, 0) / Math.max(1, rows.length);
     return <Kpi bare label="Base salary, GBP" value={formatKpi(avg, 'currency', { currency: 'GBP' })} />;
+  }
+  if (w.type === 'chart' && p.kind) {
+    const empty = 'No people match the current filters';
+    if (p.kind === 'salaryBox') return <ChartView options={{ type: 'boxPlot', data: rows, categoryKey: 'department', series: [{ key: 'salary', name: 'Salary' }], height: 'fill', valueFormat: (n) => formatKpi(n, 'compact'), emptyText: empty }} />;
+    if (p.kind === 'tenureSalary') return <ChartView options={{ type: 'scatter', data: rows, categoryKey: 'name', series: [{ key: 'tenure', name: 'Tenure (yrs)' }, { key: 'salary', name: 'Salary' }], height: 'fill', trendline: true, valueFormat: (n) => formatKpi(n, 'compact'), emptyText: empty }} />;
+    if (p.kind === 'deptLoc') {
+      const locs = [...new Set(rows.map((r) => r.location))].sort();
+      const depts = [...new Set(rows.map((r) => r.department))].sort();
+      const data = depts.map((d) => ({ department: d, ...Object.fromEntries(locs.map((l) => [l, rows.filter((r) => r.department === d && r.location === l).length])) }));
+      return <ChartView options={{ type: 'heatmap', data, categoryKey: 'department', series: locs.map((l) => ({ key: l, name: l })), height: 'fill', valueFormat: (n) => String(Math.round(n)), emptyText: empty }} />;
+    }
+    if (p.kind === 'mode') {
+      const data = [{ mode: 'Office', n: rows.filter((r) => !r.remote).length }, { mode: 'Remote', n: rows.filter((r) => r.remote).length }];
+      return <ChartView options={{ type: 'pie', data, categoryKey: 'mode', series: [{ key: 'n', name: 'People' }], height: 'fill', valueFormat: (n) => String(Math.round(n)), emptyText: empty }} />;
+    }
+    if (p.kind === 'rating') {
+      const data = [1, 2, 3, 4, 5].map((k) => ({ rating: `${k} ★`, people: rows.filter((r) => r.rating === k).length }));
+      return <ChartView options={{ type: 'column', data, categoryKey: 'rating', series: [{ key: 'people', name: 'People' }], height: 'fill', dataLabels: true, legend: false, valueFormat: (n) => String(Math.round(n)), emptyText: empty }} />;
+    }
+    if (p.kind === 'sunburst') {
+      return <ChartView options={{ type: 'sunburst', data: rows.map((r) => ({ ...r, one: 1 })), categoryKey: 'department', subCategoryKey: 'status', series: [{ key: 'one', name: 'People' }], height: 'fill', valueFormat: (n) => String(Math.round(n)), emptyText: empty }} />;
+    }
   }
   if (w.type === 'chart') {
     const data = runQuery(rows, { groupBy: [p.dimension], measures: [{ field: 'id', agg: 'count', as: 'people' }], sort: [{ field: 'people', dir: 'desc' }] });
     return (
       <ChartView options={{
-        type: p.chartType, data, categoryKey: p.dimension, series: [{ key: 'people', name: 'People' }], height: 'fill', legend: false, dataLabels: true,
+        type: p.chartType, data, categoryKey: p.dimension, series: [{ key: 'people', name: 'People' }], height: 'fill', legend: p.chartType === 'donut', dataLabels: p.chartType !== 'donut',
         selectedCategory: selected || null, onPointClick: (pt) => cf.toggle(p.dimension, pt.category, w.id), emptyText: 'No people match the current filters',
       }} />
     );
@@ -95,7 +130,7 @@ const Widget = memo(function Widget({ w, rows, cf, selected, updateProps }: { w:
 
 export default function PeopleDashboardPage() {
   const people = useMemo(() => makePeople() as Row[], []);
-  const board = useBoard('people', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
+  const board = useBoard('people.v3', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
   const cf = useMemo(() => new CrossFilterState(), []);
   const [filters, setFilters] = useState<CrossFilter[]>([]);
   const [dept, setDept] = useState('');

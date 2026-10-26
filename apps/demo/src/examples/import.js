@@ -1,5 +1,5 @@
-import { createGrid } from '@a-grid/core';
-import { buildImportedGrid, parseDelimited, createGridSync, createMockCollectionServer } from '@a-grid/enterprise';
+import { createGrid } from '@aurum-grid/core';
+import { buildImportedGrid, parseDelimited, createGridSync, createMockCollectionServer } from '@aurum-grid/enterprise';
 
 // Turn CSV text (or an uploaded .csv/.xlsx via inspectFile) into a typed, editable grid,
 // then keep it saved to a REST collection: POST once, then debounced PUTs.

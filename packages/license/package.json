@@ -1,7 +1,7 @@
 {
-  "name": "@a-grid/license",
+  "name": "@aurum-grid/license",
   "version": "0.2.0",
-  "description": "A Grid licensing: 30-day trial and signed annual license keys.",
+  "description": "Aurum Grid licensing: 30-day trial and signed annual license keys.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "main": "./dist/index.js",

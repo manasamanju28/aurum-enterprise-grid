@@ -1,4 +1,4 @@
-/* Shared helpers for @a-grid/ai. */
+/* Shared helpers for @aurum-grid/ai. */
 export const isBlank = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v));
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 export const fmt = (n: number) => {

@@ -1,13 +1,18 @@
-import type { Grid, GridModule, GridState, IDatasource, MenuItemDef, RowTransaction, FilterModel, SortModelItem } from '@a-grid/core';
+import type { Grid, GridModule, GridState, IDatasource, MenuItemDef, RowTransaction, FilterModel, SortModelItem } from '@aurum-grid/core';
 
 /* ------------------------------------------------------------------ *
  * Context menu
  * ------------------------------------------------------------------ */
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface GridOptions<T> {
     /** Called by the context menu "Chart" action with the current range/selection. */
-    onChartRequest?: (params: { api: Grid<T>; source: 'range' | 'selection' }) => void;
+    /**
+     * Called by the context menu chart actions with the current range/selection.
+     * `chartType` is set when the user picked a type from the "Chart" submenu.
+     * Typical use: `onChartRequest: ({ api, chartType }) => openIntegratedChart(api, { chartType })`.
+     */
+    onChartRequest?: (params: { api: Grid<T>; source: 'range' | 'selection' | 'rows'; chartType?: string }) => void;
     /** Storage key for saved views (defaults to "default"). */
     gridKey?: string;
     viewStorage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -33,11 +38,29 @@ export const ContextMenuModule: GridModule = {
       }
       const items: MenuItemDef[] = [];
       if (grid.options.onChartRequest) {
-        const ranged = typeof g.getCellRanges === 'function' && g.getCellRanges().length > 0;
+        const ranged = typeof g.getCellRanges === 'function' && g.getCellRanges().some((r: { startRow: number; endRow: number; columns: string[] }) => r.endRow !== r.startRow || r.columns.length > 1);
+        const selected = grid.getSelectedNodes().length;
+        const source: 'range' | 'selection' | 'rows' = ranged ? 'range' : selected ? 'selection' : 'rows';
+        const req = (chartType?: string) => () => grid.options.onChartRequest!({ api: grid, source, chartType });
+        const sub = (pairs: Array<[string, string]>): MenuItemDef[] => pairs.map(([name, t]) => ({ name, action: req(t) }));
         items.push({
-          name: ranged ? 'Chart selected range' : 'Chart selected rows', icon: 'chart',
-          disabled: !ranged && !grid.getSelectedNodes().length,
-          action: () => grid.options.onChartRequest!({ api: grid, source: ranged ? 'range' : 'selection' }),
+          name: ranged ? 'Chart range' : selected ? `Chart ${selected} selected row${selected === 1 ? '' : 's'}` : 'Chart rows in view', icon: 'chart',
+          subMenu: [
+            { name: 'Open integrated chart…', icon: 'chart', action: req() },
+            { name: '', separator: true },
+            { name: 'Column', subMenu: sub([['Grouped', 'column'], ['Stacked', 'stackedColumn'], ['100% stacked', 'normalizedColumn']]) },
+            { name: 'Bar', subMenu: sub([['Grouped', 'bar'], ['Stacked', 'stackedBar'], ['100% stacked', 'normalizedBar']]) },
+            { name: 'Pie', subMenu: sub([['Pie', 'pie'], ['Donut', 'donut'], ['Nightingale rose', 'nightingale']]) },
+            { name: 'Line', action: req('line') },
+            { name: 'Area', subMenu: sub([['Area', 'area'], ['Stacked', 'stackedArea'], ['100% stacked', 'normalizedArea']]) },
+            { name: 'X Y (scatter)', subMenu: sub([['Scatter', 'scatter'], ['Bubble', 'bubble']]) },
+            { name: 'Polar', subMenu: sub([['Radar line', 'radar'], ['Radar area', 'radarArea'], ['Radial bar', 'radialBar']]) },
+            { name: 'Statistical', subMenu: sub([['Histogram', 'histogram'], ['Box plot', 'boxPlot'], ['Range bar', 'rangeBar']]) },
+            { name: 'Hierarchical', subMenu: sub([['Treemap', 'treemap'], ['Sunburst', 'sunburst']]) },
+            { name: 'Specialized', subMenu: sub([['Heatmap', 'heatmap'], ['Waterfall', 'waterfall'], ['Gauge', 'gauge']]) },
+            { name: 'Funnel', subMenu: sub([['Funnel', 'funnel'], ['Pyramid', 'pyramid']]) },
+            { name: 'Combination', action: req('combo') },
+          ],
         });
       }
       const view: MenuItemDef[] = [];
@@ -79,7 +102,7 @@ export const SavedViewsModule: GridModule = {
     } catch {
       storage = memoryStorage();
     }
-    const key = () => `a-grid.views.${grid.options.gridKey ?? 'default'}`;
+    const key = () => `aurum-grid.views.${grid.options.gridKey ?? 'default'}`;
     const read = (): SavedView[] => {
       try {
         const raw = storage.getItem(key());
@@ -93,7 +116,7 @@ export const SavedViewsModule: GridModule = {
       try {
         storage.setItem(key(), JSON.stringify(views));
       } catch (err) {
-        console.warn('A Grid: could not persist saved views', err);
+        console.warn('Aurum Grid: could not persist saved views', err);
       }
     };
     const api = {

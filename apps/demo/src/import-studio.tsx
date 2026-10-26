@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { downloadText, type Grid } from '@a-grid/core';
+import { downloadText, type Grid } from '@aurum-grid/core';
 import {
   inspectFile, buildImportedGrid, withRows, ImportError, IMPORT_LIMITS, createGridSync, createMockCollectionServer, validateCollectionUrl,
   type InspectedFile, type ImportedGrid, type GridSync, type SyncState, type GridPayload,
-} from '@a-grid/enterprise';
+} from '@aurum-grid/enterprise';
 import { Btn, GridView, Select, Field, StatusPill, Panel } from './components';
 import { CodeBlock } from './playground';
 import { copyText, useToast } from './toast';

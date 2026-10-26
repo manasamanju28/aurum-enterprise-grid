@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { CrossFilterState, runQuery, formatKpi, kpiDelta, type WidgetConfig, type CrossFilter, type Agg, type LayoutItem } from '@a-grid/dashboard';
-import { generateInsights, answerQuestion, inferSchema } from '@a-grid/ai';
-import { recommendCharts, type ChartType } from '@a-grid/charts';
-import type { ColDef } from '@a-grid/core';
+import { CrossFilterState, runQuery, formatKpi, kpiDelta, type WidgetConfig, type CrossFilter, type Agg, type LayoutItem } from '@aurum-grid/dashboard';
+import { generateInsights, answerQuestion, inferSchema } from '@aurum-grid/ai';
+import { recommendCharts, type ChartType } from '@aurum-grid/charts';
+import type { ColDef } from '@aurum-grid/core';
 import { PageHeader, Btn, Select, ChartView, ChartStudioView, GridView, Kpi, Empty, Field } from '../components';
 import { useBoard, BoardGrid, BoardToolbar, FilterChips } from '../board';
 import { usePageMarkdown } from '../ai-context';
@@ -25,19 +25,30 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'k-price', type: 'kpi', title: 'Average price', props: { measure: 'avgPrice', format: 'number' } },
   { id: 'c-monthly', type: 'chart', title: 'Monthly P&L with forecast', props: { kind: 'monthly' } },
   { id: 'ai-ins', type: 'insights', title: 'AI insights' },
-  { id: 'c-deskregion', type: 'chart', title: 'P&L by desk and region', props: { kind: 'deskRegion' } },
+  { id: 'c-deskregion', type: 'chart', title: 'P&L by desk and region', props: { kind: 'deskRegion', chartType: 'stackedColumn' } },
   { id: 'c-status', type: 'chart', title: 'Trades by status', props: { dimension: 'status', measure: 'count', agg: 'count', chartType: 'donut' } },
+  { id: 'c-ccy', type: 'chart', title: 'Notional by currency', props: { dimension: 'currency', measure: 'notional', agg: 'sum', chartType: 'nightingale' } },
+  { id: 'c-waterfall', type: 'chart', title: 'P&L bridge by desk', props: { dimension: 'desk', measure: 'pnl', agg: 'sum', chartType: 'waterfall' } },
+  { id: 'c-heat', type: 'chart', title: 'Desk × region heatmap', props: { kind: 'deskRegion', chartType: 'heatmap' } },
+  { id: 'c-fill', type: 'chart', title: 'Fill rate vs 60% target', props: { kind: 'fill' } },
+  { id: 'c-cum', type: 'chart', title: 'Cumulative P&L by desk', props: { kind: 'cumulative' } },
   { id: 'c-traders', type: 'chart', title: 'Top traders by P&L', props: { dimension: 'trader', measure: 'pnl', agg: 'sum', chartType: 'bar', limit: 10 } },
+  { id: 'c-box', type: 'chart', title: 'P&L distribution by desk', props: { kind: 'distribution' } },
+  { id: 'c-instr', type: 'chart', title: 'Notional by instrument', props: { dimension: 'instrument', measure: 'notional', agg: 'sum', chartType: 'treemap', limit: 14 } },
   { id: 'x-explorer', type: 'explorer', title: 'Data explorer', props: { dimension: 'region', measure: 'notional', agg: 'sum', chartType: 'column' } },
   { id: 'g-largest', type: 'grid', title: 'Largest trades' },
 ];
 const DEFAULT_LAYOUT: LayoutItem[] = [
-  { i: 'k-pnl', x: 0, y: 0, w: 3, h: 2, minH: 2, minW: 2 }, { i: 'k-trades', x: 3, y: 0, w: 3, h: 2, minH: 2, minW: 2 },
-  { i: 'k-filled', x: 6, y: 0, w: 3, h: 2, minH: 2, minW: 2 }, { i: 'k-price', x: 9, y: 0, w: 3, h: 2, minH: 2, minW: 2 },
-  { i: 'c-monthly', x: 0, y: 2, w: 8, h: 6, minW: 4, minH: 5 }, { i: 'ai-ins', x: 8, y: 2, w: 4, h: 6, minW: 3, minH: 4 },
-  { i: 'c-deskregion', x: 0, y: 8, w: 6, h: 6, minW: 4, minH: 5 }, { i: 'c-status', x: 6, y: 8, w: 3, h: 6, minW: 3, minH: 4 },
-  { i: 'c-traders', x: 9, y: 8, w: 3, h: 6, minW: 3, minH: 4 },
-  { i: 'x-explorer', x: 0, y: 14, w: 6, h: 8, minW: 4, minH: 6 }, { i: 'g-largest', x: 6, y: 14, w: 6, h: 8, minW: 4, minH: 4 },
+  { i: 'k-pnl', x: 0, y: 0, w: 3, h: 3, minH: 2, minW: 2 }, { i: 'k-trades', x: 3, y: 0, w: 3, h: 3, minH: 2, minW: 2 },
+  { i: 'k-filled', x: 6, y: 0, w: 3, h: 3, minH: 2, minW: 2 }, { i: 'k-price', x: 9, y: 0, w: 3, h: 3, minH: 2, minW: 2 },
+  { i: 'c-monthly', x: 0, y: 3, w: 8, h: 6, minW: 4, minH: 5 }, { i: 'ai-ins', x: 8, y: 3, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-deskregion', x: 0, y: 9, w: 5, h: 6, minW: 4, minH: 5 }, { i: 'c-status', x: 5, y: 9, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-ccy', x: 9, y: 9, w: 3, h: 6, minW: 3, minH: 4 },
+  { i: 'c-waterfall', x: 0, y: 15, w: 4, h: 6, minW: 3, minH: 4 }, { i: 'c-heat', x: 4, y: 15, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-fill', x: 8, y: 15, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-cum', x: 0, y: 21, w: 8, h: 6, minW: 4, minH: 5 }, { i: 'c-traders', x: 8, y: 21, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: 'c-box', x: 0, y: 27, w: 6, h: 6, minW: 4, minH: 4 }, { i: 'c-instr', x: 6, y: 27, w: 6, h: 6, minW: 3, minH: 4 },
+  { i: 'x-explorer', x: 0, y: 33, w: 6, h: 8, minW: 4, minH: 6 }, { i: 'g-largest', x: 6, y: 33, w: 6, h: 8, minW: 4, minH: 4 },
 ];
 
 const gridCols: ColDef<Row>[] = [
@@ -81,7 +92,10 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
       const v = kpiValue(rows, p.measure);
       const delta = kpiDelta(kpiValue(cur, p.measure), kpiValue(prev, p.measure));
       const sub = p.measure === 'filled' ? `${rows.length ? ((v / rows.length) * 100).toFixed(0) : 0}% of ${rows.length.toLocaleString()} trades` : `${rows.length.toLocaleString()} trades in view`;
-      return <Kpi bare label={sub} value={formatKpi(v, p.format, { currency: 'GBP' })} delta={delta} />;
+      const byMonth = new Map<string, Row[]>();
+      for (const r of rows) (byMonth.get(r.month) ?? byMonth.set(r.month, []).get(r.month)!).push(r);
+      const spark = [...byMonth.keys()].sort().map((m) => kpiValue(byMonth.get(m)!, p.measure));
+      return <Kpi bare label={sub} value={formatKpi(v, p.format, { currency: 'GBP' })} delta={delta} spark={spark} />;
     }
     case 'chart': {
       if (p.kind === 'monthly') {
@@ -93,6 +107,30 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
           }} />
         );
       }
+      if (p.kind === 'fill') {
+        const filled = rows.filter((r) => FILLED.has(r.status)).length;
+        const rate = rows.length ? Math.round((filled / rows.length) * 1000) / 10 : 0;
+        return (
+          <ChartView options={{
+            type: 'gauge', data: [{ label: 'Fill rate', value: rate }], categoryKey: 'label', series: [{ key: 'value', name: 'Fill rate %' }], max: 100, target: 60, height: 'fill',
+            thresholds: [{ from: 0, to: 40, tone: 'bad', label: 'Below plan' }, { from: 40, to: 60, tone: 'warn', label: 'Watch' }, { from: 60, to: 100, tone: 'good', label: 'On target' }],
+            valueFormat: (n) => `${n.toFixed(1)}%`,
+          }} />
+        );
+      }
+      if (p.kind === 'cumulative') {
+        const months = [...new Set(rows.map((r) => r.month))].sort();
+        const desks = [...new Set(rows.map((r) => r.desk))].sort();
+        const run: Record<string, number> = Object.fromEntries(desks.map((d) => [d, 0]));
+        const data = months.map((m) => {
+          for (const r of rows) if (r.month === m) run[r.desk] += r.pnl;
+          return { month: m, ...Object.fromEntries(desks.map((d) => [d, Math.max(0, run[d])])) };
+        });
+        return <ChartView options={{ type: 'stackedArea', data, categoryKey: 'month', series: desks.map((d) => ({ key: d, name: d })), height: 'fill', valueFormat: (n) => formatKpi(n, 'compact'), emptyText: 'No trades match the current filters' }} />;
+      }
+      if (p.kind === 'distribution') {
+        return <ChartView options={{ type: 'boxPlot', data: rows, categoryKey: 'desk', series: [{ key: 'pnl', name: 'P&L per trade' }], height: 'fill', valueFormat: (n) => formatKpi(n, 'compact'), emptyText: 'No trades match the current filters' }} />;
+      }
       if (p.kind === 'deskRegion') {
         const desks = [...new Set(rows.map((r) => r.desk))].sort();
         const data = desks.map((d) => {
@@ -102,7 +140,7 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
         });
         return (
           <ChartView options={{
-            type: 'column', data, categoryKey: 'desk', series: REGIONS.map((r) => ({ key: r, name: r })), height: 'fill', valueFormat: (n) => formatKpi(n, 'compact'),
+            type: (p.chartType as ChartType) ?? 'column', data, categoryKey: 'desk', series: REGIONS.map((r) => ({ key: r, name: r })), height: 'fill', valueFormat: (n) => formatKpi(n, 'compact'),
             selectedCategory: cf.selectedFor('desk')[0] ?? null, onPointClick: (pt) => cf.toggle('desk', pt.category, w.id), emptyText: 'No trades match the current filters',
           }} />
         );
@@ -113,7 +151,7 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
           {p.note && <p className="widget-note">{p.note}</p>}
           <ChartView options={{
             type: p.chartType as ChartType, data, categoryKey: p.dimension, height: 'fill',
-            series: [{ key: 'value', name: labelOf(MEASURES, p.measure) }], legend: p.chartType === 'donut' || p.chartType === 'pie',
+            series: [{ key: 'value', name: labelOf(MEASURES, p.measure) }], legend: ['donut', 'pie', 'nightingale'].includes(p.chartType),
             valueFormat: (n) => formatKpi(n, 'compact'),
             selectedCategory: selected || null,
             onPointClick: p.dimension === 'month' ? undefined : (pt) => cf.toggle(p.dimension, pt.category, w.id),
@@ -159,7 +197,7 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
 
 export default function FinanceDashboardPage() {
   const base = useMemo<Row[]>(() => makeTrades(8000, 21).map((t) => ({ ...t, notional: t.quantity * t.price, month: t.tradeDate.slice(0, 7), filled: FILLED.has(t.status) ? 1 : 0, tradeCount: 1 })), []);
-  const board = useBoard('finance', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
+  const board = useBoard('finance.v3', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
   const cf = useMemo(() => new CrossFilterState(), []);
   const [filters, setFilters] = useState<CrossFilter[]>([]);
   const [region, setRegion] = useState('');

@@ -6,6 +6,8 @@ export * from './chart.js';
 export * from './smart.js';
 export * from './sparkline.js';
 export * from './studio.js';
+export * from './integrated.js';
+export { chartTypeIcon } from './icons.js';
 
 function div(cls: string): HTMLDivElement {
   const d = document.createElement('div');

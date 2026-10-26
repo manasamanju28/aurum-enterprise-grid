@@ -1,4 +1,4 @@
-import { h, icon, buildFilterPanel, filterKindFor, type Grid, type GridModule, type AggFuncName } from '@a-grid/core';
+import { h, icon, buildFilterPanel, filterKindFor, type Grid, type GridModule, type AggFuncName } from '@aurum-grid/core';
 
 export type ToolPanelId = 'columns' | 'filters';
 
@@ -8,7 +8,7 @@ export interface SideBarDef {
   position?: 'right' | 'left';
 }
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface GridOptions<T> {
     sideBar?: boolean | SideBarDef;
   }

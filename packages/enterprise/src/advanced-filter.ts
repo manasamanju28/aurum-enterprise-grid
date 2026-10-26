@@ -1,4 +1,4 @@
-import { h, icon, evaluateSimpleFilter, filterKindFor, type Grid, type GridModule, type RowNode, type SimpleFilterModel } from '@a-grid/core';
+import { h, icon, evaluateSimpleFilter, filterKindFor, type Grid, type GridModule, type RowNode, type SimpleFilterModel } from '@aurum-grid/core';
 
 export type AdvancedOp =
   | 'contains' | 'notContains' | 'equals' | 'notEqual' | 'startsWith' | 'endsWith'
@@ -50,7 +50,7 @@ export function evaluateAdvancedFilter(model: AdvancedFilterModel, getValue: (co
   return evaluateSimpleFilter(simple, getValue(model.colId), numeric ? undefined : getText(model.colId));
 }
 
-declare module '@a-grid/core' {
+declare module '@aurum-grid/core' {
   interface Grid<T> {
     setAdvancedFilterModel(model: AdvancedFilterModel | null): void;
     getAdvancedFilterModel(): AdvancedFilterModel | null;

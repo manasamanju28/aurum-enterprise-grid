@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { THEMES, THEME_NAMES, auditThemeContrast, contrastRatio, readableOn, themeToCssVars, type ColDef, type ThemeTokens } from '@a-grid/core';
-import { AGrid } from '@a-grid/react';
+import { THEMES, THEME_NAMES, auditThemeContrast, contrastRatio, readableOn, themeToCssVars, type ColDef, type ThemeTokens } from '@aurum-grid/core';
+import { AurumGrid } from '@aurum-grid/react';
 import { copyText } from '../toast';
 import { PageHeader, Panel, Select, Btn, Field, ChartView, ChartToolbar } from '../components';
 import { makeTrades, type Trade } from '../data';
 import { baseTokens, useTheme, BRAND_FONT } from '../theme';
-import type { ChartType } from '@a-grid/charts';
+import type { ChartType } from '@aurum-grid/charts';
 
 const COLOR_TOKENS: Array<[keyof ThemeTokens, string]> = [
   ['fg', 'Foreground'], ['bg', 'Background'], ['rowBg', 'Row background'], ['rowAltBg', 'Alternate row'],
@@ -112,7 +112,7 @@ export default function ThemeStudioPage() {
         <div className="stack">
           <Panel title="Live preview" id="preview" actions={<span className="hint" style={{ margin: 0 }}>Right-click a cell to preview the themed context menu</span>}>
             <div style={{ height: 380 }} data-testid="studio-preview">
-              <AGrid<Trade> theme={tokens} height="100%" columnDefs={cols} rowData={rows} getRowId={({ data }) => data.tradeId}
+              <AurumGrid<Trade> theme={tokens} height="100%" columnDefs={cols} rowData={rows} getRowId={({ data }) => data.tradeId}
                 rowSelection="multiple" rowDragManaged statusBar defaultColDef={{ sortable: true, resizable: true, filter: true }}
                 onGridReady={(e) => e.api.setNodesSelected({ nodes: [e.api.getDisplayedRowAtIndex(1)!], newValue: true })} ariaLabel="Theme preview grid" />
             </div>

@@ -10,7 +10,7 @@ function issue(payload: Record<string, unknown>, key = privateKey): string {
   return body + '.' + sign(null, Buffer.from(body), key).toString('base64url');
 }
 
-const base = { v: 1, product: 'a-grid-enterprise', licensee: 'Acme Ltd', issued: '2026-10-24', expires: '2027-10-24', id: 'x' };
+const base = { v: 1, product: 'aurum-grid-enterprise', licensee: 'Acme Ltd', issued: '2026-10-24', expires: '2027-10-24', id: 'x' };
 
 describe('license keys', () => {
   it('verifies a correctly signed key', async () => {

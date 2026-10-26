@@ -1,4 +1,4 @@
-import type { ColDef } from '@a-grid/core';
+import type { ColDef } from '@aurum-grid/core';
 import { readWorkbook, type WorkbookSheet, type XlsxCell } from './excel.js';
 
 /* ------------------------------------------------------------------ *

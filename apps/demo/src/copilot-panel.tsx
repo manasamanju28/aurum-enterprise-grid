@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import {
   Copilot, AGENTS, SLASH_COMMANDS, suggestPrompts, createPromptStore, inferSchema, RULE_LABELS,
   type AgentId, type CopilotReply, type ReplyBlock, type CleaningPlan, type CleaningRule, type Row,
-} from '@a-grid/ai';
-import { formatKpi } from '@a-grid/dashboard';
+} from '@aurum-grid/ai';
+import { formatKpi } from '@aurum-grid/dashboard';
+import { CHART_TYPES, type ChartType } from '@aurum-grid/charts';
 import { ChartView } from './components';
 import { useAi } from './ai-context';
 
@@ -325,20 +326,39 @@ function Block({ b, onPrompt, onApplyCleaning }: { b: ReplyBlock; onPrompt: (q: 
           </table>
         </div>
       );
-    case 'chart': {
-      const s = b.spec;
-      return (
-        <figure className="reply-chart">
-          <figcaption>{s.title}</figcaption>
-          <ChartView options={{ type: s.type, data: s.data, categoryKey: s.categoryKey, series: s.series, height: 190, legend: s.series.length > 1, forecast: s.forecast, trendline: s.trendline, highlights: s.highlights, valueFormat: (n) => formatKpi(n, 'compact') }} />
-        </figure>
-      );
-    }
+    case 'chart':
+      return <ReplyChart spec={b.spec} />;
     case 'suggestions':
       return <div className="chip-row">{b.prompts.map((q) => <button key={q} type="button" className="chip chip-sm" onClick={() => onPrompt(q)}>{q}</button>)}</div>;
     case 'proposal':
       return <Proposal plan={b.plan} title={b.title} onApply={onApplyCleaning} />;
   }
+}
+
+const RAW_ONLY = new Set(['boxPlot', 'rangeBar', 'histogram', 'scatter', 'bubble']);
+
+/** A chart in a Copilot reply, with a type picker so the user can re-shape it in place. */
+function ReplyChart({ spec }: { spec: Extract<ReplyBlock, { kind: 'chart' }>['spec'] }) {
+  const [type, setType] = useState<ChartType>(spec.type);
+  const raw = RAW_ONLY.has(spec.type);
+  const options = CHART_TYPES.filter((t) => (raw ? RAW_ONLY.has(t.value) : !RAW_ONLY.has(t.value)) && (spec.series.length > 1 || !['heatmap', 'stackedColumn', 'stackedBar', 'normalizedColumn', 'normalizedBar', 'stackedArea', 'normalizedArea'].includes(t.value) || t.value === spec.type));
+  const id = useId();
+  return (
+    <figure className="reply-chart" data-chart-type={type}>
+      <figcaption>
+        <span>{spec.title}</span>
+        <label className="sr" htmlFor={`${id}-t`}>Chart type</label>
+        <select id={`${id}-t`} className="control control-sm" value={type} onChange={(e) => setType(e.target.value as ChartType)}>
+          {options.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+      </figcaption>
+      <ChartView options={{
+        type, data: spec.data, categoryKey: spec.categoryKey, series: spec.series, height: 220, legend: spec.series.length > 1 || ['pie', 'donut', 'nightingale', 'sunburst', 'radialBar'].includes(type),
+        forecast: spec.forecast, trendline: spec.trendline, highlights: spec.highlights, valueFormat: (n) => formatKpi(n, 'compact'),
+        ...(type === 'gauge' ? { data: spec.data.slice(0, 1) } : {}),
+      }} />
+    </figure>
+  );
 }
 
 function Proposal({ plan, title, onApply }: { plan: CleaningPlan; title: string; onApply?: CopilotPanelProps['onApplyCleaning'] }) {

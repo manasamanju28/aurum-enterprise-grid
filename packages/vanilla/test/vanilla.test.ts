@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { defineAGridElement, type AGridElement } from '../src/index';
+import { defineAurumGridElement, type AurumGridElement } from '../src/index';
 
-describe('<a-grid> web component', () => {
+describe('<aurum-grid> web component', () => {
   it('mounts from options, reflects attributes, re-dispatches events, destroys on removal', async () => {
-    defineAGridElement();
-    const el = document.createElement('a-grid') as AGridElement;
+    defineAurumGridElement();
+    const el = document.createElement('aurum-grid') as AurumGridElement;
     el.setAttribute('theme', 'dark');
     el.options = { columnDefs: [{ field: 'x' }], rowData: [{ x: 'alpha' }, { x: 'beta' }] };
     const seen: string[] = [];

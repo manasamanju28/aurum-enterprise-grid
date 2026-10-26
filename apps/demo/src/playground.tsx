@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import * as core from '@a-grid/core';
-import * as enterprise from '@a-grid/enterprise';
-import * as charts from '@a-grid/charts';
-import * as aiPkg from '@a-grid/ai';
+import * as core from '@aurum-grid/core';
+import * as enterprise from '@aurum-grid/enterprise';
+import * as charts from '@aurum-grid/charts';
+import * as aiPkg from '@aurum-grid/ai';
 import * as sampleData from './examples/data.js';
 import { Btn } from './components';
 import { copyText, useToast } from './toast';
 import { useTheme } from './theme';
-import { downloadText } from '@a-grid/core';
+import { downloadText } from '@aurum-grid/core';
 
 /** Modules an example may import. Anything else is reported as an error. */
 const MODULES: Record<string, unknown> = {
-  '@a-grid/core': core,
-  '@a-grid/enterprise': enterprise,
-  '@a-grid/charts': charts,
-  '@a-grid/ai': aiPkg,
-  'a-grid': { ...core, ...enterprise, ...charts },
+  '@aurum-grid/core': core,
+  '@aurum-grid/enterprise': enterprise,
+  '@aurum-grid/charts': charts,
+  '@aurum-grid/ai': aiPkg,
+  'aurum-grid': { ...core, ...enterprise, ...charts },
   './data.js': sampleData,
 };
 

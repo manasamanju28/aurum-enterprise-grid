@@ -215,7 +215,7 @@ export interface MockServerLogEntry {
 }
 
 export function createMockCollectionServer(o: { baseUrl?: string; latencyMs?: number | (() => number); failNext?: number } = {}) {
-  const base = (o.baseUrl ?? 'https://mock.a-grid.local/api/grids').replace(/\/+$/, '');
+  const base = (o.baseUrl ?? 'https://mock.aurum-grid.local/api/grids').replace(/\/+$/, '');
   const store = new Map<string, unknown>();
   const log: MockServerLogEntry[] = [];
   let seq = 0;
