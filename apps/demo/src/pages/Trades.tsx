@@ -1,0 +1,439 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { downloadBlob, type ColDef, type Grid } from '@aurum-grid/core';
+import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type StreamStatus } from '@aurum-grid/enterprise';
+import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartType, type IntegratedGrid } from '@aurum-grid/charts';
+import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
+import { formatKpi } from '@aurum-grid/dashboard';
+import { PageHeader, GridView, Btn, Select, Field, StatusPill, Toggle, ChartStudioView } from '../components';
+import { CopilotPanel } from '../copilot-panel';
+import { usePageMarkdown } from '../ai-context';
+import { useToast } from '../toast';
+import { makeTrades, makeTrade, rng, priceHistory, DESKS, REGIONS, CCYS, STATUSES, TRADERS, type Trade } from '../data';
+
+const money = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+const price = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const compact = (n: number) => formatKpi(n, 'compact');
+
+const statusRenderer = (p: { value: unknown }) => {
+  const s = document.createElement('span');
+  s.className = `badge badge-${String(p.value)}`;
+  s.textContent = String(p.value ?? '');
+  return s;
+};
+
+const columnDefs: ColDef<Trade>[] = [
+  { field: 'tradeId', headerName: 'Trade ID', pinned: 'left', width: 150, checkboxSelection: true, headerCheckboxSelection: true, rowDrag: true, filter: 'text', floatingFilter: true },
+  { field: 'trader', width: 125, filter: 'set', enableRowGroup: true, enablePivot: true },
+  { field: 'desk', width: 115, filter: 'set', enableRowGroup: true, enablePivot: true },
+  { field: 'region', width: 110, filter: 'set', enableRowGroup: true, enablePivot: true },
+  { field: 'instrument', width: 130, filter: 'text', floatingFilter: true },
+  { field: 'currency', headerName: 'Ccy', width: 80, filter: 'set', enableRowGroup: true, enablePivot: true },
+  { field: 'side', width: 78, filter: 'set', cellClass: (p) => `side-${String(p.value)}` },
+  {
+    field: 'quantity', type: 'numericColumn', width: 115, editable: true, aggFunc: 'sum', floatingFilter: true, enableValue: true,
+    valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : ''),
+    validator: (v) => (typeof v === 'number' && v > 0 && v <= 10_000_000 ? null : 'Quantity must be between 1 and 10,000,000'),
+  },
+  {
+    field: 'price', type: 'numericColumn', width: 100, editable: true, enableValue: true,
+    valueFormatter: (p) => (typeof p.value === 'number' ? price.format(p.value) : ''),
+    validator: (v) => (typeof v === 'number' && v > 0 ? null : 'Price must be positive'),
+  },
+  { colId: 'notional', headerName: 'Notional', formula: '=quantity*price', type: 'numericColumn', width: 130, aggFunc: 'sum', enableValue: true, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : '') },
+  {
+    field: 'pnl', headerName: 'P&L', type: 'numericColumn', width: 115, aggFunc: 'sum', editable: true, floatingFilter: true, enableValue: true,
+    valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : ''),
+    cellClassRules: { 'num-pos': (p) => typeof p.value === 'number' && p.value > 0, 'num-neg': (p) => typeof p.value === 'number' && p.value < 0 },
+  },
+  {
+    colId: 'history', headerName: 'Price history', width: 130, sortable: false, filter: false,
+    valueGetter: (p) => (p.data ? priceHistory(p.data as Trade) : undefined), cellRenderer: sparklineRenderer({ width: 104, height: 24 }),
+  },
+  { field: 'status', width: 120, filter: 'set', editable: true, cellEditor: 'select', cellEditorParams: { values: [...STATUSES] }, cellRenderer: statusRenderer, enableRowGroup: true },
+  { field: 'tradeDate', headerName: 'Trade date', width: 120, filter: 'date', type: 'dateColumn' },
+  { field: 'counterparty', width: 145, filter: 'set' },
+];
+
+/** What "Ask the grid" knows about the columns (field names, synonyms, known values). */
+const COMMAND_COLUMNS: CommandColumn[] = [
+  { field: 'tradeId', headerName: 'Trade ID', type: 'text' },
+  { field: 'trader', type: 'set', values: [...TRADERS] },
+  { field: 'desk', type: 'set', values: [...DESKS] },
+  { field: 'region', type: 'set', values: [...REGIONS] },
+  { field: 'currency', type: 'set', values: [...CCYS] },
+  { field: 'status', type: 'set', values: [...STATUSES] },
+  { field: 'side', type: 'set', values: ['Buy', 'Sell'] },
+  { field: 'instrument', type: 'text' },
+  { field: 'quantity', type: 'number' },
+  { field: 'price', type: 'number' },
+  { field: 'notional', type: 'number' },
+  { field: 'pnl', headerName: 'P&L', type: 'number' },
+  { field: 'tradeDate', headerName: 'Trade date', type: 'date' },
+];
+const QUICK_PROMPTS = ['Only EMEA', 'Losing trades', 'Top 10 P&L', 'Group by desk', 'Desk FX or Rates, sort by pnl desc', 'Total P&L by region', 'Which desk made the most money?', 'Reset view'];
+
+type Placement = 'above' | 'beside';
+type Stream = { kind: 'off' } | { kind: 'sim' } | { kind: 'ws'; url: string };
+
+export default function TradesPage() {
+  const toast = useToast();
+  const [rowCount, setRowCount] = useState(10_000);
+  const rowData = useMemo(() => makeTrades(rowCount), [rowCount]);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [search, setSearch] = useState('');
+  const [zebra, setZebra] = useState(true);
+
+  // live feed
+  const [stream, setStream] = useState<Stream>({ kind: 'off' });
+  const [wsUrl, setWsUrl] = useState('');
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [wsStatus, setWsStatus] = useState<{ s: StreamStatus; d?: string } | null>(null);
+  const [rate, setRate] = useState(0);
+
+  // charts (two separate integrations)
+  const [selChartOpen, setSelChartOpen] = useState(false);
+  const [placement, setPlacement] = useState<Placement>('beside');
+  const [pnlChartOpen, setPnlChartOpen] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  // ask the grid + copilot
+  const [ask, setAsk] = useState('');
+  const [askResult, setAskResult] = useState<{ tone: 'ok' | 'error' | 'info'; text: string; rows?: number } | null>(null);
+  const undoStack = useRef<Array<{ label: string; undo: () => void }>>([]);
+  const [undoLabel, setUndoLabel] = useState<string | null>(null);
+  const promptStore = useMemo(() => createPromptStore('trades-ask'), []);
+  const [saved, setSaved] = useState<string[]>(() => promptStore.list());
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [incoming, setIncoming] = useState<{ text: string; seq: number } | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [undoState, setUndoState] = useState({ undo: 0, redo: 0 });
+
+  const onReady = useCallback((g: Grid<Trade>) => setApi(g), []);
+  /** The integrated chart window: opens over the grid, linked to the selection / range. */
+  const openChartWindow = useCallback((g: Grid<Trade>, chartType?: ChartType) => {
+    const ranged = g.getCellRanges().some((r) => r.endRow !== r.startRow || r.columns.length > 1);
+    openIntegratedChart(g as unknown as IntegratedGrid, {
+      chartType: chartType ?? 'column', ...(ranged ? {} : { categoryColId: 'desk', valueColIds: ['pnl'] }), download: (name, blob) => downloadBlob(name, blob),
+      valueFormat: (n) => formatKpi(n, 'compact'),
+    });
+  }, []);
+
+  // Re-read grid state for the charts at most once per frame.
+  useEffect(() => {
+    if (!api) return;
+    let raf: number | null = null;
+    const bump = () => {
+      setSelected(api.getSelectedNodes().length);
+      setUndoState({ undo: api.getCurrentUndoSize(), redo: api.getCurrentRedoSize() });
+      if (raf != null) return;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        setVersion((v) => v + 1);
+      });
+    };
+    const offs = ['modelUpdated', 'selectionChanged', 'cellValueChanged', 'rowDataUpdated', 'undoRedoChanged'].map((t) => api.addEventListener(t as never, bump));
+    bump();
+    return () => {
+      offs.forEach((f) => f());
+      if (raf != null) cancelAnimationFrame(raf);
+    };
+  }, [api]);
+
+  useEffect(() => api?.setQuickFilter(search), [api, search]);
+  useEffect(() => api?.setGridOption('zebraRows', zebra), [api, zebra]);
+
+  // Ctrl/Cmd+I opens the copilot from anywhere on the page.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        setCopilotOpen((o) => !o);
+      }
+    };
+    document.addEventListener('keydown', on);
+    return () => document.removeEventListener('keydown', on);
+  }, []);
+
+  // live feed: local simulator or a validated WebSocket
+  useEffect(() => {
+    if (!api || stream.kind === 'off') return;
+    if (stream.kind === 'ws') {
+      const conn = connectWebSocketStream<Trade>(api, stream.url, { getId: (r) => r.tradeId, onStatus: (s, d) => setWsStatus({ s, d }) });
+      return () => {
+        conn.close();
+        setWsStatus(null);
+      };
+    }
+    const buf = createStreamBuffer<Trade>(api, { getId: (r) => r.tradeId });
+    const r = rng(Date.now() % 100000);
+    let next = rowData.length;
+    let count = 0;
+    const started = performance.now();
+    const timer = setInterval(() => {
+      const leaves = api.getRowData();
+      const updates: Trade[] = [];
+      for (let i = 0; i < 40 && leaves.length; i++) {
+        const t = leaves[Math.floor(r() * leaves.length)];
+        const p = Math.max(1, Math.round(t.price * (1 + (r() - 0.5) * 0.01) * 100) / 100);
+        updates.push({ ...t, price: p, pnl: Math.round(t.pnl + (p - t.price) * t.quantity * (t.side === 'Buy' ? 1 : -1)) });
+      }
+      const add = r() > 0.7 ? [makeTrade(r, next++)] : [];
+      buf.push({ upsert: [...updates, ...add] });
+      count += updates.length + add.length;
+      setRate(Math.round(count / ((performance.now() - started) / 1000)));
+    }, 400);
+    return () => {
+      clearInterval(timer);
+      buf.dispose();
+      setRate(0);
+    };
+  }, [api, stream, rowData.length]);
+
+  const connectWs = () => {
+    const v = validateStreamUrl(wsUrl);
+    if (!v.ok) {
+      setWsError(v.error);
+      return;
+    }
+    setWsError(null);
+    setStream({ kind: 'ws', url: v.url.toString() });
+  };
+
+  const streamPill = (() => {
+    if (stream.kind === 'off') return <StatusPill tone="off">Disconnected</StatusPill>;
+    if (stream.kind === 'sim') return <StatusPill tone="ok">Simulator live · {rate} updates/s</StatusPill>;
+    const s = wsStatus?.s ?? 'connecting';
+    return <StatusPill tone={s === 'live' ? 'ok' : s === 'error' ? 'error' : 'warn'}>WebSocket {s}{wsStatus?.d ? ` — ${wsStatus.d}` : ''}</StatusPill>;
+  })();
+
+  /* ---------------- chart data ---------------- */
+
+  const selectionChart = useMemo<ChartOptions | null>(() => {
+    if (!api || !selChartOpen) return null;
+    const nodes = api.getSelectedNodes().filter((n) => n.data);
+    if (nodes.length <= 24) {
+      const data = nodes.map((n) => ({ trade: n.data!.tradeId, pnl: n.data!.pnl }));
+      return { type: 'column', data, categoryKey: 'trade', series: [{ key: 'pnl', name: 'P&L' }], height: 300, valueFormat: compact, legend: false, emptyText: 'No rows selected' };
+    }
+    const by = new Map<string, number>();
+    for (const n of nodes) by.set(n.data!.desk, (by.get(n.data!.desk) ?? 0) + n.data!.pnl);
+    const data = [...by].map(([desk, pnl]) => ({ desk, pnl })).sort((a, b) => b.pnl - a.pnl);
+    return { type: 'column', data, categoryKey: 'desk', series: [{ key: 'pnl', name: `P&L of ${nodes.length} selected trades` }], height: 300, valueFormat: compact, legend: false };
+  }, [api, selChartOpen, version]);
+
+  const pnlByDesk = useMemo<ChartOptions | null>(() => {
+    if (!api || !pnlChartOpen) return null;
+    const sel = api.getSelectedNodes();
+    const nodes = sel.length ? sel : api.getFilteredSortedLeaves();
+    const by = new Map<string, { pnl: number; trades: number }>();
+    for (const n of nodes) {
+      if (!n.data) continue;
+      const e = by.get(n.data.desk) ?? { pnl: 0, trades: 0 };
+      e.pnl += n.data.pnl;
+      e.trades++;
+      by.set(n.data.desk, e);
+    }
+    const data = [...by].map(([desk, e]) => ({ desk, ...e })).sort((a, b) => b.pnl - a.pnl);
+    const deskFilter = api.getFilterModel().desk as { values?: string[] } | undefined;
+    return {
+      type: 'column', data, categoryKey: 'desk', series: [{ key: 'pnl', name: sel.length ? `P&L (${sel.length} selected)` : 'P&L (rows in view)' }], height: 300, valueFormat: compact, legend: true,
+      selectedCategory: deskFilter?.values?.length === 1 ? deskFilter.values[0] : null,
+      onPointClick: (p) => {
+        const cur = api.getFilterModel().desk as { values?: string[] } | undefined;
+        const same = cur?.values?.length === 1 && cur.values[0] === p.category;
+        api.setColumnFilterModel('desk', same ? null : { filterType: 'set', values: [p.category] });
+      },
+      emptyText: 'No trades in view',
+    };
+  }, [api, pnlChartOpen, version]);
+
+  /* ---------------- ask the grid ---------------- */
+
+  const visibleRows = useCallback(() => (api ? api.getFilteredSortedLeaves().flatMap((n) => (n.data ? [{ ...n.data, notional: n.data.quantity * n.data.price }] : [])) : []), [api]);
+
+  const runAsk = (text = ask) => {
+    if (!api) return;
+    const parsed = parseGridCommand(text, COMMAND_COLUMNS);
+    if (parsed.kind === 'empty') {
+      setAskResult({ tone: 'error', text: 'Type a command such as "Only EMEA" or "Top 10 P&L", or ask a question.' });
+      return;
+    }
+    if (parsed.kind === 'question') {
+      setIncoming({ text: text.trim(), seq: Date.now() });
+      setCopilotOpen(true);
+      setAskResult({ tone: 'info', text: 'That looks like a question, so it went to AI Copilot. The grid view is unchanged.' });
+      return;
+    }
+    const res = applyGridActions(api as unknown as CommandGrid, parsed.actions, parsed.descriptions);
+    undoStack.current.push({ label: res.applied.join('; '), undo: res.undo });
+    if (undoStack.current.length > 20) undoStack.current.shift();
+    setUndoLabel(res.applied.join('; '));
+    let extra = '';
+    if (parsed.summary) {
+      const ans = answerQuestion(text, visibleRows());
+      if (ans.ok) extra = ` ${ans.text}`;
+    }
+    setAskResult({ tone: 'ok', text: `Applied: ${res.applied.join('; ')}.${extra}`, rows: res.rowCount });
+  };
+  const undoAsk = () => {
+    const last = undoStack.current.pop();
+    if (!last) return;
+    last.undo();
+    setUndoLabel(undoStack.current.at(-1)?.label ?? null);
+    setAskResult({ tone: 'ok', text: `Undid: ${last.label}.`, rows: api?.getFilteredSortedLeaves().length });
+  };
+  const savePrompt = () => {
+    if (!ask.trim()) return;
+    setSaved(promptStore.add(ask));
+    toast(promptStore.persistent ? 'Prompt saved in this browser.' : 'Prompt saved for this session (storage is blocked).', 'success');
+  };
+
+  usePageMarkdown(() => {
+    if (!api) return 'Trade blotter (loading).';
+    const rows = visibleRows();
+    const total = rows.reduce((s, r) => s + r.pnl, 0);
+    const fm = Object.keys(api.getFilterModel());
+    return `Trade blotter with ${rowData.length.toLocaleString()} trades; ${rows.length.toLocaleString()} in view. Filters on: ${fm.join(', ') || 'none'}. Sort: ${api.getSortModel().map((s) => `${s.colId} ${s.sort}`).join(', ') || 'none'}. Total P&L in view: ${money.format(total)}. Selected rows: ${selected}. Columns: ${columnDefs.map((c) => c.headerName ?? c.field).join(', ')}.`;
+  });
+
+  const selectionPanel = selChartOpen && (
+    <section className={`panel chart-panel sel-chart ${placement === 'beside' ? 'is-beside' : 'is-above'}`} aria-labelledby="sel-chart-t" data-testid="selection-chart">
+      <div className="panel-head">
+        <h2 id="sel-chart-t">Selected rows · P&L</h2>
+        <span className="hint" style={{ margin: 0 }}>{selected ? `${selected.toLocaleString()} selected` : 'Nothing selected'}</span>
+        <button type="button" className="icon-btn" aria-label="Close selection chart" onClick={() => setSelChartOpen(false)}>×</button>
+      </div>
+      {selected === 0 ? (
+        <div className="empty-state" role="status">
+          <strong>Select rows to chart them.</strong>
+          <span>Tick the boxes in the Trade ID column, Shift+click a range, or ask AI — e.g. "Losing trades", then use the header checkbox to select them all.</span>
+          <div className="chip-row">
+            <button type="button" className="chip" onClick={() => api?.selectAllFiltered()}>Select all rows in view</button>
+            <button type="button" className="chip" onClick={() => { setAsk('Top 10 P&L'); runAsk('Top 10 P&L'); }}>Top 10 P&L, then select</button>
+          </div>
+        </div>
+      ) : (
+        selectionChart && <ChartStudioView options={selectionChart} types={['column', 'bar', 'line', 'area', 'pie', 'donut', 'waterfall', 'treemap']} tools={['customize', 'data', 'svg', 'png', 'explain', 'bestFit']} fileName="selected-trades" />
+      )}
+    </section>
+  );
+
+  return (
+    <div className="stack">
+      <PageHeader title="Trade blotter" actions={streamPill}>
+        {rowCount.toLocaleString()} trades with live prices, editing, grouping, pivoting and two integrated charts. Ask AI below the grid or press Ctrl+I.
+      </PageHeader>
+
+      <div className="toolbar" role="toolbar" aria-label="Data and feed">
+        <Select label="Rows:" value={String(rowCount)} onChange={(e) => setRowCount(Number(e.target.value))}
+          options={[1_000, 10_000, 50_000, 100_000].map((n) => ({ value: String(n), label: n.toLocaleString() }))} data-testid="row-count" />
+        <Field label="Search:">{(id) => <input id={id} className="control" type="search" placeholder="Filter all columns" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
+        <span className="toolbar-sep" aria-hidden="true" />
+        <Toggle pressed={stream.kind === 'sim'} onChange={(on) => setStream(on ? { kind: 'sim' } : { kind: 'off' })} data-testid="stream-toggle">
+          {stream.kind === 'sim' ? 'Stop WebSocket simulator' : 'Start WebSocket simulator'}
+        </Toggle>
+        <form className="ws-form" onSubmit={(e) => { e.preventDefault(); if (stream.kind === 'ws') setStream({ kind: 'off' }); else connectWs(); }}>
+          <Field label="WebSocket URL:">{(id) => (
+            <input id={id} className="control" style={{ width: 210 }} placeholder="wss://feed.example.com/trades" value={wsUrl} aria-invalid={!!wsError} aria-describedby={wsError ? 'ws-err' : undefined}
+              onChange={(e) => { setWsUrl(e.target.value); setWsError(null); }} disabled={stream.kind === 'ws'} />
+          )}</Field>
+          <Btn type="submit" disabled={!wsUrl.trim() && stream.kind !== 'ws'}>{stream.kind === 'ws' ? 'Disconnect' : 'Connect'}</Btn>
+        </form>
+        {wsError && <span id="ws-err" className="field-error" role="alert">{wsError}</span>}
+      </div>
+
+      <div className="toolbar" role="toolbar" aria-label="Grid tools">
+        <Toggle pressed={zebra} onChange={setZebra}>Zebra rows</Toggle>
+        <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' })}>Export Excel</Btn>
+        <Btn onClick={() => api?.exportDataAsCsv({ fileName: 'trades.csv' })}>Export CSV</Btn>
+        <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter</Btn>
+        <Btn onClick={() => api?.undoCellEditing()} disabled={!undoState.undo} title="Ctrl+Z">Undo edit</Btn>
+        <Btn onClick={() => api?.redoCellEditing()} disabled={!undoState.redo} title="Ctrl+Y">Redo edit</Btn>
+        <span className="toolbar-sep" aria-hidden="true" />
+        <Btn variant="primary" onClick={() => api && openChartWindow(api)} data-testid="open-chart-window" title="Charts the selected rows (or the cell range) in a window over the grid. Also on the right-click menu."><span aria-hidden="true">▦</span> Open integrated chart</Btn>
+        <Toggle pressed={pnlChartOpen} onChange={setPnlChartOpen} data-testid="pnl-chart-toggle">Integrated P&L chart</Toggle>
+        <Toggle pressed={selChartOpen} onChange={setSelChartOpen} data-testid="sel-chart-toggle">Chart selected rows</Toggle>
+        <Select label="Selection chart:" value={placement} onChange={(e) => setPlacement(e.target.value as Placement)} options={[{ value: 'beside', label: 'Beside grid' }, { value: 'above', label: 'Above grid' }]} data-testid="chart-placement" />
+        <Btn variant="primary" onClick={() => setCopilotOpen(true)} aria-expanded={copilotOpen} title="Ctrl+I"><span aria-hidden="true">✦</span> AI Copilot</Btn>
+      </div>
+
+      {placement === 'above' && selectionPanel}
+
+      <div className={`blotter-layout ${placement === 'beside' && selChartOpen ? 'has-sel-beside' : ''} ${pnlChartOpen ? 'has-pnl' : ''} ${copilotOpen ? 'has-copilot' : ''}`}>
+        <div className="blotter-grid">
+          <div className="grid-frame">
+            <GridView<Trade>
+              height="100%"
+              onReady={onReady}
+              columnDefs={columnDefs}
+              rowData={rowData}
+              getRowId={({ data }) => data.tradeId}
+              defaultColDef={{ resizable: true, sortable: true }}
+              rowSelection="multiple"
+              rowDragManaged
+              enableCellChangeFlash
+              zebraRows
+              statusBar
+              sideBar={{ toolPanels: ['columns', 'filters'] }}
+              rowGroupPanelShow="always"
+              gridKey="trades"
+              ariaLabel="Trades"
+              onChartRequest={({ api: g, chartType }) => openChartWindow(g, chartType as ChartType | undefined)}
+            />
+            <button type="button" className="ask-ai-fab" onClick={() => setCopilotOpen(true)} aria-label="Ask AI (Ctrl+I)" data-testid="ask-ai-fab">
+              <span aria-hidden="true">✦</span> Ask AI
+            </button>
+          </div>
+
+          <form className="ask ask-bar" onSubmit={(e) => { e.preventDefault(); runAsk(); }} role="search" aria-label="Ask the grid">
+            <label htmlFor="ask-input" className="field-label"><span aria-hidden="true">✦</span> Ask the grid:</label>
+            <input id="ask-input" className="control" maxLength={300} value={ask} onChange={(e) => setAsk(e.target.value)} data-testid="ask-input"
+              placeholder={'e.g. "Desk FX or Rates, sort by pnl desc" — questions go to AI Copilot'} />
+            <Btn type="submit" variant="primary">Apply</Btn>
+            <Btn onClick={undoAsk} disabled={!undoLabel} title={undoLabel ? `Undo: ${undoLabel}` : 'Nothing to undo'}>Undo</Btn>
+            <Btn onClick={savePrompt} disabled={!ask.trim()}>Save prompt</Btn>
+          </form>
+          <div className="chip-row" aria-label="Quick prompts">
+            {QUICK_PROMPTS.map((c) => (
+              <button key={c} type="button" className="chip" onClick={() => { setAsk(c); runAsk(c); }}>{c}</button>
+            ))}
+            {saved.map((c) => (
+              <span key={`saved-${c}`} className="chip chip-saved">
+                <button type="button" className="chip-text" onClick={() => { setAsk(c); runAsk(c); }}>☆ {c}</button>
+                <button type="button" className="chip-x" aria-label={`Remove saved prompt ${c}`} onClick={() => setSaved(promptStore.remove(c))}>×</button>
+              </span>
+            ))}
+          </div>
+          {askResult && (
+            <p className={`ask-result ${askResult.tone === 'error' ? 'is-error' : askResult.tone === 'info' ? 'is-info' : ''}`} role="status" data-testid="ask-result">
+              {askResult.text}{askResult.rows != null && <> <strong>{askResult.rows.toLocaleString()} rows shown.</strong></>}
+            </p>
+          )}
+          <p className="hint">Drag ⋮⋮ to reorder rows · drag across cells for Sum/Avg in the status bar · drag a column header to the group bar · right-click for nested menus.</p>
+        </div>
+
+        {placement === 'beside' && selectionPanel}
+
+        {pnlChartOpen && (
+          <section className="panel chart-panel pnl-chart" aria-labelledby="pnl-chart-t" data-testid="pnl-chart">
+            <div className="panel-head">
+              <div>
+                <h2 id="pnl-chart-t">Integrated P&L chart</h2>
+                <p className="hint" style={{ margin: 0 }}>Updates as you change the selection or filters. Click a bar to filter the desk.</p>
+              </div>
+              <button type="button" className="icon-btn" aria-label="Close integrated P&L chart" onClick={() => setPnlChartOpen(false)}>×</button>
+            </div>
+            {pnlByDesk && <ChartStudioView options={pnlByDesk} types={['column', 'bar', 'line', 'area', 'pie', 'donut', 'radar', 'treemap']} tools={['customize', 'data', 'svg', 'png', 'explain', 'trend', 'forecast', 'highlights', 'bestFit']} fileName="pnl-by-desk" forecastPeriods={2} />}
+          </section>
+        )}
+
+        {copilotOpen && (
+          <div className="copilot-drawer">
+            <CopilotPanel title="AI Copilot" variant="drawer" noun="trades" promptKey="trades-copilot" getRows={visibleRows} incoming={incoming}
+              agents={['general', 'analyst', 'quality']} onClose={() => setCopilotOpen(false)} dataVersion={version} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

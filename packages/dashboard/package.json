@@ -1,0 +1,28 @@
+{
+  "name": "@aurum-grid/dashboard",
+  "version": "0.2.0",
+  "description": "Aurum Grid Dashboard: layout engine, query engine, KPI formatting, cross-filter state.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public"
+  }
+}

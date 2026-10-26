@@ -1,0 +1,44 @@
+/* Aurum Grid Gantt — uses the shared --agr-* theme tokens. */
+.agg-root { display: flex; height: 100%; min-height: 320px; border: 1px solid var(--agr-border); border-radius: var(--agr-radius, 6px); overflow: hidden; background: var(--agr-bg); color: var(--agr-fg); font-family: var(--agr-font); }
+.agg-grid { flex: 0 0 46%; min-width: 240px; display: flex; }
+.agg-grid > .agr-root { border: 0; border-radius: 0; flex: 1 1 auto; }
+.agg-splitter { flex: 0 0 6px; cursor: col-resize; background: var(--agr-border); }
+.agg-splitter:hover, .agg-splitter:focus-visible { background: var(--agr-accent); outline: none; }
+.agg-timeline { position: relative; flex: 1 1 auto; overflow: auto; background: var(--agr-row-bg); }
+.agg-t-header { position: sticky; top: 0; z-index: 4; background: var(--agr-header-bg); color: var(--agr-header-fg); border-bottom: 1px solid var(--agr-border); }
+.agg-t-row { position: relative; }
+.agg-t-row-top { border-bottom: 1px solid var(--agr-border); font-weight: 700; }
+.agg-t-cell { position: absolute; top: 0; height: 100%; display: flex; align-items: center; padding: 0 6px; font-size: 11px; border-left: 1px solid var(--agr-border); white-space: nowrap; overflow: hidden; }
+.agg-t-day { justify-content: center; padding: 0; }
+.agg-weekend { color: var(--agr-muted); background: color-mix(in srgb, var(--agr-header-fg) 6%, transparent); }
+.agg-t-body { position: relative; }
+.agg-row-bg { position: absolute; left: 0; right: 0; border-bottom: 1px solid color-mix(in srgb, var(--agr-border) 70%, transparent); }
+.agg-row-odd { background: var(--agr-row-alt-bg); }
+.agg-row-sel { background: var(--agr-selected-bg); }
+.agg-links { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; overflow: visible; }
+.agg-link { fill: none; stroke: var(--agr-muted); stroke-width: 1.5; }
+.agg-link-head { fill: var(--agr-muted); }
+.agg-link-critical { stroke: var(--agr-danger); }
+.agg-link-head.agg-link-critical { fill: var(--agr-danger); stroke: none; }
+.agg-bar {
+  position: absolute; z-index: 3; display: flex; align-items: center; overflow: hidden; cursor: grab; touch-action: none;
+  border-radius: 4px; background: color-mix(in srgb, var(--agr-accent) 35%, var(--agr-row-bg)); border: 1px solid var(--agr-accent);
+  color: var(--agr-fg); font-size: 11px; font-weight: 600;
+}
+.agg-bar:focus-visible { outline: 2px solid var(--agr-focus); outline-offset: 2px; }
+.agg-bar-progress { position: absolute; left: 0; top: 0; bottom: 0; background: var(--agr-accent); }
+.agg-bar-label { position: relative; margin-left: 3px; padding: 0 6px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--agr-fg); background: color-mix(in srgb, var(--agr-row-bg) 82%, transparent); line-height: 1.5; }
+.agg-bar-outside { position: absolute; z-index: 3; font-size: 11px; color: var(--agr-muted); white-space: nowrap; }
+.agg-bar-parent { background: color-mix(in srgb, var(--agr-fg) 18%, var(--agr-row-bg)); border-color: var(--agr-fg); cursor: default; border-radius: 2px; }
+.agg-bar-parent .agg-bar-progress { background: color-mix(in srgb, var(--agr-fg) 55%, var(--agr-row-bg)); }
+.agg-critical { border-color: var(--agr-danger); box-shadow: 0 0 0 1px var(--agr-danger); }
+.agg-bar-selected { box-shadow: 0 0 0 2px var(--agr-focus); }
+.agg-bar-resize { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: color-mix(in srgb, var(--agr-fg) 20%, transparent); }
+.agg-dragging { cursor: grabbing; z-index: 6; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+.agg-dragging::after { content: attr(data-delta); position: absolute; right: -54px; padding: 1px 6px; border-radius: 999px; background: var(--agr-accent); color: var(--agr-accent-fg); font-size: 11px; }
+.agg-milestone { position: absolute; z-index: 3; width: 16px; height: 16px; transform: rotate(45deg); background: var(--agr-warning); border: 2px solid var(--agr-fg); cursor: pointer; }
+.agg-milestone:focus-visible { outline: 2px solid var(--agr-focus); outline-offset: 2px; }
+.agg-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--agr-danger); z-index: 4; }
+.agg-today-label { position: sticky; top: 2px; display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; background: var(--agr-danger); color: #fff; font-size: 10px; font-weight: 700; }
+@media (max-width: 720px) { .agg-root { flex-direction: column; } .agg-grid { flex-basis: 260px !important; } .agg-splitter { display: none; } }
+@media (forced-colors: active) { .agg-bar { border-color: CanvasText; } .agg-bar-progress { background: Highlight; } }

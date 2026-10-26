@@ -1,0 +1,21 @@
+import { createGrid } from '@aurum-grid/core';
+import { makeTrades } from './data.js';
+
+// Floating filters, set filters and the quick filter.
+export default function example(container, { theme, log }) {
+  const grid = createGrid(container, {
+    theme,
+    rowData: makeTrades(5000, 15),
+    defaultColDef: { floatingFilter: true, sortable: true, resizable: true },
+    columnDefs: [
+      { field: 'tradeId' },
+      { field: 'desk', filter: 'set' },
+      { field: 'quantity', type: 'numericColumn', filter: 'number' },
+      { field: 'pnl', type: 'numericColumn', filter: 'number' },
+      { field: 'tradeDate', filter: 'date' },
+    ],
+    onFilterChanged: (e) => log(`${e.api.getFilteredSortedLeaves().length} rows match`),
+  });
+  grid.setFilterModel({ pnl: { filterType: 'number', type: 'greaterThan', filter: 0 } });
+  return () => grid.destroy();
+}

@@ -1,0 +1,38 @@
+name: Release to npm
+# Publishes every package when a tag like v0.2.0 is pushed. Requires the NPM_TOKEN secret
+# (an npm "automation" token with publish rights to the @aurum-grid scope and the aurum-grid package).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level high
+      - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      - name: Check tag matches package versions
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          node -e "const v=require('./packages/aurum-grid/package.json').version; if (v !== process.argv[1]) { console.error('tag', process.argv[1], '!= version', v); process.exit(1) }" "$TAG"
+      - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/release"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.tgz
+          generate_release_notes: true

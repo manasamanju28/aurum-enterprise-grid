@@ -1,0 +1,37 @@
+{
+  "name": "@aurum-grid/mcp",
+  "version": "0.2.0",
+  "description": "Aurum Grid MCP server: safe, read-only-by-default data tools for AI assistants.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "aurum-grid-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@aurum-grid/ai": "workspace:*",
+    "@aurum-grid/dashboard": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.8.6"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,565 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { compileFormula, createGrid, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@aurum-grid/core';
+import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../components';
+import { Playground, CodeBlock, type ExampleFn } from '../playground';
+import { ImportStudio } from '../import-studio';
+import { makeTrades, rng, type Trade } from '../data';
+import { useTheme } from '../theme';
+
+/* ------------------------------------------------------------------ */
+
+function Example({ title, children, controls, note }: { title: string; children: ReactNode; controls?: ReactNode; note?: ReactNode }) {
+  return (
+    <Panel title={title} actions={controls} id="feature">
+      {children}
+      {note && <p className="hint">{note}</p>}
+    </Panel>
+  );
+}
+
+const money = (v: unknown) => (typeof v === 'number' ? Math.round(v).toLocaleString('en-GB') : '');
+
+/* ---------------- tree data ---------------- */
+interface FileRow { path: string[]; size: number; modified: string; kind: string }
+function TreeExample() {
+  const rows = useMemo<FileRow[]>(() => {
+    const out: FileRow[] = [];
+    const r = rng(3);
+    const dirs: Record<string, string[]> = { src: ['grid.ts', 'row-model.ts', 'themes.ts', 'filters.ts'], 'src/enterprise': ['pivot.ts', 'range.ts', 'excel.ts'], docs: ['guide.md', 'api.md'], tests: ['grid.test.ts', 'pivot.test.ts'] };
+    for (const [dir, files] of Object.entries(dirs)) for (const f of files) {
+      out.push({ path: ['aurum-grid', ...dir.split('/'), f], size: Math.round(2 + r() * 80) * 1024, modified: `2026-10-${String(1 + Math.floor(r() * 23)).padStart(2, '0')}`, kind: f.split('.').pop()! });
+    }
+    return out;
+  }, []);
+  return (
+    <Example title="Tree data" note="Folders are created from each row's path. Sizes roll up with aggFunc: 'sum'. Use ←/→ on the hierarchy column to collapse and expand.">
+      <div style={{ height: 380 }}>
+        <GridView<FileRow> height="100%" rowData={rows} treeData getDataPath={(d) => d.path} groupDefaultExpanded={-1}
+          autoGroupColumnDef={{ headerName: 'File', width: 280 }}
+          columnDefs={[{ field: 'size', type: 'numericColumn', aggFunc: 'sum', valueFormatter: (p) => (typeof p.value === 'number' ? `${(p.value / 1024).toFixed(0)} KB` : '') }, { field: 'kind', width: 90 }, { field: 'modified', width: 120 }]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- grouping ---------------- */
+function GroupingExample() {
+  const rows = useMemo(() => makeTrades(3000, 4), []);
+  const cols = useMemo<ColDef<Trade>[]>(() => [
+    { field: 'desk', rowGroup: true, enableRowGroup: true, hide: true },
+    { field: 'region', rowGroup: true, enableRowGroup: true, hide: true },
+    { field: 'trader', enableRowGroup: true }, { field: 'currency', enableRowGroup: true }, { field: 'instrument' },
+    { field: 'quantity', type: 'numericColumn', aggFunc: 'sum', valueFormatter: (p) => money(p.value) },
+    { field: 'pnl', headerName: 'P&L', type: 'numericColumn', aggFunc: 'sum', valueFormatter: (p) => money(p.value), cellClassRules: { 'num-pos': (p) => (p.value as number) > 0, 'num-neg': (p) => (p.value as number) < 0 } },
+    { field: 'price', type: 'numericColumn', aggFunc: 'avg', valueFormatter: (p) => (typeof p.value === 'number' ? p.value.toFixed(2) : '') },
+  ], []);
+  return (
+    <Example title="Grouping & aggregation" note="Drag a column header into the bar above the grid to add a grouping level; remove a level with its ×. Group rows show sum, average and count.">
+      <div style={{ height: 420 }}>
+        <GridView<Trade> height="100%" rowData={rows} columnDefs={cols} rowGroupPanelShow="always" groupDefaultExpanded={1} statusBar
+          defaultColDef={{ sortable: true, resizable: true }} autoGroupColumnDef={{ headerName: 'Desk / Region', width: 220 }} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- pivot ---------------- */
+function PivotExample() {
+  const rows = useMemo(() => makeTrades(2000, 9), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [on, setOn] = useState(true);
+  const [pivotBy, setPivotBy] = useState('region');
+  const [agg, setAgg] = useState<'sum' | 'avg' | 'count'>('sum');
+  useEffect(() => {
+    if (!api) return;
+    if (on) api.setPivotMode(true, { rows: ['desk'], columns: [pivotBy], values: [{ colId: 'pnl', aggFunc: agg }], totals: true });
+    else api.setPivotMode(false);
+  }, [api, on, pivotBy, agg]);
+  const cols = useMemo<ColDef<Trade>[]>(() => [{ field: 'desk' }, { field: 'region' }, { field: 'currency' }, { field: 'side' }, { field: 'pnl', headerName: 'P&L', type: 'numericColumn' }], []);
+  return (
+    <Example title="Pivoting" controls={
+      <>
+        <Toggle pressed={on} onChange={setOn}>Pivot mode</Toggle>
+        <Select label="Columns:" value={pivotBy} onChange={(e) => setPivotBy(e.target.value)} options={[{ value: 'region', label: 'Region' }, { value: 'currency', label: 'Currency' }, { value: 'side', label: 'Side' }]} />
+        <Select label="Value:" value={agg} onChange={(e) => setAgg(e.target.value as 'sum')} options={[{ value: 'sum', label: 'Sum of P&L' }, { value: 'avg', label: 'Average P&L' }, { value: 'count', label: 'Count' }]} />
+      </>
+    } note="Rows are desks, columns are the pivot values, with a total column. Turning pivot mode off restores the original columns and rows.">
+      <div style={{ height: 300 }}>
+        <GridView<Trade> height="100%" rowData={rows} columnDefs={cols} onReady={setApi}
+          defaultColDef={{ valueFormatter: (p) => (typeof p.value === 'number' ? money(p.value) : String(p.value ?? '')), resizable: true, sortable: true }} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- formulas ---------------- */
+interface Product { sku: string; name: string; quantity: number; price: number; discount: number }
+function FormulaExample() {
+  const rows = useMemo<Product[]>(() => ['Widget', 'Gadget', 'Sprocket', 'Flange', 'Gizmo', 'Bracket'].map((n, i) => ({ sku: `SKU-${100 + i}`, name: n, quantity: 5 + i * 7, price: 9.5 + i * 3.25, discount: (i % 3) * 0.05 })), []);
+  const [formula, setFormula] = useState('=ROUND(quantity*price*(1-discount), 2)');
+  const [applied, setApplied] = useState(formula);
+  const [error, setError] = useState<string | null>(null);
+  const cols = useMemo<ColDef<Product>[]>(() => [
+    { field: 'sku', width: 100 }, { field: 'name', width: 120 },
+    { field: 'quantity', type: 'numericColumn', editable: true, width: 100 },
+    { field: 'price', type: 'numericColumn', editable: true, width: 100 },
+    { field: 'discount', type: 'numericColumn', editable: true, width: 100, validator: (v) => (typeof v === 'number' && v >= 0 && v < 1 ? null : 'Between 0 and 0.99') },
+    { colId: 'total', headerName: 'Calculated', formula: applied, type: 'numericColumn', width: 140, cellClass: 'num-pos' },
+  ], [applied]);
+  const apply = () => {
+    try {
+      compileFormula(formula);
+      setApplied(formula);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Example title="Calculated columns" note="Formulas reference fields by name and support + − × ÷ ^, comparisons, ROUND, ABS, MIN, MAX, SQRT and IF. They are parsed, never eval'd. Edit quantity, price or discount to see the result update.">
+      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ marginBottom: 10 }}>
+        <Field label="Formula:">{(id) => <input id={id} className="control" style={{ width: 380, maxWidth: '100%' }} value={formula} onChange={(e) => setFormula(e.target.value)} spellCheck={false} aria-invalid={!!error} />}</Field>
+        <Btn type="submit" variant="primary">Apply formula</Btn>
+        {error && <span className="fail" role="alert">{error}</span>}
+      </form>
+      <div style={{ height: 260 }}><GridView<Product> height="100%" rowData={rows} columnDefs={cols} getRowId={({ data }) => data.sku} enableCellChangeFlash /></div>
+    </Example>
+  );
+}
+
+/* ---------------- row dragging ---------------- */
+interface Item { id: string; task: string; owner: string; points: number }
+function RowDragExample() {
+  const [rows] = useState<Item[]>(() => ['Write release notes', 'Fix pivot totals', 'Audit focus styles', 'Bench 1M rows', 'Record demo video', 'Publish docs'].map((t, i) => ({ id: `I${i + 1}`, task: t, owner: ['Maya', 'Ravi', 'Elif', 'Kai'][i % 4], points: [3, 5, 2, 8, 1, 3][i] })));
+  const [order, setOrder] = useState(rows.map((r) => r.id));
+  const [api, setApi] = useState<Grid<Item> | null>(null);
+  return (
+    <Example title="Row dragging" controls={<Btn onClick={() => api?.setSortModel([{ colId: 'points', sort: 'desc' }])}>Sort by points (blocks dragging)</Btn>}
+      note="Grab ⋮⋮ and drag: a solid preview follows the pointer and a labelled line shows where the row will land. While sorted, the drop target turns red and explains why. Keyboard: focus a row and press Alt+Shift+↑/↓. Escape cancels a drag.">
+      <div style={{ height: 300 }}>
+        <GridView<Item> height="100%" rowData={rows} getRowId={({ data }) => data.id} rowDragManaged onReady={setApi}
+          columnDefs={[{ field: 'task', rowDrag: true, width: 260 }, { field: 'owner', width: 120 }, { field: 'points', type: 'numericColumn', width: 110 }]}
+          onRowDragEnd={(e) => setOrder(e.api.getRowData().map((r) => r.id))} />
+      </div>
+      <p className="hint" data-testid="drag-order">Data order: {order.join(' → ')}</p>
+    </Example>
+  );
+}
+
+/* ---------------- saved views ---------------- */
+function SavedViewsExample() {
+  const rows = useMemo(() => makeTrades(500, 12), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [views, setViews] = useState<string[]>([]);
+  const [name, setName] = useState('');
+  useEffect(() => setViews(api?.listViews().map((v) => v.name) ?? []), [api]);
+  return (
+    <Example title="Saved views" controls={
+      <>
+        <Field label="Name:">{(id) => <input id={id} className="control" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Big FX trades" />}</Field>
+        <Btn disabled={!name.trim()} onClick={() => { api?.saveView(name); setViews(api?.listViews().map((v) => v.name) ?? []); setName(''); }}>Save view</Btn>
+      </>
+    } note="A view stores column order, widths, visibility, pinning, sort, filters and grouping. Views persist in this browser.">
+      <div className="chip-row" style={{ marginBottom: 10 }}>
+        {views.length === 0 && <span className="hint" style={{ margin: 0 }}>Change the sort, filters or columns, then save a view.</span>}
+        {views.map((v) => (
+          <span key={v} className="chip">
+            <button type="button" className="chip-x" style={{ fontSize: 12 }} onClick={() => api?.applyView(v)}>{v}</button>
+            <button type="button" className="chip-x" aria-label={`Delete view ${v}`} onClick={() => { api?.deleteView(v); setViews(api?.listViews().map((x) => x.name) ?? []); }}>×</button>
+          </span>
+        ))}
+      </div>
+      <div style={{ height: 320 }}>
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true, floatingFilter: true }}
+          columnDefs={[{ field: 'tradeId', width: 110 }, { field: 'desk', filter: 'set', width: 120 }, { field: 'region', filter: 'set', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'status', width: 120 }]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- master / detail ---------------- */
+interface Order { id: string; customer: string; date: string; total: number; lines: Array<{ sku: string; item: string; qty: number; price: number }> }
+function MasterDetailExample() {
+  const { tokens } = useTheme();
+  const rows = useMemo<Order[]>(() => {
+    const r = rng(8);
+    return Array.from({ length: 30 }, (_, i) => {
+      const lines = Array.from({ length: 2 + Math.floor(r() * 4) }, (_, j) => ({ sku: `S-${i}${j}`, item: ['Licence', 'Support', 'Training', 'Consulting'][j % 4], qty: 1 + Math.floor(r() * 9), price: 50 * (1 + Math.floor(r() * 10)) }));
+      return { id: `ORD-${1000 + i}`, customer: ['Acme Ltd', 'Globex', 'Initech', 'Umbrella', 'Hooli'][i % 5], date: `2026-09-${String(1 + (i % 28)).padStart(2, '0')}`, total: lines.reduce((s, l) => s + l.qty * l.price, 0), lines };
+    });
+  }, []);
+  return (
+    <Example title="Master / detail" note="Each order expands to a nested Aurum Grid with its line items. Press Enter on a focused order to toggle it.">
+      <div style={{ height: 420 }}>
+        <GridView<Order> height="100%" rowData={rows} masterDetail detailRowHeight={190} getRowId={({ data }) => data.id}
+          columnDefs={[{ field: 'id', headerName: 'Order', width: 150 }, { field: 'customer', width: 150 }, { field: 'date', width: 120 }, { field: 'total', type: 'numericColumn', valueFormatter: (p) => `£${money(p.value)}` }]}
+          detailCellRenderer={({ data }) => {
+            const el = document.createElement('div');
+            el.style.height = '160px';
+            const g = createGrid(el, {
+              theme: tokens, rowData: data.lines, ariaLabel: `Lines for ${data.id}`,
+              columnDefs: [{ field: 'sku', width: 90 }, { field: 'item', width: 130 }, { field: 'qty', type: 'numericColumn', width: 80 }, { field: 'price', type: 'numericColumn', width: 90 }, { colId: 'amount', headerName: 'Amount', formula: '=qty*price', type: 'numericColumn', width: 110 }],
+            });
+            return { element: el, destroy: () => g.destroy() };
+          }} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- selection & clipboard ---------------- */
+function SelectionExample() {
+  const rows = useMemo(() => makeTrades(200, 14), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [info, setInfo] = useState('Drag across cells to select a range. Ctrl+C copies it; Ctrl+V pastes into editable cells.');
+  useEffect(() => {
+    if (!api) return;
+    const off1 = api.addEventListener('rangeSelectionChanged', () => {
+      const a = api.getRangeAggregates();
+      setInfo(a ? `Range: ${a.count} cells, sum ${a.sum.toLocaleString()}, average ${(a.avg ?? 0).toFixed(2)}` : 'No range selected');
+    });
+    const off2 = api.addEventListener('selectionChanged', () => setInfo(`${api.getSelectedNodes().length} rows selected`));
+    return () => { off1(); off2(); };
+  }, [api]);
+  return (
+    <Example title="Selection, ranges & clipboard" controls={
+      <>
+        <Btn onClick={() => api?.selectAllFiltered()}>Select all</Btn>
+        <Btn onClick={() => api?.deselectAll()}>Clear</Btn>
+        <Btn onClick={() => api?.addCellRange({ rowStartIndex: 0, rowEndIndex: 4, columnStart: 'quantity', columnEnd: 'pnl' })}>Select a range</Btn>
+        <Btn onClick={async () => setInfo(`Copied:\n${await api!.copySelectedRowsToClipboard({ includeHeaders: true })}`.slice(0, 200))} disabled={!api}>Copy selected rows</Btn>
+      </>
+    } note="Click, Ctrl+click and Shift+click select rows; the header checkbox selects all filtered rows. Space toggles the focused row.">
+      <p className="ask-result" role="status" style={{ whiteSpace: 'pre-wrap' }}>{info}</p>
+      <div style={{ height: 340 }}>
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" statusBar getRowId={({ data }) => data.tradeId}
+          columnDefs={[{ field: 'tradeId', checkboxSelection: true, headerCheckboxSelection: true, width: 140 }, { field: 'desk', width: 110 }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'price', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn', editable: true }]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- filtering ---------------- */
+function FilteringExample() {
+  const rows = useMemo(() => makeTrades(5000, 15), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [expr, setExpr] = useState('');
+  const [count, setCount] = useState(rows.length);
+  useEffect(() => {
+    if (!api) return;
+    return api.addEventListener('filterChanged', () => {
+      setExpr(api.getAdvancedFilterExpression());
+      setCount(api.getFilteredSortedLeaves().length);
+    });
+  }, [api]);
+  return (
+    <Example title="Filtering" controls={
+      <>
+        <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter</Btn>
+        <Btn onClick={() => { api?.setFilterModel(null); api?.setAdvancedFilterModel(null); }}>Clear all</Btn>
+      </>
+    } note="Floating filters accept text or comparisons like > 50000. Column menus offer text, number, date and set filters with AND/OR conditions.">
+      <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
+      <div style={{ height: 380 }}>
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ floatingFilter: true, sortable: true, resizable: true }}
+          columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', filter: 'set', width: 130 }, { field: 'instrument', width: 140 }, { field: 'quantity', type: 'numericColumn', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 130 }, { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'set', width: 130 }]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- exports ---------------- */
+function ExportExample() {
+  const rows = useMemo(() => makeTrades(25, 16), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [fmt, setFmt] = useState<'csv' | 'json' | 'xml'>('csv');
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!api) return;
+    const update = () => setText(fmt === 'csv' ? api.getDataAsCsv() : fmt === 'json' ? api.getDataAsJson() : api.getDataAsXml({ rootTag: 'trades', rowTag: 'trade' }));
+    update();
+    const offs = ['modelUpdated', 'cellValueChanged'].map((t) => api.addEventListener(t as never, update));
+    return () => offs.forEach((f) => f());
+  }, [api, fmt]);
+  return (
+    <Example title="Exports" controls={
+      <>
+        <Select label="Preview:" value={fmt} onChange={(e) => setFmt(e.target.value as 'csv')} options={[{ value: 'csv', label: 'CSV' }, { value: 'json', label: 'JSON' }, { value: 'xml', label: 'XML' }]} />
+        <Btn onClick={() => api?.exportDataAsCsv({ fileName: 'trades.csv' })}>Download CSV</Btn>
+        <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel</Btn>
+        <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ title: 'Trades' })}>Print / PDF</Btn>
+      </>
+    } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
+      <div className="cols-2">
+        <div style={{ height: 300 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true }} columnDefs={[{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
+        <pre className="pre" aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- infinite ---------------- */
+function InfiniteExample() {
+  const [latency, setLatency] = useState(400);
+  const [fail, setFail] = useState(false);
+  const failRef = useRef(fail);
+  failRef.current = fail;
+  const latRef = useRef(latency);
+  latRef.current = latency;
+  const all = useMemo(() => makeTrades(100_000, 17), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const datasource = useMemo<IDatasource<Trade>>(() => ({
+    getRows(p) {
+      setTimeout(() => {
+        if (failRef.current) return p.failCallback(new Error('Server returned 503'));
+        let data = all;
+        for (const s of [...p.sortModel].reverse()) data = [...data].sort((a, b) => { const x = a[s.colId as keyof Trade]; const y = b[s.colId as keyof Trade]; return (x > y ? 1 : x < y ? -1 : 0) * (s.sort === 'desc' ? -1 : 1); });
+        p.successCallback(data.slice(p.startRow, p.endRow), data.length);
+      }, latRef.current);
+    },
+  }), [all]);
+  return (
+    <Example title="Infinite scrolling (server data)" controls={
+      <>
+        <Field label={`Latency: ${latency} ms`}>{(id) => <input id={id} type="range" min={0} max={2000} step={100} value={latency} onChange={(e) => setLatency(Number(e.target.value))} />}</Field>
+        <Toggle pressed={fail} onChange={setFail}>Simulate server errors</Toggle>
+        <Btn onClick={() => api?.purgeInfiniteCache()}>Reload</Btn>
+      </>
+    } note="Rows load in blocks of 100 as you scroll; sorting is sent to the server. With errors on, failed blocks show a retry action instead of blank rows.">
+      <div style={{ height: 360 }}>
+        <GridView<Trade> height="100%" rowModelType="infinite" datasource={datasource} cacheBlockSize={100} onReady={setApi} statusBar getRowId={({ data }) => data.tradeId}
+          columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'tradeDate', width: 130 }]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- editing ---------------- */
+function EditingExample() {
+  const rows = useMemo(() => makeTrades(40, 18), []);
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  const [batch, setBatch] = useState(false);
+  const [pending, setPending] = useState(0);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!api) return;
+    const offs = [
+      api.addEventListener('pendingEditsChanged', (e) => setPending(Number(e.count ?? 0))),
+      api.addEventListener('cellEditRejected', (e) => setMsg(`Rejected: ${String(e.message)}`)),
+      api.addEventListener('cellValueChanged', (e) => setMsg(`${e.colId} changed from ${String(e.oldValue)} to ${String(e.newValue)}`)),
+    ];
+    return () => offs.forEach((f) => f());
+  }, [api]);
+  useEffect(() => api?.setGridOption('batchEditing', batch), [api, batch]);
+  return (
+    <Example title="Editing, validation & undo" controls={
+      <>
+        <Toggle pressed={batch} onChange={setBatch}>Batch editing</Toggle>
+        {batch && <><Btn variant="primary" disabled={!pending} onClick={() => api?.commitPendingEdits()}>Commit {pending || ''}</Btn><Btn disabled={!pending} onClick={() => api?.cancelPendingEdits()}>Discard</Btn></>}
+        <Btn onClick={() => api?.undoCellEditing()}>Undo</Btn>
+        <Btn onClick={() => api?.redoCellEditing()}>Redo</Btn>
+      </>
+    } note="Double-click, press Enter or just start typing to edit. Tab moves to the next editable cell. Invalid values keep the editor open with a message. Batch mode marks edits as pending until committed.">
+      <p className="hint" role="status">{msg || 'Try a negative quantity to see validation.'}</p>
+      <div style={{ height: 320 }}>
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} getRowId={({ data }) => data.tradeId} undoRedoCellEditing enableCellChangeFlash
+          columnDefs={[
+            { field: 'tradeId', width: 110 },
+            { field: 'status', editable: true, cellEditor: 'select', cellEditorParams: { values: ['Booked', 'Pending', 'Confirmed', 'Settled', 'Cancelled'] }, width: 130 },
+            { field: 'quantity', type: 'numericColumn', editable: true, validator: (v) => (typeof v === 'number' && v > 0 ? null : 'Quantity must be positive') },
+            { field: 'price', type: 'numericColumn', editable: true, validator: (v) => (typeof v === 'number' && v > 0 && v < 10_000 ? null : 'Price must be 0–10,000') },
+            { field: 'tradeDate', editable: true, cellEditor: 'date', width: 140 },
+            { field: 'counterparty', editable: true, width: 150 },
+          ]} />
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- pinning & column groups ---------------- */
+function PinningExample() {
+  const rows = useMemo(() => makeTrades(300, 19), []);
+  const cols = useMemo<AnyColDef<Trade>[]>(() => [
+    { field: 'tradeId', pinned: 'left', width: 120 },
+    { headerName: 'Trade', children: [{ field: 'desk', width: 120 }, { field: 'instrument', width: 140 }, { field: 'currency', width: 90 }, { field: 'side', width: 80 }] },
+    { headerName: 'Economics', children: [{ field: 'quantity', type: 'numericColumn', width: 120 }, { field: 'price', type: 'numericColumn', width: 110 }, { colId: 'notional', headerName: 'Notional', formula: '=quantity*price', type: 'numericColumn', width: 140, valueFormatter: (p) => money(p.value) }] },
+    { headerName: 'Lifecycle', children: [{ field: 'tradeDate', width: 120 }, { field: 'counterparty', width: 150 }, { field: 'trader', width: 130 }] },
+    { field: 'pnl', headerName: 'P&L', type: 'numericColumn', pinned: 'right', width: 120, valueFormatter: (p) => money(p.value) },
+  ], []);
+  return (
+    <Example title="Pinning & column groups" note="Scroll sideways: Trade ID stays left and P&L stays right. Pin any column from its header menu; resize by dragging header edges, or Shift+←/→ on a focused header.">
+      <div style={{ height: 360 }}><GridView<Trade> height="100%" rowData={rows} columnDefs={cols} defaultColDef={{ resizable: true, sortable: true }} /></div>
+    </Example>
+  );
+}
+
+/* ---------------- accessibility ---------------- */
+function AccessibilityExample() {
+  const rows = useMemo(() => makeTrades(100, 20), []);
+  const [mode, setMode] = useState('grid');
+  const [api, setApi] = useState<Grid<Trade> | null>(null);
+  useEffect(() => api?.setViewMode(mode), [api, mode]);
+  const keys: Array<[string, string]> = [
+    ['Arrow keys', 'Move between cells (↑ from the first row reaches the header)'], ['Enter / F2', 'Edit cell, or expand a group / detail row'],
+    ['Space', 'Select the focused row'], ['Shift + ↑/↓', 'Extend row selection or cell range'], ['Ctrl + C / V', 'Copy and paste'],
+    ['Ctrl + Z / Y', 'Undo and redo edits'], ['Alt + ↓ on header', 'Open column menu'], ['Shift + ←/→ on header', 'Resize column'],
+    ['Alt + Shift + ↑/↓', 'Move the focused row'], ['Escape', 'Cancel edit, drag or menu'],
+  ];
+  return (
+    <Example title="Keyboard & accessibility" controls={<Select label="Density:" value={mode} onChange={(e) => setMode(e.target.value)} options={[{ value: 'grid', label: 'Standard' }, { value: 'compact', label: 'Compact' }, { value: 'comfortable', label: 'Comfortable' }]} />}
+      note="The grid uses role=grid/treegrid with aria-rowcount, aria-colindex, aria-sort, aria-selected and aria-expanded. Focus is tracked with aria-activedescendant so virtualised rows stay accessible. Changes are announced through a live region. Reduced-motion and forced-colours modes are respected.">
+      <div className="cols-2">
+        <table className="detail-table"><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody>{keys.map(([k, a]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{a}</td></tr>)}</tbody></table>
+        <div style={{ height: 340 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', width: 110 }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
+      </div>
+    </Example>
+  );
+}
+
+/* ---------------- runnable examples (Preview + Code) ---------------- */
+
+const SOURCES = import.meta.glob('../examples/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const MODULES = import.meta.glob('../examples/*.js', { eager: true }) as Record<string, { default?: ExampleFn }>;
+const sourceOf = (id: string) => SOURCES[`../examples/${id}.js`];
+const moduleOf = (id: string) => MODULES[`../examples/${id}.js`]?.default;
+
+/** Runs a vanilla example module as-is (used where the preview *is* the code). */
+function RunExample({ id, height = 420 }: { id: string; height?: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const { tokens } = useTheme();
+  const [out, setOut] = useState<string[]>([]);
+  useEffect(() => {
+    const fn = moduleOf(id);
+    const el = document.createElement('div');
+    el.style.height = '100%';
+    host.current!.replaceChildren(el);
+    setOut([]);
+    const cleanup = fn?.(el, { theme: tokens, log: (m) => setOut((o) => [...o.slice(-20), m]) });
+    return () => cleanup?.();
+  }, [id, tokens]);
+  return (
+    <>
+      <div ref={host} style={{ height }} />
+      {out.length > 0 && <pre className="playground-log" role="log" aria-label="Example output">{out.join('\n')}</pre>}
+    </>
+  );
+}
+
+function ChartsExample() {
+  return (
+    <Example title="Integrated charts" note="Tick rows to chart their P&L by desk; with nothing selected the chart shows a prompt. Filters in the floating row update the chart too.">
+      <RunExample id="charts" height={520} />
+    </Example>
+  );
+}
+
+function ImportExample() {
+  return <ImportStudio />;
+}
+
+const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
+  { id: 'import', label: 'Import & export studio', C: ImportExample, group: 'Data' },
+  { id: 'exports', label: 'Exports', C: ExportExample, group: 'Data' },
+  { id: 'infinite', label: 'Infinite scrolling', C: InfiniteExample, group: 'Data' },
+  { id: 'tree', label: 'Tree data', C: TreeExample, group: 'Data' },
+  { id: 'grouping', label: 'Grouping & aggregation', C: GroupingExample, group: 'Analysis' },
+  { id: 'pivot', label: 'Pivoting', C: PivotExample, group: 'Analysis' },
+  { id: 'charts', label: 'Integrated charts', C: ChartsExample, group: 'Analysis' },
+  { id: 'formulas', label: 'Calculated columns', C: FormulaExample, group: 'Analysis' },
+  { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
+  { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
+  { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },
+  { id: 'editing', label: 'Editing & undo', C: EditingExample, group: 'Interaction' },
+  { id: 'drag', label: 'Row dragging', C: RowDragExample, group: 'Interaction' },
+  { id: 'master', label: 'Master / detail', C: MasterDetailExample, group: 'Layout' },
+  { id: 'pinning', label: 'Pinning & column groups', C: PinningExample, group: 'Layout' },
+  { id: 'a11y', label: 'Keyboard & accessibility', C: AccessibilityExample, group: 'Layout' },
+];
+const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
+
+const INSTALL = `npm install aurum-grid
+
+// or pick only what you need
+npm install @aurum-grid/core @aurum-grid/enterprise @aurum-grid/charts`;
+
+function readHash() {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  return { f: q.get('f'), tab: q.get('tab') === 'code' ? 'code' as const : 'preview' as const };
+}
+
+export default function FeaturesPage() {
+  const init = readHash();
+  const [active, setActive] = useState(FEATURES.some((f) => f.id === init.f) ? init.f! : 'import');
+  const [tab, setTab] = useState<'preview' | 'code'>(init.tab);
+  const F = FEATURES.find((f) => f.id === active)!;
+  const source = sourceOf(active);
+  useEffect(() => {
+    const on = () => {
+      const h = readHash();
+      if (h.f && FEATURES.some((x) => x.id === h.f)) setActive(h.f);
+      setTab(h.tab);
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const go = (id: string, t: 'preview' | 'code') => {
+    setActive(id);
+    setTab(t);
+    history.replaceState(null, '', `#/features?f=${id}${t === 'code' ? '&tab=code' : ''}`);
+  };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = tab === 'preview' ? 'code' : 'preview';
+      go(active, next);
+      requestAnimationFrame(() => document.getElementById(`tab-${next}`)?.focus());
+    }
+  };
+  return (
+    <div className="stack">
+      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app.</PageHeader>
+      <div className="cols-side-main">
+        <nav className="feature-nav" aria-label="Features">
+          {GROUPS.map((g) => (
+            <div key={g} className="feature-group">
+              <p className="feature-group-label">{g}</p>
+              {FEATURES.filter((f) => f.group === g).map((f) => <button key={f.id} type="button" aria-current={f.id === active} onClick={() => go(f.id, tab)}>{f.label}</button>)}
+            </div>
+          ))}
+        </nav>
+        <div className="stack" style={{ minWidth: 0 }}>
+          <div className="tabs" role="tablist" aria-label={`${F.label} views`} onKeyDown={onTabKey}>
+            <button id="tab-preview" role="tab" type="button" aria-selected={tab === 'preview'} aria-controls="feature-panel" tabIndex={tab === 'preview' ? 0 : -1} onClick={() => go(active, 'preview')}>Preview</button>
+            <button id="tab-code" role="tab" type="button" aria-selected={tab === 'code'} aria-controls="feature-panel" tabIndex={tab === 'code' ? 0 : -1} onClick={() => go(active, 'code')} data-testid="tab-code">Code</button>
+          </div>
+          <div id="feature-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} key={`${F.id}-${tab}`}>
+            {tab === 'preview' ? <F.C /> : (
+              <div className="stack">
+                <Panel title={`${F.label} — JavaScript`}>
+                  {source ? <Playground source={source} fileName={`${F.id}.js`} fallback={moduleOf(F.id)} /> : <p className="hint">No code sample for this feature yet.</p>}
+                </Panel>
+                <div className="cols-2">
+                  <Panel title="Install"><CodeBlock code={INSTALL} label="Install commands" /></Panel>
+                  <Panel title="Using React, Vue or a web component?">
+                    <CodeBlock label="Framework usage" code={`// React
+import { AurumGrid } from '@aurum-grid/react';
+<AurumGrid columnDefs={columnDefs} rowData={rowData} style={{ height: 400 }} />
+
+// Vue
+import { AurumGrid } from '@aurum-grid/vue';
+<AurumGrid :column-defs="columnDefs" :row-data="rowData" style="height: 400px" />
+
+// Any framework / plain HTML
+import '@aurum-grid/vanilla'; // registers <aurum-grid>
+document.querySelector('aurum-grid').options = { columnDefs, rowData };`} />
+                    <p className="hint">The options object is identical in every framework, so the example above ports directly.</p>
+                  </Panel>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

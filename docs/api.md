@@ -1,0 +1,34 @@
+# API reference (summary)
+
+The full typed surface is `GridApi` in `packages/core/src/api.ts`; names follow AG Grid where an equivalent exists.
+
+**Options (selection):** `columnDefs`, `defaultColDef`, `rowData`, `getRowId`, `rowModelType` (`clientSide` | `infinite`),
+`datasource`, `rowSelection`, `rowHeight`, `getRowHeight`, `headerHeight`, `quickFilterText`, `isExternalFilterPresent`/`doesExternalFilterPass`,
+`pagination`, `paginationPageSize`, `treeData` + `getDataPath`, `groupDefaultExpanded`, `autoGroupColumnDef`, `rowGroupPanelShow`,
+`masterDetail` + `detailCellRenderer`, `rowDragManaged`, `undoRedoCellEditing`, `batchEditing`, `enableCellChangeFlash`,
+`suppressRowVirtualisation`, `suppressColumnVirtualisation`, `theme`, `statusBar`, `zebraRows`, `domLayout`, `licenseKey`, and `on<Event>` callbacks.
+
+**ColDef:** `field`, `colId`, `headerName`, `width`/`minWidth`/`maxWidth`/`flex`, `hide`, `pinned`, `sortable`, `comparator`,
+`filter` (`text|number|date|set|boolean`), `floatingFilter`, `editable`, `cellEditor` (`text|number|date|select|checkbox|largeText`),
+`validator`, `valueGetter` (function or expression string), `formula`, `valueFormatter`, `valueSetter`, `valueParser`,
+`cellRenderer`, `cellClass`, `cellClassRules`, `cellStyle`, `aggFunc`, `rowGroup`, `enableRowGroup`, `checkboxSelection`,
+`headerCheckboxSelection`, `rowDrag`, `lockPosition`. Column groups: `{ headerName, children: [...] }`.
+
+**Methods by area**
+- Lifecycle/options: `getGridOption`, `setGridOption`, `updateGridOptions`, `addEventListener`, `destroy`.
+- Columns: `setColumnDefs`, `getColumns`, `setColumnsVisible`, `setColumnsPinned`, `setColumnWidths`, `moveColumns`, `autoSizeColumns`, `sizeColumnsToFit`, `getColumnState`, `applyColumnState`, `resetColumnState`.
+- Rows: `setRowData`, `applyTransaction`, `applyTransactionAsync`, `getRowNode`, `forEachNode*`, `getDisplayedRowAtIndex`, `refreshCells`, `redrawRows`, `resetRowHeights`.
+- Selection: `selectAll`, `selectAllFiltered`, `deselectAll`, `setNodesSelected`, `getSelectedNodes/Rows`.
+- Sort/filter: `getSortModel`, `setSortModel`, `get/setFilterModel`, `setColumnFilterModel`, `setQuickFilter`, `addFilterHook`.
+- Grouping: `setRowGroupColumns`, `setRowNodeExpanded`, `expandAll`, `collapseAll`.
+- Editing: `startEditingCell`, `stopEditing`, `setCellValue`, `undoCellEditing`, `redoCellEditing`, `getPendingEdits`, `commitPendingEdits`, `cancelPendingEdits`.
+- Navigation: `setFocusedCell`, `getFocusedCell`, `ensureIndexVisible`, `ensureColumnVisible`, `getRenderedRange`.
+- Pagination: `paginationGoTo*`, `setPaginationPageSize`.
+- Export/clipboard: `getDataAsCsv`, `exportDataAsCsv`, `getDataAsJson`, `getDataAsXml`, `copySelectedRowsToClipboard`, `pasteFromText`.
+- Infinite: `setDatasource`, `refreshInfiniteCache`, `purgeInfiniteCache`.
+- Theme/state: `setTheme`, `getTheme`, `getState`, `setState`, `setViewMode` (`grid|compact|comfortable`), `getAuditLog`, `announce`.
+
+**Events:** `gridReady`, `modelUpdated`, `rowDataUpdated`, `selectionChanged`, `cellValueChanged`, `cellEditRejected`,
+`sortChanged`, `filterChanged`, `columnResized/Moved/Visible/Pinned`, `rowGroupOpened`, `rowDragMove/End/Cancel`,
+`cellClicked`, `cellFocused`, `paginationChanged`, `bodyScroll`, `themeChanged`, `pendingEditsChanged`, `loadError`, `gridPreDestroyed`.
+`addEventListener('*', fn)` receives all of them.

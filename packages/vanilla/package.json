@@ -1,0 +1,41 @@
+{
+  "name": "@aurum-grid/vanilla",
+  "version": "0.2.0",
+  "description": "Aurum Grid web component <aurum-grid> and plain-JS entry point.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@aurum-grid/core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "data grid",
+    "datagrid",
+    "table",
+    "enterprise",
+    "pivot",
+    "ag-grid alternative"
+  ]
+}

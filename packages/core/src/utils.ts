@@ -1,0 +1,192 @@
+const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
+
+export function getPath(obj: unknown, path: string): unknown {
+  if (obj == null) return undefined;
+  if (!path.includes('.')) return (obj as Record<string, unknown>)[path];
+  let cur: any = obj;
+  for (const part of path.split('.')) {
+    if (cur == null) return undefined;
+    cur = cur[part];
+  }
+  return cur;
+}
+
+export function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
+  const parts = path.split('.');
+  if (parts.some((p) => FORBIDDEN.has(p))) throw new Error(`Refusing to set unsafe path "${path}"`);
+  let cur: any = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (cur[parts[i]] == null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+    cur = cur[parts[i]];
+  }
+  cur[parts[parts.length - 1]] = value;
+}
+
+export function defaultCompare(a: unknown, b: unknown): number {
+  const an = a == null || a === '';
+  const bn = b == null || b === '';
+  if (an && bn) return 0;
+  if (an) return -1;
+  if (bn) return 1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
+  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1;
+  return collator.compare(String(a), String(b));
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+export function formatDefault(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? numberFormat.format(value) : '';
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+type Attrs = Record<string, string | number | boolean | null | undefined | EventListener> & {
+  class?: string;
+  style?: string;
+  text?: string;
+};
+
+/** Tiny DOM builder. Text is always set via textContent (never HTML). */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Attrs = {},
+  children: Array<Node | string | null | undefined | false> = [],
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') el.textContent = String(v);
+    else if (k === 'class') el.className = String(v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, String(v));
+  }
+  for (const c of children) {
+    if (c == null || c === false) continue;
+    el.append(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return el;
+}
+
+/** Inline SVG icons drawn with DOM APIs (no HTML injection). */
+const ICONS: Record<string, string> = {
+  asc: 'M7 14l5-5 5 5',
+  desc: 'M7 10l5 5 5-5',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  filter: 'M3 5h18l-7 8v6l-4-2v-4z',
+  chevronRight: 'M9 6l6 6-6 6',
+  chevronDown: 'M6 9l6 6 6-6',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  close: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12l5 5 9-10',
+  pin: 'M12 17v5M8 3h8l-1 6 3 3H6l3-3z',
+  columns: 'M4 4h5v16H4zM10 4h4v16h-4zM15 4h5v16h-5z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
+  first: 'M18 6l-6 6 6 6M8 6v12',
+  last: 'M6 6l6 6-6 6M16 6v12',
+  prev: 'M15 6l-6 6 6 6',
+  next: 'M9 6l6 6-6 6',
+  group: 'M4 6h10M4 12h16M8 18h12',
+  block: 'M5 5l14 14M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  collapse: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  table: 'M4 5h16v14H4zM4 10h16M10 5v14',
+  sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
+};
+
+export function icon(name: keyof typeof ICONS | string, size = 14): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', `agr-icon agr-icon-${name}`);
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name] ?? '');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', name === 'grip' ? '3' : '2');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+
+export function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+/** Binary search: first index i where offsets[i+1] > y (offsets is prefix sums, length n+1). */
+export function indexAtOffset(offsets: ArrayLike<number>, y: number): number {
+  let lo = 0;
+  let hi = offsets.length - 2;
+  if (hi < 0) return 0;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (offsets[mid] <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/* ---------- colour / contrast (WCAG 2.x) ---------- */
+
+export function parseColor(c: string): [number, number, number] | null {
+  const s = c.trim();
+  let m = /^#([0-9a-f]{3})$/i.exec(s);
+  if (m) return [0, 1, 2].map((i) => parseInt(m![1][i] + m![1][i], 16)) as [number, number, number];
+  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s);
+  if (m) return [0, 2, 4].map((i) => parseInt(m![1].slice(i, i + 2), 16)) as [number, number, number];
+  m = /^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return null;
+}
+
+export function relativeLuminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(fg: string, bg: string): number {
+  const a = parseColor(fg);
+  const b = parseColor(bg);
+  if (!a || !b) return 0;
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Pick black or white text for a given background. */
+export function readableOn(bg: string): string {
+  return contrastRatio('#000000', bg) >= contrastRatio('#ffffff', bg) ? '#111111' : '#ffffff';
+}
+
+let uidCounter = 0;
+export function uid(prefix = 'agr'): string {
+  uidCounter += 1;
+  return `${prefix}-${uidCounter.toString(36)}`;
+}
+
+export function prefersReducedMotion(): boolean {
+  try {
+    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
+  }
+}
