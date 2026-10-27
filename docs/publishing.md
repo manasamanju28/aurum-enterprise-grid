@@ -2,8 +2,8 @@
 
 ## 1. Push to GitHub
 ```bash
-gh repo create YOUR-ORG/aurum-grid --private --source=. --push
-# or: git remote add origin git@github.com:YOUR-ORG/aurum-grid.git && git push -u origin main
+gh repo create manasamanju28/aurum-enterprise-grid --private --source=. --push
+# or: git remote add origin git@github.com:manasamanju28/aurum-enterprise-grid.git && git push -u origin main
 ```
 Replace `YOUR-ORG` in `packages/aurum-grid/package.json` (repository/homepage) and the contact address in `SECURITY.md`.
 
