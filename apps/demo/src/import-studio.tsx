@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { downloadText, type Grid } from '@aurum-grid/core';
+import { downloadText, rowActionsRenderer, type Grid, type ColDef } from '@aurum-grid/core';
 import {
   inspectFile, buildImportedGrid, withRows, ImportError, IMPORT_LIMITS, createGridSync, createMockCollectionServer, validateCollectionUrl,
   type InspectedFile, type ImportedGrid, type GridSync, type SyncState, type GridPayload,
 } from '@aurum-grid/enterprise';
-import { Btn, GridView, Select, Field, StatusPill, Panel } from './components';
+import { Btn, GridView, Select, Field, StatusPill, Panel, Icon, Menu, SearchField } from './components';
 import { CodeBlock } from './playground';
 import { copyText, useToast } from './toast';
 
@@ -37,6 +37,14 @@ export function ImportStudio() {
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [failNext, setFailNext] = useState(false);
+  const [editRow, setEditRow] = useState(false);
+  const [manualSave, setManualSave] = useState(false);
+  const manualRef = useRef(false);
+  manualRef.current = manualSave;
+  const [pending, setPending] = useState(0);
+  const [selected, setSelected] = useState(0);
+  const [undo, setUndo] = useState({ undo: 0, redo: 0 });
+  const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const mock = useMemo(() => createMockCollectionServer({ latencyMs: () => 200 + Math.random() * 350 }), []);
 
@@ -111,6 +119,66 @@ export function ImportStudio() {
     sync?.update(next);
   }, [api, payload, sync]);
 
+  // editing behaviour follows the toolbar
+  useEffect(() => {
+    if (!api) return;
+    api.setGridOption('editType', editRow ? 'fullRow' : 'cell');
+  }, [api, editRow]);
+  useEffect(() => {
+    if (!api) return;
+    if (!manualSave && api.getPendingEdits().length) api.commitPendingEdits();
+    api.setGridOption('batchEditing', manualSave);
+    setPending(api.getPendingEdits().length);
+  }, [api, manualSave]);
+  useEffect(() => api?.setQuickFilter(search), [api, search]);
+  useEffect(() => {
+    if (!api) return;
+    const bump = () => {
+      setPending(api.getPendingEdits().length);
+      setSelected(api.getSelectedNodes().length);
+      setUndo({ undo: api.getCurrentUndoSize(), redo: api.getCurrentRedoSize() });
+    };
+    const offs = ['pendingEditsChanged', 'selectionChanged', 'undoRedoChanged', 'cellValueChanged', 'rowDataUpdated'].map((t) => api.addEventListener(t as never, bump));
+    bump();
+    return () => offs.forEach((f) => f());
+  }, [api]);
+
+  const blankRow = () => Object.fromEntries((payload?.columns ?? []).map((c) => [c.field, c.type === 'number' ? null : c.type === 'boolean' ? false : '']));
+  const addRow = () => {
+    if (!api) return;
+    api.applyTransaction({ add: [blankRow()], addIndex: 0 });
+    onEdit(api);
+    setTimeout(() => api.startEditingRow(0), 0);
+    toast('New row added at the top — fill it in and press Enter to save.', 'info');
+  };
+  const deleteSelected = () => {
+    if (!api) return;
+    const rows = api.getSelectedRows();
+    if (!rows.length || !window.confirm(`Delete ${rows.length} selected row${rows.length === 1 ? '' : 's'}? You can undo by re-importing the file.`)) return;
+    api.applyTransaction({ remove: rows });
+    onEdit(api);
+    toast(`Deleted ${rows.length} row${rows.length === 1 ? '' : 's'}.`, 'success');
+  };
+  const saveNow = () => {
+    if (!api) return;
+    const n = api.commitPendingEdits();
+    onEdit(api);
+    toast(`Saved ${n} change${n === 1 ? '' : 's'}.`, 'success');
+  };
+  const editableDefs = useMemo<ColDef[]>(() => {
+    if (!grid) return [];
+    const defs: ColDef[] = grid.columnDefs.map((c, i) => ({ ...c, editable: true, ...(i === 0 ? { checkboxSelection: true, headerCheckboxSelection: true } : {}) }));
+    defs.push({
+      colId: '__actions', headerName: 'Actions', width: 104, pinned: 'right', sortable: false, filter: false, suppressMenu: true, resizable: false,
+      cellRenderer: rowActionsRenderer({
+        delete: true,
+        confirmDelete: () => window.confirm('Delete this row?'),
+        onDeleted: () => api && onEdit(api),
+      }) as never,
+    });
+    return defs;
+  }, [grid, api, onEdit]);
+
   const json = useMemo(() => (payload ? JSON.stringify(payload, null, 2) : ''), [payload]);
   const jsonPreview = json.length > 12_000 ? `${json.slice(0, 12_000)}\n… (${(json.length / 1024).toFixed(0)} KB total — download for the full payload)` : json;
 
@@ -142,21 +210,51 @@ export function ImportStudio() {
 
       {grid && payload && (
         <>
-          <Panel title={`2 · Generated grid · ${payload.rowCount.toLocaleString()} rows × ${payload.columnCount} columns`} id="import-grid" actions={
-            <>
-              <Btn onClick={() => api?.exportDataAsCsv({ fileName: `${payload.gridName}.csv` })}>Export CSV</Btn>
-              <Btn onClick={() => api?.exportDataAsExcel({ fileName: `${payload.gridName}.xlsx`, sheetName: payload.gridName.slice(0, 31) })}>Export Excel</Btn>
-            </>
-          }>
-            <div className="chip-row" aria-label="Inferred columns" style={{ marginBottom: 10 }}>
+          <Panel id="import-grid" flush title={<><Icon name="edit" />2 · Edit your data</>} count={`${payload.rowCount.toLocaleString()} rows × ${payload.columnCount} columns`}
+            description="Double-click any cell to change it, use ✎ to edit a whole row, add or delete rows, then save or download the updated file."
+            actions={
+              <>
+                <SearchField label="Search imported data" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} width={180} />
+                <span className="vsep" aria-hidden="true" />
+                <Btn onClick={addRow} data-testid="import-add-row"><Icon name="plus" />Add row</Btn>
+                <Btn onClick={deleteSelected} disabled={!selected} data-testid="import-delete"><Icon name="trash" />Delete{selected ? ` (${selected})` : ''}</Btn>
+                <span className="btn-group">
+                  <Btn className="btn-icon" onClick={() => api?.undoCellEditing()} disabled={!undo.undo} aria-label="Undo edit" title="Undo (Ctrl+Z)"><Icon name="undo" /></Btn>
+                  <Btn className="btn-icon" onClick={() => api?.redoCellEditing()} disabled={!undo.redo} aria-label="Redo edit" title="Redo (Ctrl+Y)"><Icon name="redo" /></Btn>
+                </span>
+                <Menu label="Editing" icon="sliders" testId="import-edit-menu" entries={[
+                  { kind: 'head', label: 'How to edit' },
+                  { label: 'One cell at a time', hint: 'double-click', checked: !editRow, onSelect: () => setEditRow(false) },
+                  { label: 'Whole row', hint: 'Enter saves', checked: editRow, onSelect: () => setEditRow(true), testId: 'import-edit-row' },
+                  { kind: 'sep' },
+                  { kind: 'head', label: 'Saving' },
+                  { label: 'Save automatically', checked: !manualSave, onSelect: () => setManualSave(false) },
+                  { label: 'Review, then save', checked: manualSave, onSelect: () => setManualSave(true), testId: 'import-manual-save' },
+                ]} />
+                <Menu label="Download" icon="download" entries={[
+                  { label: 'Excel workbook (.xlsx)', icon: 'download', onSelect: () => api?.exportDataAsExcel({ fileName: `${payload.gridName}-edited.xlsx`, sheetName: payload.gridName.slice(0, 31) }) },
+                  { label: 'CSV file (.csv)', icon: 'download', onSelect: () => api?.exportDataAsCsv({ fileName: `${payload.gridName}-edited.csv` }) },
+                ]} />
+              </>
+            }>
+            <div className="chip-row import-schema" aria-label="Inferred columns">
+              <span className="ctl-label">Detected columns</span>
               {payload.columns.map((c) => <span key={c.field} className="chip chip-static" title={`Source header: "${c.sourceHeader}"`}><strong>{c.headerName}</strong>&nbsp;<code>{c.field}</code>&nbsp;<em>{c.type}</em></span>)}
             </div>
-            <div className="grid-frame" style={{ height: 360 }}>
+            {manualSave && (
+              <div className={`pending-bar ${pending ? 'has-changes' : ''}`} role="status" data-testid="import-pending">
+                <Icon name="history" />
+                {pending ? <span><strong>{pending}</strong> unsaved change{pending === 1 ? '' : 's'}</span> : <span>Edits stay highlighted until you save them.</span>}
+                <span className="spacer" />
+                <Btn variant="ghost" className="btn-sm" disabled={!pending} onClick={() => api?.cancelPendingEdits()}>Discard</Btn>
+                <Btn variant="primary" className="btn-sm" disabled={!pending} onClick={saveNow} data-testid="import-save">Save changes</Btn>
+              </div>
+            )}
+            <div className="grid-frame" style={{ height: 420 }}>
               <GridView key={`${payload.source.fileName}-${sheet}-${headers}`} height="100%" onReady={setApi} rowData={grid.rowData}
-                columnDefs={grid.columnDefs.map((c) => ({ ...c, editable: true }))} defaultColDef={{ sortable: true, resizable: true, filter: true }}
-                undoRedoCellEditing statusBar ariaLabel="Imported data" onCellValueChanged={(e) => onEdit(e.api as never)} />
+                columnDefs={editableDefs} defaultColDef={{ sortable: true, resizable: true, filter: true }} rowSelection="multiple"
+                undoRedoCellEditing statusBar ariaLabel="Imported data" onCellValueChanged={(e) => { if (!manualRef.current) onEdit(e.api as never); }} />
             </div>
-            <p className="hint">Every cell is editable. Numbers, dates and yes/no values were inferred; headers became safe, unique field names while keeping readable labels.</p>
           </Panel>
 
           <div className="cols-2">

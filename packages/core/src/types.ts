@@ -333,6 +333,9 @@ export type GridEventType =
   | 'themeChanged'
   | 'undoRedoChanged'
   | 'pendingEditsChanged'
+  | 'rowEditingStarted'
+  | 'rowEditingStopped'
+  | 'rowValueChanged'
   | 'viewportChanged'
   | 'rangeSelectionChanged'
   | 'stateUpdated'
@@ -405,6 +408,8 @@ export interface GridOptions<T = any> {
   undoRedoCellEditingLimit?: number;
   /** Edits are held as pending (highlighted) until api.commitPendingEdits(). */
   batchEditing?: boolean;
+  /** 'fullRow' opens every editable cell of the row together; Enter saves the row, Escape cancels. */
+  editType?: 'cell' | 'fullRow';
   singleClickEdit?: boolean;
   stopEditingWhenCellsLoseFocus?: boolean;
   enableCellChangeFlash?: boolean;

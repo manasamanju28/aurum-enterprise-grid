@@ -3,9 +3,12 @@ import type { ColDef, Grid } from '@aurum-grid/core';
 import { downloadText } from '@aurum-grid/core';
 import {
   createAuditTrail, verifyAuditChain, takeSnapshot, highlightChanges, highlightAnomalies,
+  createApprovalWorkflow, createCellComments, createExportPolicy,
+  type ApprovalWorkflow, type ChangeRequest, type CellComments, type CellComment,
   type AuditRecord, type AuditTrail, type ChangeHighlighter, type AnomalyHighlighter, type Anomaly, type Snapshot,
 } from '@aurum-grid/enterprise';
 import { PageHeader, Panel, GridView, Btn, StatusPill, Ctl, Icon, Menu, SearchField } from '../components';
+import { useToast } from '../toast';
 import { usePageMarkdown } from '../ai-context';
 import { rng } from '../data';
 
@@ -35,8 +38,15 @@ function makeAccounts(n = 400): Account[] {
 }
 
 const money = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
-const ROLES = { viewer: { label: 'Analyst (viewer)', user: 'j.smith' }, compliance: { label: 'Compliance officer', user: 'c.officer' } } as const;
+const ROLES = {
+  viewer: { label: 'Analyst (maker)', user: 'j.smith' },
+  compliance: { label: 'Compliance officer (checker)', user: 'c.officer' },
+  auditor: { label: 'Auditor (read-only)', user: 'a.auditor' },
+} as const;
 type Role = keyof typeof ROLES;
+/** Read by column definitions: auditors can't edit. */
+let currentRole: Role = 'viewer';
+const canEdit = () => currentRole !== 'auditor';
 const MASKED = ['customer', 'email', 'iban'];
 
 const columnDefs: ColDef<Account>[] = [
@@ -45,10 +55,10 @@ const columnDefs: ColDef<Account>[] = [
   { field: 'email', width: 230, mask: 'email' },
   { field: 'iban', headerName: 'IBAN', width: 220, mask: 'last4' },
   { field: 'country', width: 118, filter: 'set' },
-  { field: 'balance', type: 'numericColumn', width: 140, editable: true, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
-  { field: 'lastTxn', headerName: 'Last transaction', type: 'numericColumn', width: 160, editable: true, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
-  { field: 'risk', headerName: 'Risk score', type: 'numericColumn', width: 120, editable: true },
-  { field: 'status', width: 120, editable: true, filter: 'set', cellEditor: 'select', cellEditorParams: { values: ['Active', 'Review', 'Dormant', 'Frozen'] } },
+  { field: 'balance', type: 'numericColumn', width: 140, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
+  { field: 'lastTxn', headerName: 'Last transaction', type: 'numericColumn', width: 160, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
+  { field: 'risk', headerName: 'Risk score', type: 'numericColumn', width: 120, editable: canEdit },
+  { field: 'status', width: 120, editable: canEdit, filter: 'set', cellEditor: 'select', cellEditorParams: { values: ['Active', 'Review', 'Dormant', 'Frozen'] } },
 ];
 
 const short = (h: string) => `${h.slice(0, 10)}…`;
@@ -71,6 +81,21 @@ export default function GovernancePage() {
   const anomalies = useRef<AnomalyHighlighter | null>(null);
   const [found, setFound] = useState<Anomaly[] | null>(null);
   const [search, setSearch] = useState('');
+  const toast = useToast();
+  currentRole = role;
+  // four-eyes approvals
+  const workflow = useRef<ApprovalWorkflow | null>(null);
+  const [approvals, setApprovals] = useState(false);
+  const [requests, setRequests] = useState<ChangeRequest[]>([]);
+  const [drafts, setDrafts] = useState(0);
+  const [submitNote, setSubmitNote] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const [wfError, setWfError] = useState<string | null>(null);
+  // comments & issues
+  const comments = useRef<CellComments | null>(null);
+  const [notes, setNotes] = useState<CellComment[]>([]);
+  const [ask, setAsk] = useState<{ column: string; rowId: string; kind: 'comment' | 'issue'; resolve: (v: string | null) => void } | null>(null);
+  const [askText, setAskText] = useState('');
 
   // audit trail: records every edit with the signed-in user, chained with SHA-256
   useEffect(() => {
@@ -87,8 +112,53 @@ export default function GovernancePage() {
   // role-based reveal of masked columns
   useEffect(() => {
     api?.setColumnsUnmasked(MASKED, role === 'compliance');
+    api?.refreshCells({ force: true });
   }, [api, role]);
   useEffect(() => api?.setQuickFilter(search), [api, search]);
+
+  // comments / data-issue flags (right-click a cell) and export controls
+  useEffect(() => {
+    if (!api) return;
+    const c = createCellComments(api, {
+      user: () => ROLES[roleRef.current].user,
+      prompt: (ctx) => new Promise<string | null>((resolve) => { setAskText(''); setAsk({ column: ctx.column, rowId: ctx.rowId, kind: ctx.kind, resolve }); }),
+      onChange: setNotes,
+      onShow: (list, cell) => setHistory({ cell: `${cell.rowId} · comments`, records: list.map((n, i) => ({ seq: i + 1, at: n.at, user: n.author, action: 'comment', oldValue: n.kind === 'issue' ? 'Data issue' : 'Comment', newValue: n.text } as unknown as AuditRecord)) }),
+    });
+    comments.current = c;
+    const policy = createExportPolicy(api, {
+      user: () => ROLES[roleRef.current].user,
+      allow: () => roleRef.current !== 'auditor',
+      onBlocked: () => toast('Your role is not allowed to export data. The attempt was recorded in the audit trail.', 'error'),
+    });
+    return () => { c.dispose(); policy.dispose(); };
+  }, [api, toast]);
+
+  useEffect(() => {
+    if (!api) return;
+    if (!approvals) {
+      if (workflow.current) {
+        api.cancelPendingEdits();
+        workflow.current.dispose();
+        workflow.current = null;
+        api.setGridOption('batchEditing', false);
+      }
+      setDrafts(0);
+      return;
+    }
+    const wf = createApprovalWorkflow(api, {
+      user: () => ROLES[roleRef.current].user,
+      canApprove: (u) => u === ROLES.compliance.user,
+      onChange: (r) => { setRequests(r); setDrafts(api.getPendingEdits().length); },
+    });
+    workflow.current = wf;
+    setDrafts(api.getPendingEdits().length);
+  }, [api, approvals]);
+  const runWf = (fn: () => void) => {
+    setWfError(null);
+    try { fn(); } catch (e) { setWfError((e as Error).message); }
+  };
+  const openReq = requests.find((r) => r.status === 'pending') ?? null;
 
   const verify = useCallback(async () => {
     const t = audit.current;
@@ -204,6 +274,71 @@ export default function GovernancePage() {
       </Panel>
 
       <div className="cols-2">
+        <Panel id="gov-approvals" title={<><Icon name="check" />Four-eyes approval</>}
+          description="Edits wait as highlighted drafts until a second person — the compliance officer — approves them. Nobody can approve their own change."
+          actions={<Btn onClick={() => setApprovals(!approvals)} aria-pressed={approvals} className={approvals ? 'btn-toggle is-on' : ''} data-testid="gov-approvals">{approvals ? 'Approval required: On' : 'Require approval'}</Btn>}>
+          {!approvals ? (
+            <div className="empty-state"><strong>Edits apply immediately.</strong><span>Turn on "Require approval" to route every change through a checker, as most banks require for static and reference data.</span></div>
+          ) : (
+            <div className="stack" style={{ gap: 12 }}>
+              {!openReq && (
+                <div className="wf-step">
+                  <span className="wf-num">1</span>
+                  <div className="grow">
+                    <strong>Make changes, then submit</strong>
+                    <p className="hint-line">{drafts ? `${drafts} draft change${drafts === 1 ? '' : 's'} highlighted in the grid.` : 'Double-click a balance, risk score or status to make a draft change.'}</p>
+                    <div className="toolbar" style={{ marginTop: 8 }}>
+                      <input className="control grow" placeholder="Reason for the change (optional)" value={submitNote} onChange={(e) => setSubmitNote(e.target.value)} maxLength={200} aria-label="Reason for the change" />
+                      <Btn variant="primary" disabled={!drafts} onClick={() => runWf(() => { workflow.current?.submit(submitNote); setSubmitNote(''); })} data-testid="gov-submit">Submit for approval</Btn>
+                      <Btn variant="ghost" disabled={!drafts} onClick={() => api?.cancelPendingEdits()}>Discard drafts</Btn>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {openReq && (
+                <div className="wf-request" data-testid="gov-request">
+                  <div className="wf-request-head"><strong>{openReq.id}</strong><span className="pill pill-warn"><span className="pill-dot" />Waiting for approval</span></div>
+                  <p className="hint-line">Submitted by <strong>{openReq.maker}</strong> at {time(openReq.submittedAt)}{openReq.comment ? ` — “${openReq.comment}”` : ''}</p>
+                  <ul className="wf-changes">{openReq.changes.map((c) => <li key={`${c.rowId}-${c.colId}`}><span>{c.rowId} · {c.column}</span><span><s>{c.from}</s> → <strong>{c.to}</strong></span></li>)}</ul>
+                  <div className="toolbar">
+                    <input className="control grow" placeholder="Reason (required to reject)" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} maxLength={200} aria-label="Reason for rejecting" />
+                    <Btn variant="ghost" onClick={() => runWf(() => { workflow.current?.reject(openReq.id, rejectReason); setRejectReason(''); })} data-testid="gov-reject">Reject</Btn>
+                    <Btn variant="primary" onClick={() => runWf(() => workflow.current?.approve(openReq.id))} data-testid="gov-approve"><Icon name="check" />Approve</Btn>
+                  </div>
+                  {role !== 'compliance' && <p className="hint-line">Switch “Signed in as” to Compliance officer to approve.</p>}
+                </div>
+              )}
+              {wfError && <p className="field-error" role="alert" data-testid="gov-wf-error">{wfError}</p>}
+              {requests.filter((r) => r.status !== 'pending').slice(0, 3).map((r) => (
+                <p key={r.id} className="hint-line"><Icon name={r.status === 'approved' ? 'check' : 'x'} /> {r.id}: {r.changes.length} change(s) by {r.maker} — <strong>{r.status}</strong> by {r.checker}{r.reason ? ` (“${r.reason}”)` : ''}</p>
+              ))}
+            </div>
+          )}
+        </Panel>
+
+        <Panel id="gov-notes" title={<><Icon name="note" />Comments & data issues</>} count={notes.filter((n) => !n.resolved).length || undefined}
+          description="Right-click any cell to add a comment or flag a data issue. Blue corner = comment, red = open issue.">
+          {notes.length === 0 ? (
+            <div className="empty-state"><strong>No comments yet.</strong><span>Right-click a cell → “Flag data issue…” to report a wrong value to the data owner.</span></div>
+          ) : (
+            <ul className="note-list">
+              {notes.slice().reverse().slice(0, 8).map((n) => (
+                <li key={n.id} className={n.resolved ? 'is-resolved' : ''}>
+                  <span className={`note-kind ${n.kind}`}>{n.kind === 'issue' ? 'Issue' : 'Comment'}</span>
+                  <div className="grow">
+                    <strong>{n.rowId} · {n.column}</strong> <span className="hint-line" style={{ display: 'inline' }}>by {n.author}, {time(n.at)}</span>
+                    <p>{n.text}</p>
+                    {n.resolved && <span className="hint-line">Resolved by {n.resolved.by}</span>}
+                  </div>
+                  {!n.resolved && <Btn className="btn-sm" variant="ghost" onClick={() => comments.current?.resolve(n.id)}>Resolve</Btn>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      <div className="cols-2">
         <Panel id="gov-audit" title={<><Icon name="history" />Audit trail</>} count={records.length}
           description="Every change with who, when and old → new. Each record is chained to the previous one with SHA-256, so any later edit to the log is detectable."
           actions={
@@ -258,6 +393,24 @@ export default function GovernancePage() {
           )}
         </Panel>
       </div>
+
+      {ask && (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ask-t">
+            <div className="panel-head">
+              <div className="panel-head-text"><h2 id="ask-t"><Icon name="note" />{ask.kind === 'issue' ? 'Flag a data issue' : 'Add a comment'}</h2><p className="panel-desc">{ask.rowId} · {ask.column}</p></div>
+            </div>
+            <form className="fb-body" onSubmit={(e) => { e.preventDefault(); ask.resolve(askText.trim() || null); setAsk(null); }}>
+              <textarea className="control" rows={3} autoFocus maxLength={1000} value={askText} onChange={(e) => setAskText(e.target.value)} aria-label="Comment text" data-testid="gov-comment-text"
+                placeholder={ask.kind === 'issue' ? 'What looks wrong? e.g. “Balance doesn’t match the ledger”' : 'Your comment'} />
+              <div className="form-actions">
+                <Btn type="submit" variant="primary" disabled={!askText.trim()} data-testid="gov-comment-save">Save</Btn>
+                <Btn variant="ghost" onClick={() => { ask.resolve(null); setAsk(null); }}>Cancel</Btn>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {history && (
         <div className="modal-backdrop" role="presentation" onClick={() => setHistory(null)}>

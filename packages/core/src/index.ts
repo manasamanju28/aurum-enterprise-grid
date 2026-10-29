@@ -20,3 +20,5 @@ export { LicenseManager, TRIAL_DAYS } from '@aurum-grid/license';
 export type { LicenseStatus } from '@aurum-grid/license';
 export * from './types.js';
 export { applyMask } from './mask.js';
+export { rowActionsRenderer } from './row-actions.js';
+export type { RowActionsOptions } from './row-actions.js';

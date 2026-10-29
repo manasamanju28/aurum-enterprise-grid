@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, type ComponentType } from 'react';
+import { StrictMode, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerEnterprise } from '@aurum-grid/enterprise';
 import { LicenseManager, THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
@@ -24,6 +24,10 @@ import GanttPage from './pages/Gantt';
 import PricingPage from './pages/Pricing';
 import SecurityPage from './pages/Security';
 import GovernancePage from './pages/Governance';
+import ImportPage from './pages/ImportPage';
+import InsightsPage from './pages/Insights';
+import { FeedbackWidget, PageHelpful } from './feedback';
+import { ConsentBanner, trackPage } from './analytics';
 import { SITE } from './site-config';
 
 registerEnterprise();
@@ -53,18 +57,47 @@ void host?.use?.('downloads').then((dl) => {
   });
 }).catch(() => {});
 
-const ROUTES: Array<{ path: string; label: string; Component: ComponentType }> = [
+const ROUTES: Array<{ path: string; label: string; Component: ComponentType; more?: boolean }> = [
   { path: 'trades', label: 'Trades', Component: TradesPage },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
   { path: 'people', label: 'People', Component: PeopleDashboardPage },
-  { path: 'ai', label: 'AI Lab', Component: AiLabPage },
+  { path: 'import', label: 'Import', Component: ImportPage },
   { path: 'governance', label: 'Governance', Component: GovernancePage },
-  { path: 'features', label: 'Features', Component: FeaturesPage },
-  { path: 'gantt', label: 'Gantt', Component: GanttPage },
-  { path: 'themes', label: 'Themes', Component: ThemeStudioPage },
+  { path: 'ai', label: 'AI Lab', Component: AiLabPage },
   { path: 'pricing', label: 'Pricing', Component: PricingPage },
   { path: 'security', label: 'Security', Component: SecurityPage },
+  { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
+  { path: 'gantt', label: 'Gantt', Component: GanttPage, more: true },
+  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, more: true },
+  { path: 'insights', label: 'Usage insights', Component: InsightsPage, more: true },
 ];
+
+/** Less-used pages live behind "More" so the header stays calm. */
+function NavMore({ current }: { current: (typeof ROUTES)[number] }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  const more = ROUTES.filter((r) => r.more);
+  const active = more.includes(current);
+  return (
+    <div className="nav-more" ref={wrap}>
+      <button type="button" className={`nav-more-btn ${active ? 'is-active' : ''}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} data-testid="nav-more">
+        {active ? current.label : 'More'} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="nav-more-pop">
+          {more.map((r) => <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined} onClick={() => setOpen(false)}>{r.label}</a>)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function useRoute(): string {
   const read = () => { const r = location.hash.replace(/^#\/?/, '').split('?')[0] || 'trades'; return r === 'license' ? 'pricing' : r; };
@@ -93,6 +126,7 @@ function Shell() {
   const current = ROUTES.find((r) => r.path === route) ?? ROUTES[0];
   useEffect(() => {
     document.title = `${current.label} · Aurum Grid`;
+    trackPage(current.path);
     document.getElementById('main')?.focus({ preventScroll: true });
   }, [current]);
   return (
@@ -101,9 +135,10 @@ function Shell() {
       <header className="app-header">
         <Brand />
         <nav className="app-nav" aria-label="Demo pages">
-          {ROUTES.map((r) => (
+          {ROUTES.filter((r) => !r.more).map((r) => (
             <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>{r.label}</a>
           ))}
+          <NavMore current={current} />
         </nav>
         <div className="app-header-tools">
           <Field label="Theme:" className="theme-field">
@@ -122,8 +157,11 @@ function Shell() {
       <main id="main" tabIndex={-1} className="app-main">
         <current.Component key={current.path} />
       </main>
+      <FeedbackWidget page={current.label} />
+      <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.3.0</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.4.0</span>
+        <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
           <a href="#/pricing">Pricing</a>
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>

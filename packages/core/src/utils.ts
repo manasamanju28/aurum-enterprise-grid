@@ -99,6 +99,8 @@ const ICONS: Record<string, string> = {
   chevronDown: 'M6 9l6 6 6-6',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   check: 'M5 12l5 5 9-10',
   pin: 'M12 17v5M8 3h8l-1 6 3 3H6l3-3z',
   columns: 'M4 4h5v16H4zM10 4h4v16h-4zM15 4h5v16h-5z',

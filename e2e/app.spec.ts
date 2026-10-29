@@ -14,16 +14,23 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-const PAGES = ['trades', 'dashboard', 'people', 'ai', 'governance', 'themes', 'features', 'gantt', 'pricing', 'security'];
+const PAGES = ['trades', 'dashboard', 'people', 'import', 'ai', 'governance', 'themes', 'features', 'gantt', 'insights', 'pricing', 'security'];
 /** Grid display options live in the Trades "View" menu. */
 const viewOption = async (page: Page, testId: string) => { await page.getByTestId('view-menu').click(); await page.getByTestId(testId).click(); };
 
 test('every navigation item loads its page without errors', async ({ page }) => {
   const errors = await collectErrors(page);
   await page.goto('/');
-  for (const name of ['Trades', 'Finance', 'People', 'AI Lab', 'Governance', 'Features', 'Gantt', 'Themes', 'Pricing', 'Security']) {
-    await page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true }).click();
-    await expect(page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+  const nav = page.getByRole('navigation', { name: 'Demo pages' });
+  for (const name of ['Trades', 'Finance', 'People', 'Import', 'Governance', 'AI Lab', 'Pricing', 'Security']) {
+    await nav.getByRole('link', { name, exact: true }).click();
+    await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('h1')).toBeVisible();
+  }
+  for (const name of ['All features', 'Gantt', 'Themes', 'Usage insights']) {
+    await page.getByTestId('nav-more').click();
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByTestId('nav-more')).toContainText(name);
     await expect(page.locator('h1')).toBeVisible();
   }
   expect(errors).toEqual([]);

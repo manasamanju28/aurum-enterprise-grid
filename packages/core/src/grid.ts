@@ -73,6 +73,8 @@ export class Grid<T = any> implements GridApi<T> {
   readonly gridId = uid('agrid');
   /** Column ids whose mask has been lifted. */
   private unmasked = new Set<string>();
+  /** Full-row editing state (editType: 'fullRow' or api.startEditingRow). */
+  private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string> } | null = null;
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(),
     statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(),
@@ -1163,27 +1165,12 @@ export class Grid<T = any> implements GridApi<T> {
     const col = this.getColumn(colId);
     if (!col || node.data === undefined) return false;
     const oldValue = this.valueOf(col, node);
-    const base = { data: node.data, node, colDef: col.colDef, column: col, api: this, oldValue };
-    let value = raw;
-    if (col.colDef.valueParser && source !== 'undo' && source !== 'redo') {
-      value = col.colDef.valueParser({ ...base, newValue: raw });
-    } else if (typeof raw === 'string' && (col.isNumeric || typeof oldValue === 'number')) {
-      const trimmed = raw.replace(/,/g, '').trim();
-      value = trimmed === '' ? null : Number(trimmed);
-      if (Number.isNaN(value)) {
-        this.rejectEdit(node, col, raw, 'Enter a valid number');
-        return false;
-      }
-    } else if (typeof oldValue === 'boolean' && typeof raw === 'string') {
-      value = raw === 'true' || raw === 'Yes' || raw === '1';
+    const prep = this.prepareValue(node, col, raw, source);
+    if (!prep.ok) {
+      this.rejectEdit(node, col, raw, prep.message);
+      return false;
     }
-    if (col.colDef.validator) {
-      const err = col.colDef.validator(value, { ...base, newValue: value });
-      if (err) {
-        this.rejectEdit(node, col, value, err);
-        return false;
-      }
-    }
+    const value = prep.value;
     if (Object.is(oldValue, value)) return false;
 
     if (this.options.batchEditing && source === 'edit') {
@@ -1200,6 +1187,27 @@ export class Grid<T = any> implements GridApi<T> {
     this.logAudit({ action: source === 'undo' ? 'undo' : source === 'redo' ? 'redo' : 'edit', rowId: node.id, colId, oldValue, newValue: value });
     this.afterValueChange(node, col, oldValue, value, source);
     return true;
+  }
+
+  /** Parses and validates a typed value without writing it. */
+  private prepareValue(node: RowNode<T>, col: Column<T>, raw: unknown, source = 'edit'): { ok: true; value: unknown } | { ok: false; message: string } {
+    const oldValue = this.valueOf(col, node);
+    const base = { data: node.data, node, colDef: col.colDef, column: col, api: this, oldValue };
+    let value = raw;
+    if (col.colDef.valueParser && source !== 'undo' && source !== 'redo') {
+      value = col.colDef.valueParser({ ...base, newValue: raw });
+    } else if (typeof raw === 'string' && (col.isNumeric || typeof oldValue === 'number')) {
+      const trimmed = raw.replace(/,/g, '').trim();
+      value = trimmed === '' ? null : Number(trimmed);
+      if (Number.isNaN(value)) return { ok: false, message: 'Enter a valid number' };
+    } else if (typeof oldValue === 'boolean' && typeof raw === 'string') {
+      value = raw === 'true' || raw === 'Yes' || raw === '1';
+    }
+    if (col.colDef.validator) {
+      const err = col.colDef.validator(value, { ...base, newValue: value });
+      if (err) return { ok: false, message: err };
+    }
+    return { ok: true, value };
   }
 
   private writeValue(node: RowNode<T>, col: Column<T>, value: unknown, oldValue: unknown): boolean {
@@ -1280,6 +1288,7 @@ export class Grid<T = any> implements GridApi<T> {
       const oldValue = this.valueOf(col, p.node);
       if (this.writeValue(p.node, col, p.value, oldValue)) {
         undo.push({ node: p.node, colId: p.colId, oldValue, newValue: p.value });
+        this.logAudit({ action: 'edit', rowId: p.node.id, colId: p.colId, oldValue, newValue: p.value, detail: 'committed' });
         this.afterValueChange(p.node, col, oldValue, p.value, 'batch');
       }
     }
@@ -1304,9 +1313,14 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   startEditingCell({ rowIndex, colKey, key }: { rowIndex: number; colKey: string; key?: string }): void {
+    if (this.options.editType === 'fullRow') {
+      this.startEditingRow(rowIndex, colKey, key);
+      return;
+    }
     const node = this.getDisplayedRowAtIndex(rowIndex);
     const col = this.getColumn(colKey);
     if (!node || !col || !this.isCellEditable(col, node)) return;
+    if (this.rowEdit && !this.saveRowEdit()) return;
     this.stopEditing(false);
     this.ensureIndexVisible(rowIndex);
     this.ensureColumnVisible(col.colId);
@@ -1315,6 +1329,23 @@ export class Grid<T = any> implements GridApi<T> {
     const cell = row?.cells.get(col.colId);
     if (!cell) return;
     const value = this.valueOf(col, node);
+    const { input, kind } = this.createEditorInput(col, node, value, key);
+    const error = h('div', { class: 'agr-cell-error', role: 'alert', hidden: true });
+    cell.replaceChildren(input, error);
+    cell.classList.add('agr-cell-editing');
+    this.editing = { node, col, rowIndex, input, error };
+    input.addEventListener('keydown', (e) => this.onEditorKey(e as KeyboardEvent));
+    input.addEventListener('blur', () => {
+      if (this.options.stopEditingWhenCellsLoseFocus !== false) setTimeout(() => this.editing?.input === input && this.stopEditing(false), 0);
+    });
+    if (kind === 'select' || kind === 'checkbox') input.addEventListener('change', () => this.stopEditing(false));
+    input.focus();
+    if (input instanceof HTMLInputElement && !(key && key.length === 1)) input.select();
+    this.dispatch('cellEditingStarted', { node, column: col, colId: col.colId, rowIndex }, this.options.onCellEditingStarted);
+  }
+
+  /** Builds the editor control for a cell (text, number, date, select, checkbox or large text). */
+  private createEditorInput(col: Column<T>, node: RowNode<T>, value: unknown, key?: string): { input: Editing<T>['input']; kind: string } {
     const kind = col.colDef.cellEditor ?? (col.isNumeric ? 'number' : typeof value === 'boolean' ? 'checkbox' : 'text');
     let input: Editing<T>['input'];
     if (kind === 'select' || kind === 'checkbox') {
@@ -1332,18 +1363,131 @@ export class Grid<T = any> implements GridApi<T> {
       });
       input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
     }
-    const error = h('div', { class: 'agr-cell-error', role: 'alert', hidden: true });
-    cell.replaceChildren(input, error);
-    cell.classList.add('agr-cell-editing');
-    this.editing = { node, col, rowIndex, input, error };
-    input.addEventListener('keydown', (e) => this.onEditorKey(e as KeyboardEvent));
-    input.addEventListener('blur', () => {
-      if (this.options.stopEditingWhenCellsLoseFocus !== false) setTimeout(() => this.editing?.input === input && this.stopEditing(false), 0);
+    void node;
+    return { input, kind };
+  }
+
+  /* ---------------- full-row editing ---------------- */
+
+  /** Opens every editable cell of a row at once (AG Grid's editType: 'fullRow'). */
+  startEditingRow(rowIndex: number, focusColId?: string, key?: string): boolean {
+    const node = this.getDisplayedRowAtIndex(rowIndex);
+    if (!node || node.data === undefined || node.group) return false;
+    if (!this.displayedCols.some((c) => this.isCellEditable(c, node))) return false;
+    if (this.rowEdit?.node === node) return true;
+    if (this.rowEdit && !this.saveRowEdit()) return false;
+    this.stopEditing(false);
+    this.ensureIndexVisible(rowIndex);
+    this.rowEdit = { node, rowIndex, drafts: new Map(), errors: new Map() };
+    this.refreshRowCells(node);
+    const r = this.renderedRows.get(node.id);
+    const target = (focusColId && r?.cells.get(focusColId)?.querySelector('.agr-cell-editor')) || r?.el.querySelector('.agr-cell-editor');
+    const el = target as HTMLInputElement | null;
+    el?.focus();
+    if (el instanceof HTMLInputElement) {
+      if (key && key.length === 1) {
+        el.value = key;
+        const colId = el.closest<HTMLElement>('.agr-cell')?.dataset.colId;
+        if (colId) this.rowEdit.drafts.set(colId, key);
+      } else el.select();
+    }
+    this.dispatch('rowEditingStarted' as never, { node, rowIndex } as never);
+    return true;
+  }
+
+  isRowEditing(node?: RowNode<T> | null): boolean {
+    return !!this.rowEdit && (!node || this.rowEdit.node === node);
+  }
+
+  getEditingRow(): RowNode<T> | null {
+    return this.rowEdit?.node ?? null;
+  }
+
+  /** Validates every changed field; writes them together (one undo step) or keeps editing and shows the errors. */
+  saveRowEdit(): boolean {
+    const re = this.rowEdit;
+    if (!re) return true;
+    const changes: Array<{ col: Column<T>; oldValue: unknown; value: unknown }> = [];
+    re.errors.clear();
+    for (const [colId, raw] of re.drafts) {
+      const col = this.getColumn(colId);
+      if (!col) continue;
+      const prep = this.prepareValue(re.node, col, raw, 'edit');
+      if (!prep.ok) {
+        re.errors.set(colId, prep.message);
+        continue;
+      }
+      const oldValue = this.valueOf(col, re.node);
+      if (!Object.is(oldValue, prep.value) && String(oldValue ?? '') !== String(prep.value ?? '')) changes.push({ col, oldValue, value: prep.value });
+    }
+    if (re.errors.size) {
+      this.refreshRowCells(re.node, undefined, true);
+      const first = [...re.errors.keys()][0];
+      (this.renderedRows.get(re.node.id)?.cells.get(first)?.querySelector('.agr-cell-editor') as HTMLElement | null)?.focus();
+      this.announce(`Row not saved: ${[...re.errors.entries()].map(([c, m]) => `${this.getColumn(c)?.headerName}: ${m}`).join('; ')}`);
+      return false;
+    }
+    this.rowEdit = null;
+    const node = re.node;
+    if (changes.length && this.options.batchEditing) {
+      for (const c of changes) this.pending.set(this.pendingKey(node, c.col.colId), { node, colId: c.col.colId, value: c.value });
+      this.renderStatusBar();
+      this.dispatch('pendingEditsChanged', { count: this.pending.size } as Partial<GridEvent<T>>);
+    } else if (changes.length) {
+      const undo: UndoEntry<T> = [];
+      for (const c of changes) {
+        if (!this.writeValue(node, c.col, c.value, c.oldValue)) continue;
+        undo.push({ node, colId: c.col.colId, oldValue: c.oldValue, newValue: c.value });
+        this.logAudit({ action: 'edit', rowId: node.id, colId: c.col.colId, oldValue: c.oldValue, newValue: c.value });
+      }
+      if (undo.length) this.pushUndo(undo);
+      for (const c of changes) this.afterValueChange(node, c.col, c.oldValue, c.value, 'edit');
+    }
+    this.refreshRowCells(node);
+    this.dispatch('rowEditingStopped' as never, { node, cancelled: false, changed: changes.length } as never);
+    if (changes.length) this.dispatch('rowValueChanged' as never, { node, data: node.data, changes: changes.map((c) => ({ colId: c.col.colId, oldValue: c.oldValue, newValue: c.value })) } as never);
+    this.eViewport.focus({ preventScroll: true });
+    return true;
+  }
+
+  cancelRowEdit(): void {
+    const re = this.rowEdit;
+    if (!re) return;
+    this.rowEdit = null;
+    this.refreshRowCells(re.node);
+    this.dispatch('rowEditingStopped' as never, { node: re.node, cancelled: true, changed: 0 } as never);
+    this.eViewport.focus({ preventScroll: true });
+  }
+
+  /** Editor for one cell of the row being edited. */
+  private renderRowEditor(cell: HTMLElement, node: RowNode<T>, col: Column<T>): void {
+    const re = this.rowEdit!;
+    const current = re.drafts.has(col.colId) ? re.drafts.get(col.colId) : this.valueOf(col, node);
+    const { input } = this.createEditorInput(col, node, current);
+    if (re.drafts.has(col.colId) && !(input instanceof HTMLSelectElement)) input.value = String(current ?? '');
+    const sync = () => re.drafts.set(col.colId, input instanceof HTMLSelectElement
+      ? (col.colDef.cellEditor === 'checkbox' || typeof this.valueOf(col, node) === 'boolean' ? input.value === 'true' : coerceSelect(input.value, col.colDef.cellEditorParams?.values))
+      : input.value);
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    input.addEventListener('keydown', (e) => {
+      const ev = e as KeyboardEvent;
+      ev.stopPropagation();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        this.cancelRowEdit();
+      } else if (ev.key === 'Enter' && !(input instanceof HTMLTextAreaElement && ev.shiftKey)) {
+        ev.preventDefault();
+        sync();
+        this.saveRowEdit();
+      }
     });
-    if (kind === 'select' || kind === 'checkbox') input.addEventListener('change', () => this.stopEditing(false));
-    input.focus();
-    if (input instanceof HTMLInputElement && !(key && key.length === 1)) input.select();
-    this.dispatch('cellEditingStarted', { node, column: col, colId: col.colId, rowIndex }, this.options.onCellEditingStarted);
+    const err = re.errors.get(col.colId);
+    if (err) input.setAttribute('aria-invalid', 'true');
+    const kids: Node[] = [input];
+    if (err) kids.push(h('div', { class: 'agr-cell-error', role: 'alert', text: err }));
+    cell.classList.add('agr-cell-editing');
+    cell.replaceChildren(...kids);
   }
 
   private onEditorKey(e: KeyboardEvent): void {
@@ -1414,6 +1558,10 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   getEditingCells(): CellPosition[] {
+    if (this.rowEdit) {
+      const re = this.rowEdit;
+      return this.displayedCols.filter((c) => this.isCellEditable(c, re.node)).map((c) => ({ rowIndex: re.rowIndex, colId: c.colId }));
+    }
     return this.editing ? [{ rowIndex: this.editing.rowIndex, colId: this.editing.col.colId }] : [];
   }
 
@@ -1524,6 +1672,11 @@ export class Grid<T = any> implements GridApi<T> {
 
   private onKeyDown(e: KeyboardEvent): void {
     if (this.editing) return;
+    if (this.rowEdit) {
+      if (e.key === 'Escape') this.cancelRowEdit();
+      else if (e.key === 'Enter') this.saveRowEdit();
+      return;
+    }
     for (const hook of this.hooks.keyDown) if (hook(e)) return;
     if (this.rowDrag.handleKey(e)) return;
     const count = this.getDisplayedRowCount();
@@ -2440,6 +2593,7 @@ export class Grid<T = any> implements GridApi<T> {
       if (!hit || !hit.colId || e.button !== 0) return;
       if ((e.target as HTMLElement).closest('.agr-cell-editor')) return;
       if (this.editing && !(this.editing.node === hit.node && this.editing.col.colId === hit.colId)) this.stopEditing(false);
+      if (this.rowEdit && this.rowEdit.node !== hit.node && !this.saveRowEdit()) return;
       for (const hook of this.hooks.cellMouseDown) if (hook(e, { rowIndex: hit.index, colId: hit.colId, node: hit.node })) return;
       if (document.activeElement !== vp && !(e.target as HTMLElement).closest('input,select,button,textarea,a')) {
         vp.focus({ preventScroll: true });
@@ -2622,6 +2776,7 @@ export class Grid<T = any> implements GridApi<T> {
   private rowClasses(node: RowNode<T>, i: number): string {
     const cls = ['agr-row', i % 2 ? 'agr-row-odd' : 'agr-row-even'];
     if (node.selected) cls.push('agr-row-selected');
+    if (this.rowEdit?.node === node) cls.push('agr-row-editing');
     if (node.group) cls.push('agr-row-group');
     if (node.group && node.data === undefined) cls.push('agr-row-group-only');
     if (node.level) cls.push(`agr-row-level-${Math.min(node.level, 6)}`);
@@ -2721,6 +2876,7 @@ export class Grid<T = any> implements GridApi<T> {
       cell.id = this.cellDomId(index, col.colId);
       if (fresh || full) {
         if (this.editing && this.editing.node === node && this.editing.col === col && cell.querySelector('.agr-cell-editor')) continue;
+        if (this.rowEdit && this.rowEdit.node === node && cell.querySelector('.agr-cell-editor')) continue;
         this.renderCell(cell, node, col, index);
       }
     }
@@ -2788,6 +2944,10 @@ export class Grid<T = any> implements GridApi<T> {
     }
     if (this.isPending(node, col.colId)) cell.title = 'Pending edit — not yet committed';
     else cell.removeAttribute('title');
+    if (this.rowEdit && this.rowEdit.node === node && this.isCellEditable(col, node)) {
+      this.renderRowEditor(cell, node, col);
+      return;
+    }
     const kids: Node[] = [];
 
     // prefixes
@@ -2875,13 +3035,15 @@ export class Grid<T = any> implements GridApi<T> {
     this.flashTimers.add(t);
   }
 
-  refreshRowCells(node: RowNode<T>, flashCols?: string[]): void {
+  refreshRowCells(node: RowNode<T>, flashCols?: string[], rebuildEditors = false): void {
     const r = this.renderedRows.get(node.id);
     if (!r) return;
     r.el.className = this.rowClasses(node, r.index);
+    const keepEditors = !rebuildEditors && this.rowEdit?.node === node;
     for (const [colId, cell] of r.cells) {
       const col = this.getColumn(colId);
       if (!col) continue;
+      if (keepEditors && cell.querySelector('.agr-cell-editor')) continue;
       const before = cell.dataset.v;
       this.renderCell(cell, node, col, r.index);
       if (flashCols?.includes(colId) && before !== cell.dataset.v) this.flashCell(cell, 'up');

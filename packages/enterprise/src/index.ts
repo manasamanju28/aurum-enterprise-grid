@@ -36,3 +36,5 @@ export function registerEnterprise(modules: GridModule[] = AllEnterpriseModules)
 }
 export { createAuditTrail, verifyAuditChain, sha256Hex, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies } from './governance.js';
 export type { AuditRecord, AuditTrail, AuditTrailOptions, Snapshot, SnapshotDiff, ChangeHighlighter, Anomaly, AnomalyHighlighter } from './governance.js';
+export { createApprovalWorkflow, createExportPolicy, createCellComments, createUsageTracker } from './workflow.js';
+export type { ChangeRequest, ApprovalWorkflow, ApprovalWorkflowOptions, ExportPolicyOptions, CellComment, CellComments, CellCommentsOptions, UsageEvent, UsageTrackerOptions } from './workflow.js';

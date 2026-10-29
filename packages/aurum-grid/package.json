@@ -1,6 +1,6 @@
 {
   "name": "aurum-grid",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Aurum Grid — enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

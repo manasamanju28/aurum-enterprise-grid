@@ -21,7 +21,7 @@ The full typed surface is `GridApi` in `packages/core/src/api.ts`; names follow 
 - Selection: `selectAll`, `selectAllFiltered`, `deselectAll`, `setNodesSelected`, `getSelectedNodes/Rows`.
 - Sort/filter: `getSortModel`, `setSortModel`, `get/setFilterModel`, `setColumnFilterModel`, `setQuickFilter`, `addFilterHook`.
 - Grouping: `setRowGroupColumns`, `setRowNodeExpanded`, `expandAll`, `collapseAll`.
-- Editing: `startEditingCell`, `stopEditing`, `setCellValue`, `undoCellEditing`, `redoCellEditing`, `getPendingEdits`, `commitPendingEdits`, `cancelPendingEdits`.
+- Editing: `startEditingCell`, `startEditingRow`, `saveRowEdit`, `cancelRowEdit`, `isRowEditing`, `getEditingRow`, `stopEditing`, `setCellValue`, `undoCellEditing`, `redoCellEditing`, `getPendingEdits`, `commitPendingEdits`, `cancelPendingEdits`.
 - Navigation: `setFocusedCell`, `getFocusedCell`, `ensureIndexVisible`, `ensureColumnVisible`, `getRenderedRange`.
 - Pagination: `paginationGoTo*`, `setPaginationPageSize`.
 - Export/clipboard: `getDataAsCsv`, `exportDataAsCsv`, `getDataAsJson`, `getDataAsXml`, `copySelectedRowsToClipboard`, `pasteFromText`.

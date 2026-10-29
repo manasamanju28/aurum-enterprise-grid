@@ -12,6 +12,8 @@
 | `VITE_CONTACT_ENDPOINT` | `https://formspree.io/f/xyzabcd` | Contact form submissions (JSON POST) |
 | `VITE_SALES_EMAIL` | `sales@yourdomain.com` | Fallback for the contact form (opens the visitor's email app) |
 | `VITE_SECURITY_EMAIL` | `security@yourdomain.com` | Shown on the Security page for vulnerability reports |
+| `VITE_FEEDBACK_ENDPOINT` | `https://formspree.io/f/feedback1` | Where the Feedback button sends messages (defaults to the contact endpoint) |
+| `VITE_ANALYTICS_ENDPOINT` | `https://your-api.example.com/events` | Usage analytics, sent only after the visitor clicks "Allow analytics" |
 
 4. **Deploys → Trigger deploy** so the settings take effect.
 5. **Domain management → Add a domain** to use your own domain (HTTPS is automatic).
@@ -40,6 +42,18 @@ Licence keys are signed with a private key that only you hold; the library conta
 
 Create a form at formspree.io, copy its endpoint URL into `VITE_CONTACT_ENDPOINT`, redeploy. Messages arrive
 in your inbox. Without it, set `VITE_SALES_EMAIL` and the form opens the visitor's email app instead.
+
+## Feedback and usage analytics
+
+- **Feedback**: every page has a *Feedback* button (bottom-left). Messages are saved in the visitor's browser and,
+  when `VITE_FEEDBACK_ENDPOINT` (or `VITE_CONTACT_ENDPOINT`) is set, emailed to you via Formspree.
+  Tip: make a separate Formspree form called "Aurum feedback" so feedback and sales enquiries land in different folders.
+- **Analytics**: set `VITE_ANALYTICS_ENDPOINT` to an https URL that accepts `POST {session, events:[{name, at, page, props}]}`.
+  Visitors then see a consent banner; nothing is sent until they click *Allow analytics*, and browsers sending
+  Global Privacy Control / Do Not Track are treated as "no". Only page names, feature names (e.g. `grid.sort`) and
+  button ids are recorded — never grid data, search text, emails or anything typed.
+  Simple options: a small serverless function that writes to a database, or a PostHog/Plausible proxy endpoint.
+- **More → Usage insights** shows what is collected in your own browser tab, so you can check it before switching on.
 
 ## Making changes later
 

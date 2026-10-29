@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 — 2026-10-29
+
+### Editing — like AG Grid, plus review-before-save
+- **Full-row editing** (`editType: 'fullRow'`): every editable cell in the row opens at once; Enter or ✓ saves the whole row as one undo step, Escape or ✕ cancels. All fields are validated before anything is written; errors show under the field. Clicking another row saves. API: `startEditingRow`, `saveRowEdit`, `cancelRowEdit`, `isRowEditing`, `getEditingRow`; events `rowEditingStarted`, `rowEditingStopped`, `rowValueChanged`.
+- **`rowActionsRenderer()`**: a ready-made Edit / Save / Cancel / Delete column (accessible labels, optional confirm-before-delete).
+- Single-click, double-click and full-row editing all work with `batchEditing` (changes stay highlighted until Save) and with the audit trail.
+
+### New — workflow controls for banks (`@aurum-grid/enterprise`)
+- **Maker-checker approvals** (`createApprovalWorkflow`): edits become drafts, the maker submits them with a reason, a different user approves or rejects (reason required). The four-eyes rule is enforced in code, and every step is audited.
+- **Export policy** (`createExportPolicy`): allow or block CSV/Excel/PDF export by user or role, stamp exports with "Exported by … — Confidential", and audit every export including blocked attempts.
+- **Cell comments & data-issue flags** (`createCellComments`): right-click → Add comment / Flag data issue; coloured cell corners, resolve, JSON export, audited.
+- **Usage tracker** (`createUsageTracker`): records which grid features people use (sort, filter, edit, group, export…) and never cell values, so you can send it to your analytics tool.
+
+### Website / demo
+- **Import & edit** page: upload CSV/Excel, then edit cells or whole rows, add and delete rows, undo/redo, "review then save", and download the edited file.
+- Trades: an Edit column (✎), a choice of editing mode (double-click, single click, whole row) and Review mode with a Save bar. Tips card for first-time visitors.
+- Governance: role switcher (analyst = maker, compliance = checker, auditor = read-only), approvals panel, comments panel, export policy.
+- **Feedback** button on every page (rating, topic, message, optional email) and "Was this page helpful?".
+- **Privacy-first analytics**: nothing is sent unless `VITE_ANALYTICS_ENDPOINT` is set *and* the visitor consents; Global Privacy Control and Do Not Track are respected; no cookies; never grid data or typed text.
+- **Usage insights** page: feature usage, pages, feedback and a live event log.
+- Simpler navigation: secondary pages are in a "More" menu.
+
+
 ## 0.3.0 — 2026-10-29
 
 ### New — governance features for regulated teams

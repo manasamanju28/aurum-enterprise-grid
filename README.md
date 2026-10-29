@@ -20,6 +20,9 @@ integrated charts — plus features built for banks and regulated teams:
 | **Change tracking** | Highlight every cell changed since a snapshot (e.g. start of day) |
 | **AI anomaly detection** | Flags unusual values with a plain-English reason — runs in the browser |
 | **AI Copilot & MCP server** | Ask questions, build charts from a sentence, connect any AI assistant |
+| **Full-row editing + review-before-save** | Edit a whole row and save with Enter, or keep changes highlighted until someone clicks Save |
+| **Maker-checker approvals** | Four-eyes rule enforced in code: the person who changed a value cannot approve it |
+| **Export policy & comments** | Block or stamp exports by role; flag data issues on any cell |
 | **Strict CSP + Trusted Types** | No `unsafe-inline`, no `eval`; zero third-party runtime dependencies |
 
 See [docs/governance.md](docs/governance.md) and [docs/security-overview.md](docs/security-overview.md).

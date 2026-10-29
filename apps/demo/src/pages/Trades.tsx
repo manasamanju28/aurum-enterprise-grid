@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { downloadBlob, type ColDef, type Grid } from '@aurum-grid/core';
+import { downloadBlob, rowActionsRenderer, type ColDef, type Grid } from '@aurum-grid/core';
 import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type StreamStatus } from '@aurum-grid/enterprise';
 import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartType, type IntegratedGrid } from '@aurum-grid/charts';
 import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
@@ -52,7 +52,23 @@ const columnDefs: ColDef<Trade>[] = [
   { field: 'status', width: 120, filter: 'set', editable: true, cellEditor: 'select', cellEditorParams: { values: [...STATUSES] }, cellRenderer: statusRenderer, enableRowGroup: true },
   { field: 'tradeDate', headerName: 'Trade date', width: 120, filter: 'date', type: 'dateColumn' },
   { field: 'counterparty', width: 145, filter: 'set' },
+  {
+    colId: 'actions', headerName: 'Edit', width: 96, pinned: 'right', sortable: false, filter: false, suppressMenu: true, resizable: false,
+    cellRenderer: rowActionsRenderer<Trade>() as never, headerTooltip: 'Edit the whole row: change Quantity, Price, P&L and Status, then save',
+  },
 ];
+type EditMode = 'dblclick' | 'click' | 'row';
+const EDIT_MODES: Array<{ id: EditMode; label: string; hint: string }> = [
+  { id: 'dblclick', label: 'Double-click a cell', hint: 'Excel-style' },
+  { id: 'click', label: 'Single click a cell', hint: 'fastest' },
+  { id: 'row', label: 'Edit whole row', hint: 'Enter saves' },
+];
+function readFlag(k: string): boolean {
+  try { return localStorage.getItem(k) === '1'; } catch { return false; }
+}
+function writeFlag(k: string) {
+  try { localStorage.setItem(k, '1'); } catch { /* storage blocked */ }
+}
 
 /** What "Ask the grid" knows about the columns (field names, synonyms, known values). */
 const COMMAND_COLUMNS: CommandColumn[] = [
@@ -107,6 +123,10 @@ export default function TradesPage() {
   const [incoming, setIncoming] = useState<{ text: string; seq: number } | null>(null);
   const [selected, setSelected] = useState(0);
   const [undoState, setUndoState] = useState({ undo: 0, redo: 0 });
+  const [editMode, setEditMode] = useState<EditMode>('dblclick');
+  const [review, setReview] = useState(false);
+  const [pending, setPending] = useState(0);
+  const [showIntro, setShowIntro] = useState(() => !readFlag('aurum-demo.intro-dismissed'));
 
   const onReady = useCallback((g: Grid<Trade>) => setApi(g), []);
   /** The integrated chart window: opens over the grid, linked to the selection / range. */
@@ -141,6 +161,18 @@ export default function TradesPage() {
 
   useEffect(() => api?.setQuickFilter(search), [api, search]);
   useEffect(() => api?.setGridOption('zebraRows', zebra), [api, zebra]);
+  useEffect(() => {
+    if (!api) return;
+    api.setGridOption('editType', editMode === 'row' ? 'fullRow' : 'cell');
+    api.setGridOption('singleClickEdit', editMode === 'click');
+  }, [api, editMode]);
+  useEffect(() => {
+    if (!api) return;
+    if (!review && api.getPendingEdits().length) api.commitPendingEdits();
+    api.setGridOption('batchEditing', review);
+    setPending(api.getPendingEdits().length);
+    return api.addEventListener('pendingEditsChanged' as never, () => setPending(api.getPendingEdits().length));
+  }, [api, review]);
 
   // Ctrl/Cmd+I opens the copilot from anywhere on the page.
   useEffect(() => {
@@ -351,6 +383,10 @@ export default function TradesPage() {
                   <Icon name="chart" />Chart selection
                 </Btn>
                 <Menu label="View" icon="sliders" testId="view-menu" entries={[
+                  { kind: 'head', label: 'Editing' },
+                  ...EDIT_MODES.map((m) => ({ label: m.label, hint: m.hint, checked: editMode === m.id, onSelect: () => setEditMode(m.id), testId: `edit-mode-${m.id}` })),
+                  { label: 'Review changes before saving', checked: review, onSelect: () => setReview(!review), testId: 'review-mode' },
+                  { kind: 'sep' },
                   { kind: 'head', label: 'Display' },
                   { label: 'Zebra rows', checked: zebra, onSelect: () => setZebra(!zebra) },
                   { kind: 'sep' },
@@ -361,6 +397,27 @@ export default function TradesPage() {
                 ]} />
               </>
             }>
+            {showIntro && (
+              <div className="intro-card" role="note" data-testid="intro-card">
+                <strong>New here? Try this:</strong>
+                <ol>
+                  <li><Icon name="filter" /> Click a column's <b>funnel</b> to filter</li>
+                  <li><Icon name="edit" /> <b>Double-click</b> Quantity, Price or Status to edit — or press <b>✎</b> to edit the whole row</li>
+                  <li><Icon name="chart" /> Select rows, <b>right-click</b> → Chart</li>
+                  <li><Icon name="sparkle" /> <b>Ask AI</b> anything about the data</li>
+                </ol>
+                <button type="button" className="icon-btn" aria-label="Dismiss tips" onClick={() => { setShowIntro(false); writeFlag('aurum-demo.intro-dismissed'); }}>×</button>
+              </div>
+            )}
+            {review && (
+              <div className={`pending-bar ${pending ? 'has-changes' : ''}`} role="status" data-testid="pending-bar">
+                <Icon name="history" />
+                {pending ? <span><strong>{pending}</strong> unsaved change{pending === 1 ? '' : 's'} — highlighted in the grid</span> : <span>Review mode: edits stay highlighted until you save them.</span>}
+                <span className="spacer" />
+                <Btn variant="ghost" className="btn-sm" disabled={!pending} onClick={() => { api?.cancelPendingEdits(); toast('Changes discarded.', 'info'); }}>Discard</Btn>
+                <Btn variant="primary" className="btn-sm" disabled={!pending} onClick={() => { const n = api?.commitPendingEdits() ?? 0; toast(`Saved ${n} change${n === 1 ? '' : 's'}.`, 'success'); }} data-testid="save-changes">Save changes</Btn>
+              </div>
+            )}
             <div className="grid-frame">
               <GridView<Trade>
                 height="100%"

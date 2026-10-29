@@ -4,6 +4,8 @@ import { createChart, createChartStudio, createSparkline, CHART_TYPES, type Char
 import { downloadBlob } from '@aurum-grid/core';
 import type { Grid, GridOptions } from '@aurum-grid/core';
 import { useTheme } from './theme';
+import { createUsageTracker } from '@aurum-grid/enterprise';
+import { track } from './analytics';
 
 /* ---------------- layout ---------------- */
 
@@ -61,6 +63,8 @@ const ICON_PATHS: Record<string, string> = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   x: 'M6 6l12 12M18 6 6 18',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -232,7 +236,10 @@ export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T
   useEffect(() => {
     if (ref.current?.api && !readyCalled.current) {
       readyCalled.current = true;
-      onReady?.(ref.current.api);
+      const api = ref.current.api;
+      // privacy-first usage analytics: feature names and column ids only, never values
+      createUsageTracker(api, { name: options.ariaLabel ?? options.gridKey ?? 'grid', onEvent: (e) => track(`grid.${e.type}`, { grid: e.grid, ...(e.columns?.length ? { columns: e.columns.slice(0, 5).join(',') } : {}) }) });
+      onReady?.(api);
     }
   });
   return <AurumGrid<T> ref={ref} {...options} theme={tokens} height={height} />;

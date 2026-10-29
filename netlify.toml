@@ -6,6 +6,8 @@
 #   VITE_CONTACT_ENDPOINT  your form backend, e.g. https://formspree.io/f/xxxxxxx
 #   VITE_SALES_EMAIL       sales@your-domain
 #   VITE_SECURITY_EMAIL    security@your-domain
+#   VITE_FEEDBACK_ENDPOINT where the Feedback button posts (e.g. a second Formspree form); defaults to VITE_CONTACT_ENDPOINT
+#   VITE_ANALYTICS_ENDPOINT https URL that accepts JSON event batches (only after the visitor consents)
 # After changing one, trigger a redeploy (Deploys → Trigger deploy).
 
 [build]

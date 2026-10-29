@@ -414,3 +414,17 @@
   .agr-drop-indicator, .agr-drop-label { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .agr-drag-ghost { border-color: Highlight; }
 }
+
+/* ---------- full-row editing & row actions ---------- */
+.agr-row.agr-row-editing { box-shadow: inset 3px 0 0 var(--agr-accent); background: color-mix(in srgb, var(--agr-accent) 10%, var(--agr-row-bg)) !important; z-index: 3; }
+.agr-row-editing .agr-cell-editing .agr-cell-editor { border: 1px solid color-mix(in srgb, var(--agr-accent) 60%, transparent); }
+.agr-row-actions { display: inline-flex; gap: 4px; align-items: center; height: 100%; }
+.agr-row-action {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0;
+  border: 1px solid var(--agr-border); border-radius: 6px; background: transparent; color: var(--agr-fg); cursor: pointer;
+}
+.agr-row-action:hover { border-color: var(--agr-accent); color: var(--agr-accent); }
+.agr-row-action:focus-visible { outline: 2px solid var(--agr-focus); outline-offset: 1px; }
+.agr-row-action-save { background: var(--agr-accent); border-color: var(--agr-accent); color: var(--agr-accent-fg); }
+.agr-row-action-save:hover { color: var(--agr-accent-fg); filter: brightness(1.08); }
+.agr-row-action-danger:hover { border-color: var(--agr-danger); color: var(--agr-danger); }
