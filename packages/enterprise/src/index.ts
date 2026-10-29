@@ -34,3 +34,5 @@ export const AllEnterpriseModules: GridModule[] = [
 export function registerEnterprise(modules: GridModule[] = AllEnterpriseModules): void {
   ModuleRegistry.register(...modules);
 }
+export { createAuditTrail, verifyAuditChain, sha256Hex, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies } from './governance.js';
+export type { AuditRecord, AuditTrail, AuditTrailOptions, Snapshot, SnapshotDiff, ChangeHighlighter, Anomaly, AnomalyHighlighter } from './governance.js';

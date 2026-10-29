@@ -301,7 +301,7 @@ export function buildImportedGrid(header: unknown[], rows: XlsxCell[][] | string
   if (unparsed) warnings.push(`${unparsed} value${unparsed === 1 ? '' : 's'} didn't match the column type and were left blank.`);
   const columnDefs: ColDef[] = columns.map((c) => {
     const distinct = new Set(rowData.map((r) => r[c.field])).size;
-    const def: ColDef = { field: c.field, headerName: c.headerName, editable: true, sortable: true, resizable: true, floatingFilter: true, minWidth: 90 };
+    const def: ColDef = { field: c.field, headerName: c.headerName, editable: true, sortable: true, resizable: true, minWidth: 90 };
     if (c.type === 'number') Object.assign(def, { type: 'numericColumn', filter: 'number', cellEditor: 'number' });
     else if (c.type === 'date') Object.assign(def, { filter: 'date', cellEditor: 'date', type: 'dateColumn' });
     else if (c.type === 'boolean') Object.assign(def, { filter: 'boolean', cellEditor: 'checkbox', valueFormatter: (p: { value: unknown }) => (p.value == null ? '' : p.value ? 'Yes' : 'No') });

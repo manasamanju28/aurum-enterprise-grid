@@ -115,6 +115,15 @@ export interface ColDef<T = any> {
   rowDrag?: boolean;
   suppressMovable?: boolean;
   suppressMenu?: boolean;
+  /**
+   * Mask this column's values (PII, account numbers…). Masked values are hidden in cells, tooltips,
+   * copy, every export format and the quick filter; sorting, filtering and editing are disabled while
+   * masked. Reveal per column with `api.setColumnsUnmasked()` (e.g. for an authorised role).
+   * Note: masking is a presentation control — mask server-side if a user must never receive the value.
+   */
+  mask?: MaskMode;
+  /** Hide the funnel button in the header (the filter is still reachable from the column menu). */
+  suppressHeaderFilterButton?: boolean;
   /** Spreadsheet-style formula evaluated per row, e.g. "=quantity*price". */
   formula?: string;
   showRowGroup?: boolean;
@@ -421,6 +430,8 @@ export interface GridOptions<T = any> {
   ariaLabel?: string;
   /** Spreadsheet-like zebra striping */
   zebraRows?: boolean;
+  /** Column ids whose `mask` is lifted at start-up (e.g. for an authorised role). */
+  unmaskedColumns?: string[];
   domLayout?: 'normal' | 'autoHeight';
   licenseKey?: string;
 
@@ -446,3 +457,6 @@ export interface GridOptions<T = any> {
   onPaginationChanged?: GridEventListener<T>;
   onStateUpdated?: GridEventListener<T>;
 }
+
+/** Built-in masks, or a function that returns the masked text. */
+export type MaskMode = 'full' | 'last4' | 'email' | 'initials' | ((value: unknown) => string);

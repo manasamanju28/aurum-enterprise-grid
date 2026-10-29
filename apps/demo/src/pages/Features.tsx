@@ -170,7 +170,7 @@ function SavedViewsExample() {
         ))}
       </div>
       <div style={{ height: 320 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true, floatingFilter: true }}
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 110 }, { field: 'desk', filter: 'set', width: 120 }, { field: 'region', filter: 'set', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'status', width: 120 }]} />
       </div>
     </Example>
@@ -261,7 +261,7 @@ function FilteringExample() {
     } note="Floating filters accept text or comparisons like > 50000. Column menus offer text, number, date and set filters with AND/OR conditions.">
       <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
       <div style={{ height: 380 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ floatingFilter: true, sortable: true, resizable: true }}
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', filter: 'set', width: 130 }, { field: 'instrument', width: 140 }, { field: 'quantity', type: 'numericColumn', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 130 }, { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'set', width: 130 }]} />
       </div>
     </Example>

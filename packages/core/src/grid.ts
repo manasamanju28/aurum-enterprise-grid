@@ -7,6 +7,7 @@ import { InfiniteRowModel } from './infinite.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu } from './menus.js';
 import { buildFilterPanel } from './filter-ui.js';
+import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive } from './filters.js';
 import { compileFormula } from './formula.js';
 import { applyThemeVars, resolveTheme } from './themes.js';
@@ -36,6 +37,8 @@ export interface GridHooks<T> {
   columnMenuItems: Set<(col: Column<T>) => MenuItemDef[]>;
   copyText: Set<() => string | null>;
   afterRender: Set<() => void>;
+  /** Every audit-log entry (edits, undo/redo, transactions, commits). */
+  audit: Set<(entry: AuditEntry) => void>;
 }
 
 interface RenderedRow<T> {
@@ -68,10 +71,13 @@ const caf: (id: number) => void =
 
 export class Grid<T = any> implements GridApi<T> {
   readonly gridId = uid('agrid');
+  /** Column ids whose mask has been lifted. */
+  private unmasked = new Set<string>();
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(),
     statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(),
     afterRender: new Set(),
+    audit: new Set(),
   };
   /** Free-form per-module state, persisted in grid state under `extra`. */
   readonly moduleState = new Map<string, unknown>();
@@ -146,6 +152,7 @@ export class Grid<T = any> implements GridApi<T> {
   constructor(container: HTMLElement, options: GridOptions<T>) {
     this.eGui = container;
     this.options = { ...options };
+    for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
     if (this.options.licenseKey) void LicenseManager.setLicenseKey(this.options.licenseKey);
     this.licenseStatus = LicenseManager.getStatus();
@@ -297,6 +304,7 @@ export class Grid<T = any> implements GridApi<T> {
         while (used.has(id)) id = `${merged.colId ?? merged.field}_${n++}`;
         used.add(id);
         const col = new Column<T>(id, merged);
+        col.masked = !!merged.mask && !this.unmasked.has(id);
         col.groupPath = path;
         this.columns.push(col);
         this.colById.set(id, col);
@@ -579,14 +587,38 @@ export class Grid<T = any> implements GridApi<T> {
       return value == null ? '' : String(value);
     }
     const fmt = col.colDef.valueFormatter;
+    let text: string;
     if (fmt) {
       try {
-        return fmt({ value, data: node.data, node, colDef: col.colDef, column: col, api: this });
+        text = fmt({ value, data: node.data, node, colDef: col.colDef, column: col, api: this });
       } catch {
-        return formatDefault(value);
+        text = formatDefault(value);
+      }
+    } else text = formatDefault(value);
+    return col.masked && col.colDef.mask ? applyMask(col.colDef.mask, value, text) : text;
+  }
+
+  /** Lift (or re-apply) the mask on columns — e.g. when an authorised user clicks "Reveal". */
+  setColumnsUnmasked(colIds: string[], unmasked = true): void {
+    for (const id of colIds) {
+      if (unmasked) this.unmasked.add(id);
+      else this.unmasked.delete(id);
+      const col = this.colById.get(id);
+      if (!col?.colDef.mask) continue;
+      col.masked = !unmasked;
+      if (col.masked) {
+        // masked columns can't be sorted or filtered
+        if (col.sort) col.sort = null;
+        if (this.filterModel[id]) delete this.filterModel[id];
       }
     }
-    return formatDefault(value);
+    this.clientModel.invalidateQuickFilter();
+    this.refreshModel({ keepRenderedContent: false });
+    this.dispatch('displayedColumnsChanged');
+  }
+
+  isColumnMasked(colId: string): boolean {
+    return !!this.colById.get(colId)?.masked;
   }
 
   getCellFormatted(node: RowNode<T>, colId: string): string {
@@ -594,14 +626,16 @@ export class Grid<T = any> implements GridApi<T> {
     return col ? this.formattedOf(col, node) : '';
   }
 
+  /** The cell's value. For a masked column this is the masked text, so no feature can leak it. */
   getCellValue(node: RowNode<T>, colId: string): unknown {
     const col = this.getColumn(colId);
-    return col ? this.valueOf(col, node) : undefined;
+    if (!col) return undefined;
+    return col.masked ? this.formattedOf(col, node) : this.valueOf(col, node);
   }
 
   isCellEditable(col: Column<T>, node: RowNode<T>): boolean {
     if (node.group && node.data === undefined) return false;
-    if (node.stub || node.detail || col.isAutoGroup || col.colDef.formula) return false;
+    if (node.stub || node.detail || col.isAutoGroup || col.colDef.formula || col.masked) return false;
     const e = col.colDef.editable;
     if (typeof e === 'function') return !!e({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this });
     return !!e;
@@ -619,7 +653,10 @@ export class Grid<T = any> implements GridApi<T> {
       const label = 'n' in item && item.n ? this.formattedOf(col, item.n) : formatDefault(v);
       seen.set(key, { value: v, label });
     }
-    return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    return [...seen.values()].sort((a, b) =>
+      typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value
+        : a.value instanceof Date && b.value instanceof Date ? a.value.getTime() - b.value.getTime()
+          : a.label.localeCompare(b.label, undefined, { numeric: true }));
   }
 
   /* ======================================================================
@@ -1703,7 +1740,7 @@ export class Grid<T = any> implements GridApi<T> {
     const fmt = params.useFormatted !== false;
     const rows = nodes.map((n) =>
       cols.map((c) => {
-        if (fmt) return this.formattedOf(c, n);
+        if (fmt || c.masked) return this.formattedOf(c, n);
         const v = this.valueOf(c, n);
         return v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
       }),
@@ -1743,7 +1780,7 @@ export class Grid<T = any> implements GridApi<T> {
     const ids = m.columns.map((c) => c.colDef.field ?? c.colId);
     const data = m.nodes.map((n) => {
       const o: Record<string, unknown> = {};
-      m.columns.forEach((c, i) => (o[ids[i]] = this.valueOf(c, n)));
+      m.columns.forEach((c, i) => (o[ids[i]] = c.masked ? this.formattedOf(c, n) : this.valueOf(c, n)));
       return o;
     });
     return JSON.stringify(data, null, 2);
@@ -1905,7 +1942,15 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   logAudit(entry: Omit<AuditEntry, 'at'>): void {
-    this.audit.push({ at: Date.now(), ...entry });
+    const full = { at: Date.now(), ...entry };
+    this.audit.push(full);
+    for (const h of this.hooks.audit) {
+      try {
+        h(full);
+      } catch {
+        /* a failing listener must not break editing */
+      }
+    }
     if (this.audit.length > 500) this.audit.shift();
   }
 
@@ -2126,7 +2171,18 @@ export class Grid<T = any> implements GridApi<T> {
       if (col.sort) {
         cell.append(h('span', { class: 'agr-sort-ind', 'aria-hidden': 'true' }, [icon(col.sort, 13), multi ? h('span', { class: 'agr-sort-idx', text: String(sortIdx + 1) }) : '']));
       }
-      if (filtered) cell.append(h('span', { class: 'agr-filter-ind', title: 'Filtered', 'aria-label': 'Filtered' }, [icon('filter', 12)]));
+      if (filterKindFor(col) && !col.isAutoGroup && !col.colDef.suppressHeaderFilterButton) {
+        const fb = h('button', {
+          type: 'button', class: `agr-header-filter-btn ${filtered ? 'is-active' : ''}`, tabindex: '-1',
+          'aria-label': filtered ? `Filter ${col.headerName} (active)` : `Filter ${col.headerName}`, 'aria-haspopup': 'dialog', title: filtered ? 'Filtered — click to change' : 'Filter',
+        }, [icon('filter', 13)]);
+        fb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openFilterPopup(col, fb);
+        });
+        cell.append(fb);
+        cell.classList.add('agr-has-filter-btn');
+      } else if (filtered) cell.append(h('span', { class: 'agr-filter-ind', title: 'Filtered', 'aria-label': 'Filtered' }, [icon('filter', 12)]));
       if (!col.colDef.suppressMenu) {
         const btn = h('button', { type: 'button', class: 'agr-header-menu-btn', 'aria-label': `Column menu for ${col.headerName}`, tabindex: '-1' }, [icon('menu', 14)]);
         btn.addEventListener('click', (e) => {
@@ -2146,7 +2202,7 @@ export class Grid<T = any> implements GridApi<T> {
         cell.append(grip);
       }
       cell.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.agr-header-menu-btn, .agr-resize-handle, input')) return;
+        if ((e.target as HTMLElement).closest('.agr-header-menu-btn, .agr-header-filter-btn, .agr-resize-handle, input')) return;
         this.setFocusedCell(-1, col.colId, false);
         this.cycleSort(col, e.shiftKey || e.ctrlKey || e.metaKey);
       });
@@ -2286,6 +2342,7 @@ export class Grid<T = any> implements GridApi<T> {
     if (this.getRowGroupColumns().length || this.options.treeData) {
       items.push({ name: 'Expand all', action: () => this.expandAll() }, { name: 'Collapse all', action: () => this.collapseAll() });
     }
+    if (filterKindFor(col) && !col.isAutoGroup) items.push({ name: 'Filter…', icon: 'filter', action: () => setTimeout(() => this.openFilterPopup(col), 0) });
     items.push(
       { name: 'Autosize this column', icon: 'expand', action: () => this.autoSizeColumns([col.colId]) },
       { name: 'Autosize all columns', action: () => this.autoSizeAllColumns() },
@@ -2307,10 +2364,21 @@ export class Grid<T = any> implements GridApi<T> {
       h('div', { class: 'agr-popup-title', text: col.headerName }),
       buildMenu(items, close, `${col.headerName} column menu`),
     ]);
-    if (filterKindFor(col) && !col.isAutoGroup) {
-      content.append(h('div', { class: 'agr-menu-sep', role: 'separator' }), h('div', { class: 'agr-popup-subtitle', text: 'Filter' }), buildFilterPanel(this, col));
-    }
     this.popups.show(anchor, content, { label: `${col.headerName} column menu`, restoreFocus: this.eViewport });
+  }
+
+  /** Excel-style filter popup for one column (search, select all, value checkboxes, optional rules). */
+  openFilterPopup(colOrId: Column<T> | string, anchor?: HTMLElement): void {
+    const col = typeof colOrId === 'string' ? this.getColumn(colOrId) : colOrId;
+    if (!col || !filterKindFor(col)) return;
+    const at = anchor ?? (this.eHeader.querySelector(`.agr-header-cell[data-col-id="${CSS.escape(col.colId)}"]`) as HTMLElement | null) ?? this.eRoot;
+    const close = () => this.popups.close();
+    const content = h('div', { class: 'agr-filter-popup' }, [
+      h('div', { class: 'agr-popup-title' }, [icon('filter', 13), h('span', { text: `Filter · ${col.headerName}` })]),
+      buildFilterPanel(this, col, { onDone: close }),
+    ]);
+    this.popups.show(at, content, { label: `Filter ${col.headerName}`, restoreFocus: this.eViewport });
+    (content.querySelector('input[type="search"]') as HTMLInputElement | null)?.focus();
   }
 
   renderGroupPanel(): void {
@@ -2939,6 +3007,8 @@ export class Grid<T = any> implements GridApi<T> {
         h('strong', { text: 'Aurum Grid Enterprise' }),
         h('span', { text: status.state === 'trial-expired' ? ' · 30-day evaluation ended — license required' : ' · License invalid or expired' }),
       );
+      const buy = LicenseManager.getPurchaseUrl?.();
+      if (buy) this.eWatermark.append(h('a', { class: 'agr-watermark-link', href: buy, target: '_blank', rel: 'noopener noreferrer', text: 'Buy a licence' }));
     }
   }
 

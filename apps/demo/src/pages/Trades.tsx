@@ -4,7 +4,7 @@ import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type Str
 import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartType, type IntegratedGrid } from '@aurum-grid/charts';
 import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
 import { formatKpi } from '@aurum-grid/dashboard';
-import { PageHeader, GridView, Btn, Select, Field, StatusPill, Toggle, ChartStudioView } from '../components';
+import { PageHeader, GridView, Btn, StatusPill, Toggle, ChartStudioView, Panel, Icon, Menu, SearchField, Ctl } from '../components';
 import { CopilotPanel } from '../copilot-panel';
 import { usePageMarkdown } from '../ai-context';
 import { useToast } from '../toast';
@@ -22,15 +22,15 @@ const statusRenderer = (p: { value: unknown }) => {
 };
 
 const columnDefs: ColDef<Trade>[] = [
-  { field: 'tradeId', headerName: 'Trade ID', pinned: 'left', width: 150, checkboxSelection: true, headerCheckboxSelection: true, rowDrag: true, filter: 'text', floatingFilter: true },
+  { field: 'tradeId', headerName: 'Trade ID', pinned: 'left', width: 150, checkboxSelection: true, headerCheckboxSelection: true, rowDrag: true, filter: 'text' },
   { field: 'trader', width: 125, filter: 'set', enableRowGroup: true, enablePivot: true },
   { field: 'desk', width: 115, filter: 'set', enableRowGroup: true, enablePivot: true },
   { field: 'region', width: 110, filter: 'set', enableRowGroup: true, enablePivot: true },
-  { field: 'instrument', width: 130, filter: 'text', floatingFilter: true },
+  { field: 'instrument', width: 130, filter: 'text' },
   { field: 'currency', headerName: 'Ccy', width: 80, filter: 'set', enableRowGroup: true, enablePivot: true },
-  { field: 'side', width: 78, filter: 'set', cellClass: (p) => `side-${String(p.value)}` },
+  { field: 'side', width: 92, filter: 'set', cellClass: (p) => `side-${String(p.value)}` },
   {
-    field: 'quantity', type: 'numericColumn', width: 115, editable: true, aggFunc: 'sum', floatingFilter: true, enableValue: true,
+    field: 'quantity', type: 'numericColumn', width: 115, editable: true, aggFunc: 'sum', enableValue: true,
     valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : ''),
     validator: (v) => (typeof v === 'number' && v > 0 && v <= 10_000_000 ? null : 'Quantity must be between 1 and 10,000,000'),
   },
@@ -41,7 +41,7 @@ const columnDefs: ColDef<Trade>[] = [
   },
   { colId: 'notional', headerName: 'Notional', formula: '=quantity*price', type: 'numericColumn', width: 130, aggFunc: 'sum', enableValue: true, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : '') },
   {
-    field: 'pnl', headerName: 'P&L', type: 'numericColumn', width: 115, aggFunc: 'sum', editable: true, floatingFilter: true, enableValue: true,
+    field: 'pnl', headerName: 'P&L', type: 'numericColumn', width: 115, aggFunc: 'sum', editable: true, enableValue: true,
     valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : ''),
     cellClassRules: { 'num-pos': (p) => typeof p.value === 'number' && p.value > 0, 'num-neg': (p) => typeof p.value === 'number' && p.value < 0 },
   },
@@ -299,8 +299,10 @@ export default function TradesPage() {
   const selectionPanel = selChartOpen && (
     <section className={`panel chart-panel sel-chart ${placement === 'beside' ? 'is-beside' : 'is-above'}`} aria-labelledby="sel-chart-t" data-testid="selection-chart">
       <div className="panel-head">
-        <h2 id="sel-chart-t">Selected rows · P&L</h2>
-        <span className="hint" style={{ margin: 0 }}>{selected ? `${selected.toLocaleString()} selected` : 'Nothing selected'}</span>
+        <div className="panel-head-text">
+          <h2 id="sel-chart-t">Selected rows · P&L</h2>
+          <p className="panel-desc">{selected ? `${selected.toLocaleString()} selected` : 'Nothing selected'}</p>
+        </div>
         <button type="button" className="icon-btn" aria-label="Close selection chart" onClick={() => setSelChartOpen(false)}>×</button>
       </div>
       {selected === 0 ? (
@@ -318,98 +320,139 @@ export default function TradesPage() {
     </section>
   );
 
+  const rowOptions = [1_000, 10_000, 50_000, 100_000];
   return (
     <div className="stack">
       <PageHeader title="Trade blotter" actions={streamPill}>
-        {rowCount.toLocaleString()} trades with live prices, editing, grouping, pivoting and two integrated charts. Ask AI below the grid or press Ctrl+I.
+        Live trades you can search, filter, chart and question with AI.
       </PageHeader>
-
-      <div className="toolbar" role="toolbar" aria-label="Data and feed">
-        <Select label="Rows:" value={String(rowCount)} onChange={(e) => setRowCount(Number(e.target.value))}
-          options={[1_000, 10_000, 50_000, 100_000].map((n) => ({ value: String(n), label: n.toLocaleString() }))} data-testid="row-count" />
-        <Field label="Search:">{(id) => <input id={id} className="control" type="search" placeholder="Filter all columns" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
-        <span className="toolbar-sep" aria-hidden="true" />
-        <Toggle pressed={stream.kind === 'sim'} onChange={(on) => setStream(on ? { kind: 'sim' } : { kind: 'off' })} data-testid="stream-toggle">
-          {stream.kind === 'sim' ? 'Stop WebSocket simulator' : 'Start WebSocket simulator'}
-        </Toggle>
-        <form className="ws-form" onSubmit={(e) => { e.preventDefault(); if (stream.kind === 'ws') setStream({ kind: 'off' }); else connectWs(); }}>
-          <Field label="WebSocket URL:">{(id) => (
-            <input id={id} className="control" style={{ width: 210 }} placeholder="wss://feed.example.com/trades" value={wsUrl} aria-invalid={!!wsError} aria-describedby={wsError ? 'ws-err' : undefined}
-              onChange={(e) => { setWsUrl(e.target.value); setWsError(null); }} disabled={stream.kind === 'ws'} />
-          )}</Field>
-          <Btn type="submit" disabled={!wsUrl.trim() && stream.kind !== 'ws'}>{stream.kind === 'ws' ? 'Disconnect' : 'Connect'}</Btn>
-        </form>
-        {wsError && <span id="ws-err" className="field-error" role="alert">{wsError}</span>}
-      </div>
-
-      <div className="toolbar" role="toolbar" aria-label="Grid tools">
-        <Toggle pressed={zebra} onChange={setZebra}>Zebra rows</Toggle>
-        <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' })}>Export Excel</Btn>
-        <Btn onClick={() => api?.exportDataAsCsv({ fileName: 'trades.csv' })}>Export CSV</Btn>
-        <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter</Btn>
-        <Btn onClick={() => api?.undoCellEditing()} disabled={!undoState.undo} title="Ctrl+Z">Undo edit</Btn>
-        <Btn onClick={() => api?.redoCellEditing()} disabled={!undoState.redo} title="Ctrl+Y">Redo edit</Btn>
-        <span className="toolbar-sep" aria-hidden="true" />
-        <Btn variant="primary" onClick={() => api && openChartWindow(api)} data-testid="open-chart-window" title="Charts the selected rows (or the cell range) in a window over the grid. Also on the right-click menu."><span aria-hidden="true">▦</span> Open integrated chart</Btn>
-        <Toggle pressed={pnlChartOpen} onChange={setPnlChartOpen} data-testid="pnl-chart-toggle">Integrated P&L chart</Toggle>
-        <Toggle pressed={selChartOpen} onChange={setSelChartOpen} data-testid="sel-chart-toggle">Chart selected rows</Toggle>
-        <Select label="Selection chart:" value={placement} onChange={(e) => setPlacement(e.target.value as Placement)} options={[{ value: 'beside', label: 'Beside grid' }, { value: 'above', label: 'Above grid' }]} data-testid="chart-placement" />
-        <Btn variant="primary" onClick={() => setCopilotOpen(true)} aria-expanded={copilotOpen} title="Ctrl+I"><span aria-hidden="true">✦</span> AI Copilot</Btn>
-      </div>
 
       {placement === 'above' && selectionPanel}
 
       <div className={`blotter-layout ${placement === 'beside' && selChartOpen ? 'has-sel-beside' : ''} ${pnlChartOpen ? 'has-pnl' : ''} ${copilotOpen ? 'has-copilot' : ''}`}>
         <div className="blotter-grid">
-          <div className="grid-frame">
-            <GridView<Trade>
-              height="100%"
-              onReady={onReady}
-              columnDefs={columnDefs}
-              rowData={rowData}
-              getRowId={({ data }) => data.tradeId}
-              defaultColDef={{ resizable: true, sortable: true }}
-              rowSelection="multiple"
-              rowDragManaged
-              enableCellChangeFlash
-              zebraRows
-              statusBar
-              sideBar={{ toolPanels: ['columns', 'filters'] }}
-              rowGroupPanelShow="always"
-              gridKey="trades"
-              ariaLabel="Trades"
-              onChartRequest={({ api: g, chartType }) => openChartWindow(g, chartType as ChartType | undefined)}
-            />
-            <button type="button" className="ask-ai-fab" onClick={() => setCopilotOpen(true)} aria-label="Ask AI (Ctrl+I)" data-testid="ask-ai-fab">
-              <span aria-hidden="true">✦</span> Ask AI
-            </button>
-          </div>
+          <Panel id="trades-grid" flush title="Trades" count={`${rowCount.toLocaleString()} rows`}
+            description="Click a header to sort, use its funnel to filter, drag it to the bar above the grid to group."
+            actions={
+              <>
+                <SearchField label="Search all columns" placeholder="Search all columns" value={search} onChange={(e) => setSearch(e.target.value)} width={230} data-testid="grid-search" />
+                <span className="vsep" aria-hidden="true" />
+                <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}><Icon name="filter" />Advanced filter</Btn>
+                <Menu label="Export" icon="download" testId="export-menu" entries={[
+                  { label: 'Excel workbook (.xlsx)', icon: 'download', onSelect: () => api?.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' }) },
+                  { label: 'CSV file (.csv)', icon: 'download', onSelect: () => api?.exportDataAsCsv({ fileName: 'trades.csv' }) },
+                ]} />
+                <span className="btn-group">
+                  <Btn className="btn-icon" onClick={() => api?.undoCellEditing()} disabled={!undoState.undo} aria-label="Undo edit" title="Undo edit (Ctrl+Z)"><Icon name="undo" /></Btn>
+                  <Btn className="btn-icon" onClick={() => api?.redoCellEditing()} disabled={!undoState.redo} aria-label="Redo edit" title="Redo edit (Ctrl+Y)"><Icon name="redo" /></Btn>
+                </span>
+                <span className="vsep" aria-hidden="true" />
+                <Btn variant="primary" onClick={() => api && openChartWindow(api)} data-testid="open-chart-window" title="Chart the selected rows (or a cell range) in a window over the grid. Also on the right-click menu.">
+                  <Icon name="chart" />Chart selection
+                </Btn>
+                <Menu label="View" icon="sliders" testId="view-menu" entries={[
+                  { kind: 'head', label: 'Display' },
+                  { label: 'Zebra rows', checked: zebra, onSelect: () => setZebra(!zebra) },
+                  { kind: 'sep' },
+                  { kind: 'head', label: 'Charts beside the grid' },
+                  { label: 'P&L by desk chart', checked: pnlChartOpen, onSelect: () => setPnlChartOpen(!pnlChartOpen), testId: 'pnl-chart-toggle' },
+                  { label: 'Selected rows chart', checked: selChartOpen, onSelect: () => setSelChartOpen(!selChartOpen), testId: 'sel-chart-toggle' },
+                  { label: 'Selected rows chart above the grid', checked: placement === 'above', onSelect: () => setPlacement(placement === 'above' ? 'beside' : 'above'), testId: 'chart-placement' },
+                ]} />
+              </>
+            }>
+            <div className="grid-frame">
+              <GridView<Trade>
+                height="100%"
+                onReady={onReady}
+                columnDefs={columnDefs}
+                rowData={rowData}
+                getRowId={({ data }) => data.tradeId}
+                defaultColDef={{ resizable: true, sortable: true }}
+                rowSelection="multiple"
+                rowDragManaged
+                enableCellChangeFlash
+                zebraRows
+                statusBar
+                sideBar={{ toolPanels: ['columns', 'filters'] }}
+                rowGroupPanelShow="always"
+                gridKey="trades"
+                ariaLabel="Trades"
+                onChartRequest={({ api: g, chartType }) => openChartWindow(g, chartType as ChartType | undefined)}
+              />
+              <button type="button" className="ask-ai-fab" onClick={() => setCopilotOpen(true)} aria-label="Ask AI (Ctrl+I)" data-testid="ask-ai-fab">
+                <span aria-hidden="true">✦</span> Ask AI
+              </button>
+            </div>
+          </Panel>
 
-          <form className="ask ask-bar" onSubmit={(e) => { e.preventDefault(); runAsk(); }} role="search" aria-label="Ask the grid">
-            <label htmlFor="ask-input" className="field-label"><span aria-hidden="true">✦</span> Ask the grid:</label>
-            <input id="ask-input" className="control" maxLength={300} value={ask} onChange={(e) => setAsk(e.target.value)} data-testid="ask-input"
-              placeholder={'e.g. "Desk FX or Rates, sort by pnl desc" — questions go to AI Copilot'} />
-            <Btn type="submit" variant="primary">Apply</Btn>
-            <Btn onClick={undoAsk} disabled={!undoLabel} title={undoLabel ? `Undo: ${undoLabel}` : 'Nothing to undo'}>Undo</Btn>
-            <Btn onClick={savePrompt} disabled={!ask.trim()}>Save prompt</Btn>
-          </form>
-          <div className="chip-row" aria-label="Quick prompts">
-            {QUICK_PROMPTS.map((c) => (
-              <button key={c} type="button" className="chip" onClick={() => { setAsk(c); runAsk(c); }}>{c}</button>
-            ))}
-            {saved.map((c) => (
-              <span key={`saved-${c}`} className="chip chip-saved">
-                <button type="button" className="chip-text" onClick={() => { setAsk(c); runAsk(c); }}>☆ {c}</button>
-                <button type="button" className="chip-x" aria-label={`Remove saved prompt ${c}`} onClick={() => setSaved(promptStore.remove(c))}>×</button>
+          <Panel id="ask" title={<><Icon name="sparkle" />Ask the grid</>}
+            description="Describe the view you want in plain English. Questions go to AI Copilot."
+            actions={<Btn onClick={() => setCopilotOpen(true)} aria-expanded={copilotOpen} title="Ctrl+I"><Icon name="sparkle" />Open AI Copilot</Btn>}>
+            <form className="ask-form" onSubmit={(e) => { e.preventDefault(); runAsk(); }} role="search" aria-label="Ask the grid">
+              <span className="field-icon ask-field">
+                <Icon name="sparkle" />
+                <input id="ask-input" className="control" maxLength={300} value={ask} onChange={(e) => setAsk(e.target.value)} data-testid="ask-input" aria-label="Ask the grid"
+                  placeholder={'e.g. "Desk FX or Rates, sort by pnl desc"'} />
               </span>
-            ))}
-          </div>
-          {askResult && (
-            <p className={`ask-result ${askResult.tone === 'error' ? 'is-error' : askResult.tone === 'info' ? 'is-info' : ''}`} role="status" data-testid="ask-result">
-              {askResult.text}{askResult.rows != null && <> <strong>{askResult.rows.toLocaleString()} rows shown.</strong></>}
-            </p>
-          )}
-          <p className="hint">Drag ⋮⋮ to reorder rows · drag across cells for Sum/Avg in the status bar · drag a column header to the group bar · right-click for nested menus.</p>
+              <Btn type="submit" variant="primary">Apply</Btn>
+              <Btn variant="ghost" onClick={undoAsk} disabled={!undoLabel} title={undoLabel ? `Undo: ${undoLabel}` : 'Nothing to undo'}><Icon name="undo" />Undo</Btn>
+              <Btn variant="ghost" onClick={savePrompt} disabled={!ask.trim()}>☆ Save prompt</Btn>
+            </form>
+            <div className="ask-try">
+              <span className="ctl-label">Try</span>
+              <div className="chip-row" aria-label="Quick prompts">
+                {QUICK_PROMPTS.map((c) => (
+                  <button key={c} type="button" className="chip" onClick={() => { setAsk(c); runAsk(c); }}>{c}</button>
+                ))}
+              </div>
+            </div>
+            {saved.length > 0 && (
+              <div className="ask-try">
+                <span className="ctl-label">Saved</span>
+                <div className="chip-row" aria-label="Saved prompts">
+                  {saved.map((c) => (
+                    <span key={`saved-${c}`} className="chip chip-saved">
+                      <button type="button" className="chip-text" onClick={() => { setAsk(c); runAsk(c); }}>☆ {c}</button>
+                      <button type="button" className="chip-x" aria-label={`Remove saved prompt ${c}`} onClick={() => setSaved(promptStore.remove(c))}>×</button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {askResult && (
+              <p className={`ask-result ${askResult.tone === 'error' ? 'is-error' : askResult.tone === 'info' ? 'is-info' : ''}`} role="status" data-testid="ask-result">
+                {askResult.text}{askResult.rows != null && <> <strong>{askResult.rows.toLocaleString()} rows shown.</strong></>}
+              </p>
+            )}
+          </Panel>
+
+          <Panel id="feed" title={<><Icon name="live" />Data source</>} description="Choose how many trades to load and stream live price updates into the grid.">
+            <div className="ctl-row">
+              <Ctl label="Trades loaded">{(id) => (
+                <select id={id} className="control" value={String(rowCount)} onChange={(e) => setRowCount(Number(e.target.value))} data-testid="row-count">
+                  {rowOptions.map((n) => <option key={n} value={String(n)}>{n.toLocaleString()}</option>)}
+                </select>
+              )}</Ctl>
+              <span className="vsep" aria-hidden="true" />
+              <span className="ctl">
+                <span className="ctl-label">Simulated feed</span>
+                <Toggle pressed={stream.kind === 'sim'} onChange={(on) => setStream(on ? { kind: 'sim' } : { kind: 'off' })} data-testid="stream-toggle">
+                  {stream.kind === 'sim' ? 'Stop simulator' : 'Start simulator'}
+                </Toggle>
+              </span>
+              <span className="vsep" aria-hidden="true" />
+              <form className="ws-form ctl-row" onSubmit={(e) => { e.preventDefault(); if (stream.kind === 'ws') setStream({ kind: 'off' }); else connectWs(); }}>
+                <Ctl label="WebSocket URL">{(id) => (
+                  <input id={id} className="control" style={{ width: 280 }} placeholder="wss://feed.example.com/trades" value={wsUrl} aria-invalid={!!wsError} aria-describedby={wsError ? 'ws-err' : undefined}
+                    onChange={(e) => { setWsUrl(e.target.value); setWsError(null); }} disabled={stream.kind === 'ws'} />
+                )}</Ctl>
+                <Btn type="submit" disabled={!wsUrl.trim() && stream.kind !== 'ws'}>{stream.kind === 'ws' ? 'Disconnect' : 'Connect'}</Btn>
+              </form>
+            </div>
+            {wsError && <p id="ws-err" className="field-error" role="alert">{wsError}</p>}
+            <p className="hint-line">Only secure wss:// feeds are accepted (ws:// is allowed for localhost). Messages are validated before they reach the grid.</p>
+          </Panel>
         </div>
 
         {placement === 'beside' && selectionPanel}
@@ -417,11 +460,11 @@ export default function TradesPage() {
         {pnlChartOpen && (
           <section className="panel chart-panel pnl-chart" aria-labelledby="pnl-chart-t" data-testid="pnl-chart">
             <div className="panel-head">
-              <div>
-                <h2 id="pnl-chart-t">Integrated P&L chart</h2>
-                <p className="hint" style={{ margin: 0 }}>Updates as you change the selection or filters. Click a bar to filter the desk.</p>
+              <div className="panel-head-text">
+                <h2 id="pnl-chart-t">P&L by desk</h2>
+                <p className="panel-desc">Follows your selection and filters. Click a bar to filter that desk.</p>
               </div>
-              <button type="button" className="icon-btn" aria-label="Close integrated P&L chart" onClick={() => setPnlChartOpen(false)}>×</button>
+              <button type="button" className="icon-btn" aria-label="Close P&L chart" onClick={() => setPnlChartOpen(false)}>×</button>
             </div>
             {pnlByDesk && <ChartStudioView options={pnlByDesk} types={['column', 'bar', 'line', 'area', 'pie', 'donut', 'radar', 'treemap']} tools={['customize', 'data', 'svg', 'png', 'explain', 'trend', 'forecast', 'highlights', 'bestFit']} fileName="pnl-by-desk" forecastPeriods={2} />}
           </section>

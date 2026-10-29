@@ -103,9 +103,10 @@ export function ImportStudio() {
     return () => clearInterval(t);
   }, [target, mock]);
 
-  const onEdit = useCallback(() => {
-    if (!api || !payload) return;
-    const next = withRows(payload, api.getRowData() as Array<Record<string, unknown>>);
+  const onEdit = useCallback((g?: { getRowData(): unknown[] } | null) => {
+    const grid = g ?? api;
+    if (!grid || !payload) return;
+    const next = withRows(payload, grid.getRowData() as Array<Record<string, unknown>>);
     setPayload(next);
     sync?.update(next);
   }, [api, payload, sync]);
@@ -152,8 +153,8 @@ export function ImportStudio() {
             </div>
             <div className="grid-frame" style={{ height: 360 }}>
               <GridView key={`${payload.source.fileName}-${sheet}-${headers}`} height="100%" onReady={setApi} rowData={grid.rowData}
-                columnDefs={grid.columnDefs.map((c) => ({ ...c, editable: true }))} defaultColDef={{ sortable: true, resizable: true, filter: true, floatingFilter: true }}
-                undoRedoCellEditing statusBar ariaLabel="Imported data" onCellValueChanged={onEdit} />
+                columnDefs={grid.columnDefs.map((c) => ({ ...c, editable: true }))} defaultColDef={{ sortable: true, resizable: true, filter: true }}
+                undoRedoCellEditing statusBar ariaLabel="Imported data" onCellValueChanged={(e) => onEdit(e.api as never)} />
             </div>
             <p className="hint">Every cell is editable. Numbers, dates and yes/no values were inferred; headers became safe, unique field names while keeping readable labels.</p>
           </Panel>

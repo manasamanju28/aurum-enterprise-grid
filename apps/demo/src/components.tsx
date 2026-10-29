@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
+import React, { useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
 import { AurumGrid, type AurumGridRef } from '@aurum-grid/react';
 import { createChart, createChartStudio, createSparkline, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@aurum-grid/charts';
 import { downloadBlob } from '@aurum-grid/core';
@@ -19,17 +19,141 @@ export function PageHeader({ title, children, actions }: { title: string; childr
   );
 }
 
-export function Panel({ title, actions, children, className = '', id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+export function Panel({ title, description, count, actions, children, className = '', id, flush }: {
+  title?: ReactNode; description?: ReactNode; count?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; id?: string; flush?: boolean;
+}) {
   return (
-    <section className={`panel ${className}`} aria-labelledby={title && id ? `${id}-t` : undefined}>
+    <section className={`panel ${flush ? 'flush' : ''} ${className}`} aria-labelledby={title && id ? `${id}-t` : undefined} id={id}>
       {(title || actions) && (
         <div className="panel-head">
-          {title && <h2 id={id ? `${id}-t` : undefined}>{title}</h2>}
+          <div className="panel-head-text">
+            {title && <h2 id={id ? `${id}-t` : undefined}>{title}{count != null && <span className="count">{count}</span>}</h2>}
+            {description && <p className="panel-desc">{description}</p>}
+          </div>
           {actions && <div className="toolbar">{actions}</div>}
         </div>
       )}
       {children}
     </section>
+  );
+}
+
+/** A labelled band that groups several panels ("KEY METRICS ────"). */
+export function SectionTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="section-title">
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+/* ---------------- icons (inline SVG, currentColor) ---------------- */
+
+const ICON_PATHS: Record<string, string> = {
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
+  filter: 'M3 5h18l-7 8v6l-4-2v-4z',
+  download: 'M12 3v12m0 0-5-5m5 5 5-5M4 19h16',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  sparkle: 'M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+  plus: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6 6 18',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  check: 'M5 12l5 5 9-10',
+  live: 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8',
+  cart: 'M3 4h2l2.4 11h11.2L21 8H6.2M9 20h.01M18 20h.01',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3',
+  mask: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 4l16 16',
+  diff: 'M8 3v18M16 3v18M4 8h8M12 16h8',
+  note: 'M5 4h14v12l-4 4H5zM15 20v-4h4',
+};
+export function Icon({ name, className = 'ico' }: { name: keyof typeof ICON_PATHS | string; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={ICON_PATHS[name] ?? ICON_PATHS.more} />
+    </svg>
+  );
+}
+
+/* ---------------- menus & tabs ---------------- */
+
+export type MenuEntry =
+  | { kind?: 'item'; label: string; onSelect: () => void; checked?: boolean; hint?: string; icon?: string; testId?: string; disabled?: boolean }
+  | { kind: 'sep' }
+  | { kind: 'head'; label: string };
+
+/** Button that opens a small menu. Escape / outside click close it; focus returns to the button. */
+export function Menu({ label, icon, entries, align = 'right', variant = 'default', testId, ariaLabel }: {
+  label: ReactNode; icon?: string; entries: MenuEntry[]; align?: 'left' | 'right'; variant?: 'default' | 'primary' | 'ghost'; testId?: string; ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    (wrap.current?.querySelector('[role="menuitem"], [role="menuitemcheckbox"]') as HTMLElement | null)?.focus();
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(wrap.current?.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+  return (
+    <div className="menu-wrap" ref={wrap}>
+      <button ref={btn} type="button" className={`btn btn-${variant}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+        aria-label={ariaLabel} onClick={() => setOpen((o) => !o)} data-testid={testId}>
+        {icon && <Icon name={icon} />}{label}<span aria-hidden="true" style={{ opacity: 0.6, fontSize: 10 }}>▾</span>
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu" id={menuId} data-align={align} onKeyDown={onMenuKey}>
+          {entries.map((e, i) => {
+            if (e.kind === 'sep') return <div key={i} className="menu-sep" role="separator" />;
+            if (e.kind === 'head') return <div key={i} className="menu-head">{e.label}</div>;
+            const checkable = e.checked !== undefined;
+            return (
+              <button key={i} type="button" className="menu-item" role={checkable ? 'menuitemcheckbox' : 'menuitem'} aria-checked={checkable ? e.checked : undefined}
+                disabled={e.disabled} data-testid={e.testId} onClick={() => { setOpen(false); e.onSelect(); }}>
+                {checkable ? <span className="check" aria-hidden="true">{e.checked ? '✓' : ''}</span> : e.icon ? <Icon name={e.icon} /> : <span className="check" />}
+                <span>{e.label}</span>
+                {e.hint && <span className="sub">{e.hint}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs: Array<{ id: K; label: string; count?: number }>; value: K; onChange: (k: K) => void; label: string }) {
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    onChange(n.id);
+    requestAnimationFrame(() => document.getElementById(`tab-${n.id}`)?.focus());
+  };
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map((t, i) => (
+        <button key={t.id} id={`tab-${t.id}`} type="button" role="tab" className="tab" aria-selected={t.id === value} aria-controls={`panel-${t.id}`}
+          tabIndex={t.id === value ? 0 : -1} onClick={() => onChange(t.id)} onKeyDown={(e) => onKey(e, i)}>
+          {t.label}{t.count != null && <span className="tab-count">{t.count}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -55,6 +179,27 @@ export function Select({ label, options, ...rest }: { label: string; options: Ar
         </select>
       )}
     </Field>
+  );
+}
+
+/** Stacked label above a control — keeps rows of controls aligned. */
+export function Ctl({ label, children, className = '' }: { label: string; children: (id: string) => ReactNode; className?: string }) {
+  const id = useId();
+  return (
+    <span className={`ctl ${className}`}>
+      <label htmlFor={id} className="ctl-label">{label}</label>
+      {children(id)}
+    </span>
+  );
+}
+
+/** Search input with a leading magnifier icon. */
+export function SearchField({ label, width = 260, ...rest }: { label: string; width?: number | string } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <span className="field-icon" style={{ width }}>
+      <Icon name="search" />
+      <input type="search" className="control" aria-label={label} autoComplete="off" {...rest} />
+    </span>
   );
 }
 

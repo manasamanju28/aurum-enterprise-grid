@@ -14,7 +14,7 @@ export default function example(container, { theme }) {
     theme,
     rowData: makeTrades(1000, 21),
     rowSelection: 'multiple',
-    defaultColDef: { floatingFilter: true, sortable: true },
+    defaultColDef: { sortable: true },
     columnDefs: [{ field: 'tradeId', checkboxSelection: true }, { field: 'desk', filter: 'set' }, { field: 'region', filter: 'set' }, { field: 'pnl', type: 'numericColumn' }],
   });
   const chart = createGridChart(grid, chartEl, { categoryColId: 'desk', valueColIds: ['pnl'], type: 'column', source: 'selection', height: 210 });

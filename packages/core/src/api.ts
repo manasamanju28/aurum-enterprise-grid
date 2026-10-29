@@ -104,6 +104,11 @@ export interface GridApi<T = any> {
   getFilterModel(): FilterModel;
   setFilterModel(model: FilterModel | null): void;
   setColumnFilterModel(colId: string, model: ColumnFilterModel | null): void;
+  /** Open the Excel-style filter popup for a column. */
+  openFilterPopup(colId: string): void;
+  /** Lift or re-apply `colDef.mask` on columns (e.g. for an authorised role). */
+  setColumnsUnmasked(colIds: string[], unmasked?: boolean): void;
+  isColumnMasked(colId: string): boolean;
   isAnyFilterPresent(): boolean;
   onFilterChanged(): void;
   setQuickFilter(text: string): void;

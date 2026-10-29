@@ -14,14 +14,16 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-const PAGES = ['trades', 'dashboard', 'people', 'ai', 'themes', 'features', 'gantt', 'license'];
+const PAGES = ['trades', 'dashboard', 'people', 'ai', 'governance', 'themes', 'features', 'gantt', 'pricing', 'security'];
+/** Grid display options live in the Trades "View" menu. */
+const viewOption = async (page: Page, testId: string) => { await page.getByTestId('view-menu').click(); await page.getByTestId(testId).click(); };
 
 test('every navigation item loads its page without errors', async ({ page }) => {
   const errors = await collectErrors(page);
   await page.goto('/');
-  for (const name of ['Trade blotter', 'Finance', 'People & HR', 'AI Lab', 'Features', 'Gantt', 'Themes', 'License']) {
+  for (const name of ['Trades', 'Finance', 'People', 'AI Lab', 'Governance', 'Features', 'Gantt', 'Themes', 'Pricing', 'Security']) {
     await page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true }).click();
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Demo pages' }).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -70,7 +72,7 @@ test('chart toolbar: inline "Chart:" label and aligned controls that wrap cleanl
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/trades');
     await page.reload();
-    await page.getByTestId('pnl-chart-toggle').click();
+    await viewOption(page, 'pnl-chart-toggle');
     const bar = page.getByTestId('pnl-chart').locator('[aria-label="Chart controls"]');
     await expect(bar).toBeVisible();
     const label = bar.getByText('Chart:', { exact: true });
@@ -143,15 +145,15 @@ test('blotter: quick filter, column filter, sorting, selection and editing', asy
   await page.goto('/#/trades');
   const grid = page.locator('.agr-root').first();
   const status = grid.locator('.agr-status-bar');
-  await page.getByLabel('Search:').fill('EURUSD');
+  await page.getByTestId('grid-search').fill('EURUSD');
   await expect(status).toContainText('Filtered:');
-  await page.getByLabel('Search:').fill('');
+  await page.getByTestId('grid-search').fill('');
   await page.getByRole('button', { name: 'Losing trades' }).click();
   await expect(page.locator('.ask-result')).toContainText('P&L below 0');
   await grid.locator('.agr-viewport').evaluate((el) => { el.scrollLeft = el.scrollWidth; });
   const firstPnl = await grid.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="pnl"]').textContent();
   expect(firstPnl!.trim().startsWith('-')).toBe(true);
-  await grid.locator('.agr-header-cell[data-col-id="quantity"]').click();
+  await grid.locator('.agr-header-cell[data-col-id="quantity"] .agr-header-label').click();
   await expect(grid.locator('.agr-header-cell[data-col-id="quantity"]')).toHaveAttribute('aria-sort', 'ascending');
   // checkbox selection updates toolbar actions
   await grid.locator('.agr-row[data-row-index="0"] .agr-row-checkbox').check();
@@ -174,21 +176,21 @@ test('blotter: quick filter, column filter, sorting, selection and editing', asy
 
 test('integrated P&L chart filters the grid; WebSocket feed validates and reports status', async ({ page }) => {
   await page.goto('/#/trades');
-  await page.getByTestId('pnl-chart-toggle').click();
+  await viewOption(page, 'pnl-chart-toggle');
   await page.getByTestId('pnl-chart').locator('.agc-mark').first().click();
   await expect(page.locator('.agr-header-cell[data-col-id="desk"]')).toHaveClass(/agr-header-filtered/);
   await page.getByTestId('stream-toggle').click();
   await expect(page.getByText(/Simulator live · \d+ updates\/s/)).toBeVisible();
   await page.getByTestId('stream-toggle').click();
   await expect(page.getByText('Disconnected')).toBeVisible();
-  await page.getByLabel('WebSocket URL:').fill('ws://feed.example.com/trades');
+  await page.getByLabel('WebSocket URL').fill('ws://feed.example.com/trades');
   await page.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('alert')).toContainText('wss');
 });
 
 test('chart placement: selection chart and integrated P&L chart are separate', async ({ page }) => {
   await page.goto('/#/trades');
-  await page.getByTestId('sel-chart-toggle').click();
+  await viewOption(page, 'sel-chart-toggle');
   const sel = page.getByTestId('selection-chart');
   await expect(sel).toContainText('Select rows to chart them');
   await expect(page.getByTestId('pnl-chart')).toHaveCount(0);
@@ -199,12 +201,12 @@ test('chart placement: selection chart and integrated P&L chart are separate', a
   const gb = await grid.boundingBox();
   let sb = await sel.boundingBox();
   expect(sb!.x).toBeGreaterThan(gb!.x + gb!.width - 2);
-  await page.getByTestId('chart-placement').selectOption('above');
+  await viewOption(page, 'chart-placement');
   sb = await sel.boundingBox();
   const gb2 = await grid.boundingBox();
   expect(sb!.y + sb!.height).toBeLessThanOrEqual(gb2!.y + 1);
   // the P&L chart opens independently and the selection chart keeps its placement
-  await page.getByTestId('pnl-chart-toggle').click();
+  await viewOption(page, 'pnl-chart-toggle');
   await expect(page.getByTestId('pnl-chart')).toBeVisible();
   await expect(sel).toHaveClass(/is-above/);
   await sel.getByRole('button', { name: 'Close selection chart' }).click();
@@ -307,10 +309,14 @@ test('nested context menu: flyout opens beside parent, keyboard and Escape', asy
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('Finance dashboard: cross-filter, AI widget, layout editing, reset and persistence', async ({ page }) => {
+test('Finance dashboard: tabs, cross-filter, AI widget, layout editing, reset and persistence', async ({ page }) => {
   await page.goto('/#/dashboard');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  // Overview shows a focused set of widgets; other views are one click away
+  await expect(page.locator('.widget')).toHaveCount(6);
+  await page.getByRole('tab', { name: /Breakdown/ }).click();
+  await expect(page.getByRole('tab', { name: /Breakdown/ })).toHaveAttribute('aria-selected', 'true');
   const deskChart = page.locator('.widget', { hasText: 'P&L by desk and region' });
   await deskChart.locator('.agc-mark').first().click();
   await expect(page.locator('.chip-active')).toHaveCount(1);
@@ -319,8 +325,9 @@ test('Finance dashboard: cross-filter, AI widget, layout editing, reset and pers
   await page.getByTestId('region-filter').selectOption('EMEA');
   await page.getByLabel('Build a widget:').fill('Trades by status');
   await page.getByRole('button', { name: /Generate with AI/ }).click();
-  await expect(page.locator('.widget')).toHaveCount(19);
-  await expect(page.getByText('Why these widgets were chosen')).toBeVisible();
+  await expect(page.locator('.widget')).toHaveCount(7);
+  await page.getByText('Why these widgets were chosen').click();
+  await page.getByRole('tab', { name: /Overview/ }).click();
   await page.getByTestId('edit-layout').click();
   const before = await page.locator('.widget').first().boundingBox();
   await page.getByRole('button', { name: /^Move Total P&L/ }).focus();
@@ -330,9 +337,10 @@ test('Finance dashboard: cross-filter, AI widget, layout editing, reset and pers
   expect((await page.locator('.widget').first().boundingBox())!.y).toBeGreaterThan(before!.y);
   await page.waitForTimeout(500);
   await page.reload();
-  await expect(page.locator('.widget')).toHaveCount(19);
+  await page.getByRole('tab', { name: /Breakdown/ }).click();
+  await expect(page.locator('.widget')).toHaveCount(7);
   await page.getByRole('button', { name: 'Reset layout' }).click();
-  await expect(page.locator('.widget')).toHaveCount(18);
+  await expect(page.locator('.widget')).toHaveCount(6);
 });
 
 test('People dashboard: KPIs, department filter and org tree', async ({ page }) => {
@@ -340,6 +348,7 @@ test('People dashboard: KPIs, department filter and org tree', async ({ page }) 
   await expect(page.locator('.widget', { hasText: 'Employees' }).locator('.kpi-value').first()).toHaveText(/\d+/);
   await page.getByTestId('dept-filter').selectOption('Risk');
   await expect(page.locator('.widget', { hasText: 'Headcount by department' }).locator('.agc-mark')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Organisation' }).click();
   await expect(page.getByRole('treegrid', { name: 'Organisation tree' }).or(page.getByRole('grid', { name: 'Organisation tree' }))).toContainText('Risk');
 });
 
@@ -381,6 +390,7 @@ test('import studio: CSV upload, inferred schema, editable grid, POST then order
   await expect(page.getByTestId('sync-status')).toContainText(/Created|Saved/);
   const cell = page.getByRole('grid', { name: 'Imported data' }).locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="notionalUSD"]');
   await cell.dblclick();
+  await expect(page.locator('.agr-cell-editor')).toBeFocused();
   await page.keyboard.press('Control+a');
   await page.keyboard.type('4200');
   await page.keyboard.press('Enter');

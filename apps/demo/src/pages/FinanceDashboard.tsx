@@ -1,9 +1,9 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { CrossFilterState, runQuery, formatKpi, kpiDelta, type WidgetConfig, type CrossFilter, type Agg, type LayoutItem } from '@aurum-grid/dashboard';
+import { CrossFilterState, runQuery, formatKpi, kpiDelta, compact, type WidgetConfig, type CrossFilter, type Agg, type LayoutItem } from '@aurum-grid/dashboard';
 import { generateInsights, answerQuestion, inferSchema } from '@aurum-grid/ai';
 import { recommendCharts, type ChartType } from '@aurum-grid/charts';
 import type { ColDef } from '@aurum-grid/core';
-import { PageHeader, Btn, Select, ChartView, ChartStudioView, GridView, Kpi, Empty, Field } from '../components';
+import { PageHeader, Btn, Select, ChartView, ChartStudioView, GridView, Kpi, Empty, Panel, Ctl, Tabs, Icon } from '../components';
 import { useBoard, BoardGrid, BoardToolbar, FilterChips } from '../board';
 import { usePageMarkdown } from '../ai-context';
 import { makeTrades, REGIONS, monthlyPnl, type Trade } from '../data';
@@ -50,6 +50,19 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: 'c-box', x: 0, y: 27, w: 6, h: 6, minW: 4, minH: 4 }, { i: 'c-instr', x: 6, y: 27, w: 6, h: 6, minW: 3, minH: 4 },
   { i: 'x-explorer', x: 0, y: 33, w: 6, h: 8, minW: 4, minH: 6 }, { i: 'g-largest', x: 6, y: 33, w: 6, h: 8, minW: 4, minH: 4 },
 ];
+
+type TabId = 'overview' | 'breakdown' | 'trends' | 'explore';
+/** Widgets are split across tabs so each view answers one question. */
+const TABS: Array<{ id: TabId; label: string; desc: string; ids: string[] }> = [
+  { id: 'overview', label: 'Overview', desc: 'Headline numbers, the monthly trend and what AI noticed.', ids: ['k-pnl', 'k-trades', 'k-filled', 'k-price', 'c-monthly', 'ai-ins'] },
+  { id: 'breakdown', label: 'Breakdown', desc: 'Where P&L and volume come from — by desk, region, status and currency.', ids: ['c-deskregion', 'c-status', 'c-ccy', 'c-waterfall', 'c-heat', 'c-fill'] },
+  { id: 'trends', label: 'Trends & risk', desc: 'How P&L builds up over time, who drives it and how spread out it is.', ids: ['c-cum', 'c-traders', 'c-box', 'c-instr'] },
+  { id: 'explore', label: 'Explore data', desc: 'Slice the data any way you like and inspect the largest trades.', ids: ['x-explorer', 'g-largest'] },
+];
+const tabDefaults = (ids: string[]) => ({
+  widgets: DEFAULT_WIDGETS.filter((w) => ids.includes(w.id)),
+  layout: compact(DEFAULT_LAYOUT.filter((l) => ids.includes(l.i)).map((l) => ({ ...l, y: l.y }))),
+});
 
 const gridCols: ColDef<Row>[] = [
   { field: 'tradeId', headerName: 'Trade', width: 110 }, { field: 'desk', width: 105 }, { field: 'trader', width: 115 },
@@ -197,7 +210,15 @@ const Widget = memo(function Widget({ w, rows, periods, selected, cf, updateProp
 
 export default function FinanceDashboardPage() {
   const base = useMemo<Row[]>(() => makeTrades(8000, 21).map((t) => ({ ...t, notional: t.quantity * t.price, month: t.tradeDate.slice(0, 7), filled: FILLED.has(t.status) ? 1 : 0, tradeCount: 1 })), []);
-  const board = useBoard('finance.v3', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
+  const boards = {
+    overview: useBoard('finance.v4.overview', tabDefaults(TABS[0].ids)),
+    breakdown: useBoard('finance.v4.breakdown', tabDefaults(TABS[1].ids)),
+    trends: useBoard('finance.v4.trends', tabDefaults(TABS[2].ids)),
+    explore: useBoard('finance.v4.explore', tabDefaults(TABS[3].ids)),
+  };
+  const [tab, setTab] = useState<TabId>('overview');
+  const board = boards[tab];
+  const allWidgets = useMemo(() => Object.values(boards).flatMap((b) => b.widgets), [boards.overview.widgets, boards.breakdown.widgets, boards.trends.widgets, boards.explore.widgets]);
   const cf = useMemo(() => new CrossFilterState(), []);
   const [filters, setFilters] = useState<CrossFilter[]>([]);
   const [region, setRegion] = useState('');
@@ -208,7 +229,7 @@ export default function FinanceDashboardPage() {
   useEffect(() => cf.subscribe(setFilters), [cf]);
 
   const globalRows = useMemo(() => base.filter((r) => !region || r.region === region), [base, region]);
-  const rowsById = useMemo(() => new Map(board.widgets.map((w) => [w.id, cf.apply(globalRows, w.id)])), [globalRows, filters, board.widgets, cf]);
+  const rowsById = useMemo(() => new Map(allWidgets.map((w) => [w.id, cf.apply(globalRows, w.id)])), [globalRows, filters, allWidgets, cf]);
   const periods = useMemo(() => {
     const latest = globalRows.reduce((m, r) => (r.tradeDate > m ? r.tradeDate : m), '2026-01-01');
     const t = Date.parse(latest);
@@ -219,7 +240,7 @@ export default function FinanceDashboardPage() {
 
   usePageMarkdown(() => {
     const total = kpiValue(cf.apply(globalRows), 'pnl');
-    return `Trading overview dashboard. Region: ${region || 'all'}. Cross-filters: ${filters.map((f) => `${f.field}=${f.values.join('/')}`).join(', ') || 'none'}. Total P&L in view: ${formatKpi(total, 'currency', { currency: 'GBP' })}. Widgets: ${board.widgets.map((w) => w.title).join(', ')}.`;
+    return `Trading overview dashboard. Region: ${region || 'all'}. Cross-filters: ${filters.map((f) => `${f.field}=${f.values.join('/')}`).join(', ') || 'none'}. Total P&L in view: ${formatKpi(total, 'currency', { currency: 'GBP' })}. Tab: ${tab}. Widgets: ${board.widgets.map((w) => w.title).join(', ')}.`;
   });
 
   /** "Generate with AI": choose a chart for the request and explain why. */
@@ -244,41 +265,68 @@ export default function FinanceDashboardPage() {
     const title = spec.title.replace(/^Total /, '');
     board.addWidget({ id, type: 'chart', title, props: { dimension, measure, agg, chartType, note: `Generated by AI · ${best?.reason ?? spec.rationale}` } }, { w: 6, h: 6, minW: 3, minH: 4 });
     setGenerated((g) => [{ title, why }, ...g].slice(0, 5));
-    setMessage({ text: `Added "${title}" at the end of the dashboard. ${ans.text}`, tone: 'ok' });
+    setMessage({ text: `Added "${title}" at the end of the ${TABS.find((t) => t.id === tab)?.label} tab. ${ans.text}`, tone: 'ok' });
     setPrompt('');
   };
 
+  const current = TABS.find((t) => t.id === tab)!;
   return (
     <div className="stack">
       <PageHeader title="Trading overview" actions={<BoardToolbar board={board} editing={editing} setEditing={setEditing} />}>
-        Finance dashboard over {base.length.toLocaleString()} trades. Click any bar or slice to cross-filter the other widgets; drag widget headers in Edit layout to rearrange.
+        {base.length.toLocaleString()} trades. Click a bar or slice to filter every other widget.
       </PageHeader>
 
-      <div className="dash-filters">
-        <Select label="Region:" value={region} onChange={(e) => setRegion(e.target.value)} options={[{ value: '', label: 'All regions' }, ...REGIONS.map((r) => ({ value: r, label: r }))]} data-testid="region-filter" />
-        <form className="ask grow" onSubmit={(e) => { e.preventDefault(); generate(); }} aria-label="Generate a widget with AI">
-          <Field label="Build a widget:">{(id) => <input id={id} className="control" maxLength={300} placeholder='e.g. "P&L by desk"' value={prompt} onChange={(e) => setPrompt(e.target.value)} />}</Field>
-          <Btn type="submit" variant="primary" disabled={!prompt.trim()}><span aria-hidden="true">✦</span> Generate with AI</Btn>
-        </form>
+      <div className="cols-2 dash-controls">
+        <Panel id="dash-filter" title={<><Icon name="filter" />Filters</>} description="Narrow every widget at once. Clicking a chart adds a filter here too.">
+          <div className="ctl-row">
+            <Ctl label="Region">{(id) => (
+              <select id={id} className="control" value={region} onChange={(e) => setRegion(e.target.value)} data-testid="region-filter" style={{ minWidth: 180 }}>
+                {[{ value: '', label: 'All regions' }, ...REGIONS.map((r) => ({ value: r, label: r }))].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            )}</Ctl>
+            <span className="ctl grow-ctl">
+              <span className="ctl-label">Active chart filters</span>
+              <FilterChips cf={cf} filters={filters} label={(f) => labelOf(DIMENSIONS, f)} />
+            </span>
+          </div>
+        </Panel>
+        <Panel id="dash-ai" title={<><Icon name="sparkle" />Build a widget with AI</>} description="Describe a chart; AI picks the best type and adds it to this tab.">
+          <form className="ask-form" onSubmit={(e) => { e.preventDefault(); generate(); }} aria-label="Generate a widget with AI">
+            <span className="field-icon ask-field">
+              <Icon name="sparkle" />
+              <input className="control" maxLength={300} placeholder='e.g. "P&L by desk"' value={prompt} onChange={(e) => setPrompt(e.target.value)} aria-label="Build a widget:" />
+            </span>
+            <Btn type="submit" variant="primary" disabled={!prompt.trim()}>Generate with AI</Btn>
+          </form>
+          <div className="ask-try">
+            <span className="ctl-label">Try</span>
+            <div className="chip-row">
+              {['P&L by desk', 'Trades by status', 'Average price by currency', 'P&L over time'].map((c) => (
+                <button key={c} type="button" className="chip" onClick={() => generate(c)}>{c}</button>
+              ))}
+            </div>
+          </div>
+          {message && <p className={`ask-result ${message.tone === 'error' ? 'is-error' : ''}`} role="status">{message.text}</p>}
+          {generated.length > 0 && (
+            <details className="rationale">
+              <summary>Why these widgets were chosen</summary>
+              <ul>{generated.map((g) => <li key={g.title + g.why}><strong>{g.title}</strong> — {g.why}</li>)}</ul>
+            </details>
+          )}
+        </Panel>
       </div>
-      <div className="chip-row">
-        {['P&L by desk', 'Trades by status', 'Average price by currency', 'Total notional by instrument', 'P&L over time'].map((c) => (
-          <button key={c} type="button" className="chip" onClick={() => generate(c)}>{c}</button>
-        ))}
-      </div>
-      {message && <p className={`ask-result ${message.tone === 'error' ? 'is-error' : ''}`} role="status">{message.text}</p>}
-      {generated.length > 0 && (
-        <details className="rationale" open>
-          <summary>Why these widgets were chosen</summary>
-          <ul>{generated.map((g) => <li key={g.title + g.why}><strong>{g.title}</strong> — {g.why}</li>)}</ul>
-        </details>
-      )}
-      <FilterChips cf={cf} filters={filters} label={(f) => labelOf(DIMENSIONS, f)} />
 
-      <BoardGrid board={board} editing={editing} render={(w) => (
-        <Widget w={w} rows={rowsById.get(w.id) ?? globalRows} editing={editing} periods={periods}
-          selected={w.type === 'chart' ? cf.selectedFor(String(w.props?.dimension ?? '')).join('|') : ''} cf={cf} updateProps={updateProps} />
-      )} />
+      <div>
+        <Tabs label="Dashboard views" tabs={TABS.map((t) => ({ id: t.id, label: t.label, count: boards[t.id].widgets.length }))} value={tab} onChange={(t) => { setTab(t); setEditing(false); }} />
+        <p className="hint-line tab-desc">{current.desc}</p>
+      </div>
+
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        <BoardGrid key={tab} board={board} editing={editing} render={(w) => (
+          <Widget w={w} rows={rowsById.get(w.id) ?? globalRows} editing={editing} periods={periods}
+            selected={w.type === 'chart' ? cf.selectedFor(String(w.props?.dimension ?? '')).join('|') : ''} cf={cf} updateProps={updateProps} />
+        )} />
+      </div>
     </div>
   );
 }

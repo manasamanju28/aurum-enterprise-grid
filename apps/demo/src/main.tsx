@@ -21,9 +21,14 @@ import AiLabPage from './pages/AiLab';
 import ThemeStudioPage from './pages/ThemeStudio';
 import FeaturesPage from './pages/Features';
 import GanttPage from './pages/Gantt';
-import LicensePage from './pages/License';
+import PricingPage from './pages/Pricing';
+import SecurityPage from './pages/Security';
+import GovernancePage from './pages/Governance';
+import { SITE } from './site-config';
 
 registerEnterprise();
+// The evaluation watermark links to checkout (or to the pricing page when no checkout is configured).
+LicenseManager.setPurchaseUrl(SITE.checkoutUrl ?? (location.protocol === 'https:' ? `${location.origin}${location.pathname}#/pricing` : null));
 // The hosted single-file preview runs in a sandbox that blocks print dialogs.
 if (import.meta.env.MODE === 'single') document.documentElement.dataset.preview = '1';
 
@@ -49,18 +54,20 @@ void host?.use?.('downloads').then((dl) => {
 }).catch(() => {});
 
 const ROUTES: Array<{ path: string; label: string; Component: ComponentType }> = [
-  { path: 'trades', label: 'Trade blotter', Component: TradesPage },
+  { path: 'trades', label: 'Trades', Component: TradesPage },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
-  { path: 'people', label: 'People & HR', Component: PeopleDashboardPage },
+  { path: 'people', label: 'People', Component: PeopleDashboardPage },
   { path: 'ai', label: 'AI Lab', Component: AiLabPage },
+  { path: 'governance', label: 'Governance', Component: GovernancePage },
   { path: 'features', label: 'Features', Component: FeaturesPage },
   { path: 'gantt', label: 'Gantt', Component: GanttPage },
   { path: 'themes', label: 'Themes', Component: ThemeStudioPage },
-  { path: 'license', label: 'License', Component: LicensePage },
+  { path: 'pricing', label: 'Pricing', Component: PricingPage },
+  { path: 'security', label: 'Security', Component: SecurityPage },
 ];
 
 function useRoute(): string {
-  const read = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'trades');
+  const read = () => { const r = location.hash.replace(/^#\/?/, '').split('?')[0] || 'trades'; return r === 'license' ? 'pricing' : r; };
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const on = () => setRoute(read());
@@ -77,7 +84,7 @@ function LicenseBadge() {
     return LicenseManager.subscribe(setStatus);
   }, []);
   const text = status.state === 'valid' ? 'Licensed' : status.state === 'trial' ? `Trial · ${status.daysLeft}d left` : status.state === 'checking' ? 'Checking license' : 'License needed';
-  return <a className={`license-badge lb-${status.state}`} href="#/license">{text}</a>;
+  return <a className={`license-badge lb-${status.state}`} href="#/pricing" title="Pricing and licence keys">{status.state === 'valid' ? text : `${text} · Buy`}</a>;
 }
 
 function Shell() {
@@ -116,8 +123,14 @@ function Shell() {
         <current.Component key={current.path} />
       </main>
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.2.0</span>
-        <span>30-day evaluation, then $50 per developer per year.</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.3.0</span>
+        <nav className="footer-links" aria-label="Footer">
+          <a href="#/pricing">Pricing</a>
+          <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
+          <a href="#/security">Security</a>
+          <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
+        </nav>
+        <span>{SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
       </footer>
     </>
   );

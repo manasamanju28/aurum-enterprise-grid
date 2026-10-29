@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 — 2026-10-29
+
+### New — governance features for regulated teams
+- **Column data masking** (`colDef.mask`: `'full' | 'last4' | 'email' | 'initials' | fn`) across cells, copy, CSV/JSON/XML/Excel, charts and the quick filter; sorting, filtering and editing are disabled while masked. Reveal per role with `api.setColumnsUnmasked()` / `unmaskedColumns`.
+- **Tamper-evident audit trail** (`createAuditTrail`): who/when/old→new for every change, SHA-256 hash chain, `verify()`, per-cell history (context menu), JSON/CSV export and `onRecord` streaming to a SIEM. `verifyAuditChain()` checks archived logs.
+- **Snapshot compare** (`takeSnapshot`, `compareSnapshots`, `highlightChanges`): changed cells, new and removed rows highlighted with a status-bar summary.
+- **Anomaly detection** (`detectAnomalies`, `highlightAnomalies`): robust MAD-based outlier flags with plain-English reasons.
+
+### Filtering
+- The always-visible floating filter row is gone. Each header has a funnel button that opens an Excel-style popup: search box, (Select all), value checkboxes and optional text/number/date rules, with Clear and Done. `api.openFilterPopup(colId)`; `colDef.suppressHeaderFilterButton` to hide.
+- Values in number/date filter lists sort numerically/chronologically; the column menu button no longer shifts or covers the header on hover.
+
+### Security
+- DOM builder applies styles through the CSSOM — the library now runs under `style-src 'self'` with no `'unsafe-inline'`, plus `require-trusted-types-for 'script'` (enforced by an automated browser test).
+- Inline event-handler strings and `javascript:`/`vbscript:`/`data:text/html` URLs are refused; prototype paths are rejected on read as well as write.
+- AI gateway requests never follow redirects and send no referrer; print/PDF export uses a constructable stylesheet (CSP-safe).
+- Lint now bans `eval`, `new Function`, `outerHTML`, `insertAdjacentHTML` and `document.write` in addition to `innerHTML`.
+- `LicenseManager.setPurchaseUrl()` adds a "Buy a licence" link to the evaluation watermark (https only).
+
+### Website / demo
+- Redesign for lower cognitive load: every block is a titled section with its actions right-aligned; inputs (recessed fields with icons) and buttons (raised) are visually distinct; dashboards split into tabs.
+- New **Pricing** page (plans, developer calculator, checkout link, contact form, licence activation, FAQ), **Security** trust page and **Governance** demo.
+- `netlify.toml` for automatic deploys with strict security headers; business settings via environment variables.
+- `pnpm release <version>` bumps every package in one step.
+
 ## 0.2.0 — 2026-10-26
 
 ### Renamed

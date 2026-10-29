@@ -8,6 +8,22 @@ charts, dashboards, offline AI analysis, a Gantt scheduler, an AG Grid migration
 
 **Licensing:** free 30-day evaluation, then **$50 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
 
+## Why teams choose Aurum Grid
+
+Everything you expect from an enterprise grid — virtualised 100k+ rows, grouping, pivoting, Excel import/export,
+integrated charts — plus features built for banks and regulated teams:
+
+| | Aurum Grid |
+|---|---|
+| **PII masking** | Mask names, emails, IBANs per column in cells, copy, every export and charts; reveal per role |
+| **Tamper-evident audit trail** | Who / when / old → new for every edit, SHA-256 hash chain, per-cell history, SIEM streaming |
+| **Change tracking** | Highlight every cell changed since a snapshot (e.g. start of day) |
+| **AI anomaly detection** | Flags unusual values with a plain-English reason — runs in the browser |
+| **AI Copilot & MCP server** | Ask questions, build charts from a sentence, connect any AI assistant |
+| **Strict CSP + Trusted Types** | No `unsafe-inline`, no `eval`; zero third-party runtime dependencies |
+
+See [docs/governance.md](docs/governance.md) and [docs/security-overview.md](docs/security-overview.md).
+
 ## Quick start
 
 ```bash

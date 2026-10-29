@@ -513,6 +513,8 @@ export function createGatewayProvider(cfg: GatewayConfig, policy: ContextPolicy 
         const [context, question] = prompt.split(/\n\nQuestion: /);
         const res = await fetch(url, {
           method: 'POST',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
           signal: ctrl.signal,
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', ...cfg.headers },

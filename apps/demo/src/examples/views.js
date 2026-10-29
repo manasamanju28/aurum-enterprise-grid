@@ -7,7 +7,7 @@ export default function example(container, { theme, log }) {
     theme,
     gridKey: 'docs-views',
     rowData: makeTrades(300, 12),
-    defaultColDef: { sortable: true, resizable: true, floatingFilter: true },
+    defaultColDef: { sortable: true, resizable: true },
     columnDefs: [{ field: 'tradeId' }, { field: 'desk', filter: 'set' }, { field: 'region', filter: 'set' }, { field: 'pnl', type: 'numericColumn' }],
   });
   grid.setSortModel([{ colId: 'pnl', sort: 'desc' }]);

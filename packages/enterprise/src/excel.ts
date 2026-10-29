@@ -335,6 +335,7 @@ export const ExcelExportModule: GridModule = {
     const build = (p: ExcelExportParams = {}) => {
       const m = grid.getExportMatrix({ onlySelected: p.onlySelected, columnKeys: p.columnKeys, useFormatted: false });
       const rows = m.nodes.map((n) => m.columns.map((c) => {
+        if (c.masked) return grid.getCellFormatted(n, c.colId); // masked columns never export raw values
         const v = grid.getCellValue(n, c.colId);
         if (n.group && n.data === undefined && !c.isAutoGroup && v == null) return null;
         return typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? '' : c.colDef.valueFormatter ? grid.getCellFormatted(n, c.colId) : v instanceof Date ? v : String(v);
@@ -375,9 +376,18 @@ export const ExcelExportModule: GridModule = {
         document.body.append(iframe);
         const doc = iframe.contentDocument;
         if (!doc) return;
-        const style = doc.createElement('style');
-        style.textContent = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
-        doc.head.append(style);
+        const css = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
+        // A constructable stylesheet is CSSOM, so it works under a strict CSP (no 'unsafe-inline').
+        const win = doc.defaultView as (Window & { CSSStyleSheet: typeof CSSStyleSheet }) | null;
+        try {
+          const sheet = new win!.CSSStyleSheet();
+          sheet.replaceSync(css);
+          doc.adoptedStyleSheets = [sheet];
+        } catch {
+          const style = doc.createElement('style');
+          style.textContent = css;
+          doc.head.append(style);
+        }
         const h1 = doc.createElement('h1');
         h1.textContent = p.title ?? 'Aurum Grid export';
         const table = doc.createElement('table');

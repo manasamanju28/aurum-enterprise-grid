@@ -448,6 +448,9 @@ export function createOpenAICompatibleProvider(cfg: OpenAICompatibleConfig): Llm
       try {
         const res = await fetch(url, {
           method: 'POST',
+          credentials: 'omit',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
           signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json', ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}), ...cfg.headers },
           body: JSON.stringify({ model: cfg.model, temperature: 0.2, max_tokens: 400, messages: [{ role: 'system', content: 'You are a concise data analyst. Answer only from the provided summary. If the summary is insufficient, say so.' }, { role: 'user', content: prompt }] }),

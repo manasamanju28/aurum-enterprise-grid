@@ -109,6 +109,32 @@ class LicenseManagerImpl {
     return this.evaluate();
   }
 
+  private purchaseUrl: string | null = null;
+
+  /**
+   * Where the evaluation watermark's "Buy a licence" link points (your checkout or pricing page).
+   * Only absolute https:// URLs are accepted; anything else is ignored and returns false.
+   */
+  setPurchaseUrl(url: string | null | undefined): boolean {
+    if (!url) {
+      this.purchaseUrl = null;
+      return true;
+    }
+    try {
+      const u = new URL(url);
+      if (u.protocol !== 'https:' || u.username || u.password) return false;
+      this.purchaseUrl = u.toString();
+      for (const l of this.listeners) l(this.status);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getPurchaseUrl(): string | null {
+    return this.purchaseUrl;
+  }
+
   /** Testing hook — override the clock. */
   setClock(now: () => number): void {
     this.now = now;
