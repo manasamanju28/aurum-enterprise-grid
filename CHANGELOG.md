@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.5.0 — 2026-10-30
+
+### Custom cell editors (forms inside the grid)
+- AG Grid-compatible `cellEditor` contract: `init`, `getGui`, `afterGuiAttached`, `getValue`, `isPopup`, `getPopupPosition`, `isCancelBeforeStart`, `isCancelAfterEnd`, `destroy`. Classes or factory functions.
+- Popup editors (`cellEditorPopup`): Tab moves between form fields, Enter saves, Escape cancels, clicking outside saves; validators still apply.
+- `reactCellEditor()` (controlled React components with `value` / `onValueChange` / `stopEditing`) and `vueCellEditor()`.
+- Built-in `richSelect` (searchable ARIA combobox) and `multiSelect` (array values); `refData` and `{ value, label }` choices; `cellEditorParams` as a function of the row; `cellEditorSelector` per row.
+- Custom editors work in full-row editing: inline in the cell, or popup editors opened from a button.
+
+### Fixes and features from an audit of AG Grid's most-reported issues
+See `docs/ag-grid-issue-audit.md`: 27 unit and 8 browser tests are named after the AG Grid issues they guard against.
+- `grandTotalRow: 'top' | 'bottom'`. **Fix:** `groupIncludeTotalFooter` was declared but did nothing; it now shows the total row.
+- `initialState`, `highlightQuickFilterMatches`, `enableCellTextSelection`.
+- Cell tooltips: `tooltipField`, `tooltipValueGetter`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode: 'whenTruncated'`. They also appear on keyboard focus.
+- Keyboard access to buttons inside cells: Enter moves into them, Tab cycles them, Escape returns. In-cell buttons are no longer Tab stops.
+- `aurum-grid` now ships a CommonJS build (`require('aurum-grid')`) alongside ESM.
+- An API-stability test fails CI if a public export or grid method is removed.
+
+### Accessibility (WCAG 2.2 AA)
+- New axe-core audit of every page, light and high-contrast themes, and open popups. Also scripted checks for keyboard trap, focus visibility, 24 px target size, reflow at 320 px, text spacing and reduced motion. See `docs/accessibility.md`.
+- **Fixed:**
+  - Interactive charts are a group of buttons, not an image.
+  - The Gantt splitter now exposes its value.
+  - The Gantt "Today" label meets contrast.
+  - Header buttons are now 24 px.
+  - Labelled file input; keyboard-focusable code samples; long code wraps on phones.
+
+### Regulatory controls for banks (all opt-in)
+- `mask: 'pan'`: card numbers show only the first 6 and last 4 digits (PCI DSS 3.4.1).
+- The export policy now also covers **clipboard copying**: block per role, audit, optionally stamp.
+- `createScreenWatermark` shows the viewer and time over the grid.
+- `createPrivacyScreen` hides data after inactivity or when the tab is hidden, with optional re-authentication (supports PCI DSS 8.2.8).
+- CycloneDX SBOM (`pnpm sbom`), attached to every GitHub release. The script enforces zero third-party runtime dependencies.
+- `docs/compliance.md` maps each control to the regulation it supports, with sources.
+
+### AI Studio
+- `@aurum-grid/ai` **AI toolkit:** `getStructuredSchema`, `applyAiGridState`, `getAiGridState`, `validateJson`. An LLM can only change what the grid allows.
+- `@aurum-grid/ai` **agents:** `createAgent` with tool calling, schema-validated arguments, approval for risky tools, a turn limit, and events for a visible tool trace. Also `createOpenAIChatAdapter` and `gridTools`.
+- `@aurum-grid/dashboard` **Studio:**
+  - data models joining several sources
+  - safe calculated fields (`compileCalc`, no eval, own-property access only)
+  - multi-page reports with page filters (`createReportStore`, `validateReport`)
+  - `reportTools` for agents
+- **Website:** new AI Studio page.
+  - Edit or view mode, pages, page filters, calculated fields.
+  - An agent that works without an AI account (built-in rules engine, labelled as such) or with your own model.
+- **Website:** the Trades page gains a settlement-instructions form editor and a searchable counterparty picker. Governance gains a card column, copy blocking for auditors, watermark and idle-screen controls.
+
 ## 0.4.0 — 2026-10-29
 
 ### Editing — like AG Grid, plus review-before-save

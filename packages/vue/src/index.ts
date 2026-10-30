@@ -1,5 +1,5 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, render, type Component, type PropType } from 'vue';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@aurum-grid/core';
+import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor, type ICellEditorParams } from '@aurum-grid/core';
 
 /**
  * <AurumGrid :options="gridOptions" @grid-ready="onReady" />
@@ -48,6 +48,32 @@ export function vueCellRenderer(comp: Component) {
     return {
       element: el,
       update: (p) => render(h(comp, { params: p }), el),
+      destroy: () => render(null, el),
+    };
+  };
+}
+
+/**
+ * Use a Vue component as a cell editor: `cellEditor: vueCellEditor(AddressForm, { popup: true })`.
+ * The component receives `params` and `value`, and emits `update:value` with the new value
+ * (so `v-model:value` works inside your own wrappers) — or calls `params.stopEditing()`.
+ */
+export function vueCellEditor(comp: Component, opts: { popup?: boolean; popupPosition?: 'over' | 'under' } = {}) {
+  return (params: ICellEditorParams): ICellEditor => {
+    const el = document.createElement('div');
+    el.className = 'agr-vue-editor';
+    let value = params.value;
+    const draw = () => render(h(comp, {
+      params, value,
+      'onUpdate:value': (v: unknown) => { value = v; params.onValueChange(v); draw(); },
+    }), el);
+    draw();
+    return {
+      getGui: () => el,
+      getValue: () => value,
+      isPopup: () => !!opts.popup,
+      getPopupPosition: () => opts.popupPosition ?? 'under',
+      afterGuiAttached: () => el.querySelector<HTMLElement>('[autofocus], input, select, textarea, button')?.focus(),
       destroy: () => render(null, el),
     };
   };

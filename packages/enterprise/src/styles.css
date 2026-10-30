@@ -70,3 +70,21 @@
 .agr-cell.agr-cell-comment::after { border-color: #4c8dff transparent transparent transparent; }
 .agr-cell.agr-cell-issue::after { border-color: var(--agr-danger, #e5534b) transparent transparent transparent; }
 .agr-cell.agr-cell-issue { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agr-danger, #e5534b) 55%, transparent); }
+
+/* ---------- on-screen user watermark (data-loss deterrent) ---------- */
+.agr-screen-watermark {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden;
+  display: grid; grid-template-columns: repeat(6, 1fr); align-content: space-around; justify-items: center; gap: 48px 8px;
+  color: var(--agr-fg); font-size: 13px; font-weight: 700; user-select: none;
+}
+.agr-screen-watermark span { transform: rotate(-24deg); white-space: nowrap; }
+@media print { .agr-screen-watermark { opacity: 0.25 !important; } }
+
+/* ---------- privacy screen (idle / hidden tab) ---------- */
+.agr-privacy-locked .agr-main, .agr-privacy-locked .agr-status-bar { filter: blur(10px); }
+.agr-privacy-screen {
+  position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: color-mix(in srgb, var(--agr-row-bg) 70%, transparent); color: var(--agr-fg); font-weight: 600;
+}
+.agr-privacy-screen[hidden] { display: none; }
+@media (prefers-reduced-transparency: reduce) { .agr-privacy-screen { background: var(--agr-row-bg); } }

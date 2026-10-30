@@ -61,7 +61,67 @@ export type CellRenderer<T = any> =
   | CellRendererFunc<T>
   | (new () => ICellRendererComp<T>);
 
-export type CellEditorKind = 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'largeText';
+export type CellEditorKind = 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'largeText' | 'richSelect' | 'multiSelect';
+
+/** One choice in a select/richSelect/multiSelect editor. */
+export interface EditorOption { value: unknown; label: string }
+
+/** Passed to custom cell editors (AG Grid ICellEditorParams compatible). */
+export interface ICellEditorParams<T = any> extends ValueFormatterParams<T> {
+  rowIndex: number;
+  /** The key that started editing (e.g. a typed character), or null for double-click / F2 / Enter. */
+  eventKey: string | null;
+  /** True for the cell the user started editing (always true outside full-row editing). */
+  cellStartedEdit: boolean;
+  eGridCell: HTMLElement;
+  /** The resolved cellEditorParams (static object or the result of the function form). */
+  cellEditorParams: Record<string, unknown>;
+  formatValue: (value: unknown) => string;
+  parseValue: (text: string) => unknown;
+  /** Finish editing: false saves (after validation), true cancels. */
+  stopEditing: (cancel?: boolean) => void;
+  /** For framework editors that report their value instead of implementing getValue(). */
+  onValueChange: (value: unknown) => void;
+}
+
+/** Custom cell editor (AG Grid ICellEditor compatible). */
+export interface ICellEditor<T = any> {
+  init?(params: ICellEditorParams<T>): void;
+  getGui(): HTMLElement;
+  /** Called after the editor is in the DOM — focus your first field here. */
+  afterGuiAttached?(): void;
+  getValue(): unknown;
+  /** true = show in a popup over the cell (use for forms and pickers). */
+  isPopup?(): boolean;
+  getPopupPosition?(): 'over' | 'under';
+  /** Return true to refuse to start editing (e.g. key not allowed). */
+  isCancelBeforeStart?(): boolean;
+  /** Return true to discard the edit when editing stops. */
+  isCancelAfterEnd?(): boolean;
+  /** Full-row editing: called when this cell's editor gets focus. */
+  focusIn?(): void;
+  destroy?(): void;
+}
+
+export type CellEditorFactory<T = any> = (params: ICellEditorParams<T>) => ICellEditor<T>;
+export type CellEditor<T = any> = CellEditorKind | (new () => ICellEditor<T>) | CellEditorFactory<T>;
+
+export interface CellEditorParamsBase {
+  /** Choices for select / richSelect / multiSelect: plain values or { value, label } pairs. */
+  values?: unknown[];
+  /** Label for each value in pickers. */
+  formatValue?: (value: unknown) => string;
+  min?: number;
+  max?: number;
+  [key: string]: unknown;
+}
+
+export interface CellEditorSelectorResult<T = any> {
+  component?: CellEditor<T>;
+  params?: Record<string, unknown>;
+  popup?: boolean;
+  popupPosition?: 'over' | 'under';
+}
 
 export type CellClassParams<T = any> = ValueFormatterParams<T>;
 
@@ -88,8 +148,17 @@ export interface ColDef<T = any> {
   filterParams?: { values?: unknown[]; textFormatter?: (v: string) => string };
   floatingFilter?: boolean;
   editable?: boolean | ((params: ValueFormatterParams<T>) => boolean);
-  cellEditor?: CellEditorKind;
-  cellEditorParams?: { values?: unknown[]; min?: number; max?: number };
+  /** Built-in editor name, or a custom editor class / factory (see ICellEditor). */
+  cellEditor?: CellEditor<T>;
+  /** Options for the editor; a function receives the row so each row can get its own choices. */
+  cellEditorParams?: CellEditorParamsBase | ((params: ValueFormatterParams<T>) => CellEditorParamsBase);
+  /** Pick an editor per row, e.g. a date picker for some rows and a select for others. */
+  cellEditorSelector?: (params: ValueFormatterParams<T> & { rowIndex: number }) => CellEditorSelectorResult<T> | undefined;
+  /** Show the editor in a popup over the cell (forms, pickers, long text). */
+  cellEditorPopup?: boolean;
+  cellEditorPopupPosition?: 'over' | 'under';
+  /** Map stored keys to display labels, e.g. { GB: 'United Kingdom' }; also used by select editors. */
+  refData?: Record<string, string>;
   /** Return an error message to reject an edit, or null to accept. */
   validator?: (value: unknown, params: ValueSetterParams<T>) => string | null;
   valueGetter?: string | ((params: ValueGetterParams<T>) => unknown);
@@ -98,6 +167,10 @@ export interface ColDef<T = any> {
   valueParser?: (params: ValueParserParams<T>) => unknown;
   cellRenderer?: CellRenderer<T>;
   cellRendererParams?: Record<string, unknown>;
+  /** Field whose value is shown as the cell tooltip. */
+  tooltipField?: string;
+  /** Tooltip text for a cell (return '' or null for none). */
+  tooltipValueGetter?: (params: ValueFormatterParams<T>) => string | null | undefined;
   cellClass?: string | string[] | ((params: CellClassParams<T>) => string | string[] | undefined);
   cellClassRules?: Record<string, (params: CellClassParams<T>) => boolean>;
   cellStyle?: Partial<CSSStyleDeclaration> | ((params: CellClassParams<T>) => Partial<CSSStyleDeclaration> | undefined);
@@ -394,7 +467,21 @@ export interface GridOptions<T = any> {
   groupDisplayType?: 'singleColumn';
   rowGroupPanelShow?: 'always' | 'never';
   suppressAggFuncInHeader?: boolean;
+  /** @deprecated use grandTotalRow: 'bottom'. Kept working for compatibility. */
   groupIncludeTotalFooter?: boolean;
+  /** Show a grand total row (aggregates of colDef.aggFunc over all filtered rows), pinned to the top or bottom. */
+  grandTotalRow?: 'top' | 'bottom';
+  /** Sort, filters, column order/width, selection… applied once when the grid is created. */
+  initialState?: Partial<GridState>;
+  /** Let users select cell text with the mouse and copy it (disables drag range selection). */
+  enableCellTextSelection?: boolean;
+  /** Highlight the quick-filter text inside cells (plain text cells, not custom renderers). */
+  highlightQuickFilterMatches?: boolean;
+  /** Milliseconds before a tooltip appears (default 600) and hides after leaving (default 0). */
+  tooltipShowDelay?: number;
+  tooltipHideDelay?: number;
+  /** 'whenTruncated' shows the cell text as a tooltip only when it is cut off with an ellipsis. */
+  tooltipShowMode?: 'standard' | 'whenTruncated';
 
   masterDetail?: boolean;
   isRowMaster?: (data: T) => boolean;
@@ -464,4 +551,5 @@ export interface GridOptions<T = any> {
 }
 
 /** Built-in masks, or a function that returns the masked text. */
-export type MaskMode = 'full' | 'last4' | 'email' | 'initials' | ((value: unknown) => string);
+/** 'pan' = card numbers: first 6 + last 4 digits only (PCI DSS 3.4.1). */
+export type MaskMode = 'full' | 'last4' | 'email' | 'initials' | 'pan' | ((value: unknown) => string);

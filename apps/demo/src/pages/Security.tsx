@@ -53,7 +53,7 @@ export default function SecurityPage() {
 
       <div className="cols-2">
         <Panel id="csp" title="Recommended Content-Security-Policy" description="Aurum Grid needs nothing beyond your own origin.">
-          <pre className="pre">{`Content-Security-Policy:
+          <pre className="pre" tabIndex={0} aria-label="Recommended Content-Security-Policy">{`Content-Security-Policy:
   default-src 'self';
   script-src 'self';
   style-src 'self';

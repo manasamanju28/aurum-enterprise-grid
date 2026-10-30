@@ -2,7 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions } from '@aurum-grid/core';
+import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor, type ICellEditorParams } from '@aurum-grid/core';
 
 /* ------------------------------------------------------------------ *
  * React cell renderers rendered through portals (keeps React context).
@@ -12,7 +12,7 @@ interface PortalEntry {
   id: number;
   el: HTMLElement;
   Comp: ComponentType<any>;
-  props: CellRendererParams;
+  props: Record<string, unknown>;
 }
 
 class PortalRegistry {
@@ -20,13 +20,13 @@ class PortalRegistry {
   private seq = 0;
   private scheduled = false;
   constructor(private notify: () => void) {}
-  add(el: HTMLElement, Comp: ComponentType<any>, props: CellRendererParams): number {
+  add(el: HTMLElement, Comp: ComponentType<any>, props: Record<string, unknown>): number {
     const id = ++this.seq;
     this.entries.set(id, { id, el, Comp, props });
     this.schedule();
     return id;
   }
-  update(id: number, props: CellRendererParams): void {
+  update(id: number, props: Record<string, unknown>): void {
     const e = this.entries.get(id);
     if (e) {
       e.props = props;
@@ -58,8 +58,56 @@ export function reactCellRenderer<P extends CellRendererParams = CellRendererPar
     if (!reg) return params.valueFormatted;
     const el = document.createElement('span');
     el.className = 'agr-react-cell';
-    const id = reg.add(el, Comp as ComponentType<any>, params);
-    return { element: el, destroy: () => reg.remove(id), update: (p) => reg.update(id, p) };
+    const id = reg.add(el, Comp as ComponentType<any>, params as unknown as Record<string, unknown>);
+    return { element: el, destroy: () => reg.remove(id), update: (p) => reg.update(id, p as unknown as Record<string, unknown>) };
+  };
+}
+
+/** Props a React cell editor receives. */
+export interface CustomCellEditorProps<T = any> extends ICellEditorParams<T> {
+  /** The current (possibly edited) value — render your controls from this. */
+  value: unknown;
+  /** Report a new value; the grid saves it when editing stops. */
+  onValueChange: (value: unknown) => void;
+}
+
+/**
+ * Wrap a React component for use as `colDef.cellEditor` (same model as AG Grid's React editors):
+ *   cellEditor: reactCellEditor(AddressForm, { popup: true })
+ * The component is controlled: read `props.value`, call `props.onValueChange(next)`,
+ * and `props.stopEditing()` / `props.stopEditing(true)` to save or cancel.
+ */
+export function reactCellEditor<T = any>(Comp: ComponentType<CustomCellEditorProps<T>>, opts: { popup?: boolean; popupPosition?: 'over' | 'under' } = {}) {
+  return (params: ICellEditorParams<T>): ICellEditor<T> => {
+    const reg = registries.get(params.api);
+    if (!reg) throw new Error('Aurum Grid: reactCellEditor() needs the grid to be rendered with <AurumGrid>.');
+    const el = document.createElement('div');
+    el.className = 'agr-react-editor';
+    let value = params.value;
+    let id = 0;
+    const props = (): Record<string, unknown> => ({ ...params, value, onValueChange });
+    const onValueChange = (v: unknown) => {
+      value = v;
+      params.onValueChange(v);
+      reg.update(id, props());
+    };
+    id = reg.add(el, Comp as ComponentType<any>, props());
+    return {
+      getGui: () => el,
+      getValue: () => value,
+      isPopup: () => !!opts.popup,
+      getPopupPosition: () => opts.popupPosition ?? 'under',
+      // React renders on the next microtask; focus once the component is in the DOM.
+      afterGuiAttached: () => {
+        const focus = (n = 0) => {
+          const f = el.querySelector<HTMLElement>('[autofocus], input, select, textarea, button');
+          if (f) f.focus();
+          else if (n < 5) requestAnimationFrame(() => focus(n + 1));
+        };
+        queueMicrotask(() => focus());
+      },
+      destroy: () => reg.remove(id),
+    };
   };
 }
 

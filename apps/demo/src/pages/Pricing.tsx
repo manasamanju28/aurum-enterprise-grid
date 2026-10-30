@@ -214,7 +214,7 @@ export default function PricingPage() {
         </div>
       </div>
 
-      <Panel id="install" title="Install" description="Everything ships in one package."><pre className="pre" style={{ maxHeight: 'none' }}>{INSTALL}</pre></Panel>
+      <Panel id="install" title="Install" description="Everything ships in one package."><pre className="pre" tabIndex={0} aria-label="Install commands" style={{ maxHeight: 'none' }}>{INSTALL}</pre></Panel>
     </div>
   );
 }

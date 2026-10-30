@@ -39,6 +39,6 @@
 .agg-milestone { position: absolute; z-index: 3; width: 16px; height: 16px; transform: rotate(45deg); background: var(--agr-warning); border: 2px solid var(--agr-fg); cursor: pointer; }
 .agg-milestone:focus-visible { outline: 2px solid var(--agr-focus); outline-offset: 2px; }
 .agg-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--agr-danger); z-index: 4; }
-.agg-today-label { position: sticky; top: 2px; display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; background: var(--agr-danger); color: #fff; font-size: 10px; font-weight: 700; }
+.agg-today-label { position: sticky; top: 2px; display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; background: var(--agr-danger); color: #1a0f0d; font-size: 11px; font-weight: 700; }
 @media (max-width: 720px) { .agg-root { flex-direction: column; } .agg-grid { flex-basis: 260px !important; } .agg-splitter { display: none; } }
 @media (forced-colors: active) { .agg-bar { border-color: CanvasText; } .agg-bar-progress { background: Highlight; } }

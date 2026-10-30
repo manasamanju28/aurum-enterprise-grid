@@ -6,10 +6,12 @@ The full typed surface is `GridApi` in `packages/core/src/api.ts`; names follow 
 `datasource`, `rowSelection`, `rowHeight`, `getRowHeight`, `headerHeight`, `quickFilterText`, `isExternalFilterPresent`/`doesExternalFilterPass`,
 `pagination`, `paginationPageSize`, `treeData` + `getDataPath`, `groupDefaultExpanded`, `autoGroupColumnDef`, `rowGroupPanelShow`,
 `masterDetail` + `detailCellRenderer`, `rowDragManaged`, `undoRedoCellEditing`, `batchEditing`, `enableCellChangeFlash`,
-`suppressRowVirtualisation`, `suppressColumnVirtualisation`, `theme`, `statusBar`, `zebraRows`, `domLayout`, `licenseKey`, and `on<Event>` callbacks.
+`suppressRowVirtualisation`, `suppressColumnVirtualisation`, `theme`, `statusBar`, `zebraRows`, `domLayout`, `licenseKey`, `editType` (`cell|fullRow`), `singleClickEdit`,
+`initialState`, `grandTotalRow` (`top|bottom`), `enableCellTextSelection`, `highlightQuickFilterMatches`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode` (`standard|whenTruncated`), and `on<Event>` callbacks.
 
 **ColDef:** `field`, `colId`, `headerName`, `width`/`minWidth`/`maxWidth`/`flex`, `hide`, `pinned`, `sortable`, `comparator`,
-`filter` (`text|number|date|set|boolean`), `floatingFilter`, `editable`, `cellEditor` (`text|number|date|select|checkbox|largeText`),
+`filter` (`text|number|date|set|boolean`), `floatingFilter`, `editable`, `cellEditor` (`text|number|date|select|richSelect|multiSelect|checkbox|largeText`, or a custom editor class / factory — see [editing](editing.md)),
+`cellEditorParams` (object or function of the row), `cellEditorSelector`, `cellEditorPopup`, `cellEditorPopupPosition`, `refData`, `tooltipField`, `tooltipValueGetter`, `mask` (`full|last4|email|initials|pan|fn`),
 `validator`, `valueGetter` (function or expression string), `formula`, `valueFormatter`, `valueSetter`, `valueParser`,
 `cellRenderer`, `cellClass`, `cellClassRules`, `cellStyle`, `aggFunc`, `rowGroup`, `enableRowGroup`, `checkboxSelection`,
 `headerCheckboxSelection`, `rowDrag`, `lockPosition`. Column groups: `{ headerName, children: [...] }`.

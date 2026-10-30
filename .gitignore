@@ -11,3 +11,4 @@ keys/
 .env
 dist-single
 release/
+sbom.cdx.json

@@ -568,3 +568,5 @@ export function parseCsv(text: string): Row[] {
 export * from './commands.js';
 export * from './cleaning.js';
 export * from './copilot.js';
+export * from './toolkit.js';
+export * from './agent.js';

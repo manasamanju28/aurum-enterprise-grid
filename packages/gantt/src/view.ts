@@ -45,7 +45,11 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
 
   const root = h('div', { class: 'agg-root' });
   const gridHost = h('div', { class: 'agg-grid' });
-  const splitter = h('div', { class: 'agg-splitter', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize task list', tabindex: '0' });
+  const splitter = h('div', { class: 'agg-splitter', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize task list', tabindex: '0', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '40' });
+  const syncSplit = () => {
+    const total = root.clientWidth || 1;
+    splitter.setAttribute('aria-valuenow', String(Math.round(((gridHost.getBoundingClientRect().width || 0) / total) * 100)));
+  };
   const timeline = h('div', { class: 'agg-timeline', role: 'region', 'aria-label': 'Timeline', tabindex: '-1' });
   const tHeader = h('div', { class: 'agg-t-header', 'aria-hidden': 'true' });
   const tBody = h('div', { class: 'agg-t-body', role: 'list', 'aria-label': 'Task bars' });
@@ -137,7 +141,7 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
   const onSplit = (e: PointerEvent) => {
     const startX = e.clientX;
     const startW = gridHost.getBoundingClientRect().width;
-    const move = (ev: PointerEvent) => (gridHost.style.flexBasis = `${Math.max(240, Math.min(root.clientWidth - 200, startW + ev.clientX - startX))}px`);
+    const move = (ev: PointerEvent) => { gridHost.style.flexBasis = `${Math.max(240, Math.min(root.clientWidth - 200, startW + ev.clientX - startX))}px`; syncSplit(); };
     const up = () => {
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
@@ -150,6 +154,7 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const w = gridHost.getBoundingClientRect().width || 500;
     gridHost.style.flexBasis = `${Math.max(240, w + (e.key === 'ArrowRight' ? 32 : -32))}px`;
+    syncSplit();
   });
 
   let raf: number | null = null;

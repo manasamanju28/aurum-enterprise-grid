@@ -39,7 +39,11 @@ export interface Trade {
   status: string;
   tradeDate: string;
   counterparty: string;
+  /** Standard settlement instructions (edited with a popup form in the demo). */
+  settlement?: Settlement;
 }
+
+export interface Settlement { account: string; bic: string; reference: string }
 
 const CPTYS = ['Barclays', 'HSBC', 'JPMorgan', 'BNP Paribas', 'Nomura', 'UBS', 'Citi', 'Société Générale'];
 
@@ -63,6 +67,15 @@ export function makeTrade(r: () => number, i: number): Trade {
     tradeDate: d.toISOString().slice(0, 10),
     counterparty: pick(r, CPTYS),
   };
+}
+
+export { CPTYS };
+
+/** Demo-only settlement instructions: BICs use a fictitious 'D' bank prefix (ISO 9362 shape, not real banks). */
+export function settlementFor(t: Trade): Settlement {
+  const letters = t.counterparty.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().padEnd(3, 'X').slice(0, 3);
+  const ctry = t.region === 'EMEA' ? 'GB' : t.region === 'APAC' ? 'SG' : 'US';
+  return { account: `NOSTRO-${t.currency}-${t.tradeId.slice(-4)}`, bic: `D${letters}${ctry}2L`, reference: t.tradeId };
 }
 
 export function makeTrades(n: number, seed = 7): Trade[] {

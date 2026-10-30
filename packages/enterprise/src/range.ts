@@ -116,6 +116,8 @@ export const RangeSelectionModule: GridModule = {
     const onDown = (e: MouseEvent, pos: { rowIndex: number; colId: string }) => {
       const c = colIndex(pos.colId);
       if ((e.target as HTMLElement).closest('input, button, .agr-row-drag-handle')) return false;
+      // enableCellTextSelection: let the browser select text instead of starting a range drag
+      if (grid.options.enableCellTextSelection && !e.shiftKey && !e.ctrlKey && !e.metaKey) return false;
       if (e.shiftKey) {
         const f = grid.getFocusedCell();
         anchor = anchor ?? (f ? { row: f.rowIndex, col: colIndex(f.colId) } : { row: pos.rowIndex, col: c });

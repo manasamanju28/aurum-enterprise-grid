@@ -26,6 +26,7 @@ import SecurityPage from './pages/Security';
 import GovernancePage from './pages/Governance';
 import ImportPage from './pages/ImportPage';
 import InsightsPage from './pages/Insights';
+import StudioPage from './pages/Studio';
 import { FeedbackWidget, PageHelpful } from './feedback';
 import { ConsentBanner, trackPage } from './analytics';
 import { SITE } from './site-config';
@@ -63,7 +64,8 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; mor
   { path: 'people', label: 'People', Component: PeopleDashboardPage },
   { path: 'import', label: 'Import', Component: ImportPage },
   { path: 'governance', label: 'Governance', Component: GovernancePage },
-  { path: 'ai', label: 'AI Lab', Component: AiLabPage },
+  { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
+  { path: 'studio', label: 'AI Studio', Component: StudioPage },
   { path: 'pricing', label: 'Pricing', Component: PricingPage },
   { path: 'security', label: 'Security', Component: SecurityPage },
   { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
@@ -160,7 +162,7 @@ function Shell() {
       <FeedbackWidget page={current.label} />
       <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.4.0</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.5.0</span>
         <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
           <a href="#/pricing">Pricing</a>

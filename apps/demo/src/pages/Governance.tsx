@@ -3,7 +3,7 @@ import type { ColDef, Grid } from '@aurum-grid/core';
 import { downloadText } from '@aurum-grid/core';
 import {
   createAuditTrail, verifyAuditChain, takeSnapshot, highlightChanges, highlightAnomalies,
-  createApprovalWorkflow, createCellComments, createExportPolicy,
+  createApprovalWorkflow, createCellComments, createExportPolicy, createScreenWatermark, createPrivacyScreen,
   type ApprovalWorkflow, type ChangeRequest, type CellComments, type CellComment,
   type AuditRecord, type AuditTrail, type ChangeHighlighter, type AnomalyHighlighter, type Anomaly, type Snapshot,
 } from '@aurum-grid/enterprise';
@@ -12,15 +12,22 @@ import { useToast } from '../toast';
 import { usePageMarkdown } from '../ai-context';
 import { rng } from '../data';
 
-interface Account { id: string; customer: string; email: string; iban: string; balance: number; lastTxn: number; risk: number; status: string; country: string }
+interface Account { id: string; customer: string; email: string; iban: string; card: string; balance: number; lastTxn: number; risk: number; status: string; country: string }
 
 const FIRST = ['Ada', 'Alan', 'Grace', 'Linus', 'Katherine', 'Tim', 'Margaret', 'Dennis', 'Barbara', 'Ken', 'Radia', 'Edsger'];
 const LAST = ['Lovelace', 'Turing', 'Hopper', 'Torvalds', 'Johnson', 'Berners-Lee', 'Hamilton', 'Ritchie', 'Liskov', 'Thompson', 'Perlman', 'Dijkstra'];
 const COUNTRIES = ['GB', 'DE', 'FR', 'NL', 'IE', 'ES'];
 const STATUS = ['Active', 'Active', 'Active', 'Review', 'Dormant'];
 
+/** Luhn-valid test card numbers on the 400000 test BIN — never real cards. */
+function testCard(r: () => number): string {
+  const d = [4, 0, 0, 0, 0, 0, ...Array.from({ length: 9 }, () => Math.floor(r() * 10))];
+  const sum = d.reduceRight((acc, v, i) => { const pos = d.length - i; const x = pos % 2 === 1 ? v * 2 : v; return acc + (x > 9 ? x - 9 : x); }, 0);
+  return [...d, (10 - (sum % 10)) % 10].join('').replace(/(.{4})/g, '$1 ').trim();
+}
 function makeAccounts(n = 400): Account[] {
   const r = rng(7);
+  const cards = rng(99);
   return Array.from({ length: n }, (_, i) => {
     const f = FIRST[Math.floor(r() * FIRST.length)];
     const l = LAST[Math.floor(r() * LAST.length)];
@@ -31,7 +38,7 @@ function makeAccounts(n = 400): Account[] {
     const lastTxn = i % 97 === 13 ? Math.round(typical * 60) : Math.round(typical * (0.6 + r() * 0.8));
     return {
       id: `AC-${String(10000 + i)}`, customer: `${f} ${l}`, email: `${f}.${l}`.toLowerCase().replace(/[^a-z.]/g, '') + `@mail${i % 7}.example`,
-      iban: `${c}${String(10 + Math.floor(r() * 89))}${digits}`, balance: Math.round((500 + r() * 90_000) * 100) / 100, lastTxn,
+      iban: `${c}${String(10 + Math.floor(r() * 89))}${digits}`, card: testCard(cards), balance: Math.round((500 + r() * 90_000) * 100) / 100, lastTxn,
       risk: Math.round(r() * 100), status: STATUS[Math.floor(r() * STATUS.length)], country: c,
     };
   });
@@ -47,13 +54,14 @@ type Role = keyof typeof ROLES;
 /** Read by column definitions: auditors can't edit. */
 let currentRole: Role = 'viewer';
 const canEdit = () => currentRole !== 'auditor';
-const MASKED = ['customer', 'email', 'iban'];
+const MASKED = ['customer', 'email', 'iban', 'card'];
 
 const columnDefs: ColDef<Account>[] = [
   { field: 'id', headerName: 'Account', width: 120, pinned: 'left', filter: 'text' },
   { field: 'customer', width: 170, mask: 'initials' },
   { field: 'email', width: 230, mask: 'email' },
   { field: 'iban', headerName: 'IBAN', width: 220, mask: 'last4' },
+  { field: 'card', headerName: 'Card (test)', width: 190, mask: 'pan', headerTooltip: 'Card numbers show only the first 6 and last 4 digits (PCI DSS 3.4.1)' },
   { field: 'country', width: 118, filter: 'set' },
   { field: 'balance', type: 'numericColumn', width: 140, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
   { field: 'lastTxn', headerName: 'Last transaction', type: 'numericColumn', width: 160, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
@@ -129,10 +137,24 @@ export default function GovernancePage() {
     const policy = createExportPolicy(api, {
       user: () => ROLES[roleRef.current].user,
       allow: () => roleRef.current !== 'auditor',
-      onBlocked: () => toast('Your role is not allowed to export data. The attempt was recorded in the audit trail.', 'error'),
+      onBlocked: (_u, f) => toast(f === 'copy' ? 'Your role is not allowed to copy data. The attempt was recorded in the audit trail.' : 'Your role is not allowed to export data. The attempt was recorded in the audit trail.', 'error'),
     });
     return () => { c.dispose(); policy.dispose(); };
   }, [api, toast]);
+
+  // optional on-screen controls (both off by default — the developer chooses)
+  const [watermark, setWatermark] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  useEffect(() => {
+    if (!api || !watermark) return;
+    const w = createScreenWatermark(api, { text: () => `${ROLES[roleRef.current].user} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, refreshMs: 30_000 });
+    return () => w.dispose();
+  }, [api, watermark, role]);
+  useEffect(() => {
+    if (!api || !privacy) return;
+    const ps = createPrivacyScreen(api, { idleMs: 20_000, lockWhenHidden: true, message: 'Data hidden after 20 seconds without activity (demo setting — banks typically use 15 minutes).' });
+    return () => ps.dispose();
+  }, [api, privacy]);
 
   useEffect(() => {
     if (!api) return;
@@ -250,6 +272,11 @@ export default function GovernancePage() {
             <span className="vsep" aria-hidden="true" />
             <Btn onClick={toggleSnapshot} aria-pressed={!!snapshot} className={snapshot ? 'btn-toggle is-on' : ''} data-testid="gov-snapshot"><Icon name="diff" />{snapshot ? 'Stop comparing' : 'Track changes'}</Btn>
             <Btn onClick={toggleAnomalies} aria-pressed={!!found} className={found ? 'btn-toggle is-on' : ''} data-testid="gov-anomalies"><Icon name="sparkle" />{found ? 'Hide anomalies' : 'Find anomalies'}</Btn>
+            <Menu label="Controls" icon="shield" testId="gov-controls" entries={[
+              { kind: 'head', label: 'On-screen protection' },
+              { label: 'Watermark with my name and time', checked: watermark, onSelect: () => setWatermark(!watermark), testId: 'gov-watermark' },
+              { label: 'Hide data when idle (20 s demo)', checked: privacy, onSelect: () => setPrivacy(!privacy), testId: 'gov-privacy' },
+            ]} />
             <Menu label="Export" icon="download" entries={[
               { label: 'Excel (masked as shown)', icon: 'download', onSelect: () => (api as unknown as { exportDataAsExcel?: (p: object) => void })?.exportDataAsExcel?.({ fileName: 'accounts.xlsx', sheetName: 'Accounts' }) },
               { label: 'CSV (masked as shown)', icon: 'download', onSelect: () => api?.exportDataAsCsv({ fileName: 'accounts.csv' }) },

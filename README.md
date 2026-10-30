@@ -23,6 +23,9 @@ integrated charts — plus features built for banks and regulated teams:
 | **Full-row editing + review-before-save** | Edit a whole row and save with Enter, or keep changes highlighted until someone clicks Save |
 | **Maker-checker approvals** | Four-eyes rule enforced in code: the person who changed a value cannot approve it |
 | **Export policy & comments** | Block or stamp exports by role; flag data issues on any cell |
+| **Custom cell editors** | AG Grid-compatible `cellEditor` contract: forms in popups, searchable and multi-select pickers, React / Vue editors |
+| **AI Studio** | Multi-page reports on joined data with calculated fields, built by hand or by an AI agent whose every tool call is validated and visible |
+| **Card & copy controls** | PCI-style card masking (first 6 + last 4), copy blocking per role, on-screen watermark, idle privacy screen |
 | **Strict CSP + Trusted Types** | No `unsafe-inline`, no `eval`; zero third-party runtime dependencies |
 
 See [docs/governance.md](docs/governance.md) and [docs/security-overview.md](docs/security-overview.md).
@@ -78,8 +81,8 @@ import { AurumGrid, reactCellRenderer } from '@aurum-grid/react';
 | `@aurum-grid/enterprise` | Pivot, range selection, Excel import/export, PDF print, advanced filter, side bar, context menu, saved views, streaming & server-side helpers |
 | `@aurum-grid/charts` | 19 SVG chart types, forecasts, trend lines, annotations, recommender, sparklines, ChartStudio toolbar, grid-integrated charts |
 | `@aurum-grid/react` / `@aurum-grid/vue` / `@aurum-grid/vanilla` | Adapters and the `<aurum-grid>` web component (use the web component in Angular) |
-| `@aurum-grid/dashboard` | Layout engine, query engine, KPI formatting, cross-filter state |
-| `@aurum-grid/ai` | Local grid commands, Copilot agents, data cleaning with approval and undo, insights, Q&A; optional secure gateway (aggregates only) |
+| `@aurum-grid/dashboard` | Layout engine, query engine, KPI formatting, cross-filter state, Studio reports (joins, calculated fields, pages, AI report tools) |
+| `@aurum-grid/ai` | Local grid commands, Copilot agents, data cleaning with approval and undo, insights, Q&A; AI toolkit (schema-validated grid state) and tool-calling agent harness; optional secure gateway |
 | `@aurum-grid/gantt` | Scheduling engine + Gantt view built on Aurum Grid |
 | `@aurum-grid/migrate` | `aurum-grid-migrate` codemod for AG Grid apps |
 | `@aurum-grid/mcp` | `aurum-grid-mcp` read-only-by-default MCP server over a dataset |
@@ -94,7 +97,7 @@ pnpm e2e            # Playwright (set CHROME_PATH to use an installed Chromium)
 pnpm build:preview  # single-file demo in apps/demo/dist-single/index.html
 ```
 
-Docs: [getting started](docs/getting-started.md) · [API](docs/api.md) · [theming](docs/theming.md) ·
+Docs: [getting started](docs/getting-started.md) · [API](docs/api.md) · [editing & custom editors](docs/editing.md) · [theming](docs/theming.md) · [studio](docs/studio.md) · [regulatory controls](docs/compliance.md) · [AG Grid issue audit](docs/ag-grid-issue-audit.md) ·
 [enterprise](docs/enterprise.md) · [charts & dashboards](docs/charts-dashboards.md) · [AI](docs/ai.md) ·
 [Gantt](docs/gantt.md) · [accessibility](docs/accessibility.md) · [migration](docs/migration.md) · [MCP](docs/mcp.md) ·
 [licensing & selling](docs/licensing.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md) · [publishing](docs/publishing.md) · [architecture](docs/architecture.md) · [roadmap](docs/roadmap.md)

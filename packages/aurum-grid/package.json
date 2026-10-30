@@ -1,10 +1,10 @@
 {
   "name": "aurum-grid",
-  "version": "0.4.0",
-  "description": "Aurum Grid — enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
+  "version": "0.5.0",
+  "description": "Aurum Grid \u2014 enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "unpkg": "./dist/aurum-grid.umd.js",
@@ -12,7 +12,9 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.js"
     },
     "./umd": "./dist/aurum-grid.umd.js",
     "./styles.css": "./dist/aurum-grid.css",
@@ -26,7 +28,8 @@
   "sideEffects": [
     "*.css",
     "./dist/index.js",
-    "./dist/aurum-grid.umd.js"
+    "./dist/aurum-grid.umd.js",
+    "./dist/index.cjs"
   ],
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node build.mjs",
@@ -54,6 +57,20 @@
     "directory": "packages/aurum-grid"
   },
   "homepage": "https://github.com/manasamanju28/aurum-enterprise-grid#readme",
-  "keywords": ["data grid", "datagrid", "table", "spreadsheet", "pivot", "enterprise", "charts", "dashboard", "ag-grid alternative", "react", "vue"],
-  "engines": { "node": ">=18" }
+  "keywords": [
+    "data grid",
+    "datagrid",
+    "table",
+    "spreadsheet",
+    "pivot",
+    "enterprise",
+    "charts",
+    "dashboard",
+    "ag-grid alternative",
+    "react",
+    "vue"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
 }

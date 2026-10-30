@@ -114,7 +114,9 @@ export function createApprovalWorkflow<T>(grid: Grid<T>, opts: ApprovalWorkflowO
 export interface ExportPolicyOptions {
   user: () => string;
   /** Return false to block a format for this user (e.g. analysts can't export). Default: allowed. */
-  allow?: (user: string, format: 'csv' | 'excel' | 'json' | 'pdf') => boolean;
+  allow?: (user: string, format: 'csv' | 'excel' | 'json' | 'pdf' | 'copy') => boolean;
+  /** Add the stamp as a last line to copied text too (off by default so pasting into Excel stays clean). */
+  stampCopies?: boolean;
   /** Text stamped on CSV (footer) and PDF (title). Default: "Exported by {user} on {UTC time} — Confidential". */
   stamp?: (user: string, at: Date) => string;
   onBlocked?: (user: string, format: string) => void;
@@ -131,7 +133,7 @@ export function createExportPolicy<T>(grid: Grid<T>, opts: ExportPolicyOptions):
   const g = grid as unknown as Exportable;
   const stamp = opts.stamp ?? ((u, at) => `Exported by ${u} on ${at.toISOString().replace('T', ' ').slice(0, 16)} UTC — Confidential`);
   const originals = { csv: g.exportDataAsCsv, excel: g.exportDataAsExcel, pdf: g.exportDataAsPdf };
-  const guard = (format: 'csv' | 'excel' | 'pdf') => {
+  const guard = (format: 'csv' | 'excel' | 'pdf' | 'copy') => {
     const u = opts.user();
     if (opts.allow && !opts.allow(u, format)) {
       opts.onBlocked?.(u, format);
@@ -167,8 +169,19 @@ export function createExportPolicy<T>(grid: Grid<T>, opts: ExportPolicyOptions):
       return originals.pdf!.call(g, { ...p, title: `${String(p.title ?? 'Export')} · ${stamp(u, new Date())}` });
     };
   }
+  // Clipboard copies are an export too (Ctrl+C, context menu, API).
+  const onCopy = (text: string, source: string) => {
+    const u = guard('copy');
+    if (!u) return null;
+    const lines = text.split('\n').length;
+    grid.logAudit({ action: 'export', detail: `Copied ${lines} line${lines === 1 ? '' : 's'} (${source}) by ${u}` });
+    return opts.stampCopies ? `${text}\n${stamp(u, new Date())}` : text;
+  };
+  const hooks = (grid as unknown as { hooks?: { beforeCopy?: Set<typeof onCopy> } }).hooks;
+  hooks?.beforeCopy?.add(onCopy);
   return {
     dispose() {
+      hooks?.beforeCopy?.delete(onCopy);
       if (originals.csv) g.exportDataAsCsv = originals.csv;
       if (originals.excel) g.exportDataAsExcel = originals.excel;
       if (originals.pdf) g.exportDataAsPdf = originals.pdf;

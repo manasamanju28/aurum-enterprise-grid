@@ -292,7 +292,7 @@ function ExportExample() {
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
       <div className="cols-2">
         <div style={{ height: 300 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true }} columnDefs={[{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
-        <pre className="pre" aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
+        <pre className="pre" tabIndex={0} aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
       </div>
     </Example>
   );
@@ -313,7 +313,7 @@ function InfiniteExample() {
       setTimeout(() => {
         if (failRef.current) return p.failCallback(new Error('Server returned 503'));
         let data = all;
-        for (const s of [...p.sortModel].reverse()) data = [...data].sort((a, b) => { const x = a[s.colId as keyof Trade]; const y = b[s.colId as keyof Trade]; return (x > y ? 1 : x < y ? -1 : 0) * (s.sort === 'desc' ? -1 : 1); });
+        for (const s of [...p.sortModel].reverse()) data = [...data].sort((a, b) => { const x = a[s.colId as keyof Trade] as string | number; const y = b[s.colId as keyof Trade] as string | number; return (x > y ? 1 : x < y ? -1 : 0) * (s.sort === 'desc' ? -1 : 1); });
         p.successCallback(data.slice(p.startRow, p.endRow), data.length);
       }, latRef.current);
     },

@@ -32,7 +32,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/release"
+      - name: Software bill of materials (CycloneDX)
+        run: node scripts/sbom.mjs release/aurum-grid-sbom.cdx.json
       - uses: softprops/action-gh-release@v2
         with:
-          files: release/*.tgz
+          files: |
+            release/*.tgz
+            release/*.cdx.json
           generate_release_notes: true

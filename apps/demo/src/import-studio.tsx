@@ -188,7 +188,7 @@ export function ImportStudio() {
         <div className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void load(f); }}>
           <p><strong>Drop a .csv or .xlsx file here</strong> or choose one. Up to {IMPORT_LIMITS.maxBytes / 1048576} MB, {IMPORT_LIMITS.maxRows.toLocaleString()} rows and {IMPORT_LIMITS.maxColumns} columns. Files are read in your browser.</p>
           <div className="toolbar">
-            <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr" id="import-file"
+            <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr" id="import-file" aria-label="Choose a CSV or Excel file"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} data-testid="import-file" />
             <Btn variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>{busy ? 'Reading…' : 'Choose file'}</Btn>
             <Btn onClick={() => void load(Object.assign(new Blob([SAMPLE_CSV], { type: 'text/csv' }), { name: 'sample-trades.csv' }))}>Use sample CSV</Btn>

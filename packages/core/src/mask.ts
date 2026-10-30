@@ -25,6 +25,13 @@ export function applyMask(mode: MaskMode, value: unknown, formatted: string): st
       const dot = domain.lastIndexOf('.');
       return `${s[0]}${BULLET.repeat(3)}@${BULLET.repeat(3)}${dot > 0 ? domain.slice(dot) : ''}`;
     }
+    case 'pan': {
+      // PCI DSS 3.4.1: at most the BIN (first 6) and the last 4 digits may be displayed.
+      const digits = s.replace(/\D/g, '');
+      if (digits.length < 13) return BULLET.repeat(6);
+      const masked = digits.slice(0, 6) + BULLET.repeat(digits.length - 10) + digits.slice(-4);
+      return masked.replace(/(.{4})(?=.)/g, '$1 ');
+    }
     case 'initials':
       return s.split(/\s+/).filter(Boolean).map((w) => `${w[0].toUpperCase()}.`).join(' ');
     case 'full':

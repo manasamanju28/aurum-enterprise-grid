@@ -38,3 +38,4 @@ export { createAuditTrail, verifyAuditChain, sha256Hex, takeSnapshot, compareSna
 export type { AuditRecord, AuditTrail, AuditTrailOptions, Snapshot, SnapshotDiff, ChangeHighlighter, Anomaly, AnomalyHighlighter } from './governance.js';
 export { createApprovalWorkflow, createExportPolicy, createCellComments, createUsageTracker } from './workflow.js';
 export type { ChangeRequest, ApprovalWorkflow, ApprovalWorkflowOptions, ExportPolicyOptions, CellComment, CellComments, CellCommentsOptions, UsageEvent, UsageTrackerOptions } from './workflow.js';
+export * from './compliance.js';

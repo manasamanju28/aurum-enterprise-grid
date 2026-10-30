@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/ai",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Aurum Grid AI: offline data analysis, insights, chart suggestions, and an optional LLM provider interface.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

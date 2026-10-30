@@ -8,7 +8,9 @@ import { PageHeader, GridView, Btn, StatusPill, Toggle, ChartStudioView, Panel, 
 import { CopilotPanel } from '../copilot-panel';
 import { usePageMarkdown } from '../ai-context';
 import { useToast } from '../toast';
-import { makeTrades, makeTrade, rng, priceHistory, DESKS, REGIONS, CCYS, STATUSES, TRADERS, type Trade } from '../data';
+import { makeTrades, makeTrade, rng, priceHistory, settlementFor, DESKS, REGIONS, CCYS, STATUSES, TRADERS, CPTYS, type Trade, type Settlement } from '../data';
+import { reactCellEditor } from '@aurum-grid/react';
+import { SettlementEditor, validateSettlement } from '../settlement-editor';
 
 const money = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 const price = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,7 +53,15 @@ const columnDefs: ColDef<Trade>[] = [
   },
   { field: 'status', width: 120, filter: 'set', editable: true, cellEditor: 'select', cellEditorParams: { values: [...STATUSES] }, cellRenderer: statusRenderer, enableRowGroup: true },
   { field: 'tradeDate', headerName: 'Trade date', width: 120, filter: 'date', type: 'dateColumn' },
-  { field: 'counterparty', width: 145, filter: 'set' },
+  { field: 'counterparty', width: 160, filter: 'set', editable: true, cellEditor: 'richSelect', cellEditorParams: { values: [...CPTYS] } },
+  {
+    colId: 'settlement', headerName: 'Settlement', width: 170, editable: true, sortable: false, filter: false,
+    valueGetter: (p) => (p.data ? (p.data as Trade).settlement ?? settlementFor(p.data as Trade) : undefined),
+    valueSetter: (p) => { (p.data as Trade).settlement = p.newValue as Settlement; return true; },
+    valueFormatter: (p) => (p.value ? `${(p.value as Settlement).bic} · ${(p.value as Settlement).account}` : ''),
+    cellEditor: reactCellEditor(SettlementEditor, { popup: true }), validator: validateSettlement,
+    headerTooltip: 'Double-click to edit settlement instructions in a form',
+  },
   {
     colId: 'actions', headerName: 'Edit', width: 96, pinned: 'right', sortable: false, filter: false, suppressMenu: true, resizable: false,
     cellRenderer: rowActionsRenderer<Trade>() as never, headerTooltip: 'Edit the whole row: change Quantity, Price, P&L and Status, then save',
