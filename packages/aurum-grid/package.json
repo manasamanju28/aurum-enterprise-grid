@@ -50,10 +50,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/YOUR-ORG/aurum-grid.git",
+    "url": "git+https://github.com/manasamanju28/aurum-enterprise-grid.git",
     "directory": "packages/aurum-grid"
   },
-  "homepage": "https://github.com/YOUR-ORG/aurum-grid#readme",
+  "homepage": "https://github.com/manasamanju28/aurum-enterprise-grid#readme",
   "keywords": ["data grid", "datagrid", "table", "spreadsheet", "pivot", "enterprise", "charts", "dashboard", "ag-grid alternative", "react", "vue"],
   "engines": { "node": ">=18" }
 }
