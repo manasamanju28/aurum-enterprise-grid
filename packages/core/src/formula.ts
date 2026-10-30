@@ -66,9 +66,15 @@ type Node =
   | { k: 'call'; fn: string; args: Node[] };
 
 const FUNCS = new Set(['ROUND', 'ABS', 'MIN', 'MAX', 'SQRT', 'IF']);
+/** Limits that keep a hostile formula from exhausting the call stack or memory. */
+export const FORMULA_LIMITS = { maxLength: 4000, maxDepth: 64, cacheSize: 500 };
 
 function parse(tokens: Tok[]): Node {
   let p = 0;
+  let depth = 0;
+  const enter = () => {
+    if (++depth > FORMULA_LIMITS.maxDepth) throw new FormulaError(`Formula is nested too deeply (limit ${FORMULA_LIMITS.maxDepth})`);
+  };
   const peek = () => tokens[p];
   const isOp = (v: string) => peek()?.t === 'op' && peek()!.v === v;
   const expect = (v: string) => {
@@ -76,11 +82,13 @@ function parse(tokens: Tok[]): Node {
     p++;
   };
   const cmp = (): Node => {
+    enter();
     let a = add();
     while (peek()?.t === 'op' && ['>', '<', '>=', '<=', '=', '<>'].includes(String(peek()!.v))) {
       const op = (tokens[p++] as { v: string }).v;
       a = { k: 'bin', op, a, b: add() };
     }
+    depth--;
     return a;
   };
   const add = (): Node => {
@@ -103,18 +111,20 @@ function parse(tokens: Tok[]): Node {
     const a = unary();
     if (isOp('^')) {
       p++;
-      return { k: 'bin', op: '^', a, b: pow() };
+      enter();
+      const b = pow();
+      depth--;
+      return { k: 'bin', op: '^', a, b };
     }
     return a;
   };
   const unary = (): Node => {
-    if (isOp('-')) {
-      p++;
-      return { k: 'un', op: '-', a: unary() };
-    }
-    if (isOp('+')) {
-      p++;
-      return unary();
+    if (isOp('-') || isOp('+')) {
+      const neg = tokens[p++].v === '-';
+      enter();
+      const a = unary();
+      depth--;
+      return neg ? { k: 'un', op: '-', a } : a;
     }
     return atom();
   };
@@ -164,6 +174,7 @@ export function compileFormula(formula: string): FormulaFn {
   const src = formula.trim().replace(/^=/, '');
   const hit = cache.get(src);
   if (hit) return hit;
+  if (src.length > FORMULA_LIMITS.maxLength) throw new FormulaError(`Formula is too long (limit ${FORMULA_LIMITS.maxLength} characters)`);
   const ast = parse(tokenize(src));
   const num = (v: unknown) => (typeof v === 'number' ? v : Number(v));
   const ev = (n: Node, r: (ref: string) => unknown): unknown => {
@@ -213,6 +224,7 @@ export function compileFormula(formula: string): FormulaFn {
     }
   };
   const fn: FormulaFn = (resolve) => ev(ast, resolve);
+  if (cache.size >= FORMULA_LIMITS.cacheSize) cache.clear();
   cache.set(src, fn);
   return fn;
 }

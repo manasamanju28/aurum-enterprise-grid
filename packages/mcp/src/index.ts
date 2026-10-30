@@ -44,7 +44,8 @@ class ToolError extends Error {}
 
 export function createMcpServer(opts: McpServerOptions) {
   const rows = opts.rows;
-  const maxRows = Math.min(opts.maxRows ?? 200, 1000);
+  // A missing, non-numeric or out-of-range limit falls back to safe bounds (1–1000, default 200).
+  const maxRows = Number.isFinite(opts.maxRows) && (opts.maxRows as number) >= 1 ? Math.min(Math.floor(opts.maxRows as number), 1000) : 200;
   const fields = () => new Set(rows.slice(0, 500).flatMap((r) => Object.keys(r)));
   const idField = opts.idField ?? (fields().has('id') ? 'id' : undefined);
   const requireField = (f: unknown, label: string): string => {
@@ -161,7 +162,7 @@ export function createMcpServer(opts: McpServerOptions) {
         return ok(msg.id, {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'aurum-grid-mcp', version: '0.5.0' },
+          serverInfo: { name: 'aurum-grid-mcp', version: '0.5.1' },
           instructions: `Read-only analytics over "${opts.datasetName ?? 'dataset'}" (${rows.length} rows).${opts.allowWrite ? ' update_rows edits are in-memory only.' : ''}`,
         });
       case 'notifications/initialized':

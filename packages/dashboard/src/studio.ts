@@ -73,7 +73,7 @@ function parseExpr(tokens: Tok[]): Ast {
         const args: Ast[] = [];
         if (peek()?.t !== 'rp') { args.push(or()); while (peek()?.t === 'comma') { p++; args.push(or()); } }
         if (tokens[p++]?.t !== 'rp') throw new FormulaSyntaxError(`Missing ) after ${t.v}(`);
-        if (!FUNCS[up]) throw new FormulaSyntaxError(`Unknown function ${t.v}. Available: ${Object.keys(FUNCS).join(', ')}`);
+        if (!Object.prototype.hasOwnProperty.call(FUNCS, up)) throw new FormulaSyntaxError(`Unknown function ${t.v}. Available: ${Object.keys(FUNCS).join(', ')}`);
         return { k: 'call', fn: up, args };
       }
       return { k: 'ref', name: t.v };
@@ -261,8 +261,13 @@ export function createReportStore(model: DataModel, initial: ReportState): Repor
 export function validateReport(v: unknown): ReportState | null {
   const s = v as ReportState;
   if (!s || s.version !== 2 || typeof s.title !== 'string' || !Array.isArray(s.pages) || !s.pages.length) return null;
+  if (typeof s.base !== 'string' || typeof s.activePage !== 'string') return null;
+  const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
   for (const p of s.pages) {
-    if (typeof p.id !== 'string' || typeof p.title !== 'string' || !Array.isArray(p.widgets) || !Array.isArray(p.layout) || !Array.isArray(p.filters)) return null;
+    if (!p || typeof p.id !== 'string' || typeof p.title !== 'string' || !Array.isArray(p.widgets) || !Array.isArray(p.layout) || !Array.isArray(p.filters)) return null;
+    if (!p.widgets.every((w) => w && typeof w.id === 'string' && typeof w.type === 'string' && typeof w.title === 'string')) return null;
+    if (!p.layout.every((l) => l && typeof l.i === 'string' && [l.x, l.y, l.w, l.h].every(finite))) return null;
+    if (!p.filters.every((f) => f && typeof f.field === 'string' && typeof f.op === 'string')) return null;
   }
   return s;
 }
@@ -276,7 +281,54 @@ const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(++wse
 
 export interface ReportTool { name: string; description: string; parameters: Record<string, unknown>; requiresApproval?: boolean; run(args: any): unknown }
 
+type ArgSchema = { type?: string | string[]; enum?: unknown[]; properties?: Record<string, ArgSchema>; required?: string[]; additionalProperties?: boolean; items?: ArgSchema; maxLength?: number; maxItems?: number; minimum?: number; maximum?: number };
+const ownKey = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+
+/** Checks tool arguments against the tool's own schema, so the tools are safe even without an agent harness in front. */
+export function argErrors(value: unknown, schema: ArgSchema, path = 'args'): string[] {
+  const kind = value === null ? 'null' : Array.isArray(value) ? 'array' : Number.isInteger(value) ? 'integer' : typeof value;
+  if (schema.type) {
+    const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (!allowed.some((t) => t === kind || (t === 'number' && kind === 'integer'))) return [`${path} must be ${allowed.join(' or ')}`];
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) return [`${path} must be a finite number`];
+  const errs: string[] = [];
+  if (schema.enum && !schema.enum.includes(value)) errs.push(`${path} must be one of ${schema.enum.join(', ')}`);
+  if (typeof value === 'string' && schema.maxLength != null && value.length > schema.maxLength) errs.push(`${path} is too long`);
+  if (typeof value === 'number' && schema.minimum != null && value < schema.minimum) errs.push(`${path} must be ≥ ${schema.minimum}`);
+  if (typeof value === 'number' && schema.maximum != null && value > schema.maximum) errs.push(`${path} must be ≤ ${schema.maximum}`);
+  if (Array.isArray(value)) {
+    if (schema.maxItems != null && value.length > schema.maxItems) errs.push(`${path} has too many items`);
+    if (schema.items) value.forEach((v, i) => errs.push(...argErrors(v, schema.items!, `${path}[${i}]`)));
+  }
+  if (kind === 'object') {
+    const o = value as Record<string, unknown>;
+    for (const r of schema.required ?? []) if (!ownKey(o, r)) errs.push(`${path}.${r} is required`);
+    for (const [k, v] of Object.entries(o)) {
+      if (ownKey(schema.properties, k)) errs.push(...argErrors(v, schema.properties![k], `${path}.${k}`));
+      else if (schema.additionalProperties === false) errs.push(`${path}.${k} is not allowed`);
+    }
+  }
+  return errs;
+}
+
+/** Wraps each tool so it validates its own arguments before running. */
+function guarded(tools: ReportTool[]): ReportTool[] {
+  return tools.map((t) => ({
+    ...t,
+    run: (args: unknown) => {
+      const errs = argErrors(args ?? {}, t.parameters as ArgSchema);
+      if (errs.length) throw new Error(`Invalid arguments for ${t.name}: ${errs.slice(0, 5).join('; ')}`);
+      return t.run(args ?? {});
+    },
+  }));
+}
+
 export function reportTools(store: ReportStore): ReportTool[] {
+  return guarded(rawReportTools(store));
+}
+
+function rawReportTools(store: ReportStore): ReportTool[] {
   const fields = () => datasetFields(store.model(), store.get().base);
   const checkField = (f: string) => { if (!fields().includes(f)) throw new Error(`Unknown field "${f}". Fields: ${fields().join(', ')}`); };
   const pageIds = () => store.get().pages.map((p) => p.id);

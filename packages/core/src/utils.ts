@@ -1,12 +1,20 @@
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
+const hasOwn = Object.prototype.hasOwnProperty;
+
+/** One step of a field path. Inherited methods (toString, hasOwnProperty…) are never returned as data. */
+function step(cur: any, part: string): unknown {
+  if (cur == null || FORBIDDEN.has(part)) return undefined;
+  const v = cur[part];
+  return typeof v === 'function' && !hasOwn.call(cur, part) ? undefined : v;
+}
 
 export function getPath(obj: unknown, path: string): unknown {
   if (obj == null) return undefined;
-  if (!path.includes('.')) return FORBIDDEN.has(path) ? undefined : (obj as Record<string, unknown>)[path];
+  if (!path.includes('.')) return step(obj, path);
   let cur: any = obj;
   for (const part of path.split('.')) {
-    if (cur == null || FORBIDDEN.has(part)) return undefined;
-    cur = cur[part];
+    cur = step(cur, part);
+    if (cur === undefined) return undefined;
   }
   return cur;
 }
@@ -62,6 +70,8 @@ export function isSafeUrl(url: string): boolean {
   return scheme === 'https' || scheme === 'http' || scheme === 'mailto' || scheme === 'blob' || (scheme === 'data' && /^data:image\/(png|jpe?g|gif|webp);/i.test(u));
 }
 
+const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'data', 'cite', 'background', 'ping']);
+
 /** Tiny DOM builder. Text is always set via textContent (never HTML). */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -78,7 +88,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     else if (k.startsWith('on')) {
       // Event handlers are only ever attached as functions — never as inline attribute strings.
       if (typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
-    } else if ((k === 'href' || k === 'src' || k === 'action' || k === 'formaction') && !isSafeUrl(String(v))) continue;
+    } else if (URL_ATTRS.has(k.toLowerCase()) && !isSafeUrl(String(v))) continue;
+    else if (k.toLowerCase() === 'srcdoc') continue; // inline HTML documents are never built from data
     else if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, String(v));
   }

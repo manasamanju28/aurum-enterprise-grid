@@ -5,7 +5,7 @@ import { join, extname } from 'node:path';
 /** The production website (apps/demo/dist) must run under the CSP shipped in netlify.toml. */
 const dist = join(__dirname, '..', 'apps', 'demo', 'dist');
 const toml = readFileSync(join(__dirname, '..', 'netlify.toml'), 'utf8');
-const CSP = /Content-Security-Policy = "([^"]+)"/.exec(toml)![1];
+const CSP = /Content-Security-Policy = "([^"]+)"/.exec(toml)![1] + (process.env.EXTRA_CSP ?? '');
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 test.skip(!existsSync(join(dist, 'index.html')), 'run `pnpm --filter @aurum-grid/demo build` first');
@@ -24,7 +24,7 @@ test('website pages load under the production CSP without violations', async ({ 
     (window as unknown as { __v: string[] }).__v = [];
     document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { __v: string[] }).__v.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`));
   });
-  for (const r of ['trades', 'dashboard', 'people', 'ai', 'governance', 'features', 'gantt', 'themes', 'pricing', 'security']) {
+  for (const r of ['trades', 'dashboard', 'people', 'import', 'ai', 'studio', 'governance', 'features', 'gantt', 'themes', 'insights', 'pricing', 'security']) {
     await page.goto(`https://aurum.test/#/${r}`);
     await expect(page.locator('h1')).toBeVisible();
     await page.waitForTimeout(300);

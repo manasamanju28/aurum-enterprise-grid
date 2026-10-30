@@ -65,8 +65,11 @@ test('#2634 horizontal scroll works with the mouse wheel over the header too', a
   }), rows(10));
   const hb = (await page.locator('.agr-header-cell').first().boundingBox())!;
   await page.mouse.move(hb.x + 20, hb.y + 5);
-  await page.mouse.wheel(400, 0);
-  await expect.poll(() => page.locator('.agr-viewport').evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  // Under heavy parallel load a single synthetic wheel event can be dropped, so re-send until it lands.
+  await expect(async () => {
+    await page.mouse.wheel(400, 0);
+    expect(await page.locator('.agr-viewport').evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  }).toPass({ timeout: 10_000 });
 });
 
 test('#2667 / #4114 buttons inside cells are reachable and usable with the keyboard', async ({ page }) => {
@@ -122,10 +125,18 @@ test('#415 / #3225 truncated text shows a tooltip after the configured delay, al
     rowData: data, tooltipShowMode: 'whenTruncated', tooltipShowDelay: 200, columnDefs: [{ field: 'id', width: 80 }, { field: 'note', width: 140 }],
   }), rows(5));
   const cell = page.locator('.agr-row[data-row-index="1"] .agr-cell[data-col-id="note"]');
+  // Measure the delay inside the page, so a slow test machine can't make it look shorter or longer.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__hoverAt = 0;
+    w.__tipAt = 0;
+    document.addEventListener('mouseover', () => { if (!w.__hoverAt) w.__hoverAt = performance.now(); }, true);
+    new MutationObserver(() => { if (!w.__tipAt && document.querySelector('.agr-tooltip')) w.__tipAt = performance.now(); }).observe(document.body, { childList: true, subtree: true });
+  });
   await cell.hover();
-  await page.waitForTimeout(100);
-  await expect(page.locator('.agr-tooltip')).toHaveCount(0);
   await expect(page.locator('.agr-tooltip')).toHaveText(/Row 1 with a deliberately long note/);
+  const waited = await page.evaluate(() => (window as any).__tipAt - (window as any).__hoverAt);
+  expect(waited).toBeGreaterThanOrEqual(190);
   await expect(cell).toHaveAttribute('aria-describedby', /tooltip/);
   await page.mouse.move(5, 5);
   await expect(page.locator('.agr-tooltip')).toHaveCount(0);

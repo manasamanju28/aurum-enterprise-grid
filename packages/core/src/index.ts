@@ -11,7 +11,7 @@ export type { GridModule } from './modules.js';
 export { THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast } from './themes.js';
 export type { ContrastIssue } from './themes.js';
 export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor } from './filters.js';
-export { compileFormula, evaluateFormula, FormulaError } from './formula.js';
+export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS } from './formula.js';
 export { toCsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';

@@ -53,6 +53,16 @@ export interface AgentOptions {
   maxTurns?: number;
   /** Limit on characters of each tool result sent back to the model (default 6000). */
   maxToolResultChars?: number;
+  /** Limit on tool calls the model may make in one reply (default 8); extra calls are refused. */
+  maxToolCallsPerTurn?: number;
+  /** Messages kept in the conversation sent to the model (default 40); older turns are dropped. */
+  maxHistory?: number;
+  /** Limit on characters of the model's final answer (default 8000). */
+  maxAnswerChars?: number;
+  /**
+   * Asked before any tool marked `requiresApproval` runs. If you don't provide it,
+   * those tools are refused (fail closed), never run silently.
+   */
   approve?: (call: { name: string; args: unknown; description: string }) => boolean | Promise<boolean>;
   onEvent?: (e: AgentEvent) => void;
 }
@@ -100,8 +110,8 @@ export function createAgent(opts: AgentOptions): Agent {
       emit({ type: 'tool', name: call.name, args, error: problems.join('; ') });
       return JSON.stringify({ error: 'Invalid arguments', problems: problems.slice(0, 10) });
     }
-    if (tool.requiresApproval && opts.approve) {
-      const ok = await opts.approve({ name: tool.name, args, description: tool.description });
+    if (tool.requiresApproval) {
+      const ok = opts.approve ? await opts.approve({ name: tool.name, args, description: tool.description }) : false;
       if (!ok) {
         emit({ type: 'tool', name: call.name, args, approved: false, error: 'Declined by the user' });
         return JSON.stringify({ error: 'The user declined this action.' });
@@ -129,7 +139,15 @@ export function createAgent(opts: AgentOptions): Agent {
       messages.push({ role: 'user', content: q });
       emit({ type: 'user', text: q });
       const tools = opts.tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
+      const maxCalls = opts.maxToolCallsPerTurn ?? 8;
+      const maxHistory = Math.max(4, opts.maxHistory ?? 40);
       for (let turn = 0; turn < (opts.maxTurns ?? 6); turn++) {
+        // Keep the conversation bounded; cut at a user message so tool calls and results stay paired.
+        if (messages.length > maxHistory) {
+          let cut = messages.length - maxHistory + 1;
+          while (cut < messages.length - 1 && messages[cut].role !== 'user') cut++;
+          if (messages[cut]?.role === 'user') messages = [system, ...messages.slice(cut)];
+        }
         let reply: { text?: string; toolCalls?: AgentToolCall[] };
         try {
           reply = await opts.adapter.chat({ messages, tools, model: sendOpts?.model ?? opts.models?.[0]?.id, signal: sendOpts?.signal });
@@ -139,14 +157,16 @@ export function createAgent(opts: AgentOptions): Agent {
           return `Sorry — the AI service failed: ${message}`;
         }
         if (reply.toolCalls?.length) {
-          messages.push({ role: 'assistant', content: reply.text ?? '', toolCalls: reply.toolCalls });
-          for (const call of reply.toolCalls) {
-            const content = await runTool(call);
+          messages.push({ role: 'assistant', content: clip(reply.text ?? ''), toolCalls: reply.toolCalls });
+          for (const [i, call] of reply.toolCalls.entries()) {
+            const content = i < maxCalls ? await runTool(call) : JSON.stringify({ error: `Too many tool calls in one reply (limit ${maxCalls}); this one was not run.` });
             messages.push({ role: 'tool', content, toolCallId: call.id, name: call.name });
           }
           continue;
         }
-        const answer = (reply.text ?? '').trim() || 'Done.';
+        const max = opts.maxAnswerChars ?? 8000;
+        const raw = (reply.text ?? '').trim();
+        const answer = (raw.length > max ? `${raw.slice(0, max)}…` : raw) || 'Done.';
         messages.push({ role: 'assistant', content: answer });
         emit({ type: 'assistant', text: answer });
         return answer;
@@ -169,6 +189,8 @@ export interface OpenAIChatAdapterConfig {
   apiKey?: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** Upper bound on tokens the model may generate per reply (default 1024). */
+  maxTokens?: number;
 }
 
 export function createOpenAIChatAdapter(cfg: OpenAIChatAdapterConfig): LlmAdapter {
@@ -185,7 +207,7 @@ export function createOpenAIChatAdapter(cfg: OpenAIChatAdapterConfig): LlmAdapte
           method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json', ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}), ...cfg.headers },
           body: JSON.stringify({
-            model, temperature: 0.1,
+            model, temperature: 0.1, max_tokens: cfg.maxTokens ?? 1024,
             messages: messages.map((m) => (m.role === 'tool'
               ? { role: 'tool', tool_call_id: m.toolCallId, content: m.content }
               : m.toolCalls?.length

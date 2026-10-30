@@ -28,7 +28,7 @@ integrated charts — plus features built for banks and regulated teams:
 | **Card & copy controls** | PCI-style card masking (first 6 + last 4), copy blocking per role, on-screen watermark, idle privacy screen |
 | **Strict CSP + Trusted Types** | No `unsafe-inline`, no `eval`; zero third-party runtime dependencies |
 
-See [docs/governance.md](docs/governance.md) and [docs/security-overview.md](docs/security-overview.md).
+See [docs/governance.md](docs/governance.md), [docs/security-overview.md](docs/security-overview.md) and the internal [security review](docs/security-review.md).
 
 ## Quick start
 

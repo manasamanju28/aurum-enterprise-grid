@@ -154,6 +154,7 @@ export function validateJson(value: unknown, schema: JsonSchema, path = '$'): st
   }
   if (schema.enum && !schema.enum.some((e) => e === value)) errs.push(`${path} must be one of ${schema.enum.slice(0, 12).map((e) => JSON.stringify(e)).join(', ')}${schema.enum.length > 12 ? '…' : ''}`);
   if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return [`${path} must be a finite number`];
     if (schema.minimum != null && value < schema.minimum) errs.push(`${path} must be ≥ ${schema.minimum}`);
     if (schema.maximum != null && value > schema.maximum) errs.push(`${path} must be ≤ ${schema.maximum}`);
   }
@@ -164,9 +165,10 @@ export function validateJson(value: unknown, schema: JsonSchema, path = '$'): st
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const o = value as Record<string, unknown>;
-    for (const r of schema.required ?? []) if (!(r in o)) errs.push(`${path}.${r} is required`);
+    const own = (obj: object | undefined, k: string) => !!obj && Object.prototype.hasOwnProperty.call(obj, k);
+    for (const r of schema.required ?? []) if (!own(o, r)) errs.push(`${path}.${r} is required`);
     for (const [k, v] of Object.entries(o)) {
-      const ps = schema.properties?.[k];
+      const ps = own(schema.properties, k) ? schema.properties![k] : undefined;
       if (!ps) {
         if (schema.additionalProperties === false) errs.push(`${path}.${k} is not allowed`);
         continue;

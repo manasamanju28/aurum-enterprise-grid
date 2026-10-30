@@ -44,7 +44,8 @@ const answer = await agent.send('Add a donut of notional by counterparty tier');
 
 - **Provider-agnostic.** Write an `LlmAdapter` for any model. The included adapter speaks the OpenAI-compatible chat-completions tool-call format.
 - **Checked before running.** Every tool call is validated against that tool's JSON Schema first. Unknown tools and bad arguments go back to the model as errors.
-- **Approval and limits.** Tools marked `requiresApproval` wait for the user, and `maxTurns` stops runaway loops.
+- **Approval.** Tools marked `requiresApproval` wait for the user's answer from `approve`. If you don't pass `approve`, those tools are refused, never run silently.
+- **Limits.** `maxTurns` (6) stops runaway loops; `maxToolCallsPerTurn` (8), `maxHistory` (40 messages), `maxAnswerChars` (8,000) and the adapter's `maxTokens` (1,024) bound cost. Tool results are clipped to `maxToolResultChars` (6,000).
 - **Privacy.** `query_grid` refuses masked (PII) columns.
 
 **Built-in grid tools:**

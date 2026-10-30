@@ -30,7 +30,10 @@ There is **no telemetry** and **no phone-home**.
 - **Zero third-party runtime dependencies.** Published `@aurum-grid/*` packages depend only on each other.
 - Lockfile frozen in CI (`pnpm install --frozen-lockfile`).
 - `pnpm audit --prod --audit-level high` runs on every CI build and every release.
+- `pnpm audit` (all dependencies, including developer tooling) reported no known vulnerabilities at the 0.5.1 release.
+- GitHub Actions are pinned to full commit SHAs; workflows use least-privilege permissions.
 - Dependabot opens weekly update PRs for development tooling and GitHub Actions.
+- A CycloneDX SBOM is attached to every GitHub release (`pnpm sbom`).
 - Releases are built and published by GitHub Actions from a tagged commit; maintainers use npm 2FA.
 - npm provenance attestations require a public source repository; they will be enabled if the source repository is made public.
 
@@ -39,14 +42,17 @@ There is **no telemetry** and **no phone-home**.
 | Threat | Control | Where |
 |---|---|---|
 | XSS / HTML injection | No `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function` in the library (ESLint-enforced). All text via `textContent`. | `packages/core/src/utils.ts` (`h()`), `eslint.config.mjs` |
-| Dangerous URLs | Generated `href`/`src` restricted to http(s), mailto, blob, relative, and image data URLs. | `isSafeUrl()` |
+| Dangerous URLs | URL attributes (`href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, `data`, `cite`, `background`, `ping`) restricted to http(s), mailto, blob, relative and image data URLs; `srcdoc` is never set. | `isSafeUrl()`, `h()` |
 | Inline handlers | `on*` attributes are never set from strings. | `h()` |
 | Strict CSP | Works under `script-src 'self'; style-src 'self'` (no `unsafe-inline`) and `require-trusted-types-for 'script'`. | `e2e/csp.spec.ts` |
 | CSV / formula injection | Cells beginning with `= + - @ \t \r` are prefixed on export. | `csvEscape()` |
-| Prototype pollution | `__proto__`, `prototype`, `constructor` rejected in field paths (read and write); import headers sanitised. | `getPath()/setPath()`, `import.ts` |
-| Malicious files | Import checks type/size (10 MB), caps rows/columns, limits decompressed size (zip-bomb guard). Files never leave the browser. | `enterprise/src/import.ts`, `excel.ts` |
+| Prototype pollution | `__proto__`, `prototype`, `constructor` rejected in field paths (read and write); inherited methods are never returned as data; import headers sanitised; AI and tool arguments checked with own-property lookups. | `getPath()/setPath()`, `import.ts`, `validateJson()` |
+| Malicious files | Import checks type/size (10 MB) and caps rows/columns. Decompressed size is counted while decompressing, so a ZIP that lies about its size is stopped (zip-bomb guard). Workbook XML with a DTD is refused (entity expansion / XXE). Files never leave the browser. | `enterprise/src/import.ts`, `excel.ts` |
+| Formula abuse | Both formula engines are closed parsers (no `eval`), read own data fields only, and cap length and nesting depth. | `core/src/formula.ts`, `dashboard/src/studio.ts` |
+| AI agents | Tool arguments schema-checked; tools that need approval are refused if no approval prompt is configured (fail closed); caps on turns, tool calls, history, answer and token size. | `ai/src/agent.ts` |
 | ReDoS | User input is escaped before use in regular expressions; quick filter uses substring matching. | `ai/src/commands.ts` |
 | Clickjacking (website) | `frame-ancestors 'none'`, `X-Frame-Options: DENY`. | `netlify.toml` |
+| Website hardening | CSP with Trusted Types enforced, HSTS, `nosniff`, COOP and CORP `same-origin`, restrictive Permissions-Policy. Every page is tested under the production CSP. | `netlify.toml`, `e2e/site-csp.spec.ts` |
 
 ### Recommended Content-Security-Policy for host applications
 
@@ -89,5 +95,6 @@ a changelog entry. Please do not publish details before a fix is available.
 | Encryption in transit? | All optional network calls are HTTPS-only. |
 | Authentication / authorisation? | Provided by your application; masking and the audit trail take your user/role. |
 | Logging / audit? | Hash-chained audit trail with export and streaming. |
-| Secure development? | TypeScript strict mode, ESLint security rules, 200+ unit tests, browser tests incl. strict-CSP, dependency audit in CI. |
-| Accessibility? | Keyboard navigation and ARIA grid semantics; themes checked for WCAG AA contrast. |
+| Secure development? | TypeScript strict mode, ESLint security rules, 300+ unit tests including seeded fuzz tests of every parser, browser tests including strict CSP and script-injection payloads, dependency audit in CI. |
+| Security testing? | Internal security review with static analysis, fuzzing and browser injection tests: see `docs/security-review.md`. An independent penetration test has **not** yet been carried out. |
+| Accessibility? | Designed and tested to WCAG 2.2 AA (automated axe-core audit plus scripted keyboard checks); see `docs/accessibility.md`. |

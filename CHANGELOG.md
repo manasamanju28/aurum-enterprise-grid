@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.5.1 — 2026-10-30
+
+Security release from an internal security review. Full report: `docs/security-review.md`. An independent penetration test is still recommended before customer due diligence.
+
+### Fixed
+- **Excel import zip-bomb guard** now counts bytes while decompressing, so a file that lies about its size is stopped before it can exhaust browser memory. Workbook XML containing a DTD is refused.
+- **AI agent:** tools marked `requiresApproval` are now refused when no `approve` callback is configured. Previously they ran without asking.
+- **AI argument validation** (`validateJson`): keys named after built-in object properties (`constructor`, `toString`, `__proto__`) no longer slip past `additionalProperties: false` or satisfy `required`; `NaN` and `Infinity` are rejected.
+- **Studio report tools** validate their own arguments, so they're safe outside the agent harness. `validateReport` checks widgets, layout and filters.
+- **Calculated-column formulas:** deep nesting now gives a clear `FormulaError` instead of a stack overflow. New `FORMULA_LIMITS`: 4,000 characters, 64 levels of nesting, bounded cache.
+- **Field paths** never return inherited methods such as `toString` as cell values.
+- **MCP server:** an invalid `--max-rows` no longer disables the row limit.
+
+### Added
+- **Agent limits:** `maxToolCallsPerTurn` (8), `maxHistory` (40), `maxAnswerChars` (8,000), and `maxTokens` on `createOpenAIChatAdapter` (1,024).
+- **`h()` helper:** checks URLs on more attributes and never sets `srcdoc`.
+- **36 seeded fuzz and abuse tests** covering formulas, field paths, exports, CSV/XLSX import, licence keys, AI state, the agent harness and the MCP server.
+- **5 browser tests** with script-injection payloads in every rendering surface, and a real-browser zip-bomb test.
+
+### Website and pipeline
+- **Content-Security-Policy:** now enforces Trusted Types.
+- **Headers:** added `Cross-Origin-Resource-Policy`; Permissions-Policy updated.
+- **GitHub Actions:** pinned to commit SHAs; removed an unused token permission from the release workflow.
+- **Developer tooling upgrades:**
+  - Vitest 4.1.12
+  - Playwright 1.64.1
+  - Vite 6.4.5
+  - esbuild 0.28.2
+
+  `pnpm audit` across all dependencies now reports no known vulnerabilities (16 advisories before, all in tooling that is not shipped).
+
+
 ## 0.5.0 — 2026-10-30
 
 ### Custom cell editors (forms inside the grid)
