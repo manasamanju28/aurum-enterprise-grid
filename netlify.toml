@@ -1,0 +1,43 @@
+# Netlify: connect this repository once (Add new site → Import from Git) and every push to
+# main rebuilds and redeploys the website automatically.
+#
+# Business settings are environment variables (Site configuration → Environment variables):
+#   VITE_CHECKOUT_URL      your Stripe Payment Link (https://buy.stripe.com/…)
+#   VITE_CONTACT_ENDPOINT  your form backend, e.g. https://formspree.io/f/xxxxxxx
+#   VITE_SALES_EMAIL       sales@your-domain
+#   VITE_SECURITY_EMAIL    security@your-domain
+#   VITE_FEEDBACK_ENDPOINT where the Feedback button posts (e.g. a second Formspree form); defaults to VITE_CONTACT_ENDPOINT
+#   VITE_ANALYTICS_ENDPOINT https URL that accepts JSON event batches (only after the visitor consents)
+# After changing one, trigger a redeploy (Deploys → Trigger deploy).
+
+[build]
+  command = "corepack enable && pnpm install --frozen-lockfile && pnpm --filter ./apps/demo exec vite build"
+  publish = "apps/demo/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Security headers. connect-src allows any https/wss endpoint on purpose: visitors can connect their own
+# AI model or data feed in the demo. A bank deploying its own copy should list its endpoints instead.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' mailto:; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types 'none'"
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
+    X-Frame-Options = "DENY"
+
+# Videos keep their file name when replaced, so cache them for a day rather than forever.
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

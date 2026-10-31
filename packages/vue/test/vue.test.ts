@@ -23,4 +23,35 @@ describe('Vue adapter', () => {
     app.unmount();
     expect(api.isDestroyed()).toBe(true);
   });
+
+  it('Vue component as a popup cell editor (update:value + stopEditing)', async () => {
+    const { createGrid } = await import('@aurum-grid/core');
+    const { vueCellEditor } = await import('../src/index');
+    const { defineComponent, h: vh } = await import('vue');
+    const CityEditor = defineComponent({
+      props: { params: Object, value: Object },
+      emits: ['update:value'],
+      setup(props, { emit }) {
+        return () => vh('div', { class: 'city-form' }, [
+          vh('input', { value: (props.value as any).city, onInput: (e: any) => emit('update:value', { ...(props.value as any), city: e.target.value }) }),
+          vh('button', { type: 'button', onClick: () => (props.params as any).stopEditing() }, 'Save'),
+        ]);
+      },
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const g = createGrid<any>(host, {
+      rowData: [{ id: 'a', address: { city: 'London' } }], getRowId: ({ data }) => data.id,
+      columnDefs: [{ field: 'address', editable: true, cellEditor: vueCellEditor(CityEditor, { popup: true }) }],
+    });
+    g.startEditingCell({ rowIndex: 0, colKey: 'address' });
+    const input = document.querySelector<HTMLInputElement>('.agr-editor-popup .city-form input')!;
+    expect(input.value).toBe('London');
+    input.value = 'Rome';
+    input.dispatchEvent(new Event('input'));
+    document.querySelector<HTMLButtonElement>('.city-form button')!.click();
+    expect(g.getRowNode('a')!.data.address.city).toBe('Rome');
+    g.destroy();
+    host.remove();
+  });
 });

@@ -8,7 +8,21 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^(_|T$)' }],
-      'no-restricted-properties': ['error', { property: 'innerHTML', message: 'Use textContent / DOM APIs; no innerHTML on untrusted text.' }],
+      'no-restricted-properties': ['error',
+        { property: 'innerHTML', message: 'Use textContent / DOM APIs; no innerHTML on untrusted text.' },
+        { property: 'outerHTML', message: 'Use DOM APIs; no HTML strings.' },
+        { property: 'insertAdjacentHTML', message: 'Use DOM APIs; no HTML strings.' },
+        { object: 'document', property: 'write', message: 'document.write is not allowed.' },
+      ],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-script-url': 'error',
     },
+  },
+  {
+    // The demo's live-code playground deliberately runs example code; the library may not.
+    files: ['apps/demo/src/playground.tsx'],
+    rules: { 'no-new-func': 'off' },
   },
 );

@@ -1,5 +1,139 @@
 # Changelog
 
+## 0.5.2 — 2026-10-31
+
+### Website
+- **Product tour video on the website:** a new Product tour page with chapter navigation, shareable chapter links (`#/tour?t=131`) and a text version of every chapter. A **Watch demo** button sits in the header, and a dismissible banner on the Trades page links to the tour.
+- **Adding videos:** add an entry in `apps/demo/src/videos.ts`; see `docs/website.md`.
+
+## 0.5.1 — 2026-10-30
+
+Security release from an internal security review. Full report: `docs/security-review.md`. An independent penetration test is still recommended before customer due diligence.
+
+### Fixed
+- **Excel import zip-bomb guard** now counts bytes while decompressing, so a file that lies about its size is stopped before it can exhaust browser memory. Workbook XML containing a DTD is refused.
+- **AI agent:** tools marked `requiresApproval` are now refused when no `approve` callback is configured. Previously they ran without asking.
+- **AI argument validation** (`validateJson`): keys named after built-in object properties (`constructor`, `toString`, `__proto__`) no longer slip past `additionalProperties: false` or satisfy `required`; `NaN` and `Infinity` are rejected.
+- **Studio report tools** validate their own arguments, so they're safe outside the agent harness. `validateReport` checks widgets, layout and filters.
+- **Calculated-column formulas:** deep nesting now gives a clear `FormulaError` instead of a stack overflow. New `FORMULA_LIMITS`: 4,000 characters, 64 levels of nesting, bounded cache.
+- **Field paths** never return inherited methods such as `toString` as cell values.
+- **MCP server:** an invalid `--max-rows` no longer disables the row limit.
+
+### Added
+- **Agent limits:** `maxToolCallsPerTurn` (8), `maxHistory` (40), `maxAnswerChars` (8,000), and `maxTokens` on `createOpenAIChatAdapter` (1,024).
+- **`h()` helper:** checks URLs on more attributes and never sets `srcdoc`.
+- **36 seeded fuzz and abuse tests** covering formulas, field paths, exports, CSV/XLSX import, licence keys, AI state, the agent harness and the MCP server.
+- **5 browser tests** with script-injection payloads in every rendering surface, and a real-browser zip-bomb test.
+
+### Website and pipeline
+- **Content-Security-Policy:** now enforces Trusted Types.
+- **Headers:** added `Cross-Origin-Resource-Policy`; Permissions-Policy updated.
+- **GitHub Actions:** pinned to commit SHAs; removed an unused token permission from the release workflow.
+- **Developer tooling upgrades:**
+  - Vitest 4.1.12
+  - Playwright 1.64.1
+  - Vite 6.4.5
+  - esbuild 0.28.2
+
+  `pnpm audit` across all dependencies now reports no known vulnerabilities (16 advisories before, all in tooling that is not shipped).
+
+
+## 0.5.0 — 2026-10-30
+
+### Custom cell editors (forms inside the grid)
+- AG Grid-compatible `cellEditor` contract: `init`, `getGui`, `afterGuiAttached`, `getValue`, `isPopup`, `getPopupPosition`, `isCancelBeforeStart`, `isCancelAfterEnd`, `destroy`. Classes or factory functions.
+- Popup editors (`cellEditorPopup`): Tab moves between form fields, Enter saves, Escape cancels, clicking outside saves; validators still apply.
+- `reactCellEditor()` (controlled React components with `value` / `onValueChange` / `stopEditing`) and `vueCellEditor()`.
+- Built-in `richSelect` (searchable ARIA combobox) and `multiSelect` (array values); `refData` and `{ value, label }` choices; `cellEditorParams` as a function of the row; `cellEditorSelector` per row.
+- Custom editors work in full-row editing: inline in the cell, or popup editors opened from a button.
+
+### Fixes and features from an audit of AG Grid's most-reported issues
+See `docs/ag-grid-issue-audit.md`: 27 unit and 8 browser tests are named after the AG Grid issues they guard against.
+- `grandTotalRow: 'top' | 'bottom'`. **Fix:** `groupIncludeTotalFooter` was declared but did nothing; it now shows the total row.
+- `initialState`, `highlightQuickFilterMatches`, `enableCellTextSelection`.
+- Cell tooltips: `tooltipField`, `tooltipValueGetter`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode: 'whenTruncated'`. They also appear on keyboard focus.
+- Keyboard access to buttons inside cells: Enter moves into them, Tab cycles them, Escape returns. In-cell buttons are no longer Tab stops.
+- `aurum-grid` now ships a CommonJS build (`require('aurum-grid')`) alongside ESM.
+- An API-stability test fails CI if a public export or grid method is removed.
+
+### Accessibility (WCAG 2.2 AA)
+- New axe-core audit of every page, light and high-contrast themes, and open popups. Also scripted checks for keyboard trap, focus visibility, 24 px target size, reflow at 320 px, text spacing and reduced motion. See `docs/accessibility.md`.
+- **Fixed:**
+  - Interactive charts are a group of buttons, not an image.
+  - The Gantt splitter now exposes its value.
+  - The Gantt "Today" label meets contrast.
+  - Header buttons are now 24 px.
+  - Labelled file input; keyboard-focusable code samples; long code wraps on phones.
+
+### Regulatory controls for banks (all opt-in)
+- `mask: 'pan'`: card numbers show only the first 6 and last 4 digits (PCI DSS 3.4.1).
+- The export policy now also covers **clipboard copying**: block per role, audit, optionally stamp.
+- `createScreenWatermark` shows the viewer and time over the grid.
+- `createPrivacyScreen` hides data after inactivity or when the tab is hidden, with optional re-authentication (supports PCI DSS 8.2.8).
+- CycloneDX SBOM (`pnpm sbom`), attached to every GitHub release. The script enforces zero third-party runtime dependencies.
+- `docs/compliance.md` maps each control to the regulation it supports, with sources.
+
+### AI Studio
+- `@aurum-grid/ai` **AI toolkit:** `getStructuredSchema`, `applyAiGridState`, `getAiGridState`, `validateJson`. An LLM can only change what the grid allows.
+- `@aurum-grid/ai` **agents:** `createAgent` with tool calling, schema-validated arguments, approval for risky tools, a turn limit, and events for a visible tool trace. Also `createOpenAIChatAdapter` and `gridTools`.
+- `@aurum-grid/dashboard` **Studio:**
+  - data models joining several sources
+  - safe calculated fields (`compileCalc`, no eval, own-property access only)
+  - multi-page reports with page filters (`createReportStore`, `validateReport`)
+  - `reportTools` for agents
+- **Website:** new AI Studio page.
+  - Edit or view mode, pages, page filters, calculated fields.
+  - An agent that works without an AI account (built-in rules engine, labelled as such) or with your own model.
+- **Website:** the Trades page gains a settlement-instructions form editor and a searchable counterparty picker. Governance gains a card column, copy blocking for auditors, watermark and idle-screen controls.
+
+## 0.4.0 — 2026-10-29
+
+### Editing — like AG Grid, plus review-before-save
+- **Full-row editing** (`editType: 'fullRow'`): every editable cell in the row opens at once; Enter or ✓ saves the whole row as one undo step, Escape or ✕ cancels. All fields are validated before anything is written; errors show under the field. Clicking another row saves. API: `startEditingRow`, `saveRowEdit`, `cancelRowEdit`, `isRowEditing`, `getEditingRow`; events `rowEditingStarted`, `rowEditingStopped`, `rowValueChanged`.
+- **`rowActionsRenderer()`**: a ready-made Edit / Save / Cancel / Delete column (accessible labels, optional confirm-before-delete).
+- Single-click, double-click and full-row editing all work with `batchEditing` (changes stay highlighted until Save) and with the audit trail.
+
+### New — workflow controls for banks (`@aurum-grid/enterprise`)
+- **Maker-checker approvals** (`createApprovalWorkflow`): edits become drafts, the maker submits them with a reason, a different user approves or rejects (reason required). The four-eyes rule is enforced in code, and every step is audited.
+- **Export policy** (`createExportPolicy`): allow or block CSV/Excel/PDF export by user or role, stamp exports with "Exported by … — Confidential", and audit every export including blocked attempts.
+- **Cell comments & data-issue flags** (`createCellComments`): right-click → Add comment / Flag data issue; coloured cell corners, resolve, JSON export, audited.
+- **Usage tracker** (`createUsageTracker`): records which grid features people use (sort, filter, edit, group, export…) and never cell values, so you can send it to your analytics tool.
+
+### Website / demo
+- **Import & edit** page: upload CSV/Excel, then edit cells or whole rows, add and delete rows, undo/redo, "review then save", and download the edited file.
+- Trades: an Edit column (✎), a choice of editing mode (double-click, single click, whole row) and Review mode with a Save bar. Tips card for first-time visitors.
+- Governance: role switcher (analyst = maker, compliance = checker, auditor = read-only), approvals panel, comments panel, export policy.
+- **Feedback** button on every page (rating, topic, message, optional email) and "Was this page helpful?".
+- **Privacy-first analytics**: nothing is sent unless `VITE_ANALYTICS_ENDPOINT` is set *and* the visitor consents; Global Privacy Control and Do Not Track are respected; no cookies; never grid data or typed text.
+- **Usage insights** page: feature usage, pages, feedback and a live event log.
+- Simpler navigation: secondary pages are in a "More" menu.
+
+
+## 0.3.0 — 2026-10-29
+
+### New — governance features for regulated teams
+- **Column data masking** (`colDef.mask`: `'full' | 'last4' | 'email' | 'initials' | fn`) across cells, copy, CSV/JSON/XML/Excel, charts and the quick filter; sorting, filtering and editing are disabled while masked. Reveal per role with `api.setColumnsUnmasked()` / `unmaskedColumns`.
+- **Tamper-evident audit trail** (`createAuditTrail`): who/when/old→new for every change, SHA-256 hash chain, `verify()`, per-cell history (context menu), JSON/CSV export and `onRecord` streaming to a SIEM. `verifyAuditChain()` checks archived logs.
+- **Snapshot compare** (`takeSnapshot`, `compareSnapshots`, `highlightChanges`): changed cells, new and removed rows highlighted with a status-bar summary.
+- **Anomaly detection** (`detectAnomalies`, `highlightAnomalies`): robust MAD-based outlier flags with plain-English reasons.
+
+### Filtering
+- The always-visible floating filter row is gone. Each header has a funnel button that opens an Excel-style popup: search box, (Select all), value checkboxes and optional text/number/date rules, with Clear and Done. `api.openFilterPopup(colId)`; `colDef.suppressHeaderFilterButton` to hide.
+- Values in number/date filter lists sort numerically/chronologically; the column menu button no longer shifts or covers the header on hover.
+
+### Security
+- DOM builder applies styles through the CSSOM — the library now runs under `style-src 'self'` with no `'unsafe-inline'`, plus `require-trusted-types-for 'script'` (enforced by an automated browser test).
+- Inline event-handler strings and `javascript:`/`vbscript:`/`data:text/html` URLs are refused; prototype paths are rejected on read as well as write.
+- AI gateway requests never follow redirects and send no referrer; print/PDF export uses a constructable stylesheet (CSP-safe).
+- Lint now bans `eval`, `new Function`, `outerHTML`, `insertAdjacentHTML` and `document.write` in addition to `innerHTML`.
+- `LicenseManager.setPurchaseUrl()` adds a "Buy a licence" link to the evaluation watermark (https only).
+
+### Website / demo
+- Redesign for lower cognitive load: every block is a titled section with its actions right-aligned; inputs (recessed fields with icons) and buttons (raised) are visually distinct; dashboards split into tabs.
+- New **Pricing** page (plans, developer calculator, checkout link, contact form, licence activation, FAQ), **Security** trust page and **Governance** demo.
+- `netlify.toml` for automatic deploys with strict security headers; business settings via environment variables.
+- `pnpm release <version>` bumps every package in one step.
+
 ## 0.2.0 — 2026-10-26
 
 ### Renamed

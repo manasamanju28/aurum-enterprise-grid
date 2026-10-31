@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/enterprise",
-  "version": "0.2.0",
+  "version": "0.5.2",
   "description": "Aurum Grid Enterprise modules: pivot, range selection, Excel export, status bar, side bar, advanced filter.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

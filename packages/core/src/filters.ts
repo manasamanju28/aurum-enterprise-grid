@@ -2,6 +2,7 @@ import type { ColumnFilterModel, FilterKind, NumberFilterType, SimpleFilterModel
 import type { Column } from './column.js';
 
 export function filterKindFor(col: Column): FilterKind | null {
+  if (col.masked) return null; // filtering a masked column would reveal its values
   const f = col.colDef.filter;
   if (f === false) return null;
   if (typeof f === 'string') return f;

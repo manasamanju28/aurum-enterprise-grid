@@ -69,6 +69,39 @@ export function zipStore(files: Array<{ name: string; data: Uint8Array }>): Uint
 /** Refuse archives that would expand beyond this many bytes (zip-bomb guard). */
 export const MAX_UNZIPPED_BYTES = 200 * 1024 * 1024;
 
+/**
+ * Decompress one entry, counting bytes as they arrive and stopping as soon as `limit` is passed.
+ * The declared size in a ZIP header can lie; this never trusts it.
+ */
+async function inflateLimited(raw: Uint8Array, limit: number): Promise<Uint8Array> {
+  const source = new ReadableStream<Uint8Array>({
+    start(c) {
+      c.enqueue(raw.slice());
+      c.close();
+    },
+  });
+  const reader = source.pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('This file expands to more data than it declares. It may be corrupt or malicious.');
+    }
+    chunks.push(value);
+  }
+  const outBytes = new Uint8Array(size);
+  let o = 0;
+  for (const c of chunks) {
+    outBytes.set(c, o);
+    o += c.length;
+  }
+  return outBytes;
+}
+
 export async function unzip(buf: Uint8Array, maxTotal = MAX_UNZIPPED_BYTES): Promise<Map<string, Uint8Array>> {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let eocd = -1;
@@ -103,10 +136,7 @@ export async function unzip(buf: Uint8Array, maxTotal = MAX_UNZIPPED_BYTES): Pro
     if (method === 0) out.set(name, raw);
     else if (method === 8) {
       if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot read compressed XLSX files');
-      const stream = new Blob([raw.slice()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-      if (bytes.length > usize + 1024) throw new Error('Workbook entry is larger than declared. The file may be corrupt.');
-      out.set(name, bytes);
+      out.set(name, await inflateLimited(raw, Math.min(usize + 1024, maxTotal - (total - usize))));
     } else throw new Error(`Unsupported ZIP compression method ${method}`);
     p += 46 + nlen + elen + clen;
   }
@@ -221,7 +251,10 @@ export async function readWorkbook(input: ArrayBuffer | Uint8Array, opts: { maxR
   const parse = (name: string) => {
     const f = files.get(name);
     if (!f) return null;
-    const doc = new DOMParser().parseFromString(dec.decode(f), 'application/xml');
+    const text = dec.decode(f);
+    // Real workbooks never contain a DTD; refusing one blocks entity-expansion ("billion laughs") attacks.
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error(`The workbook part ${name} contains a DTD, which is not allowed`);
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error(`The workbook part ${name} is not valid XML`);
     return doc;
   };
@@ -335,6 +368,7 @@ export const ExcelExportModule: GridModule = {
     const build = (p: ExcelExportParams = {}) => {
       const m = grid.getExportMatrix({ onlySelected: p.onlySelected, columnKeys: p.columnKeys, useFormatted: false });
       const rows = m.nodes.map((n) => m.columns.map((c) => {
+        if (c.masked) return grid.getCellFormatted(n, c.colId); // masked columns never export raw values
         const v = grid.getCellValue(n, c.colId);
         if (n.group && n.data === undefined && !c.isAutoGroup && v == null) return null;
         return typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? '' : c.colDef.valueFormatter ? grid.getCellFormatted(n, c.colId) : v instanceof Date ? v : String(v);
@@ -375,9 +409,18 @@ export const ExcelExportModule: GridModule = {
         document.body.append(iframe);
         const doc = iframe.contentDocument;
         if (!doc) return;
-        const style = doc.createElement('style');
-        style.textContent = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
-        doc.head.append(style);
+        const css = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
+        // A constructable stylesheet is CSSOM, so it works under a strict CSP (no 'unsafe-inline').
+        const win = doc.defaultView as (Window & { CSSStyleSheet: typeof CSSStyleSheet }) | null;
+        try {
+          const sheet = new win!.CSSStyleSheet();
+          sheet.replaceSync(css);
+          doc.adoptedStyleSheets = [sheet];
+        } catch {
+          const style = doc.createElement('style');
+          style.textContent = css;
+          doc.head.append(style);
+        }
         const h1 = doc.createElement('h1');
         h1.textContent = p.title ?? 'Aurum Grid export';
         const table = doc.createElement('table');

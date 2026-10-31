@@ -62,8 +62,10 @@ export class Column<T = any> {
     const t = this.colDef.type;
     return t === 'numericColumn' || t === 'rightAligned' || this.colDef.filter === 'number' || this.colDef.cellEditor === 'number';
   }
+  /** True while the column's `mask` is in force (set by the grid). */
+  masked = false;
   get sortable(): boolean {
-    return this.colDef.sortable !== false;
+    return this.colDef.sortable !== false && !this.masked;
   }
   get resizable(): boolean {
     return this.colDef.resizable !== false;

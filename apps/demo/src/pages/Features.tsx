@@ -170,7 +170,7 @@ function SavedViewsExample() {
         ))}
       </div>
       <div style={{ height: 320 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true, floatingFilter: true }}
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 110 }, { field: 'desk', filter: 'set', width: 120 }, { field: 'region', filter: 'set', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'status', width: 120 }]} />
       </div>
     </Example>
@@ -261,7 +261,7 @@ function FilteringExample() {
     } note="Floating filters accept text or comparisons like > 50000. Column menus offer text, number, date and set filters with AND/OR conditions.">
       <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
       <div style={{ height: 380 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ floatingFilter: true, sortable: true, resizable: true }}
+        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', filter: 'set', width: 130 }, { field: 'instrument', width: 140 }, { field: 'quantity', type: 'numericColumn', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 130 }, { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'set', width: 130 }]} />
       </div>
     </Example>
@@ -292,7 +292,7 @@ function ExportExample() {
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
       <div className="cols-2">
         <div style={{ height: 300 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true }} columnDefs={[{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
-        <pre className="pre" aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
+        <pre className="pre" tabIndex={0} aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
       </div>
     </Example>
   );
@@ -313,7 +313,7 @@ function InfiniteExample() {
       setTimeout(() => {
         if (failRef.current) return p.failCallback(new Error('Server returned 503'));
         let data = all;
-        for (const s of [...p.sortModel].reverse()) data = [...data].sort((a, b) => { const x = a[s.colId as keyof Trade]; const y = b[s.colId as keyof Trade]; return (x > y ? 1 : x < y ? -1 : 0) * (s.sort === 'desc' ? -1 : 1); });
+        for (const s of [...p.sortModel].reverse()) data = [...data].sort((a, b) => { const x = a[s.colId as keyof Trade] as string | number; const y = b[s.colId as keyof Trade] as string | number; return (x > y ? 1 : x < y ? -1 : 0) * (s.sort === 'desc' ? -1 : 1); });
         p.successCallback(data.slice(p.startRow, p.endRow), data.length);
       }, latRef.current);
     },

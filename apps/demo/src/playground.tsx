@@ -108,7 +108,10 @@ export function Playground({ source, fileName, fallback }: { source: string; fil
       }
       cleanup = fn(mount, { theme: tokens, log });
     } catch (e) {
-      setError(`${(e as Error).name}: ${(e as Error).message}`);
+      const blocked = /unsafe-eval|Content Security|EvalError/i.test(String((e as Error).message) + (e as Error).name);
+      setError(blocked
+        ? 'This website\'s security policy doesn\'t allow running edited code in the browser. Copy the code into your project to run it — the unedited example above runs normally.'
+        : `${(e as Error).name}: ${(e as Error).message}`);
     }
     return () => {
       try {

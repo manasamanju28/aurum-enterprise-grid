@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ColDef, Grid } from '@aurum-grid/core';
-import { CrossFilterState, formatKpi, runQuery, type CrossFilter, type LayoutItem, type WidgetConfig } from '@aurum-grid/dashboard';
+import { CrossFilterState, formatKpi, runQuery, compact, type CrossFilter, type LayoutItem, type WidgetConfig } from '@aurum-grid/dashboard';
 import { generateInsights, inferSchema } from '@aurum-grid/ai';
-import { PageHeader, GridView, Btn, Select, Field, Kpi, ChartView, ChartStudioView, Panel, Empty } from '../components';
+import { PageHeader, GridView, Btn, Select, Kpi, ChartView, ChartStudioView, Panel, Empty, Ctl, Tabs, Icon, SearchField } from '../components';
 import { useBoard, BoardGrid, BoardToolbar, FilterChips } from '../board';
 import { usePageMarkdown } from '../ai-context';
 import { makePeople, type Person } from '../data';
@@ -37,6 +37,14 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: 'c-rating', x: 0, y: 20, w: 6, h: 6, minW: 3, minH: 4 }, { i: 'c-sun', x: 6, y: 20, w: 6, h: 6, minW: 3, minH: 4 },
   { i: 'x-explorer', x: 0, y: 26, w: 12, h: 7, minW: 4, minH: 6 },
 ];
+type TabId = 'overview' | 'pay' | 'mix' | 'org';
+const TABS: Array<{ id: TabId; label: string; desc: string; ids: string[] }> = [
+  { id: 'overview', label: 'Overview', desc: 'Headcount, pay and tenure at a glance, with what AI noticed.', ids: ['k-count', 'k-salary', 'k-active', 'k-tenure', 'c-dept', 'c-loc', 'ai-ins'] },
+  { id: 'pay', label: 'Pay & performance', desc: 'Salary ranges, how pay tracks tenure and how ratings are spread.', ids: ['c-salbox', 'c-scatter', 'c-rating', 'x-explorer'] },
+  { id: 'mix', label: 'Workforce mix', desc: 'Where people sit, how they work and their employment status.', ids: ['c-heat', 'c-status', 'c-mode', 'c-sun'] },
+  { id: 'org', label: 'Organisation', desc: 'The full reporting tree. It follows the department filter and any chart filters.', ids: [] },
+];
+const tabDefaults = (ids: string[]) => ({ widgets: DEFAULT_WIDGETS.filter((w) => ids.includes(w.id)), layout: compact(DEFAULT_LAYOUT.filter((l) => ids.includes(l.i))) });
 const DIMS = [{ value: 'department', label: 'Department' }, { value: 'location', label: 'Location' }, { value: 'status', label: 'Status' }, { value: 'title', label: 'Role' }, { value: 'manager', label: 'Manager' }];
 const MEASURES = [{ value: 'salary', label: 'Salary' }, { value: 'tenure', label: 'Tenure' }, { value: 'rating', label: 'Rating' }, { value: 'count', label: 'Headcount' }];
 const labelOf = (list: Array<{ value: string; label: string }>, v: string) => list.find((x) => x.value === v)?.label ?? v;
@@ -130,7 +138,14 @@ const Widget = memo(function Widget({ w, rows, cf, selected, updateProps }: { w:
 
 export default function PeopleDashboardPage() {
   const people = useMemo(() => makePeople() as Row[], []);
-  const board = useBoard('people.v3', { widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT });
+  const boards = {
+    overview: useBoard('people.v4.overview', tabDefaults(TABS[0].ids)),
+    pay: useBoard('people.v4.pay', tabDefaults(TABS[1].ids)),
+    mix: useBoard('people.v4.mix', tabDefaults(TABS[2].ids)),
+  };
+  const [tab, setTab] = useState<TabId>('overview');
+  const board = boards[tab === 'org' ? 'overview' : tab];
+  const allWidgets = useMemo(() => Object.values(boards).flatMap((b) => b.widgets), [boards.overview.widgets, boards.pay.widgets, boards.mix.widgets]);
   const cf = useMemo(() => new CrossFilterState(), []);
   const [filters, setFilters] = useState<CrossFilter[]>([]);
   const [dept, setDept] = useState('');
@@ -140,7 +155,7 @@ export default function PeopleDashboardPage() {
   useEffect(() => cf.subscribe(setFilters), [cf]);
   const depts = useMemo(() => [...new Set(people.map((p) => p.department))].sort(), [people]);
   const base = useMemo(() => people.filter((p) => !dept || p.department === dept), [people, dept]);
-  const rowsById = useMemo(() => new Map(board.widgets.map((w) => [w.id, cf.apply(base, w.id)])), [base, filters, board.widgets, cf]);
+  const rowsById = useMemo(() => new Map(allWidgets.map((w) => [w.id, cf.apply(base, w.id)])), [base, filters, allWidgets, cf]);
   const updateProps = useCallback((id: string, patch: Record<string, unknown>) => board.setWidgets((ws) => ws.map((w) => (w.id === id ? { ...w, props: { ...w.props, ...patch } } : w))), [board.setWidgets]);
 
   // The org tree follows the department picker and the dashboard's cross-filters.
@@ -155,38 +170,60 @@ export default function PeopleDashboardPage() {
 
   usePageMarkdown(() => `People & HR dashboard. Department: ${dept || 'all'}. ${base.length} people, ${base.filter((p) => p.status === 'Active').length} active. Cross-filters: ${filters.map((f) => `${f.field}=${f.values.join('/')}`).join(', ') || 'none'}.`);
 
+  const current = TABS.find((t) => t.id === tab)!;
   return (
     <div className="stack">
-      <PageHeader title="People & HR" actions={<BoardToolbar board={board} editing={editing} setEditing={setEditing} />}>
-        {people.length} employees across {depts.length} departments. Click a bar to cross-filter the widgets and the org tree below.
+      <PageHeader title="People & HR" actions={tab !== 'org' ? <BoardToolbar board={board} editing={editing} setEditing={setEditing} /> : undefined}>
+        {people.length} employees across {depts.length} departments. Click a bar to filter every widget and the org tree.
       </PageHeader>
-      <div className="dash-filters">
-        <Select label="Department:" value={dept} onChange={(e) => setDept(e.target.value)} options={[{ value: '', label: 'All departments' }, ...depts.map((d) => ({ value: d, label: d }))]} data-testid="dept-filter" />
-      </div>
-      <FilterChips cf={cf} filters={filters} label={(f) => labelOf(DIMS, f)} />
-      <BoardGrid board={board} editing={editing} render={(w) => (
-        <Widget w={w} rows={rowsById.get(w.id) ?? base} cf={cf} updateProps={updateProps}
-          selected={w.type === 'chart' ? cf.selectedFor(String(w.props?.dimension ?? '')).join('|') : ''} />
-      )} />
 
-      <Panel title="Organisation" actions={
-        <>
-          <Field label="Search:">{(id) => <input id={id} className="control" type="search" placeholder="Name, role or manager" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
-          <Btn onClick={() => api?.expandAll()}>Expand all</Btn>
-          <Btn onClick={() => api?.collapseAll()}>Collapse all</Btn>
-          <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'people.xlsx', sheetName: 'People' })}>Export Excel</Btn>
-        </>
-      }>
-        <div className="grid-frame" style={{ height: 520 }}>
-          <GridView<Person>
-            height="100%" onReady={setApi} columnDefs={orgColumns} rowData={people} treeData getDataPath={(p) => p.path} groupDefaultExpanded={2}
-            getRowId={({ data }) => data.id}
-            autoGroupColumnDef={{ headerName: 'Employee', width: 250, pinned: 'left', valueFormatter: (p) => (p.data as Person | undefined)?.name ?? String(p.value ?? '') }}
-            defaultColDef={{ sortable: true, resizable: true }} statusBar ariaLabel="Organisation tree"
-          />
+      <Panel id="people-filter" title={<><Icon name="filter" />Filters</>} description="Narrow every widget and the organisation tree at once.">
+        <div className="ctl-row">
+          <Ctl label="Department">{(id) => (
+            <select id={id} className="control" value={dept} onChange={(e) => setDept(e.target.value)} data-testid="dept-filter" style={{ minWidth: 200 }}>
+              {[{ value: '', label: 'All departments' }, ...depts.map((d) => ({ value: d, label: d }))].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}</Ctl>
+          <span className="ctl grow-ctl">
+            <span className="ctl-label">Active chart filters</span>
+            <FilterChips cf={cf} filters={filters} label={(f) => labelOf(DIMS, f)} />
+          </span>
         </div>
-        <p className="hint">Filters keep managers visible so every match stays in its reporting line.</p>
       </Panel>
+
+      <div>
+        <Tabs label="People views" tabs={TABS.map((t) => ({ id: t.id, label: t.label, count: t.id === 'org' ? undefined : boards[t.id as Exclude<TabId, 'org'>].widgets.length }))} value={tab} onChange={(t) => { setTab(t); setEditing(false); }} />
+        <p className="hint-line tab-desc">{current.desc}</p>
+      </div>
+
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab !== 'org' ? (
+          <BoardGrid key={tab} board={board} editing={editing} render={(w) => (
+            <Widget w={w} rows={rowsById.get(w.id) ?? base} cf={cf} updateProps={updateProps}
+              selected={w.type === 'chart' ? cf.selectedFor(String(w.props?.dimension ?? '')).join('|') : ''} />
+          )} />
+        ) : null}
+        <div hidden={tab !== 'org'}>
+          <Panel id="org" flush title="Organisation" count={`${base.length} people`} description="Managers stay visible so every match keeps its reporting line." actions={
+            <>
+              <SearchField label="Search people" placeholder="Name, role or manager" value={search} onChange={(e) => setSearch(e.target.value)} width={240} />
+              <span className="vsep" aria-hidden="true" />
+              <Btn onClick={() => api?.expandAll()}>Expand all</Btn>
+              <Btn onClick={() => api?.collapseAll()}>Collapse all</Btn>
+              <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'people.xlsx', sheetName: 'People' })}><Icon name="download" />Export Excel</Btn>
+            </>
+          }>
+            <div className="grid-frame" style={{ height: 560 }}>
+              <GridView<Person>
+                height="100%" onReady={setApi} columnDefs={orgColumns} rowData={people} treeData getDataPath={(p) => p.path} groupDefaultExpanded={2}
+                getRowId={({ data }) => data.id}
+                autoGroupColumnDef={{ headerName: 'Employee', width: 250, pinned: 'left', valueFormatter: (p) => (p.data as Person | undefined)?.name ?? String(p.value ?? '') }}
+                defaultColDef={{ sortable: true, resizable: true }} statusBar ariaLabel="Organisation tree"
+              />
+            </div>
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 }

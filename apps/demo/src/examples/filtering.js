@@ -6,7 +6,7 @@ export default function example(container, { theme, log }) {
   const grid = createGrid(container, {
     theme,
     rowData: makeTrades(5000, 15),
-    defaultColDef: { floatingFilter: true, sortable: true, resizable: true },
+    defaultColDef: { sortable: true, resizable: true },
     columnDefs: [
       { field: 'tradeId' },
       { field: 'desk', filter: 'set' },

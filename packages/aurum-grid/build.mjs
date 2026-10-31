@@ -21,8 +21,24 @@ await build({
   outfile: 'dist/aurum-grid.umd.js',
 });
 
+// CommonJS build for require() users (Jest, older Node tooling) — avoids "Cannot use import statement
+// outside a module" (AG Grid issue #6744).
+await build({
+  entryPoints: ['dist/index.js'],
+  bundle: true,
+  format: 'cjs',
+  platform: 'neutral',
+  mainFields: ['module', 'main'],
+  minify: false,
+  sourcemap: true,
+  target: 'es2020',
+  legalComments: 'none',
+  banner: { js: banner },
+  outfile: 'dist/index.cjs',
+});
+
 const css = ['@aurum-grid/core', '@aurum-grid/enterprise', '@aurum-grid/charts', '@aurum-grid/gantt']
   .map((p) => `/* ${p} */\n${readFileSync(join(pkgDir(p), 'dist', 'styles.css'), 'utf8')}`)
   .join('\n');
 writeFileSync('dist/aurum-grid.css', `${banner}\n${css}`);
-console.log('aurum-grid: dist/index.js, dist/aurum-grid.umd.js, dist/aurum-grid.css');
+console.log('aurum-grid: dist/index.js, dist/index.cjs, dist/aurum-grid.umd.js, dist/aurum-grid.css');

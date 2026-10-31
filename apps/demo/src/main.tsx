@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, type ComponentType } from 'react';
+import { StrictMode, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerEnterprise } from '@aurum-grid/enterprise';
 import { LicenseManager, THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
@@ -9,7 +9,7 @@ import '@aurum-grid/gantt/styles.css';
 import './styles.css';
 import emblem from './assets/emblem.png';
 import { ThemeProvider, useTheme } from './theme';
-import { Field } from './components';
+import { Field, Icon } from './components';
 import { Brand } from './brand';
 import { AiProvider } from './ai-context';
 import { ToastProvider } from './toast';
@@ -21,9 +21,20 @@ import AiLabPage from './pages/AiLab';
 import ThemeStudioPage from './pages/ThemeStudio';
 import FeaturesPage from './pages/Features';
 import GanttPage from './pages/Gantt';
-import LicensePage from './pages/License';
+import PricingPage from './pages/Pricing';
+import SecurityPage from './pages/Security';
+import GovernancePage from './pages/Governance';
+import ImportPage from './pages/ImportPage';
+import InsightsPage from './pages/Insights';
+import StudioPage from './pages/Studio';
+import TourPage from './pages/Tour';
+import { FeedbackWidget, PageHelpful } from './feedback';
+import { ConsentBanner, trackPage } from './analytics';
+import { SITE } from './site-config';
 
 registerEnterprise();
+// The evaluation watermark links to checkout (or to the pricing page when no checkout is configured).
+LicenseManager.setPurchaseUrl(SITE.checkoutUrl ?? (location.protocol === 'https:' ? `${location.origin}${location.pathname}#/pricing` : null));
 // The hosted single-file preview runs in a sandbox that blocks print dialogs.
 if (import.meta.env.MODE === 'single') document.documentElement.dataset.preview = '1';
 
@@ -48,19 +59,52 @@ void host?.use?.('downloads').then((dl) => {
   });
 }).catch(() => {});
 
-const ROUTES: Array<{ path: string; label: string; Component: ComponentType }> = [
-  { path: 'trades', label: 'Trade blotter', Component: TradesPage },
+const ROUTES: Array<{ path: string; label: string; Component: ComponentType; more?: boolean }> = [
+  { path: 'trades', label: 'Trades', Component: TradesPage },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
-  { path: 'people', label: 'People & HR', Component: PeopleDashboardPage },
-  { path: 'ai', label: 'AI Lab', Component: AiLabPage },
-  { path: 'features', label: 'Features', Component: FeaturesPage },
-  { path: 'gantt', label: 'Gantt', Component: GanttPage },
-  { path: 'themes', label: 'Themes', Component: ThemeStudioPage },
-  { path: 'license', label: 'License', Component: LicensePage },
+  { path: 'people', label: 'People', Component: PeopleDashboardPage },
+  { path: 'import', label: 'Import', Component: ImportPage },
+  { path: 'governance', label: 'Governance', Component: GovernancePage },
+  { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
+  { path: 'studio', label: 'AI Studio', Component: StudioPage },
+  { path: 'tour', label: 'Product tour', Component: TourPage, more: true },
+  { path: 'pricing', label: 'Pricing', Component: PricingPage },
+  { path: 'security', label: 'Security', Component: SecurityPage },
+  { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
+  { path: 'gantt', label: 'Gantt', Component: GanttPage, more: true },
+  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, more: true },
+  { path: 'insights', label: 'Usage insights', Component: InsightsPage, more: true },
 ];
 
+/** Less-used pages live behind "More" so the header stays calm. */
+function NavMore({ current }: { current: (typeof ROUTES)[number] }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  const more = ROUTES.filter((r) => r.more);
+  const active = more.includes(current);
+  return (
+    <div className="nav-more" ref={wrap}>
+      <button type="button" className={`nav-more-btn ${active ? 'is-active' : ''}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} data-testid="nav-more">
+        {active ? current.label : 'More'} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="nav-more-pop">
+          {more.map((r) => <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined} onClick={() => setOpen(false)}>{r.label}</a>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function useRoute(): string {
-  const read = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'trades');
+  const read = () => { const r = location.hash.replace(/^#\/?/, '').split('?')[0] || 'trades'; return r === 'license' ? 'pricing' : r; };
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const on = () => setRoute(read());
@@ -77,7 +121,7 @@ function LicenseBadge() {
     return LicenseManager.subscribe(setStatus);
   }, []);
   const text = status.state === 'valid' ? 'Licensed' : status.state === 'trial' ? `Trial · ${status.daysLeft}d left` : status.state === 'checking' ? 'Checking license' : 'License needed';
-  return <a className={`license-badge lb-${status.state}`} href="#/license">{text}</a>;
+  return <a className={`license-badge lb-${status.state}`} href="#/pricing" title="Pricing and licence keys">{status.state === 'valid' ? text : `${text} · Buy`}</a>;
 }
 
 function Shell() {
@@ -86,6 +130,7 @@ function Shell() {
   const current = ROUTES.find((r) => r.path === route) ?? ROUTES[0];
   useEffect(() => {
     document.title = `${current.label} · Aurum Grid`;
+    trackPage(current.path);
     document.getElementById('main')?.focus({ preventScroll: true });
   }, [current]);
   return (
@@ -94,9 +139,10 @@ function Shell() {
       <header className="app-header">
         <Brand />
         <nav className="app-nav" aria-label="Demo pages">
-          {ROUTES.map((r) => (
+          {ROUTES.filter((r) => !r.more).map((r) => (
             <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>{r.label}</a>
           ))}
+          <NavMore current={current} />
         </nav>
         <div className="app-header-tools">
           <Field label="Theme:" className="theme-field">
@@ -107,6 +153,7 @@ function Shell() {
               </select>
             )}
           </Field>
+          <a className="btn watch-demo" href="#/tour" aria-current={current.path === 'tour' ? 'page' : undefined} data-testid="watch-demo"><Icon name="play" /><span className="watch-demo-text">Watch demo</span></a>
           <AiOptionsMenu pageName={current.label} />
           <LicenseBadge />
         </div>
@@ -115,9 +162,18 @@ function Shell() {
       <main id="main" tabIndex={-1} className="app-main">
         <current.Component key={current.path} />
       </main>
+      <FeedbackWidget page={current.label} />
+      <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.2.0</span>
-        <span>30-day evaluation, then $50 per developer per year.</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.5.2</span>
+        <PageHelpful page={current.path} />
+        <nav className="footer-links" aria-label="Footer">
+          <a href="#/pricing">Pricing</a>
+          <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
+          <a href="#/security">Security</a>
+          <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
+        </nav>
+        <span>{SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
       </footer>
     </>
   );

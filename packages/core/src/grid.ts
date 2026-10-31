@@ -2,11 +2,13 @@ import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
 import { Column, clampWidth } from './column.js';
 import { RowNode } from './row-node.js';
 import { EventService } from './events.js';
-import { ClientRowModel, AUTO_GROUP_COL_ID, type RowModelHost } from './row-model.js';
+import { ClientRowModel, AUTO_GROUP_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
 import { ModuleRegistry } from './modules.js';
-import { PopupManager, buildMenu } from './menus.js';
+import { PopupManager, buildMenu, clampToViewport } from './menus.js';
+import { instantiateEditor, editorOptions } from './editors.js';
 import { buildFilterPanel } from './filter-ui.js';
+import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive } from './filters.js';
 import { compileFormula } from './formula.js';
 import { applyThemeVars, resolveTheme } from './themes.js';
@@ -20,7 +22,7 @@ import type {
   AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
   ColumnState, FilterModel, FrameworkRendererResult, GridEvent, GridEventListener, GridEventType, GridOptions,
   GridState, ICellRendererComp, MenuItemDef, RowTransaction, RowTransactionResult, SortModelItem, ThemeTokens,
-  GetContextMenuItemsParams,
+  GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -32,10 +34,14 @@ export interface GridHooks<T> {
   keyDown: Set<(e: KeyboardEvent) => boolean | void>;
   cellClass: Set<(node: RowNode<T>, col: Column<T>, rowIndex: number) => string | null>;
   statusBarItems: Set<() => Array<{ label: string; value: string }>>;
+  /** Inspect text before it reaches the clipboard: return the (possibly stamped) text, or null to block. */
+  beforeCopy: Set<(text: string, source: 'keyboard' | 'menu' | 'api') => string | null>;
   contextMenuItems: Set<(params: GetContextMenuItemsParams<T>) => MenuItemDef[]>;
   columnMenuItems: Set<(col: Column<T>) => MenuItemDef[]>;
   copyText: Set<() => string | null>;
   afterRender: Set<() => void>;
+  /** Every audit-log entry (edits, undo/redo, transactions, commits). */
+  audit: Set<(entry: AuditEntry) => void>;
 }
 
 interface RenderedRow<T> {
@@ -50,8 +56,12 @@ interface Editing<T> {
   node: RowNode<T>;
   col: Column<T>;
   rowIndex: number;
-  input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  /** Built-in editors use a native control; custom editors set comp instead. */
+  input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
   error: HTMLElement;
+  comp?: ICellEditor<T>;
+  popup?: HTMLElement;
+  cleanup?: () => void;
 }
 
 type UndoEntry<T> = Array<{ node: RowNode<T>; colId: string; oldValue: unknown; newValue: unknown }>;
@@ -68,10 +78,15 @@ const caf: (id: number) => void =
 
 export class Grid<T = any> implements GridApi<T> {
   readonly gridId = uid('agrid');
+  /** Column ids whose mask has been lifted. */
+  private unmasked = new Set<string>();
+  /** Full-row editing state (editType: 'fullRow' or api.startEditingRow). */
+  private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
-    cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(),
+    cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
     statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(),
     afterRender: new Set(),
+    audit: new Set(),
   };
   /** Free-form per-module state, persisted in grid state under `extra`. */
   readonly moduleState = new Map<string, unknown>();
@@ -139,6 +154,9 @@ export class Grid<T = any> implements GridApi<T> {
   private eStatus: HTMLElement;
   private ePaging: HTMLElement;
   private eLive: HTMLElement;
+  private eTotal: HTMLElement;
+  private tooltipEl: HTMLElement | null = null;
+  private tooltipTimer: ReturnType<typeof setTimeout> | null = null;
   private eWatermark: HTMLElement;
   readonly popups: PopupManager;
   readonly rowDrag: RowDragController<T>;
@@ -146,6 +164,7 @@ export class Grid<T = any> implements GridApi<T> {
   constructor(container: HTMLElement, options: GridOptions<T>) {
     this.eGui = container;
     this.options = { ...options };
+    for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
     if (this.options.licenseKey) void LicenseManager.setLicenseKey(this.options.licenseKey);
     this.licenseStatus = LicenseManager.getStatus();
@@ -171,10 +190,11 @@ export class Grid<T = any> implements GridApi<T> {
     this.eGroupPanel = h('div', { class: 'agr-group-panel', role: 'region', 'aria-label': 'Row grouping' });
     this.eHeader = h('div', { class: 'agr-header', role: 'rowgroup' });
     this.eBody = h('div', { class: 'agr-body', role: 'rowgroup' });
+    this.eTotal = h('div', { class: 'agr-total-rowgroup', role: 'rowgroup', hidden: true });
     this.eViewport = h('div', {
       class: 'agr-viewport', role: 'grid', tabindex: '0',
       'aria-label': this.options.ariaLabel ?? 'Data grid',
-    }, [this.eHeader, this.eBody]);
+    }, [this.eHeader, this.eBody, this.eTotal]);
     this.eOverlay = h('div', { class: 'agr-overlay', hidden: true, role: 'status' });
     this.eToolHost = h('div', { class: 'agr-tool-host' });
     const center = h('div', { class: 'agr-center' }, [this.eViewport, this.eOverlay]);
@@ -187,6 +207,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eWatermark, this.eLive,
     ]);
     if (prefersReducedMotion()) this.eRoot.classList.add('agr-reduced-motion');
+    if (this.options.enableCellTextSelection) this.eRoot.classList.add('agr-text-selectable');
     container.append(this.eRoot);
     this.popups = new PopupManager(this.eRoot);
     this.rowDrag = new RowDragController<T>(this);
@@ -211,6 +232,13 @@ export class Grid<T = any> implements GridApi<T> {
       }
     }
     this.refreshModel({ resetScroll: true });
+    if (this.options.initialState) {
+      try {
+        this.setState(this.options.initialState);
+      } catch (err) {
+        console.error('Aurum Grid: initialState could not be applied', err);
+      }
+    }
     this.dispatch('gridReady', {}, this.options.onGridReady);
   }
 
@@ -297,6 +325,7 @@ export class Grid<T = any> implements GridApi<T> {
         while (used.has(id)) id = `${merged.colId ?? merged.field}_${n++}`;
         used.add(id);
         const col = new Column<T>(id, merged);
+        col.masked = !!merged.mask && !this.unmasked.has(id);
         col.groupPath = path;
         this.columns.push(col);
         this.colById.set(id, col);
@@ -579,14 +608,42 @@ export class Grid<T = any> implements GridApi<T> {
       return value == null ? '' : String(value);
     }
     const fmt = col.colDef.valueFormatter;
+    let text: string;
     if (fmt) {
       try {
-        return fmt({ value, data: node.data, node, colDef: col.colDef, column: col, api: this });
+        text = fmt({ value, data: node.data, node, colDef: col.colDef, column: col, api: this });
       } catch {
-        return formatDefault(value);
+        text = formatDefault(value);
+      }
+    } else if (col.colDef.refData || Array.isArray(value)) {
+      const ref = col.colDef.refData;
+      const one = (v: unknown) => (ref && String(v) in ref ? ref[String(v)] : formatDefault(v));
+      text = Array.isArray(value) ? value.map(one).join(', ') : one(value);
+    } else text = formatDefault(value);
+    return col.masked && col.colDef.mask ? applyMask(col.colDef.mask, value, text) : text;
+  }
+
+  /** Lift (or re-apply) the mask on columns — e.g. when an authorised user clicks "Reveal". */
+  setColumnsUnmasked(colIds: string[], unmasked = true): void {
+    for (const id of colIds) {
+      if (unmasked) this.unmasked.add(id);
+      else this.unmasked.delete(id);
+      const col = this.colById.get(id);
+      if (!col?.colDef.mask) continue;
+      col.masked = !unmasked;
+      if (col.masked) {
+        // masked columns can't be sorted or filtered
+        if (col.sort) col.sort = null;
+        if (this.filterModel[id]) delete this.filterModel[id];
       }
     }
-    return formatDefault(value);
+    this.clientModel.invalidateQuickFilter();
+    this.refreshModel({ keepRenderedContent: false });
+    this.dispatch('displayedColumnsChanged');
+  }
+
+  isColumnMasked(colId: string): boolean {
+    return !!this.colById.get(colId)?.masked;
   }
 
   getCellFormatted(node: RowNode<T>, colId: string): string {
@@ -594,14 +651,16 @@ export class Grid<T = any> implements GridApi<T> {
     return col ? this.formattedOf(col, node) : '';
   }
 
+  /** The cell's value. For a masked column this is the masked text, so no feature can leak it. */
   getCellValue(node: RowNode<T>, colId: string): unknown {
     const col = this.getColumn(colId);
-    return col ? this.valueOf(col, node) : undefined;
+    if (!col) return undefined;
+    return col.masked ? this.formattedOf(col, node) : this.valueOf(col, node);
   }
 
   isCellEditable(col: Column<T>, node: RowNode<T>): boolean {
     if (node.group && node.data === undefined) return false;
-    if (node.stub || node.detail || col.isAutoGroup || col.colDef.formula) return false;
+    if (node.stub || node.detail || col.isAutoGroup || col.colDef.formula || col.masked) return false;
     const e = col.colDef.editable;
     if (typeof e === 'function') return !!e({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this });
     return !!e;
@@ -619,7 +678,10 @@ export class Grid<T = any> implements GridApi<T> {
       const label = 'n' in item && item.n ? this.formattedOf(col, item.n) : formatDefault(v);
       seen.set(key, { value: v, label });
     }
-    return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    return [...seen.values()].sort((a, b) =>
+      typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value
+        : a.value instanceof Date && b.value instanceof Date ? a.value.getTime() - b.value.getTime()
+          : a.label.localeCompare(b.label, undefined, { numeric: true }));
   }
 
   /* ======================================================================
@@ -699,6 +761,59 @@ export class Grid<T = any> implements GridApi<T> {
       this.focused = this.getDisplayedRowCount() ? { ...this.focused, rowIndex: this.getDisplayedRowCount() - 1 } : null;
     }
     this.dispatch('modelUpdated', {}, this.options.onModelUpdated);
+  }
+
+  /** Where the grand total row goes ('bottom' when groupIncludeTotalFooter is set), or null. */
+  private totalRowPosition(): 'top' | 'bottom' | null {
+    const o = this.options;
+    if (this.infiniteModel) return null;
+    if (o.grandTotalRow) return o.grandTotalRow;
+    return o.groupIncludeTotalFooter ? 'bottom' : null;
+  }
+
+  /** Grand total row: aggregates (colDef.aggFunc) over every row that passes the filters, sticky at the bottom. */
+  renderTotalRow(): void {
+    const where = this.totalRowPosition();
+    this.eTotal.hidden = !where;
+    this.eViewport.classList.toggle('agr-has-total-top', where === 'top');
+    if (!where) {
+      this.eTotal.replaceChildren();
+      return;
+    }
+    this.eTotal.classList.toggle('agr-total-top', where === 'top');
+    this.eTotal.style.top = where === 'top' ? `${this.headerTotalHeight}px` : '';
+    if (where === 'top' && this.eTotal.previousElementSibling !== this.eHeader) this.eHeader.after(this.eTotal);
+    if (where === 'bottom' && this.eTotal.previousElementSibling !== this.eBody) this.eBody.after(this.eTotal);
+    const leaves = this.getFilteredSortedLeaves();
+    const rh = this.options.rowHeight ?? this.theme.rowHeight;
+    const row = h('div', { class: 'agr-row agr-total-row', role: 'row', 'aria-rowindex': String(where === 'top' ? 2 : this.getDisplayedRowCount() + 2), 'aria-label': 'Grand total' });
+    row.style.width = `${this.totalWidth}px`;
+    row.style.height = `${rh}px`;
+    let labelled = false;
+    this.displayedCols.forEach((col, i) => {
+      const fn = col.colDef.aggFunc;
+      let text = '';
+      if (fn && !col.masked) {
+        const value = aggregate(fn, leaves.map((n) => this.valueOf(col, n)));
+        const fmt = col.colDef.valueFormatter;
+        try {
+          text = fmt ? fmt({ value, data: undefined as unknown as T, node: undefined as unknown as RowNode<T>, colDef: col.colDef, column: col, api: this }) : formatDefault(value);
+        } catch {
+          text = formatDefault(value);
+        }
+      } else if (!labelled && !fn) {
+        text = 'Total';
+        labelled = true;
+      }
+      const cell = h('div', {
+        class: `agr-cell ${this.pinClass(col)} ${col.isNumeric ? 'agr-cell-right' : ''}`, role: 'gridcell',
+        'aria-colindex': String(i + 1), 'data-col-id': col.colId, text,
+      });
+      cell.style.left = `${this.colX.get(col.colId)}px`;
+      cell.style.width = `${col.actualWidth}px`;
+      row.append(cell);
+    });
+    this.eTotal.replaceChildren(row);
   }
 
   getDisplayedRowCount(): number {
@@ -1126,27 +1241,12 @@ export class Grid<T = any> implements GridApi<T> {
     const col = this.getColumn(colId);
     if (!col || node.data === undefined) return false;
     const oldValue = this.valueOf(col, node);
-    const base = { data: node.data, node, colDef: col.colDef, column: col, api: this, oldValue };
-    let value = raw;
-    if (col.colDef.valueParser && source !== 'undo' && source !== 'redo') {
-      value = col.colDef.valueParser({ ...base, newValue: raw });
-    } else if (typeof raw === 'string' && (col.isNumeric || typeof oldValue === 'number')) {
-      const trimmed = raw.replace(/,/g, '').trim();
-      value = trimmed === '' ? null : Number(trimmed);
-      if (Number.isNaN(value)) {
-        this.rejectEdit(node, col, raw, 'Enter a valid number');
-        return false;
-      }
-    } else if (typeof oldValue === 'boolean' && typeof raw === 'string') {
-      value = raw === 'true' || raw === 'Yes' || raw === '1';
+    const prep = this.prepareValue(node, col, raw, source);
+    if (!prep.ok) {
+      this.rejectEdit(node, col, raw, prep.message);
+      return false;
     }
-    if (col.colDef.validator) {
-      const err = col.colDef.validator(value, { ...base, newValue: value });
-      if (err) {
-        this.rejectEdit(node, col, value, err);
-        return false;
-      }
-    }
+    const value = prep.value;
     if (Object.is(oldValue, value)) return false;
 
     if (this.options.batchEditing && source === 'edit') {
@@ -1165,6 +1265,27 @@ export class Grid<T = any> implements GridApi<T> {
     return true;
   }
 
+  /** Parses and validates a typed value without writing it. */
+  private prepareValue(node: RowNode<T>, col: Column<T>, raw: unknown, source = 'edit'): { ok: true; value: unknown } | { ok: false; message: string } {
+    const oldValue = this.valueOf(col, node);
+    const base = { data: node.data, node, colDef: col.colDef, column: col, api: this, oldValue };
+    let value = raw;
+    if (col.colDef.valueParser && source !== 'undo' && source !== 'redo') {
+      value = col.colDef.valueParser({ ...base, newValue: raw });
+    } else if (typeof raw === 'string' && (col.isNumeric || typeof oldValue === 'number')) {
+      const trimmed = raw.replace(/,/g, '').trim();
+      value = trimmed === '' ? null : Number(trimmed);
+      if (Number.isNaN(value)) return { ok: false, message: 'Enter a valid number' };
+    } else if (typeof oldValue === 'boolean' && typeof raw === 'string') {
+      value = raw === 'true' || raw === 'Yes' || raw === '1';
+    }
+    if (col.colDef.validator) {
+      const err = col.colDef.validator(value, { ...base, newValue: value });
+      if (err) return { ok: false, message: err };
+    }
+    return { ok: true, value };
+  }
+
   private writeValue(node: RowNode<T>, col: Column<T>, value: unknown, oldValue: unknown): boolean {
     const def = col.colDef;
     if (def.valueSetter) {
@@ -1181,6 +1302,7 @@ export class Grid<T = any> implements GridApi<T> {
     if (structural && this.getRowGroupColumns().length) this.refreshModel();
     else this.refreshRowCells(node, this.options.enableCellChangeFlash ? [col.colId] : undefined);
     this.renderStatusBar();
+    if (this.totalRowPosition() && col.colDef.aggFunc) this.renderTotalRow();
     this.dispatch('cellValueChanged', { node, data: node.data, column: col, colId: col.colId, oldValue, newValue, value: newValue, source }, this.options.onCellValueChanged);
   }
 
@@ -1190,7 +1312,7 @@ export class Grid<T = any> implements GridApi<T> {
     if (this.editing && this.editing.node === node && this.editing.col === col) {
       this.editing.error.textContent = message;
       this.editing.error.hidden = false;
-      this.editing.input.setAttribute('aria-invalid', 'true');
+      (this.editing.input ?? this.editing.comp?.getGui())?.setAttribute('aria-invalid', 'true');
     }
   }
 
@@ -1243,6 +1365,7 @@ export class Grid<T = any> implements GridApi<T> {
       const oldValue = this.valueOf(col, p.node);
       if (this.writeValue(p.node, col, p.value, oldValue)) {
         undo.push({ node: p.node, colId: p.colId, oldValue, newValue: p.value });
+        this.logAudit({ action: 'edit', rowId: p.node.id, colId: p.colId, oldValue, newValue: p.value, detail: 'committed' });
         this.afterValueChange(p.node, col, oldValue, p.value, 'batch');
       }
     }
@@ -1267,9 +1390,14 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   startEditingCell({ rowIndex, colKey, key }: { rowIndex: number; colKey: string; key?: string }): void {
+    if (this.options.editType === 'fullRow') {
+      this.startEditingRow(rowIndex, colKey, key);
+      return;
+    }
     const node = this.getDisplayedRowAtIndex(rowIndex);
     const col = this.getColumn(colKey);
     if (!node || !col || !this.isCellEditable(col, node)) return;
+    if (this.rowEdit && !this.saveRowEdit()) return;
     this.stopEditing(false);
     this.ensureIndexVisible(rowIndex);
     this.ensureColumnVisible(col.colId);
@@ -1278,23 +1406,12 @@ export class Grid<T = any> implements GridApi<T> {
     const cell = row?.cells.get(col.colId);
     if (!cell) return;
     const value = this.valueOf(col, node);
-    const kind = col.colDef.cellEditor ?? (col.isNumeric ? 'number' : typeof value === 'boolean' ? 'checkbox' : 'text');
-    let input: Editing<T>['input'];
-    if (kind === 'select' || kind === 'checkbox') {
-      const values = kind === 'checkbox' ? [true, false] : col.colDef.cellEditorParams?.values ?? this.getDistinctValues(col).map((v) => v.value);
-      input = h('select', { class: 'agr-cell-editor', 'aria-label': `Edit ${col.headerName}` });
-      for (const v of values) input.append(h('option', { value: String(v), text: kind === 'checkbox' ? (v ? 'Yes' : 'No') : formatDefault(v), selected: String(v) === String(value) }));
-    } else if (kind === 'largeText') {
-      input = h('textarea', { class: 'agr-cell-editor agr-cell-editor-large', 'aria-label': `Edit ${col.headerName}`, rows: '4' });
-      input.value = value == null ? '' : String(value);
-    } else {
-      input = h('input', {
-        class: 'agr-cell-editor', 'aria-label': `Edit ${col.headerName}`,
-        type: kind === 'number' ? 'text' : kind === 'date' ? 'date' : 'text',
-        inputmode: kind === 'number' ? 'decimal' : undefined,
-      });
-      input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+    const spec = this.editorSpec(col, node, rowIndex);
+    if (spec.custom) {
+      this.startCustomEditor(node, col, rowIndex, cell, value, key ?? null, spec);
+      return;
     }
+    const { input, kind } = this.createEditorInput(col, node, value, key);
     const error = h('div', { class: 'agr-cell-error', role: 'alert', hidden: true });
     cell.replaceChildren(input, error);
     cell.classList.add('agr-cell-editing');
@@ -1307,6 +1424,429 @@ export class Grid<T = any> implements GridApi<T> {
     input.focus();
     if (input instanceof HTMLInputElement && !(key && key.length === 1)) input.select();
     this.dispatch('cellEditingStarted', { node, column: col, colId: col.colId, rowIndex }, this.options.onCellEditingStarted);
+  }
+
+  /** cellEditorParams resolved for this row (static object or function form). */
+  private editorParams(col: Column<T>, node: RowNode<T>): CellEditorParamsBase {
+    const p = col.colDef.cellEditorParams;
+    if (typeof p === 'function') {
+      try {
+        return p({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this }) ?? {};
+      } catch {
+        return {};
+      }
+    }
+    return p ?? {};
+  }
+
+  /** Which editor this cell uses (cellEditorSelector → cellEditor), its params and popup mode. */
+  private editorSpec(col: Column<T>, node: RowNode<T>, rowIndex: number): { editor: CellEditor<T> | undefined; params: CellEditorParamsBase; popup?: boolean; position?: 'over' | 'under'; custom: boolean } {
+    let editor: CellEditor<T> | undefined = col.colDef.cellEditor;
+    let params = this.editorParams(col, node);
+    let popup = col.colDef.cellEditorPopup;
+    let position = col.colDef.cellEditorPopupPosition;
+    const sel = col.colDef.cellEditorSelector?.({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this, rowIndex });
+    if (sel) {
+      if (sel.component !== undefined) editor = sel.component;
+      if (sel.params) params = { ...params, ...sel.params };
+      if (sel.popup !== undefined) popup = sel.popup;
+      if (sel.popupPosition) position = sel.popupPosition;
+    }
+    const custom = editor === 'richSelect' || editor === 'multiSelect' || (editor != null && typeof editor !== 'string');
+    return { editor, params, popup, position, custom };
+  }
+
+  private editorParamsFor(node: RowNode<T>, col: Column<T>, rowIndex: number, cell: HTMLElement, value: unknown, key: string | null, extra: CellEditorParamsBase, startedHere: boolean, stop: (cancel?: boolean) => void, onChange: (v: unknown) => void): ICellEditorParams<T> {
+    return {
+      ...extra,
+      value, data: node.data, node, colDef: col.colDef, column: col, api: this, rowIndex,
+      eventKey: key, cellStartedEdit: startedHere, eGridCell: cell, cellEditorParams: extra,
+      formatValue: (v: unknown) => {
+        const fmt = col.colDef.valueFormatter;
+        if (fmt) {
+          try { return fmt({ value: v, data: node.data, node, colDef: col.colDef, column: col, api: this }); } catch { /* fall through */ }
+        }
+        const ref = col.colDef.refData;
+        return ref && String(v) in ref ? ref[String(v)] : formatDefault(v);
+      },
+      parseValue: (text: string) => {
+        const pr = this.prepareValue(node, col, text, 'edit');
+        return pr.ok ? pr.value : text;
+      },
+      stopEditing: stop,
+      onValueChange: onChange,
+    };
+  }
+
+  /** Custom (class / factory / framework) editor for one cell, inline or in a popup. */
+  private startCustomEditor(node: RowNode<T>, col: Column<T>, rowIndex: number, cell: HTMLElement, value: unknown, key: string | null, spec: ReturnType<Grid<T>['editorSpec']>): void {
+    const latest = { v: value, reported: false };
+    let comp: ICellEditor<T> | null = null;
+    const stop = (cancel = false) => {
+      if (!comp || this.editing?.comp !== comp) return;
+      const pos = { r: rowIndex, c: col.colId };
+      if (this.stopEditing(cancel)) {
+        this.eViewport.focus({ preventScroll: true });
+        this.setFocusedCell(pos.r, pos.c, false);
+      }
+    };
+    const params = this.editorParamsFor(node, col, rowIndex, cell, value, key, spec.params, true, stop, (v) => { latest.v = v; latest.reported = true; });
+    comp = instantiateEditor(spec.editor, params);
+    if (!comp) return;
+    // Framework editors report values through onValueChange; give them a getValue that reads it.
+    const c = comp;
+    const getValue = c.getValue.bind(c);
+    c.getValue = () => {
+      const v = getValue();
+      return v === undefined && latest.reported ? latest.v : v;
+    };
+    if (c.isCancelBeforeStart?.()) {
+      c.destroy?.();
+      return;
+    }
+    const gui = c.getGui();
+    const error = h('div', { class: 'agr-cell-error', role: 'alert', hidden: true });
+    const usePopup = spec.popup ?? c.isPopup?.() ?? false;
+    let container: HTMLElement;
+    const cleanups: Array<() => void> = [];
+    if (usePopup) {
+      container = h('div', { class: 'agr-popup agr-editor-popup', role: 'dialog', 'aria-label': `Edit ${col.headerName}` }, [gui, error]);
+      this.eRoot.append(container);
+      const position = spec.position ?? c.getPopupPosition?.() ?? 'over';
+      const place = () => {
+        const r = cell.getBoundingClientRect();
+        container.style.minWidth = `${Math.round(r.width)}px`;
+        const w = container.offsetWidth || r.width;
+        const hgt = container.offsetHeight || 200;
+        const p = clampToViewport(r.left, position === 'under' ? r.bottom + 2 : r.top, w, hgt);
+        container.style.left = `${Math.round(p.x)}px`;
+        container.style.top = `${Math.round(p.y)}px`;
+      };
+      place();
+      const onScroll = () => place();
+      this.eViewport.addEventListener('scroll', onScroll);
+      cleanups.push(() => this.eViewport.removeEventListener('scroll', onScroll), () => container.remove());
+      cell.classList.add('agr-cell-editing', 'agr-cell-editing-popup');
+    } else {
+      container = h('div', { class: 'agr-cell-editor-host' }, [gui, error]);
+      cell.replaceChildren(container);
+      cell.classList.add('agr-cell-editing');
+    }
+    const focusables = () => [...container.querySelectorAll<HTMLElement>('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]')]
+      .filter((el) => !el.closest('[hidden]'));
+    const onKey = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.defaultPrevented) return;
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        stop(true);
+      } else if (e.key === 'Enter') {
+        if (t instanceof HTMLTextAreaElement || t instanceof HTMLButtonElement || t.isContentEditable || t.tagName === 'A' || e.shiftKey) return;
+        if (t instanceof HTMLSelectElement && usePopup) return;
+        e.preventDefault();
+        const pos = { r: rowIndex, c: col.colId };
+        if (this.stopEditing(false)) {
+          this.eViewport.focus({ preventScroll: true });
+          this.setFocusedCell(Math.min(pos.r + 1, this.getDisplayedRowCount() - 1), pos.c);
+        }
+      } else if (e.key === 'Tab') {
+        const f = focusables();
+        const inside = usePopup && f.length > 1 && (e.shiftKey ? t !== f[0] : t !== f[f.length - 1]);
+        if (inside) return; // move between the fields of a popup form
+        e.preventDefault();
+        if (this.stopEditing(false)) this.tabToNextEditable(rowIndex, col.colId, e.shiftKey);
+      }
+    };
+    container.addEventListener('keydown', onKey);
+    const outside = (target: EventTarget | null) => !!target && !container.contains(target as Node) && !cell.contains(target as Node);
+    const onDown = (e: PointerEvent) => {
+      if (this.options.stopEditingWhenCellsLoseFocus !== false && outside(e.target)) setTimeout(() => this.editing?.comp === c && this.stopEditing(false), 0);
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (this.options.stopEditingWhenCellsLoseFocus !== false && e.relatedTarget && outside(e.relatedTarget)) setTimeout(() => this.editing?.comp === c && this.stopEditing(false), 0);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    container.addEventListener('focusout', onFocusOut);
+    cleanups.push(() => document.removeEventListener('pointerdown', onDown, true), () => container.removeEventListener('focusout', onFocusOut), () => container.removeEventListener('keydown', onKey));
+    this.editing = { node, col, rowIndex, input: null, error, comp: c, popup: usePopup ? container : undefined, cleanup: () => cleanups.forEach((f) => f()) };
+    if (c.afterGuiAttached) c.afterGuiAttached();
+    else focusables()[0]?.focus();
+    this.dispatch('cellEditingStarted', { node, column: col, colId: col.colId, rowIndex }, this.options.onCellEditingStarted);
+  }
+
+  /** Builds the editor control for a cell (text, number, date, select, checkbox or large text). */
+  private createEditorInput(col: Column<T>, node: RowNode<T>, value: unknown, key?: string): { input: NonNullable<Editing<T>['input']>; kind: string } {
+    const ce = col.colDef.cellEditor;
+    const kind: string = typeof ce === 'string' ? ce : col.isNumeric ? 'number' : typeof value === 'boolean' ? 'checkbox' : 'text';
+    let input: NonNullable<Editing<T>['input']>;
+    if (kind === 'select' || kind === 'checkbox') {
+      const ep = this.editorParams(col, node);
+      const opts = kind === 'checkbox'
+        ? [{ value: true, label: 'Yes' }, { value: false, label: 'No' }]
+        : editorOptions({ ...ep, values: ep.values ?? (col.colDef.refData ? undefined : this.getDistinctValues(col).map((v) => v.value)) }, col.colDef.refData);
+      input = h('select', { class: 'agr-cell-editor', 'aria-label': `Edit ${col.headerName}` });
+      for (const o of opts) input.append(h('option', { value: String(o.value), text: o.label, selected: String(o.value) === String(value) }));
+    } else if (kind === 'largeText') {
+      input = h('textarea', { class: 'agr-cell-editor agr-cell-editor-large', 'aria-label': `Edit ${col.headerName}`, rows: '4' });
+      input.value = value == null ? '' : String(value);
+    } else {
+      input = h('input', {
+        class: 'agr-cell-editor', 'aria-label': `Edit ${col.headerName}`,
+        type: kind === 'number' ? 'text' : kind === 'date' ? 'date' : 'text',
+        inputmode: kind === 'number' ? 'decimal' : undefined,
+      });
+      input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+    }
+    return { input, kind };
+  }
+
+  private selectValues(col: Column<T>, node: RowNode<T>): unknown[] | undefined {
+    const ep = this.editorParams(col, node);
+    if (!ep.values && !col.colDef.refData) return undefined;
+    return editorOptions(ep, col.colDef.refData).map((o) => o.value);
+  }
+
+  /* ---------------- full-row editing ---------------- */
+
+  /** Opens every editable cell of a row at once (AG Grid's editType: 'fullRow'). */
+  startEditingRow(rowIndex: number, focusColId?: string, key?: string): boolean {
+    const node = this.getDisplayedRowAtIndex(rowIndex);
+    if (!node || node.data === undefined || node.group) return false;
+    if (!this.displayedCols.some((c) => this.isCellEditable(c, node))) return false;
+    if (this.rowEdit?.node === node) return true;
+    if (this.rowEdit && !this.saveRowEdit()) return false;
+    this.stopEditing(false);
+    this.ensureIndexVisible(rowIndex);
+    this.rowEdit = { node, rowIndex, drafts: new Map(), errors: new Map(), comps: new Map() };
+    this.refreshRowCells(node);
+    const r = this.renderedRows.get(node.id);
+    const sel = '.agr-cell-editor, .agr-cell-editing input, .agr-cell-editing select, .agr-cell-editing textarea, .agr-cell-editing button';
+    const target = (focusColId && r?.cells.get(focusColId)?.querySelector(sel)) || r?.el.querySelector(sel);
+    const el = target as HTMLInputElement | null;
+    el?.focus();
+    if (el instanceof HTMLInputElement) {
+      if (key && key.length === 1) {
+        el.value = key;
+        const colId = el.closest<HTMLElement>('.agr-cell')?.dataset.colId;
+        if (colId) this.rowEdit.drafts.set(colId, key);
+      } else el.select();
+    }
+    this.dispatch('rowEditingStarted' as never, { node, rowIndex } as never);
+    return true;
+  }
+
+  isRowEditing(node?: RowNode<T> | null): boolean {
+    return !!this.rowEdit && (!node || this.rowEdit.node === node);
+  }
+
+  getEditingRow(): RowNode<T> | null {
+    return this.rowEdit?.node ?? null;
+  }
+
+  /** Validates every changed field; writes them together (one undo step) or keeps editing and shows the errors. */
+  saveRowEdit(): boolean {
+    const re = this.rowEdit;
+    if (!re) return true;
+    re.popup?.();
+    for (const [colId, comp] of re.comps) {
+      if (comp.isCancelAfterEnd?.()) continue;
+      try {
+        const v = comp.getValue();
+        if (!sameValue(v, this.getColumn(colId) ? this.valueOf(this.getColumn(colId)!, re.node) : undefined) || re.drafts.has(colId)) re.drafts.set(colId, v);
+      } catch {
+        /* keep the previous draft */
+      }
+    }
+    const changes: Array<{ col: Column<T>; oldValue: unknown; value: unknown }> = [];
+    re.errors.clear();
+    for (const [colId, raw] of re.drafts) {
+      const col = this.getColumn(colId);
+      if (!col) continue;
+      const prep = this.prepareValue(re.node, col, raw, 'edit');
+      if (!prep.ok) {
+        re.errors.set(colId, prep.message);
+        continue;
+      }
+      const oldValue = this.valueOf(col, re.node);
+      const isObj = (v: unknown) => v !== null && typeof v === 'object';
+      const differs = isObj(prep.value) || isObj(oldValue) ? !sameValue(oldValue, prep.value) : !Object.is(oldValue, prep.value) && String(oldValue ?? '') !== String(prep.value ?? '');
+      if (differs) changes.push({ col, oldValue, value: prep.value });
+    }
+    if (re.errors.size) {
+      this.refreshRowCells(re.node, undefined, true);
+      const first = [...re.errors.keys()][0];
+      (this.renderedRows.get(re.node.id)?.cells.get(first)?.querySelector('.agr-cell-editor') as HTMLElement | null)?.focus();
+      this.announce(`Row not saved: ${[...re.errors.entries()].map(([c, m]) => `${this.getColumn(c)?.headerName}: ${m}`).join('; ')}`);
+      return false;
+    }
+    this.rowEdit = null;
+    this.destroyRowComps(re);
+    const node = re.node;
+    if (changes.length && this.options.batchEditing) {
+      for (const c of changes) this.pending.set(this.pendingKey(node, c.col.colId), { node, colId: c.col.colId, value: c.value });
+      this.renderStatusBar();
+      this.dispatch('pendingEditsChanged', { count: this.pending.size } as Partial<GridEvent<T>>);
+    } else if (changes.length) {
+      const undo: UndoEntry<T> = [];
+      for (const c of changes) {
+        if (!this.writeValue(node, c.col, c.value, c.oldValue)) continue;
+        undo.push({ node, colId: c.col.colId, oldValue: c.oldValue, newValue: c.value });
+        this.logAudit({ action: 'edit', rowId: node.id, colId: c.col.colId, oldValue: c.oldValue, newValue: c.value });
+      }
+      if (undo.length) this.pushUndo(undo);
+      for (const c of changes) this.afterValueChange(node, c.col, c.oldValue, c.value, 'edit');
+    }
+    this.refreshRowCells(node);
+    this.dispatch('rowEditingStopped' as never, { node, cancelled: false, changed: changes.length } as never);
+    if (changes.length) this.dispatch('rowValueChanged' as never, { node, data: node.data, changes: changes.map((c) => ({ colId: c.col.colId, oldValue: c.oldValue, newValue: c.value })) } as never);
+    this.eViewport.focus({ preventScroll: true });
+    return true;
+  }
+
+  cancelRowEdit(): void {
+    const re = this.rowEdit;
+    if (!re) return;
+    this.rowEdit = null;
+    re.popup?.();
+    this.destroyRowComps(re);
+    this.refreshRowCells(re.node);
+    this.dispatch('rowEditingStopped' as never, { node: re.node, cancelled: true, changed: 0 } as never);
+    this.eViewport.focus({ preventScroll: true });
+  }
+
+  private destroyRowComps(re: NonNullable<Grid<T>['rowEdit']>): void {
+    for (const c of re.comps.values()) {
+      try { c.destroy?.(); } catch { /* ignore */ }
+    }
+    re.comps.clear();
+  }
+
+  /** Full-row editing with a custom editor: inline editors sit in the cell, popup editors open from a button. */
+  private renderRowCustomEditor(cell: HTMLElement, node: RowNode<T>, col: Column<T>, spec: ReturnType<Grid<T>['editorSpec']>): void {
+    const re = this.rowEdit!;
+    const prev = re.comps.get(col.colId);
+    if (prev) {
+      try { prev.destroy?.(); } catch { /* ignore */ }
+      re.comps.delete(col.colId);
+    }
+    const current = re.drafts.has(col.colId) ? re.drafts.get(col.colId) : this.valueOf(col, node);
+    const err = re.errors.get(col.colId);
+    const rowKeys = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.defaultPrevented) return;
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape') { e.preventDefault(); this.cancelRowEdit(); }
+      else if (e.key === 'Enter' && !(t instanceof HTMLTextAreaElement || t instanceof HTMLButtonElement || t.isContentEditable || e.shiftKey)) { e.preventDefault(); this.saveRowEdit(); }
+    };
+    const params = this.editorParamsFor(node, col, re.rowIndex, cell, current, null, spec.params, false, (cancel) => { if (!cancel) this.saveRowEdit(); else this.cancelRowEdit(); }, (v) => re.drafts.set(col.colId, v));
+    const comp = instantiateEditor(spec.editor, params);
+    if (!comp) return;
+    const popup = spec.popup ?? comp.isPopup?.() ?? false;
+    const errEl = err ? h('div', { class: 'agr-cell-error', role: 'alert', text: err }) : null;
+    cell.classList.add('agr-cell-editing');
+    if (!popup) {
+      const gui = comp.getGui();
+      gui.addEventListener('keydown', rowKeys);
+      if (err) gui.setAttribute('aria-invalid', 'true');
+      cell.replaceChildren(...[gui, errEl].filter(Boolean) as Node[]);
+      re.comps.set(col.colId, comp);
+      return;
+    }
+    try { comp.destroy?.(); } catch { /* probe instance only */ }
+    const label = this.editorParamsFor(node, col, re.rowIndex, cell, current, null, spec.params, false, () => {}, () => {}).formatValue(current);
+    const trigger = h('button', {
+      type: 'button', class: 'agr-cell-editor agr-row-popup-trigger', 'aria-haspopup': 'dialog',
+      'aria-label': `Edit ${col.headerName}: ${label || 'empty'}`, 'aria-invalid': err ? 'true' : undefined,
+    }, [h('span', { text: label || '—' }), icon('chevronDown', 12)]);
+    trigger.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); open(); return; }
+      rowKeys(e);
+    });
+    trigger.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    cell.replaceChildren(...[trigger, errEl].filter(Boolean) as Node[]);
+    const open = () => {
+      re.popup?.();
+      let closed = false;
+      const finish = (cancel: boolean) => {
+        if (closed) return;
+        closed = true;
+        if (!cancel && !pc.isCancelAfterEnd?.()) {
+          try { re.drafts.set(col.colId, pc.getValue()); } catch { /* keep draft */ }
+        }
+        cleanup();
+        try { pc.destroy?.(); } catch { /* ignore */ }
+        if (this.rowEdit === re) {
+          this.renderRowEditor(cell, node, col);
+          (cell.querySelector('.agr-row-popup-trigger') as HTMLElement | null)?.focus();
+        }
+      };
+      const p2 = this.editorParamsFor(node, col, re.rowIndex, cell, re.drafts.has(col.colId) ? re.drafts.get(col.colId) : this.valueOf(col, node), null, spec.params, true, (cancel) => finish(!!cancel), (v) => re.drafts.set(col.colId, v));
+      const pc = instantiateEditor(spec.editor, p2)!;
+      const box = h('div', { class: 'agr-popup agr-editor-popup', role: 'dialog', 'aria-label': `Edit ${col.headerName}` }, [pc.getGui()]);
+      this.eRoot.append(box);
+      const r = cell.getBoundingClientRect();
+      box.style.minWidth = `${Math.round(r.width)}px`;
+      const pos = clampToViewport(r.left, (spec.position ?? pc.getPopupPosition?.() ?? 'under') === 'under' ? r.bottom + 2 : r.top, box.offsetWidth || r.width, box.offsetHeight || 200);
+      box.style.left = `${Math.round(pos.x)}px`;
+      box.style.top = `${Math.round(pos.y)}px`;
+      const onKey = (e: KeyboardEvent) => {
+        e.stopPropagation();
+        if (e.defaultPrevented) return;
+        const t = e.target as HTMLElement;
+        if (e.key === 'Escape') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Enter' && !(t instanceof HTMLTextAreaElement || t instanceof HTMLButtonElement || t instanceof HTMLSelectElement || e.shiftKey)) { e.preventDefault(); finish(false); }
+      };
+      const onDown = (e: PointerEvent) => { if (!box.contains(e.target as Node)) finish(false); };
+      box.addEventListener('keydown', onKey);
+      document.addEventListener('pointerdown', onDown, true);
+      const cleanup = () => {
+        box.removeEventListener('keydown', onKey);
+        document.removeEventListener('pointerdown', onDown, true);
+        box.remove();
+        if (re.popup === close) re.popup = undefined;
+      };
+      const close = () => finish(false);
+      re.popup = close;
+      if (pc.afterGuiAttached) pc.afterGuiAttached();
+      else box.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
+    };
+  }
+
+  /** Editor for one cell of the row being edited. */
+  private renderRowEditor(cell: HTMLElement, node: RowNode<T>, col: Column<T>): void {
+    const re = this.rowEdit!;
+    const spec = this.editorSpec(col, node, re.rowIndex);
+    if (spec.custom) {
+      this.renderRowCustomEditor(cell, node, col, spec);
+      return;
+    }
+    const current = re.drafts.has(col.colId) ? re.drafts.get(col.colId) : this.valueOf(col, node);
+    const { input } = this.createEditorInput(col, node, current);
+    if (re.drafts.has(col.colId) && !(input instanceof HTMLSelectElement)) input.value = String(current ?? '');
+    const sync = () => re.drafts.set(col.colId, input instanceof HTMLSelectElement
+      ? (col.colDef.cellEditor === 'checkbox' || typeof this.valueOf(col, node) === 'boolean' ? input.value === 'true' : coerceSelect(input.value, this.selectValues(col, node)))
+      : input.value);
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    input.addEventListener('keydown', (e) => {
+      const ev = e as KeyboardEvent;
+      ev.stopPropagation();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        this.cancelRowEdit();
+      } else if (ev.key === 'Enter' && !(input instanceof HTMLTextAreaElement && ev.shiftKey)) {
+        ev.preventDefault();
+        sync();
+        this.saveRowEdit();
+      }
+    });
+    const err = re.errors.get(col.colId);
+    if (err) input.setAttribute('aria-invalid', 'true');
+    const kids: Node[] = [input];
+    if (err) kids.push(h('div', { class: 'agr-cell-error', role: 'alert', text: err }));
+    cell.classList.add('agr-cell-editing');
+    cell.replaceChildren(...kids);
   }
 
   private onEditorKey(e: KeyboardEvent): void {
@@ -1357,11 +1897,43 @@ export class Grid<T = any> implements GridApi<T> {
   stopEditing(cancel = false): boolean {
     const ed = this.editing;
     if (!ed) return true;
-    if (!cancel) {
+    if (ed.comp) {
+      if (!cancel && !ed.comp.isCancelAfterEnd?.()) {
+        let v: unknown;
+        try {
+          v = ed.comp.getValue();
+        } catch {
+          v = this.valueOf(ed.col, ed.node);
+        }
+        const old = this.valueOf(ed.col, ed.node);
+        if (!sameValue(old, v)) {
+          const before = this.undoStack.length + this.pending.size;
+          const accepted = this.setCellValue(ed.node, ed.col.colId, v, 'edit');
+          if (!accepted && before === this.undoStack.length + this.pending.size && ed.error.textContent) {
+            const f = (ed.popup ?? ed.comp.getGui()).querySelector<HTMLElement>('input, select, textarea, button');
+            f?.focus();
+            return false;
+          }
+        }
+      }
+      this.editing = null;
+      ed.cleanup?.();
+      try {
+        ed.comp.destroy?.();
+      } catch {
+        /* editor cleanup errors must not break the grid */
+      }
+      const cell = this.renderedRows.get(ed.node.id)?.cells.get(ed.col.colId);
+      cell?.classList.remove('agr-cell-editing', 'agr-cell-editing-popup');
+      this.refreshRowCells(ed.node);
+      this.dispatch('cellEditingStopped', { node: ed.node, column: ed.col, colId: ed.col.colId, cancelled: cancel } as Partial<GridEvent<T>>, this.options.onCellEditingStopped);
+      return true;
+    }
+    if (!cancel && ed.input) {
       const raw = ed.input.value;
       const old = this.valueOf(ed.col, ed.node);
       const typed: unknown = ed.input instanceof HTMLSelectElement
-        ? (ed.col.colDef.cellEditor === 'checkbox' || typeof old === 'boolean' ? raw === 'true' : coerceSelect(raw, ed.col.colDef.cellEditorParams?.values))
+        ? (ed.col.colDef.cellEditor === 'checkbox' || typeof old === 'boolean' ? raw === 'true' : coerceSelect(raw, this.selectValues(ed.col, ed.node)))
         : raw;
       const before = this.undoStack.length + this.pending.size;
       const accepted = Object.is(old, typed) || String(old ?? '') === raw ? true : this.setCellValue(ed.node, ed.col.colId, typed, 'edit');
@@ -1377,6 +1949,10 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   getEditingCells(): CellPosition[] {
+    if (this.rowEdit) {
+      const re = this.rowEdit;
+      return this.displayedCols.filter((c) => this.isCellEditable(c, re.node)).map((c) => ({ rowIndex: re.rowIndex, colId: c.colId }));
+    }
     return this.editing ? [{ rowIndex: this.editing.rowIndex, colId: this.editing.col.colId }] : [];
   }
 
@@ -1485,8 +2061,35 @@ export class Grid<T = any> implements GridApi<T> {
     return { ...this.renderedRange };
   }
 
+  /** Buttons/links rendered inside a cell (row actions, custom renderers) — reached with Enter, AG Grid #2667. */
+  private cellControls(cell: Element | null | undefined): HTMLElement[] {
+    if (!cell) return [];
+    return [...cell.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not(.agr-row-checkbox):not([disabled]), select:not([disabled]), [role="button"]')]
+      .filter((el) => !el.closest('.agr-cell-editor, .agr-cell-editor-host'));
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
     if (this.editing) return;
+    // Keyboard focus is on a control inside a cell: Tab cycles within the cell, Escape returns to the grid.
+    const t = e.target as HTMLElement;
+    const inCell = t !== this.eViewport ? t.closest<HTMLElement>('.agr-cell') : null;
+    if (inCell && !this.rowEdit) {
+      const ctl = this.cellControls(inCell);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.eViewport.focus({ preventScroll: true });
+      } else if (e.key === 'Tab' && ctl.length) {
+        e.preventDefault();
+        const i = ctl.indexOf(t);
+        ctl[(i + (e.shiftKey ? -1 : 1) + ctl.length) % ctl.length].focus();
+      }
+      return; // Enter / Space activate the control natively
+    }
+    if (this.rowEdit) {
+      if (e.key === 'Escape') this.cancelRowEdit();
+      else if (e.key === 'Enter') this.saveRowEdit();
+      return;
+    }
     for (const hook of this.hooks.keyDown) if (hook(e)) return;
     if (this.rowDrag.handleKey(e)) return;
     const count = this.getDisplayedRowCount();
@@ -1575,6 +2178,13 @@ export class Grid<T = any> implements GridApi<T> {
       case 'F2':
         if (!node) return;
         e.preventDefault();
+        if (e.key === 'Enter' && !this.isCellEditable(col, node)) {
+          const ctl = this.cellControls(this.renderedRows.get(node.id)?.cells.get(col.colId));
+          if (ctl.length) {
+            ctl[0].focus();
+            return;
+          }
+        }
         if ((col.isAutoGroup && node.group) || (node.master && this.options.masterDetail && !this.isCellEditable(col, node))) {
           this.setRowNodeExpanded(node, !node.expanded);
           return;
@@ -1703,7 +2313,7 @@ export class Grid<T = any> implements GridApi<T> {
     const fmt = params.useFormatted !== false;
     const rows = nodes.map((n) =>
       cols.map((c) => {
-        if (fmt) return this.formattedOf(c, n);
+        if (fmt || c.masked) return this.formattedOf(c, n);
         const v = this.valueOf(c, n);
         return v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
       }),
@@ -1743,7 +2353,7 @@ export class Grid<T = any> implements GridApi<T> {
     const ids = m.columns.map((c) => c.colDef.field ?? c.colId);
     const data = m.nodes.map((n) => {
       const o: Record<string, unknown> = {};
-      m.columns.forEach((c, i) => (o[ids[i]] = this.valueOf(c, n)));
+      m.columns.forEach((c, i) => (o[ids[i]] = c.masked ? this.formattedOf(c, n) : this.valueOf(c, n)));
       return o;
     });
     return JSON.stringify(data, null, 2);
@@ -1786,15 +2396,31 @@ export class Grid<T = any> implements GridApi<T> {
     return '';
   }
 
+  /** Runs copy policies (hooks.beforeCopy). Returns null when copying is blocked. */
+  private guardCopy(text: string, source: 'keyboard' | 'menu' | 'api'): string | null {
+    let out: string | null = text;
+    for (const hook of this.hooks.beforeCopy) {
+      out = hook(out, source);
+      if (out == null) {
+        this.announce('Copying is not allowed for your role');
+        return null;
+      }
+    }
+    return out;
+  }
+
   async copySelectedRowsToClipboard(params: { includeHeaders?: boolean } = {}): Promise<string> {
-    const text = this.selectionAsTsv(params.includeHeaders);
+    const raw = this.selectionAsTsv(params.includeHeaders);
+    const text = this.guardCopy(raw, 'api');
+    if (text == null) return '';
     await writeClipboard(text);
     this.announce(`Copied ${this.getSelectedNodes().length} rows`);
     return text;
   }
 
   async copyFocusedCellToClipboard(): Promise<string> {
-    const text = this.copyText();
+    const text = this.guardCopy(this.copyText(), 'menu');
+    if (text == null) return '';
     await writeClipboard(text);
     return text;
   }
@@ -1905,7 +2531,15 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   logAudit(entry: Omit<AuditEntry, 'at'>): void {
-    this.audit.push({ at: Date.now(), ...entry });
+    const full = { at: Date.now(), ...entry };
+    this.audit.push(full);
+    for (const h of this.hooks.audit) {
+      try {
+        h(full);
+      } catch {
+        /* a failing listener must not break editing */
+      }
+    }
     if (this.audit.length > 500) this.audit.shift();
   }
 
@@ -1921,6 +2555,99 @@ export class Grid<T = any> implements GridApi<T> {
   hideOverlay(): void {
     this.options.loading = false;
     this.renderOverlay();
+  }
+
+  private get highlightQuickFilterMatches(): boolean {
+    return !!this.options.highlightQuickFilterMatches && !!(this.options.quickFilterText ?? '').trim();
+  }
+
+  /** Cell text with every quick-filter word wrapped in <mark> (built with text nodes — no HTML parsing). */
+  private highlighted(text: string): HTMLElement {
+    const span = h('span', { class: 'agr-cell-value' });
+    const words = (this.options.quickFilterText ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const lower = text.toLowerCase();
+    const ranges: Array<[number, number]> = [];
+    for (const w of words) {
+      for (let i = lower.indexOf(w); i >= 0; i = lower.indexOf(w, i + w.length)) ranges.push([i, i + w.length]);
+    }
+    ranges.sort((a, b) => a[0] - b[0]);
+    let at = 0;
+    for (const [a, b] of ranges) {
+      if (a < at) continue;
+      if (a > at) span.append(document.createTextNode(text.slice(at, a)));
+      span.append(h('mark', { class: 'agr-match', text: text.slice(a, b) }));
+      at = b;
+    }
+    if (at < text.length) span.append(document.createTextNode(text.slice(at)));
+    return span;
+  }
+
+  /* ---------------- tooltips (hover and keyboard focus) ---------------- */
+
+  private tooltipText(col: Column<T>, node: RowNode<T>, cell: HTMLElement): string | null {
+    const def = col.colDef;
+    const value = this.valueOf(col, node);
+    if (col.masked) return null;
+    if (def.tooltipValueGetter) {
+      try {
+        return def.tooltipValueGetter({ value, data: node.data, node, colDef: def, column: col, api: this }) || null;
+      } catch {
+        return null;
+      }
+    }
+    if (def.tooltipField && node.data) {
+      const v = getPath(node.data, def.tooltipField);
+      return v == null || v === '' ? null : String(v);
+    }
+    if (this.options.tooltipShowMode === 'whenTruncated') {
+      const el = cell.querySelector<HTMLElement>('.agr-cell-value') ?? cell;
+      if (el.scrollWidth > el.clientWidth + 1) return this.formattedOf(col, node);
+    }
+    return null;
+  }
+
+  private scheduleTooltip(cell: HTMLElement | null): void {
+    if (this.tooltipTimer) clearTimeout(this.tooltipTimer);
+    this.tooltipTimer = null;
+    if (!cell) {
+      const hide = this.options.tooltipHideDelay ?? 0;
+      if (hide > 0) this.tooltipTimer = setTimeout(() => this.hideTooltip(), hide);
+      else this.hideTooltip();
+      return;
+    }
+    const rowEl = cell.closest<HTMLElement>('.agr-row');
+    const idx = Number(rowEl?.dataset.rowIndex);
+    const node = Number.isFinite(idx) ? this.getDisplayedRowAtIndex(idx) : undefined;
+    const col = cell.dataset.colId ? this.getColumn(cell.dataset.colId) : null;
+    if (!node || !col) return;
+    this.tooltipTimer = setTimeout(() => {
+      this.tooltipTimer = null;
+      if (this.destroyed || !cell.isConnected) return;
+      const text = this.tooltipText(col, node, cell);
+      if (!text) return this.hideTooltip();
+      this.showTooltip(cell, text);
+    }, this.options.tooltipShowDelay ?? 600);
+  }
+
+  private showTooltip(cell: HTMLElement, text: string): void {
+    this.hideTooltip();
+    const id = `${this.gridId}-tooltip`;
+    const tip = h('div', { class: 'agr-tooltip', role: 'tooltip', id, text });
+    this.eRoot.append(tip);
+    const r = cell.getBoundingClientRect();
+    const p = clampToViewport(r.left, r.bottom + 4, tip.offsetWidth || 160, tip.offsetHeight || 28);
+    tip.style.left = `${Math.round(p.x)}px`;
+    tip.style.top = `${Math.round(p.y)}px`;
+    cell.setAttribute('aria-describedby', id);
+    this.tooltipEl = tip;
+  }
+
+  private hideTooltip(): void {
+    if (!this.tooltipEl) return;
+    const id = this.tooltipEl.id;
+    this.eRoot.querySelectorAll(`[aria-describedby="${id}"]`).forEach((el) => el.removeAttribute('aria-describedby'));
+    this.tooltipEl.remove();
+    this.tooltipEl = null;
   }
 
   announce(message: string): void {
@@ -2010,7 +2737,8 @@ export class Grid<T = any> implements GridApi<T> {
     this.eRoot.classList.toggle('agr-auto-height', autoHeight);
     this.eRoot.classList.toggle('agr-zebra', this.options.zebraRows !== false);
     this.eViewport.setAttribute('role', this.options.treeData || this.getRowGroupColumns().length ? 'treegrid' : 'grid');
-    this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount));
+    this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount + (this.totalRowPosition() ? 1 : 0)));
+    this.renderTotalRow();
     this.eViewport.setAttribute('aria-colcount', String(this.displayedCols.length));
     if (this.options.rowSelection === 'multiple') this.eViewport.setAttribute('aria-multiselectable', 'true');
     else this.eViewport.removeAttribute('aria-multiselectable');
@@ -2018,6 +2746,8 @@ export class Grid<T = any> implements GridApi<T> {
     this.eBody.style.height = `${totalH}px`;
     this.eBody.style.width = `${this.totalWidth}px`;
     this.eHeader.style.width = `${this.totalWidth}px`;
+    const tr = this.eTotal.firstElementChild as HTMLElement | null;
+    if (tr) tr.style.width = `${this.totalWidth}px`;
     this.eHeader.style.height = `${this.headerTotalHeight}px`;
     if (autoHeight) this.eViewport.style.height = `${this.headerTotalHeight + totalH + 2}px`;
     else this.eViewport.style.removeProperty('height');
@@ -2126,7 +2856,18 @@ export class Grid<T = any> implements GridApi<T> {
       if (col.sort) {
         cell.append(h('span', { class: 'agr-sort-ind', 'aria-hidden': 'true' }, [icon(col.sort, 13), multi ? h('span', { class: 'agr-sort-idx', text: String(sortIdx + 1) }) : '']));
       }
-      if (filtered) cell.append(h('span', { class: 'agr-filter-ind', title: 'Filtered', 'aria-label': 'Filtered' }, [icon('filter', 12)]));
+      if (filterKindFor(col) && !col.isAutoGroup && !col.colDef.suppressHeaderFilterButton) {
+        const fb = h('button', {
+          type: 'button', class: `agr-header-filter-btn ${filtered ? 'is-active' : ''}`, tabindex: '-1',
+          'aria-label': filtered ? `Filter ${col.headerName} (active)` : `Filter ${col.headerName}`, 'aria-haspopup': 'dialog', title: filtered ? 'Filtered — click to change' : 'Filter',
+        }, [icon('filter', 13)]);
+        fb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openFilterPopup(col, fb);
+        });
+        cell.append(fb);
+        cell.classList.add('agr-has-filter-btn');
+      } else if (filtered) cell.append(h('span', { class: 'agr-filter-ind', title: 'Filtered', 'aria-label': 'Filtered' }, [icon('filter', 12)]));
       if (!col.colDef.suppressMenu) {
         const btn = h('button', { type: 'button', class: 'agr-header-menu-btn', 'aria-label': `Column menu for ${col.headerName}`, tabindex: '-1' }, [icon('menu', 14)]);
         btn.addEventListener('click', (e) => {
@@ -2146,7 +2887,7 @@ export class Grid<T = any> implements GridApi<T> {
         cell.append(grip);
       }
       cell.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.agr-header-menu-btn, .agr-resize-handle, input')) return;
+        if ((e.target as HTMLElement).closest('.agr-header-menu-btn, .agr-header-filter-btn, .agr-resize-handle, input')) return;
         this.setFocusedCell(-1, col.colId, false);
         this.cycleSort(col, e.shiftKey || e.ctrlKey || e.metaKey);
       });
@@ -2286,6 +3027,7 @@ export class Grid<T = any> implements GridApi<T> {
     if (this.getRowGroupColumns().length || this.options.treeData) {
       items.push({ name: 'Expand all', action: () => this.expandAll() }, { name: 'Collapse all', action: () => this.collapseAll() });
     }
+    if (filterKindFor(col) && !col.isAutoGroup) items.push({ name: 'Filter…', icon: 'filter', action: () => setTimeout(() => this.openFilterPopup(col), 0) });
     items.push(
       { name: 'Autosize this column', icon: 'expand', action: () => this.autoSizeColumns([col.colId]) },
       { name: 'Autosize all columns', action: () => this.autoSizeAllColumns() },
@@ -2307,10 +3049,21 @@ export class Grid<T = any> implements GridApi<T> {
       h('div', { class: 'agr-popup-title', text: col.headerName }),
       buildMenu(items, close, `${col.headerName} column menu`),
     ]);
-    if (filterKindFor(col) && !col.isAutoGroup) {
-      content.append(h('div', { class: 'agr-menu-sep', role: 'separator' }), h('div', { class: 'agr-popup-subtitle', text: 'Filter' }), buildFilterPanel(this, col));
-    }
     this.popups.show(anchor, content, { label: `${col.headerName} column menu`, restoreFocus: this.eViewport });
+  }
+
+  /** Excel-style filter popup for one column (search, select all, value checkboxes, optional rules). */
+  openFilterPopup(colOrId: Column<T> | string, anchor?: HTMLElement): void {
+    const col = typeof colOrId === 'string' ? this.getColumn(colOrId) : colOrId;
+    if (!col || !filterKindFor(col)) return;
+    const at = anchor ?? (this.eHeader.querySelector(`.agr-header-cell[data-col-id="${CSS.escape(col.colId)}"]`) as HTMLElement | null) ?? this.eRoot;
+    const close = () => this.popups.close();
+    const content = h('div', { class: 'agr-filter-popup' }, [
+      h('div', { class: 'agr-popup-title' }, [icon('filter', 13), h('span', { text: `Filter · ${col.headerName}` })]),
+      buildFilterPanel(this, col, { onDone: close }),
+    ]);
+    this.popups.show(at, content, { label: `Filter ${col.headerName}`, restoreFocus: this.eViewport });
+    (content.querySelector('input[type="search"]') as HTMLInputElement | null)?.focus();
   }
 
   renderGroupPanel(): void {
@@ -2336,6 +3089,28 @@ export class Grid<T = any> implements GridApi<T> {
       this.disposers.push(() => el.removeEventListener(type, fn as EventListener));
     };
     on(vp, 'scroll', () => this.onScroll());
+    // tooltips: only when a column asks for them (or the whenTruncated mode is on)
+    const wantsTips = () => this.options.tooltipShowMode === 'whenTruncated' || this.columns.some((c) => c.colDef.tooltipField || c.colDef.tooltipValueGetter);
+    on(this.eBody, 'mouseover', (e) => {
+      if (!wantsTips()) return;
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('.agr-cell');
+      const from = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
+      if (cell && cell !== from) this.scheduleTooltip(cell);
+    });
+    on(this.eBody, 'mouseout', (e) => {
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
+      const from = (e.target as HTMLElement).closest('.agr-cell');
+      if (from && to !== from) this.scheduleTooltip(null);
+    });
+    on(vp, 'scroll', () => this.scheduleTooltip(null));
+    on(vp, 'keydown', (e) => { if (e.key === 'Escape') this.scheduleTooltip(null); });
+    on(vp, 'focusout', () => this.scheduleTooltip(null));
+    this.addEventListener('cellFocused', () => {
+      if (!wantsTips() || !this.focused || this.focused.rowIndex < 0) return;
+      const node = this.getDisplayedRowAtIndex(this.focused.rowIndex);
+      const cell = node ? this.renderedRows.get(node.id)?.cells.get(this.focused.colId) : null;
+      this.scheduleTooltip(cell ?? null);
+    });
     on(vp, 'keydown', (e) => this.onKeyDown(e));
     on(vp, 'focus', () => {
       if (!this.focused && this.getDisplayedRowCount() && this.displayedCols[0]) this.setFocusedCell(0, this.displayedCols[0].colId, false);
@@ -2343,9 +3118,16 @@ export class Grid<T = any> implements GridApi<T> {
     });
     on(vp, 'copy', (e) => {
       if (this.editing) return;
-      const text = this.copyText();
-      if (!text) return;
+      // enableCellTextSelection: the user's own text selection wins over the focused cell
+      const native = this.options.enableCellTextSelection ? (globalThis.getSelection?.()?.toString() ?? '') : '';
+      const raw = native || this.copyText();
+      if (!raw) return;
+      const text = this.guardCopy(raw, 'keyboard');
       e.preventDefault();
+      if (text == null) {
+        e.clipboardData?.setData('text/plain', '');
+        return;
+      }
       e.clipboardData?.setData('text/plain', text);
       this.announce('Copied');
     });
@@ -2370,8 +3152,9 @@ export class Grid<T = any> implements GridApi<T> {
     on(this.eBody, 'pointerdown', (e) => {
       const hit = cellFrom(e);
       if (!hit || !hit.colId || e.button !== 0) return;
-      if ((e.target as HTMLElement).closest('.agr-cell-editor')) return;
+      if ((e.target as HTMLElement).closest('.agr-cell-editor, .agr-cell-editor-host, .agr-row-popup-trigger')) return;
       if (this.editing && !(this.editing.node === hit.node && this.editing.col.colId === hit.colId)) this.stopEditing(false);
+      if (this.rowEdit && this.rowEdit.node !== hit.node && !this.saveRowEdit()) return;
       for (const hook of this.hooks.cellMouseDown) if (hook(e, { rowIndex: hit.index, colId: hit.colId, node: hit.node })) return;
       if (document.activeElement !== vp && !(e.target as HTMLElement).closest('input,select,button,textarea,a')) {
         vp.focus({ preventScroll: true });
@@ -2554,6 +3337,7 @@ export class Grid<T = any> implements GridApi<T> {
   private rowClasses(node: RowNode<T>, i: number): string {
     const cls = ['agr-row', i % 2 ? 'agr-row-odd' : 'agr-row-even'];
     if (node.selected) cls.push('agr-row-selected');
+    if (this.rowEdit?.node === node) cls.push('agr-row-editing');
     if (node.group) cls.push('agr-row-group');
     if (node.group && node.data === undefined) cls.push('agr-row-group-only');
     if (node.level) cls.push(`agr-row-level-${Math.min(node.level, 6)}`);
@@ -2652,7 +3436,8 @@ export class Grid<T = any> implements GridApi<T> {
       cell.setAttribute('aria-colindex', String((colIndex.get(col.colId) ?? 0) + 1));
       cell.id = this.cellDomId(index, col.colId);
       if (fresh || full) {
-        if (this.editing && this.editing.node === node && this.editing.col === col && cell.querySelector('.agr-cell-editor')) continue;
+        if (this.editing && this.editing.node === node && this.editing.col === col && (this.editing.comp || cell.querySelector('.agr-cell-editor'))) continue;
+        if (this.rowEdit && this.rowEdit.node === node && cell.querySelector('.agr-cell-editor')) continue;
         this.renderCell(cell, node, col, index);
       }
     }
@@ -2720,6 +3505,10 @@ export class Grid<T = any> implements GridApi<T> {
     }
     if (this.isPending(node, col.colId)) cell.title = 'Pending edit — not yet committed';
     else cell.removeAttribute('title');
+    if (this.rowEdit && this.rowEdit.node === node && this.isCellEditable(col, node)) {
+      this.renderRowEditor(cell, node, col);
+      return;
+    }
     const kids: Node[] = [];
 
     // prefixes
@@ -2750,9 +3539,11 @@ export class Grid<T = any> implements GridApi<T> {
     } else if (def.cellRenderer && !(node.group && node.data === undefined)) {
       kids.push(...this.runRenderer(def.cellRenderer, cell, { ...params, valueFormatted: formatted, eGridCell: cell, setValue: (v: unknown) => this.setCellValue(node, col.colId, v, 'edit') }));
     } else {
-      kids.push(h('span', { class: 'agr-cell-value', text: formatted }));
+      kids.push(this.highlightQuickFilterMatches && formatted && !col.masked ? this.highlighted(formatted) : h('span', { class: 'agr-cell-value', text: formatted }));
     }
     cell.replaceChildren(...kids);
+    // One Tab stop per grid (ARIA grid pattern): controls inside cells are reached with Enter, not Tab.
+    for (const el of this.cellControls(cell)) if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
     if (this.flashNext && prevText != null && prevText !== formatted && !node.group) {
       this.flashCell(cell, typeof value === 'number' && Number(prevText.replace(/[^\d.-]/g, '')) > value ? 'down' : 'up');
     }
@@ -2807,13 +3598,15 @@ export class Grid<T = any> implements GridApi<T> {
     this.flashTimers.add(t);
   }
 
-  refreshRowCells(node: RowNode<T>, flashCols?: string[]): void {
+  refreshRowCells(node: RowNode<T>, flashCols?: string[], rebuildEditors = false): void {
     const r = this.renderedRows.get(node.id);
     if (!r) return;
     r.el.className = this.rowClasses(node, r.index);
+    const keepEditors = !rebuildEditors && this.rowEdit?.node === node;
     for (const [colId, cell] of r.cells) {
       const col = this.getColumn(colId);
       if (!col) continue;
+      if (keepEditors && cell.querySelector('.agr-cell-editor')) continue;
       const before = cell.dataset.v;
       this.renderCell(cell, node, col, r.index);
       if (flashCols?.includes(colId) && before !== cell.dataset.v) this.flashCell(cell, 'up');
@@ -2939,6 +3732,8 @@ export class Grid<T = any> implements GridApi<T> {
         h('strong', { text: 'Aurum Grid Enterprise' }),
         h('span', { text: status.state === 'trial-expired' ? ' · 30-day evaluation ended — license required' : ' · License invalid or expired' }),
       );
+      const buy = LicenseManager.getPurchaseUrl?.();
+      if (buy) this.eWatermark.append(h('a', { class: 'agr-watermark-link', href: buy, target: '_blank', rel: 'noopener noreferrer', text: 'Buy a licence' }));
     }
   }
 
@@ -2954,6 +3749,9 @@ export class Grid<T = any> implements GridApi<T> {
     if (this.destroyed) return;
     this.dispatch('gridPreDestroyed');
     this.stopEditing(true);
+    this.cancelRowEdit();
+    if (this.tooltipTimer) clearTimeout(this.tooltipTimer);
+    this.hideTooltip();
     this.destroyed = true;
     for (const d of this.moduleDisposers.splice(0)) {
       try {
@@ -2984,6 +3782,18 @@ export class Grid<T = any> implements GridApi<T> {
   listenerCount(): number {
     return this.events.count();
   }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) || Array.isArray(b) || (a && typeof a === 'object') || (b && typeof b === 'object')) {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      return false;
+    }
+  }
+  return (a ?? '') === (b ?? '') || (a != null && b != null && String(a) === String(b) && typeof a === typeof b);
 }
 
 function coerceSelect(raw: string, values?: unknown[]): unknown {

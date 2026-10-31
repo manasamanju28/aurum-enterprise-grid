@@ -32,7 +32,7 @@ export interface CsvExportParams {
 
 export interface AuditEntry {
   at: number;
-  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel';
+  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel' | 'submit' | 'approve' | 'reject' | 'export' | 'comment';
   rowId?: string;
   colId?: string;
   oldValue?: unknown;
@@ -104,6 +104,11 @@ export interface GridApi<T = any> {
   getFilterModel(): FilterModel;
   setFilterModel(model: FilterModel | null): void;
   setColumnFilterModel(colId: string, model: ColumnFilterModel | null): void;
+  /** Open the Excel-style filter popup for a column. */
+  openFilterPopup(colId: string): void;
+  /** Lift or re-apply `colDef.mask` on columns (e.g. for an authorised role). */
+  setColumnsUnmasked(colIds: string[], unmasked?: boolean): void;
+  isColumnMasked(colId: string): boolean;
   isAnyFilterPresent(): boolean;
   onFilterChanged(): void;
   setQuickFilter(text: string): void;
@@ -119,6 +124,13 @@ export interface GridApi<T = any> {
   // editing
   startEditingCell(params: { rowIndex: number; colKey: string; key?: string }): void;
   stopEditing(cancel?: boolean): void;
+  /** Full-row editing: open every editable cell of a row. */
+  startEditingRow(rowIndex: number, focusColId?: string): boolean;
+  /** Validate and save the row being edited; returns false (and shows errors) if any value is invalid. */
+  saveRowEdit(): boolean;
+  cancelRowEdit(): void;
+  isRowEditing(node?: RowNode<T> | null): boolean;
+  getEditingRow(): RowNode<T> | null;
   getEditingCells(): CellPosition[];
   setCellValue(node: RowNode<T>, colId: string, value: unknown, source?: string): boolean;
   undoCellEditing(): void;

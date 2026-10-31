@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/charts",
-  "version": "0.2.0",
+  "version": "0.5.2",
   "description": "Aurum Grid Charts: themeable SVG charts, standalone or grid-integrated.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

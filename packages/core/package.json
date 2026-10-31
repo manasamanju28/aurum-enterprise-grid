@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/core",
-  "version": "0.2.0",
+  "version": "0.5.2",
   "description": "Framework-agnostic enterprise data grid engine (Aurum Grid).",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

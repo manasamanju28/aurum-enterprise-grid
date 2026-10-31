@@ -1,12 +1,20 @@
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
+const hasOwn = Object.prototype.hasOwnProperty;
+
+/** One step of a field path. Inherited methods (toString, hasOwnProperty…) are never returned as data. */
+function step(cur: any, part: string): unknown {
+  if (cur == null || FORBIDDEN.has(part)) return undefined;
+  const v = cur[part];
+  return typeof v === 'function' && !hasOwn.call(cur, part) ? undefined : v;
+}
 
 export function getPath(obj: unknown, path: string): unknown {
   if (obj == null) return undefined;
-  if (!path.includes('.')) return (obj as Record<string, unknown>)[path];
+  if (!path.includes('.')) return step(obj, path);
   let cur: any = obj;
   for (const part of path.split('.')) {
-    if (cur == null) return undefined;
-    cur = cur[part];
+    cur = step(cur, part);
+    if (cur === undefined) return undefined;
   }
   return cur;
 }
@@ -52,6 +60,18 @@ type Attrs = Record<string, string | number | boolean | null | undefined | Event
   text?: string;
 };
 
+/** Allows http(s), mailto, blob, relative and fragment URLs; rejects javascript:, data:text/html, vbscript: etc. */
+export function isSafeUrl(url: string): boolean {
+// eslint-disable-next-line no-control-regex -- stripping control characters is the point
+  const u = url.trim().replace(/[\u0000-\u0020]/g, '');
+  const m = /^([a-z][a-z0-9+.-]*):/i.exec(u);
+  if (!m) return true; // relative or fragment
+  const scheme = m[1].toLowerCase();
+  return scheme === 'https' || scheme === 'http' || scheme === 'mailto' || scheme === 'blob' || (scheme === 'data' && /^data:image\/(png|jpe?g|gif|webp);/i.test(u));
+}
+
+const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'data', 'cite', 'background', 'ping']);
+
 /** Tiny DOM builder. Text is always set via textContent (never HTML). */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -63,7 +83,13 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     if (v == null || v === false) continue;
     if (k === 'text') el.textContent = String(v);
     else if (k === 'class') el.className = String(v);
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
+    // CSSOM, not the style attribute: works under a strict CSP (style-src without 'unsafe-inline').
+    else if (k === 'style') el.style.cssText = String(v);
+    else if (k.startsWith('on')) {
+      // Event handlers are only ever attached as functions — never as inline attribute strings.
+      if (typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
+    } else if (URL_ATTRS.has(k.toLowerCase()) && !isSafeUrl(String(v))) continue;
+    else if (k.toLowerCase() === 'srcdoc') continue; // inline HTML documents are never built from data
     else if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, String(v));
   }
@@ -84,6 +110,8 @@ const ICONS: Record<string, string> = {
   chevronDown: 'M6 9l6 6 6-6',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   check: 'M5 12l5 5 9-10',
   pin: 'M12 17v5M8 3h8l-1 6 3 3H6l3-3z',
   columns: 'M4 4h5v16H4zM10 4h4v16h-4zM15 4h5v16h-5z',
@@ -104,6 +132,7 @@ const ICONS: Record<string, string> = {
   external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   table: 'M4 5h16v14H4zM4 10h16M10 5v14',
   sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3',
 };
 
 export function icon(name: keyof typeof ICONS | string, size = 14): SVGSVGElement {

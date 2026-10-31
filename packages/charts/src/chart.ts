@@ -292,6 +292,7 @@ export class Chart {
     this.renderLegend();
     this.renderTable();
     this.svgEl.replaceChildren();
+    this.svgEl.setAttribute('role', this.options.onPointClick ? 'group' : 'img');
     this.tooltip.hidden = true;
     if (!hasData) return;
     const width = o.width ?? (this.plot.clientWidth || this.container.clientWidth || 600);
