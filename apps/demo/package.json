@@ -20,11 +20,11 @@
     "@aurum-grid/license": "workspace:*",
     "@aurum-grid/react": "workspace:*",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.3",
     "vite": "^6.4.5",
     "vite-plugin-singlefile": "^2.3.4"
