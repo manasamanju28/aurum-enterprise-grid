@@ -4,6 +4,20 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      # react and react-dom must always share a version; update them in one pull request.
+      react:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+    ignore:
+      # Weekly pull requests carry only minor and patch updates (bug and security fixes).
+      # Major versions (TypeScript 6, jsdom 30, React 19, @types/node for a newer Node…) can break
+      # the build, so they are upgraded deliberately, one at a time, not by a bot.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # Same rule for the build actions: majors change inputs and are reviewed by hand.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
