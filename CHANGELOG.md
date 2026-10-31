@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 — 2026-10-31
+
+### Website
+- **Product tour video on the website:** a new Product tour page with chapter navigation, shareable chapter links (`#/tour?t=131`) and a text version of every chapter. A **Watch demo** button sits in the header, and a dismissible banner on the Trades page links to the tour.
+- **Adding videos:** add an entry in `apps/demo/src/videos.ts`; see `docs/website.md`.
+
 ## 0.5.1 — 2026-10-30
 
 Security release from an internal security review. Full report: `docs/security-review.md`. An independent penetration test is still recommended before customer due diligence.

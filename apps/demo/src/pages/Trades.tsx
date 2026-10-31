@@ -4,6 +4,8 @@ import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type Str
 import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartType, type IntegratedGrid } from '@aurum-grid/charts';
 import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
 import { formatKpi } from '@aurum-grid/dashboard';
+import { TourBanner } from '../video';
+import { TOUR } from '../videos';
 import { PageHeader, GridView, Btn, StatusPill, Toggle, ChartStudioView, Panel, Icon, Menu, SearchField, Ctl } from '../components';
 import { CopilotPanel } from '../copilot-panel';
 import { usePageMarkdown } from '../ai-context';
@@ -368,6 +370,8 @@ export default function TradesPage() {
       <PageHeader title="Trade blotter" actions={streamPill}>
         Live trades you can search, filter, chart and question with AI.
       </PageHeader>
+
+      <TourBanner video={TOUR} />
 
       {placement === 'above' && selectionPanel}
 

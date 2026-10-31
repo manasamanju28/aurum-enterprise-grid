@@ -75,6 +75,7 @@ const ICON_PATHS: Record<string, string> = {
   mask: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 4l16 16',
   diff: 'M8 3v18M16 3v18M4 8h8M12 16h8',
   note: 'M5 4h14v12l-4 4H5zM15 20v-4h4',
+  play: 'M8 5v14l11-7z',
 };
 export function Icon({ name, className = 'ico' }: { name: keyof typeof ICON_PATHS | string; className?: string }) {
   return (

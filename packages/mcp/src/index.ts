@@ -162,7 +162,7 @@ export function createMcpServer(opts: McpServerOptions) {
         return ok(msg.id, {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'aurum-grid-mcp', version: '0.5.1' },
+          serverInfo: { name: 'aurum-grid-mcp', version: '0.5.2' },
           instructions: `Read-only analytics over "${opts.datasetName ?? 'dataset'}" (${rows.length} rows).${opts.allowWrite ? ' update_rows edits are in-memory only.' : ''}`,
         });
       case 'notifications/initialized':

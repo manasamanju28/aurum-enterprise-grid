@@ -55,6 +55,28 @@ in your inbox. Without it, set `VITE_SALES_EMAIL` and the form opens the visitor
   Simple options: a small serverless function that writes to a database, or a PostHog/Plausible proxy endpoint.
 - **More → Usage insights** shows what is collected in your own browser tab, so you can check it before switching on.
 
+## Demo videos
+
+The product tour plays on its own page (**More → Product tour**, or the **Watch demo** button in the header). A dismissible banner on the Trades page links to it.
+
+**To replace the video or add a new one:**
+
+1. Export an MP4 (H.264 video, AAC audio). Make it web-friendly so playback starts before the whole file downloads, for example:
+   ```bash
+   ffmpeg -i input.mp4 -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart aurum-grid-tour.mp4
+   ```
+   At this quality a 5½-minute 1080p video is about 24 MB.
+2. Put the file and a poster image (a JPG about 1280 px wide) in `apps/demo/public/media/`.
+3. Edit `apps/demo/src/videos.ts`: file names, length in seconds, and the chapter list. Each chapter has a start time and the headlines it shows, which also become the text version on the page.
+4. Commit and push. Netlify redeploys automatically.
+
+**Notes:**
+- Chapters can be shared as links: `#/tour?t=131` starts at 2:11.
+- The video loads only when a visitor presses play (`preload="metadata"`).
+- Plays, chapter jumps, the halfway point and completion are recorded as analytics events. They are sent to your analytics endpoint only after a visitor consents.
+- To host a large video elsewhere (a CDN), set `VITE_TOUR_VIDEO_URL`. You must also add that origin to `media-src` in the Content-Security-Policy in `netlify.toml`, or browsers will block the video.
+- Git is fine for a video of this size (GitHub warns above 50 MB per file and refuses files over 100 MB). For longer videos, use a CDN.
+
 ## Making changes later
 
 1. Edit the code (or apply an update patch) and push to `main` → Netlify redeploys the site automatically.

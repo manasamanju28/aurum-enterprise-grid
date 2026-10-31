@@ -31,6 +31,12 @@
     Cross-Origin-Resource-Policy = "same-origin"
     X-Frame-Options = "DENY"
 
+# Videos keep their file name when replaced, so cache them for a day rather than forever.
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]

@@ -875,3 +875,43 @@ p code, li code, td code, .hint-line code, .notice-line code { overflow-wrap: an
 .calc-list .calc-name { font-weight: 700; }
 .calc-list .calc-formula { overflow-wrap: anywhere; }
 .calc-list .hint-line { margin: 0; flex-basis: 100%; }
+
+/* ---------- product tour video ---------- */
+a.btn { text-decoration: none; }
+.watch-demo { white-space: nowrap; }
+.watch-demo[aria-current='page'] { border-color: var(--agr-accent); }
+@media (max-width: 1220px) { .watch-demo { padding-inline: 10px; } }
+/* On phones the button shrinks to its play icon; the text stays as its accessible name. */
+@media (max-width: 640px) {
+  .watch-demo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .app-header-tools { flex-wrap: wrap; justify-content: flex-end; flex: 1 1 auto; min-width: 0; row-gap: 6px; }
+}
+.tour { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'frame chapters' 'about chapters'; gap: 10px var(--gap); align-items: start; }
+.tour-frame { grid-area: frame; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--agr-border); border-radius: var(--radius, 10px); overflow: hidden; }
+.tour-frame video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.tour-about { grid-area: about; margin: 0; color: var(--agr-muted); font-size: 13px; }
+.tour-chapters { grid-area: chapters; border: 1px solid var(--agr-border); border-radius: var(--radius, 10px); background: var(--surface, var(--agr-row-bg)); max-height: min(70vh, 560px); overflow: auto; }
+.tour-chapters ol { list-style: none; margin: 0; padding: 6px; }
+.tour-chapters button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--agr-fg); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.tour-chapters button:hover { background: color-mix(in srgb, var(--agr-fg) 6%, transparent); }
+.tour-chapters button[aria-current='true'] { background: color-mix(in srgb, var(--agr-accent) 14%, transparent); font-weight: 700; }
+.tour-time { font-variant-numeric: tabular-nums; color: var(--agr-accent); font-weight: 700; min-width: 3.2em; }
+.tour-title { flex: 1 1 auto; }
+.tour-now { color: var(--agr-accent); }
+.tour-transcript { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 24px; }
+.tour-transcript + .hint-line { margin-top: 18px; }
+.tour-transcript h3 { margin: 0 0 4px; font-size: 14px; }
+.tour-transcript ul { margin: 0; padding-left: 18px; color: var(--agr-muted); font-size: 13px; }
+@media (max-width: 1100px) {
+  .tour { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'frame' 'about' 'chapters'; }
+  .tour-chapters { max-height: none; }
+}
+.tour-banner { display: flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--agr-accent) 45%, var(--agr-border)); border-radius: var(--radius, 10px); background: color-mix(in srgb, var(--agr-accent) 7%, var(--surface, var(--agr-row-bg))); padding: 6px 6px 6px 8px; }
+.tour-banner-link { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; color: var(--agr-fg); text-decoration: none; border-radius: 6px; }
+.tour-banner-link img { width: 96px; height: 54px; object-fit: cover; border-radius: 5px; flex: 0 0 auto; }
+.tour-banner-link > span { display: flex; flex-direction: column; min-width: 0; }
+.tour-banner-sub { color: var(--agr-muted); font-size: 13px; }
+.tour-banner-link:hover strong { text-decoration: underline; }
+.tour-banner-play { width: 22px; height: 22px; color: var(--agr-accent); margin-left: auto; flex: 0 0 auto; }
+.tour-banner-close { flex: 0 0 auto; min-width: 34px; }
+@media (max-width: 560px) { .tour-banner-link img { display: none; } }

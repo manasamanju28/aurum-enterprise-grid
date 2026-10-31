@@ -9,7 +9,7 @@ import '@aurum-grid/gantt/styles.css';
 import './styles.css';
 import emblem from './assets/emblem.png';
 import { ThemeProvider, useTheme } from './theme';
-import { Field } from './components';
+import { Field, Icon } from './components';
 import { Brand } from './brand';
 import { AiProvider } from './ai-context';
 import { ToastProvider } from './toast';
@@ -27,6 +27,7 @@ import GovernancePage from './pages/Governance';
 import ImportPage from './pages/ImportPage';
 import InsightsPage from './pages/Insights';
 import StudioPage from './pages/Studio';
+import TourPage from './pages/Tour';
 import { FeedbackWidget, PageHelpful } from './feedback';
 import { ConsentBanner, trackPage } from './analytics';
 import { SITE } from './site-config';
@@ -66,6 +67,7 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; mor
   { path: 'governance', label: 'Governance', Component: GovernancePage },
   { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
   { path: 'studio', label: 'AI Studio', Component: StudioPage },
+  { path: 'tour', label: 'Product tour', Component: TourPage, more: true },
   { path: 'pricing', label: 'Pricing', Component: PricingPage },
   { path: 'security', label: 'Security', Component: SecurityPage },
   { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
@@ -151,6 +153,7 @@ function Shell() {
               </select>
             )}
           </Field>
+          <a className="btn watch-demo" href="#/tour" aria-current={current.path === 'tour' ? 'page' : undefined} data-testid="watch-demo"><Icon name="play" /><span className="watch-demo-text">Watch demo</span></a>
           <AiOptionsMenu pageName={current.label} />
           <LicenseBadge />
         </div>
@@ -162,7 +165,7 @@ function Shell() {
       <FeedbackWidget page={current.label} />
       <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.5.1</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.5.2</span>
         <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
           <a href="#/pricing">Pricing</a>
