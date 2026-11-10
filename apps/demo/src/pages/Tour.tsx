@@ -28,9 +28,7 @@ export default function TourPage() {
             </li>
           ))}
         </ol>
-        <p className="hint-line">
-          Recorded with version {TOUR.recordedWith}. Newer features, such as AI Studio, form editors inside cells, the screen watermark and the privacy screen, are on the live pages.
-        </p>
+        <p className="hint-line">Recorded with version {TOUR.recordedWith}.</p>
       </Panel>
     </div>
   );

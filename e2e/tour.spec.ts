@@ -19,23 +19,23 @@ test('product tour: header button opens the video page; chapters jump; the video
   expect(head.includes(Buffer.from('moov'))).toBe(true); // "faststart": playback starts before the whole file downloads
 
   const chapters = page.getByTestId('tour-chapter');
-  await expect(chapters).toHaveCount(13);
+  await expect(chapters).toHaveCount(14);
   await expect(chapters.first()).toHaveAttribute('aria-current', 'true');
   await chapters.filter({ hasText: 'Bank controls' }).click();
   await expect(chapters.filter({ hasText: 'Bank controls' })).toHaveAttribute('aria-current', 'true');
-  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(131);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(136);
   // really decodes and plays (muted, so the browser allows it in a test)
   await video.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(132);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(137);
   expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1920, 1080]);
 
   await expect(page.getByRole('heading', { name: /Integrated charts/ })).toBeVisible(); // text version of every chapter
 });
 
 test('product tour: a shared link with ?t= starts at that chapter', async ({ page }) => {
-  await page.goto('/#/tour?t=186');
+  await page.goto('/#/tour?t=195');
   const video = page.getByTestId('tour-video');
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 ? Math.round(v.currentTime) : -1), { timeout: 15_000 }).toBe(186);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 ? Math.round(v.currentTime) : -1), { timeout: 15_000 }).toBe(195);
 });
 
 test('landing page banner links to the tour and can be dismissed for good', async ({ page }) => {
@@ -43,7 +43,7 @@ test('landing page banner links to the tour and can be dismissed for good', asyn
   await page.evaluate(() => localStorage.removeItem('aurum-demo.tour-banner.dismissed'));
   await page.reload();
   const banner = page.getByTestId('tour-banner');
-  await expect(banner).toContainText('5½-minute product tour');
+  await expect(banner).toContainText('6-minute product tour');
   await banner.getByRole('button', { name: 'Hide the product tour banner' }).click();
   await expect(banner).toHaveCount(0);
   await page.reload();

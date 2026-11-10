@@ -75,7 +75,7 @@ The product tour plays on its own page (**More → Product tour**, or the **Watc
    ```bash
    ffmpeg -i input.mp4 -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart aurum-grid-tour.mp4
    ```
-   At this quality a 5½-minute 1080p video is about 24 MB.
+   At this quality a 6-minute 1080p video is about 28 MB.
 2. Put the file and a poster image (a JPG about 1280 px wide) in `apps/demo/public/media/`.
 3. Edit `apps/demo/src/videos.ts`: file names, length in seconds, and the chapter list. Each chapter has a start time and the headlines it shows, which also become the text version on the page.
 4. Commit and push. Netlify redeploys automatically.
