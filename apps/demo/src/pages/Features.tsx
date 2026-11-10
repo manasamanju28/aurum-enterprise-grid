@@ -4,6 +4,8 @@ import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../comp
 import { Playground, CodeBlock, type ExampleFn } from '../playground';
 import { ImportStudio } from '../import-studio';
 import { makeTrades, rng, type Trade } from '../data';
+import { McpGuide } from '../mcp-guide';
+import { FrameworkTabs } from '../frameworks';
 import { useTheme } from '../theme';
 
 /* ------------------------------------------------------------------ */
@@ -16,6 +18,9 @@ function Example({ title, children, controls, note }: { title: string; children:
     </Panel>
   );
 }
+
+/** Columns fill each example's width (and shrink, down to a minimum, on small screens). */
+const FIT = { type: 'fitGridWidth' } as const;
 
 const money = (v: unknown) => (typeof v === 'number' ? Math.round(v).toLocaleString('en-GB') : '');
 
@@ -34,7 +39,7 @@ function TreeExample() {
   return (
     <Example title="Tree data" note="Folders are created from each row's path. Sizes roll up with aggFunc: 'sum'. Use ←/→ on the hierarchy column to collapse and expand.">
       <div style={{ height: 380 }}>
-        <GridView<FileRow> height="100%" rowData={rows} treeData getDataPath={(d) => d.path} groupDefaultExpanded={-1}
+        <GridView<FileRow> autoSizeStrategy={FIT} height="100%" rowData={rows} treeData getDataPath={(d) => d.path} groupDefaultExpanded={-1}
           autoGroupColumnDef={{ headerName: 'File', width: 280 }}
           columnDefs={[{ field: 'size', type: 'numericColumn', aggFunc: 'sum', valueFormatter: (p) => (typeof p.value === 'number' ? `${(p.value / 1024).toFixed(0)} KB` : '') }, { field: 'kind', width: 90 }, { field: 'modified', width: 120 }]} />
       </div>
@@ -56,7 +61,7 @@ function GroupingExample() {
   return (
     <Example title="Grouping & aggregation" note="Drag a column header into the bar above the grid to add a grouping level; remove a level with its ×. Group rows show sum, average and count.">
       <div style={{ height: 420 }}>
-        <GridView<Trade> height="100%" rowData={rows} columnDefs={cols} rowGroupPanelShow="always" groupDefaultExpanded={1} statusBar
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} rowGroupPanelShow="always" groupDefaultExpanded={1} statusBar
           defaultColDef={{ sortable: true, resizable: true }} autoGroupColumnDef={{ headerName: 'Desk / Region', width: 220 }} />
       </div>
     </Example>
@@ -85,7 +90,7 @@ function PivotExample() {
       </>
     } note="Rows are desks, columns are the pivot values, with a total column. Turning pivot mode off restores the original columns and rows.">
       <div style={{ height: 300 }}>
-        <GridView<Trade> height="100%" rowData={rows} columnDefs={cols} onReady={setApi}
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} onReady={setApi}
           defaultColDef={{ valueFormatter: (p) => (typeof p.value === 'number' ? money(p.value) : String(p.value ?? '')), resizable: true, sortable: true }} />
       </div>
     </Example>
@@ -118,11 +123,11 @@ function FormulaExample() {
   return (
     <Example title="Calculated columns" note="Formulas reference fields by name and support + − × ÷ ^, comparisons, ROUND, ABS, MIN, MAX, SQRT and IF. They are parsed, never eval'd. Edit quantity, price or discount to see the result update.">
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ marginBottom: 10 }}>
-        <Field label="Formula:">{(id) => <input id={id} className="control" style={{ width: 380, maxWidth: '100%' }} value={formula} onChange={(e) => setFormula(e.target.value)} spellCheck={false} aria-invalid={!!error} />}</Field>
+        <Field label="Formula:">{(id) => <input id={id} className="control" style={{ width: 'min(380px, calc(100vw - 150px))' }} value={formula} onChange={(e) => setFormula(e.target.value)} spellCheck={false} aria-invalid={!!error} />}</Field>
         <Btn type="submit" variant="primary">Apply formula</Btn>
         {error && <span className="fail" role="alert">{error}</span>}
       </form>
-      <div style={{ height: 260 }}><GridView<Product> height="100%" rowData={rows} columnDefs={cols} getRowId={({ data }) => data.sku} enableCellChangeFlash /></div>
+      <div style={{ height: 260 }}><GridView<Product> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} getRowId={({ data }) => data.sku} enableCellChangeFlash /></div>
     </Example>
   );
 }
@@ -137,7 +142,7 @@ function RowDragExample() {
     <Example title="Row dragging" controls={<Btn onClick={() => api?.setSortModel([{ colId: 'points', sort: 'desc' }])}>Sort by points (blocks dragging)</Btn>}
       note="Grab ⋮⋮ and drag: a solid preview follows the pointer and a labelled line shows where the row will land. While sorted, the drop target turns red and explains why. Keyboard: focus a row and press Alt+Shift+↑/↓. Escape cancels a drag.">
       <div style={{ height: 300 }}>
-        <GridView<Item> height="100%" rowData={rows} getRowId={({ data }) => data.id} rowDragManaged onReady={setApi}
+        <GridView<Item> autoSizeStrategy={FIT} height="100%" rowData={rows} getRowId={({ data }) => data.id} rowDragManaged onReady={setApi}
           columnDefs={[{ field: 'task', rowDrag: true, width: 260 }, { field: 'owner', width: 120 }, { field: 'points', type: 'numericColumn', width: 110 }]}
           onRowDragEnd={(e) => setOrder(e.api.getRowData().map((r) => r.id))} />
       </div>
@@ -170,7 +175,7 @@ function SavedViewsExample() {
         ))}
       </div>
       <div style={{ height: 320 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true }}
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} gridKey="features-views" defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 110 }, { field: 'desk', filter: 'set', width: 120 }, { field: 'region', filter: 'set', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'status', width: 120 }]} />
       </div>
     </Example>
@@ -191,7 +196,7 @@ function MasterDetailExample() {
   return (
     <Example title="Master / detail" note="Each order expands to a nested Aurum Grid with its line items. Press Enter on a focused order to toggle it.">
       <div style={{ height: 420 }}>
-        <GridView<Order> height="100%" rowData={rows} masterDetail detailRowHeight={190} getRowId={({ data }) => data.id}
+        <GridView<Order> autoSizeStrategy={FIT} height="100%" rowData={rows} masterDetail detailRowHeight={190} getRowId={({ data }) => data.id}
           columnDefs={[{ field: 'id', headerName: 'Order', width: 150 }, { field: 'customer', width: 150 }, { field: 'date', width: 120 }, { field: 'total', type: 'numericColumn', valueFormatter: (p) => `£${money(p.value)}` }]}
           detailCellRenderer={({ data }) => {
             const el = document.createElement('div');
@@ -232,7 +237,7 @@ function SelectionExample() {
     } note="Click, Ctrl+click and Shift+click select rows; the header checkbox selects all filtered rows. Space toggles the focused row.">
       <p className="ask-result" role="status" style={{ whiteSpace: 'pre-wrap' }}>{info}</p>
       <div style={{ height: 340 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" statusBar getRowId={({ data }) => data.tradeId}
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" statusBar getRowId={({ data }) => data.tradeId}
           columnDefs={[{ field: 'tradeId', checkboxSelection: true, headerCheckboxSelection: true, width: 140 }, { field: 'desk', width: 110 }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'price', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn', editable: true }]} />
       </div>
     </Example>
@@ -261,7 +266,7 @@ function FilteringExample() {
     } note="Floating filters accept text or comparisons like > 50000. Column menus offer text, number, date and set filters with AND/OR conditions.">
       <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
       <div style={{ height: 380 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true, resizable: true }}
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true, resizable: true }}
           columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', filter: 'set', width: 130 }, { field: 'instrument', width: 140 }, { field: 'quantity', type: 'numericColumn', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 130 }, { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'set', width: 130 }]} />
       </div>
     </Example>
@@ -291,7 +296,7 @@ function ExportExample() {
       </>
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
       <div className="cols-2">
-        <div style={{ height: 300 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true }} columnDefs={[{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
+        <div style={{ height: 300 }}><GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true }} columnDefs={[{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
         <pre className="pre" tabIndex={0} aria-label={`${fmt.toUpperCase()} preview`} style={{ maxHeight: 300 }}>{text.slice(0, 4000)}</pre>
       </div>
     </Example>
@@ -327,7 +332,7 @@ function InfiniteExample() {
       </>
     } note="Rows load in blocks of 100 as you scroll; sorting is sent to the server. With errors on, failed blocks show a retry action instead of blank rows.">
       <div style={{ height: 360 }}>
-        <GridView<Trade> height="100%" rowModelType="infinite" datasource={datasource} cacheBlockSize={100} onReady={setApi} statusBar getRowId={({ data }) => data.tradeId}
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowModelType="infinite" datasource={datasource} cacheBlockSize={100} onReady={setApi} statusBar getRowId={({ data }) => data.tradeId}
           columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', width: 120 }, { field: 'trader', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 120 }, { field: 'tradeDate', width: 130 }]} />
       </div>
     </Example>
@@ -362,7 +367,7 @@ function EditingExample() {
     } note="Double-click, press Enter or just start typing to edit. Tab moves to the next editable cell. Invalid values keep the editor open with a message. Batch mode marks edits as pending until committed.">
       <p className="hint" role="status">{msg || 'Try a negative quantity to see validation.'}</p>
       <div style={{ height: 320 }}>
-        <GridView<Trade> height="100%" rowData={rows} onReady={setApi} getRowId={({ data }) => data.tradeId} undoRedoCellEditing enableCellChangeFlash
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} getRowId={({ data }) => data.tradeId} undoRedoCellEditing enableCellChangeFlash
           columnDefs={[
             { field: 'tradeId', width: 110 },
             { field: 'status', editable: true, cellEditor: 'select', cellEditorParams: { values: ['Booked', 'Pending', 'Confirmed', 'Settled', 'Cancelled'] }, width: 130 },
@@ -388,7 +393,7 @@ function PinningExample() {
   ], []);
   return (
     <Example title="Pinning & column groups" note="Scroll sideways: Trade ID stays left and P&L stays right. Pin any column from its header menu; resize by dragging header edges, or Shift+←/→ on a focused header.">
-      <div style={{ height: 360 }}><GridView<Trade> height="100%" rowData={rows} columnDefs={cols} defaultColDef={{ resizable: true, sortable: true }} /></div>
+      <div style={{ height: 360 }}><GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} defaultColDef={{ resizable: true, sortable: true }} /></div>
     </Example>
   );
 }
@@ -410,7 +415,7 @@ function AccessibilityExample() {
       note="The grid uses role=grid/treegrid with aria-rowcount, aria-colindex, aria-sort, aria-selected and aria-expanded. Focus is tracked with aria-activedescendant so virtualised rows stay accessible. Changes are announced through a live region. Reduced-motion and forced-colours modes are respected.">
       <div className="cols-2">
         <table className="detail-table"><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody>{keys.map(([k, a]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{a}</td></tr>)}</tbody></table>
-        <div style={{ height: 340 }}><GridView<Trade> height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', width: 110 }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
+        <div style={{ height: 340 }}><GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} rowSelection="multiple" columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', width: 110 }, { field: 'quantity', type: 'numericColumn', editable: true }, { field: 'pnl', type: 'numericColumn' }]} /></div>
       </div>
     </Example>
   );
@@ -447,8 +452,39 @@ function RunExample({ id, height = 420 }: { id: string; height?: number }) {
 
 function ChartsExample() {
   return (
-    <Example title="Integrated charts" note="Tick rows to chart their P&L by desk; with nothing selected the chart shows a prompt. Filters in the floating row update the chart too.">
-      <RunExample id="charts" height={520} />
+    <Example title="Integrated charts" note={<>Turn it on with <code>enableChartMenu(grid)</code>, or register <code>IntegratedChartsModule</code> once and set <code>enableCharts: true</code> on any grid. The <b>Code</b> tab has the full example.</>}>
+      <ol className="howto-steps" aria-label="How to chart rows">
+        <li><b>Tick rows</b> with the checkboxes. Clicking a cell won't clear your ticks.</li>
+        <li><b>Right-click</b> any row and choose <b>Chart N selected rows</b>.</li>
+        <li><b>Pick a chart type</b>, or <b>Open integrated chart…</b> to change columns, type and style.</li>
+      </ol>
+      <RunExample id="charts" height={640} />
+    </Example>
+  );
+}
+
+function AiCommandsExample() {
+  return (
+    <Example title="Ask the grid in plain English" note={<>Uses <code>parseGridCommand</code> and <code>applyGridActions</code> from <code>@aurum-grid/ai</code>. It runs in the browser with built-in rules, so no AI account is needed and no data leaves the page. For a real AI model, see <b>AI agent with your own model</b>.</>}>
+      <ol className="howto-steps" aria-label="How to ask the grid">
+        <li><b>Type what you want to see</b>, e.g. "only EMEA, sort by pnl desc", or press a prompt.</li>
+        <li><b>The grid changes</b>: filters, sorting, grouping and top-N are applied for you.</li>
+        <li><b>Read what was done</b> in the log under the grid. <b>Reset</b> clears it.</li>
+      </ol>
+      <RunExample id="ai-commands" height={520} />
+    </Example>
+  );
+}
+
+function AiAgentExample() {
+  return (
+    <Example title="AI agent with your own model" note={<>Connect any OpenAI-compatible endpoint with <code>createOpenAIChatAdapter</code>. Keep API keys on your server: point <code>endpoint</code> at your own proxy. The <b>Code</b> tab shows the full set-up, and <a href="#/studio">AI Studio</a> shows an agent building whole reports.</>}>
+      <ol className="howto-steps" aria-label="How the agent works">
+        <li><b>The model asks</b> for the grid's columns (<code>get_grid_schema</code>).</li>
+        <li><b>It proposes a change</b> (<code>set_grid_state</code>), which is checked against a schema before it runs.</li>
+        <li><b>Masked columns stay private</b>: their values are never sent to the model.</li>
+      </ol>
+      <RunExample id="ai-agent" height={460} />
     </Example>
   );
 }
@@ -458,6 +494,9 @@ function ImportExample() {
 }
 
 const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
+  { id: 'ai-commands', label: 'Ask the grid (AI)', C: AiCommandsExample, group: 'AI & integrations' },
+  { id: 'ai-agent', label: 'AI agent with your own model', C: AiAgentExample, group: 'AI & integrations' },
+  { id: 'mcp', label: 'MCP server for AI assistants', C: McpGuide, group: 'AI & integrations' },
   { id: 'import', label: 'Import & export studio', C: ImportExample, group: 'Data' },
   { id: 'exports', label: 'Exports', C: ExportExample, group: 'Data' },
   { id: 'infinite', label: 'Infinite scrolling', C: InfiniteExample, group: 'Data' },
@@ -540,20 +579,7 @@ export default function FeaturesPage() {
                 </Panel>
                 <div className="cols-2">
                   <Panel title="Install"><CodeBlock code={INSTALL} label="Install commands" /></Panel>
-                  <Panel title="Using React, Vue or a web component?">
-                    <CodeBlock label="Framework usage" code={`// React
-import { AurumGrid } from '@aurum-grid/react';
-<AurumGrid columnDefs={columnDefs} rowData={rowData} style={{ height: 400 }} />
-
-// Vue
-import { AurumGrid } from '@aurum-grid/vue';
-<AurumGrid :column-defs="columnDefs" :row-data="rowData" style="height: 400px" />
-
-// Any framework / plain HTML
-import '@aurum-grid/vanilla'; // registers <aurum-grid>
-document.querySelector('aurum-grid').options = { columnDefs, rowData };`} />
-                    <p className="hint">The options object is identical in every framework, so the example above ports directly.</p>
-                  </Panel>
+                  <Panel title="Using React, Angular, Vue or a web component?"><FrameworkTabs /></Panel>
                 </div>
               </div>
             )}

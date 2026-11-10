@@ -15,11 +15,11 @@ export const THEMES: Record<string, ThemeTokens> = {
   },
   ivory: {
     name: 'ivory', label: 'Ivory (brand light)', scheme: 'light',
-    bg: '#fbf8f1', fg: '#22201a', muted: '#6b6455',
+    bg: '#fbf8f1', fg: '#22201a', muted: '#696254',
     rowBg: '#fffdf8', rowAltBg: '#f7f2e6', rowHoverBg: '#f1e8d2',
     headerBg: '#f3ecdb', headerFg: '#5a4510', border: '#e3d9c2',
-    accent: '#8a6a12', accentFg: '#ffffff', selectedBg: '#efe0b4', rangeBg: 'rgba(138,106,18,0.14)',
-    focus: '#8a6a12', danger: '#b42318', success: '#1d7a43', warning: '#8a5a00',
+    accent: '#7c5f10', accentFg: '#ffffff', selectedBg: '#efe0b4', rangeBg: 'rgba(138,106,18,0.14)',
+    focus: '#7c5f10', danger: '#b42318', success: '#1b713e', warning: '#8a5a00',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
   },
   light: {
@@ -28,7 +28,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     rowBg: '#ffffff', rowAltBg: '#f6f8fa', rowHoverBg: '#eef3f9',
     headerBg: '#f3f5f8', headerFg: '#1f2328', border: '#dde2e8',
     accent: '#2457c5', accentFg: '#ffffff', selectedBg: '#dce7fb', rangeBg: 'rgba(36,87,197,0.12)',
-    focus: '#2457c5', danger: '#b42318', success: '#1a7f37', warning: '#9a6700',
+    focus: '#2457c5', danger: '#b42318', success: '#187633', warning: '#9a6700',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
   },
   dark: {
@@ -46,7 +46,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     rowBg: '#ffffff', rowAltBg: '#fafafa', rowHoverBg: '#f3e5f5',
     headerBg: '#ffffff', headerFg: '#4a148c', border: '#e0e0e0',
     accent: '#6a1b9a', accentFg: '#ffffff', selectedBg: '#ede7f6', rangeBg: 'rgba(106,27,154,0.12)',
-    focus: '#6a1b9a', danger: '#c62828', success: '#2e7d32', warning: '#8d5b00',
+    focus: '#6a1b9a', danger: '#c62828', success: '#2c7730', warning: '#8d5b00',
     popupBg: '#ffffff', inputBg: '#ffffff', font: `Roboto, ${SANS}`, fontSize: 13, rowHeight: 42, headerHeight: 48, radius: 4,
   },
   fluent: {
@@ -54,16 +54,16 @@ export const THEMES: Record<string, ThemeTokens> = {
     bg: '#faf9f8', fg: '#201f1e', muted: '#605e5c',
     rowBg: '#ffffff', rowAltBg: '#faf9f8', rowHoverBg: '#f3f2f1',
     headerBg: '#f3f2f1', headerFg: '#201f1e', border: '#e1dfdd',
-    accent: '#0f6cbd', accentFg: '#ffffff', selectedBg: '#deecf9', rangeBg: 'rgba(15,108,189,0.12)',
-    focus: '#0f6cbd', danger: '#a4262c', success: '#107c10', warning: '#8a5300',
+    accent: '#0f6aba', accentFg: '#ffffff', selectedBg: '#deecf9', rangeBg: 'rgba(15,108,189,0.12)',
+    focus: '#0f6aba', danger: '#a4262c', success: '#107a10', warning: '#8a5300',
     popupBg: '#ffffff', inputBg: '#ffffff', font: `"Segoe UI Variable", "Segoe UI", ${SANS}`, fontSize: 13, rowHeight: 36, headerHeight: 42, radius: 4,
   },
   bootstrap: {
     name: 'bootstrap', label: 'Bootstrap', scheme: 'light',
-    bg: '#ffffff', fg: '#212529', muted: '#6c757d',
+    bg: '#ffffff', fg: '#212529', muted: '#5d646b',
     rowBg: '#ffffff', rowAltBg: '#f8f9fa', rowHoverBg: '#e9ecef',
     headerBg: '#212529', headerFg: '#ffffff', border: '#dee2e6',
-    accent: '#0d6efd', accentFg: '#ffffff', selectedBg: '#cfe2ff', rangeBg: 'rgba(13,110,253,0.12)',
+    accent: '#025add', accentFg: '#ffffff', selectedBg: '#cfe2ff', rangeBg: 'rgba(13,110,253,0.12)',
     focus: '#0a58ca', danger: '#b02a37', success: '#146c43', warning: '#8a6100',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 14, rowHeight: 38, headerHeight: 42, radius: 6,
   },
@@ -73,7 +73,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     rowBg: '#000000', rowAltBg: '#0d0d0d', rowHoverBg: '#1f1f1f',
     headerBg: '#000000', headerFg: '#ffff00', border: '#ffffff',
     accent: '#ffff00', accentFg: '#000000', selectedBg: '#00366b', rangeBg: 'rgba(0,255,255,0.25)',
-    focus: '#00ffff', danger: '#ff6e6e', success: '#5cff5c', warning: '#ffd400',
+    focus: '#00ffff', danger: '#ff7373', success: '#5cff5c', warning: '#ffd400',
     popupBg: '#000000', inputBg: '#000000', font: SANS, fontSize: 14, rowHeight: 38, headerHeight: 42, radius: 0,
   },
 };
@@ -136,6 +136,18 @@ export function auditThemeContrast(t: ThemeTokens): ContrastIssue[] {
     ['muted / bg', t.muted, t.bg, 4.5],
     ['fg / popupBg', t.fg, t.popupBg, 4.5],
     ['focus / rowBg', t.focus, t.rowBg, 3],
+    // Pairs the grid and its add-ons actually draw (found missing in the 0.6 light-theme audit):
+    ['muted / rowBg', t.muted, t.rowBg, 4.5],
+    ['muted / selectedBg', t.muted, t.selectedBg, 4.5],
+    ['accent / bg', t.accent, t.bg, 4.5],
+    ['accent / rowHoverBg', t.accent, t.rowHoverBg, 4.5],
+    ['accent / selectedBg', t.accent, t.selectedBg, 4.5],
+    ['success / rowBg', t.success, t.rowBg, 4.5],
+    ['success / selectedBg', t.success, t.selectedBg, 4.5],
+    ['danger / rowBg', t.danger, t.rowBg, 4.5],
+    ['danger / selectedBg', t.danger, t.selectedBg, 4.5],
+    ['warning / rowBg', t.warning, t.rowBg, 4.5],
+    ['bg / danger', t.bg, t.danger, 4.5],
   ];
   const out: ContrastIssue[] = [];
   for (const [pair, fg, bg, required] of pairs) {

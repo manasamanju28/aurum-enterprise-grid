@@ -10,7 +10,7 @@ evaluation the Software runs unmodified; after 30 days without a valid licence k
 "unlicensed" watermark and console notice.
 
 ## 2. Annual developer licence
-A licence costs **USD 50 per developer per year**. Each licensed developer may use the Software to build an
+A licence costs **USD 20 per developer per year**. Each licensed developer may use the Software to build an
 unlimited number of applications and deploy them to an unlimited number of end users. The licence key must be
 renewed every year to keep receiving updates and to keep the watermark removed in newly built versions.
 

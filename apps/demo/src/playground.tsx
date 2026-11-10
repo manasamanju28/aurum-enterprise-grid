@@ -3,6 +3,7 @@ import * as core from '@aurum-grid/core';
 import * as enterprise from '@aurum-grid/enterprise';
 import * as charts from '@aurum-grid/charts';
 import * as aiPkg from '@aurum-grid/ai';
+import * as mcpPkg from '@aurum-grid/mcp';
 import * as sampleData from './examples/data.js';
 import { Btn } from './components';
 import { copyText, useToast } from './toast';
@@ -15,6 +16,7 @@ const MODULES: Record<string, unknown> = {
   '@aurum-grid/enterprise': enterprise,
   '@aurum-grid/charts': charts,
   '@aurum-grid/ai': aiPkg,
+  '@aurum-grid/mcp': mcpPkg,
   'aurum-grid': { ...core, ...enterprise, ...charts },
   './data.js': sampleData,
 };

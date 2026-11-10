@@ -26,13 +26,17 @@ for (const p of PAGES) {
   });
 }
 
-test('WCAG 2.2 AA: light and high-contrast themes', async ({ page }) => {
-  await page.goto('/#/trades');
-  for (const t of ['light', 'high-contrast']) {
-    await page.getByTestId('app-theme').selectOption(t);
-    await page.waitForTimeout(300);
-    await audit(page, `trades/${t}`);
+test('WCAG 2.2 AA: every other built-in theme (the pages above use the default, Ivory)', async ({ page }) => {
+  test.setTimeout(240_000); // 4 pages × 7 themes = 28 full axe audits
+  for (const route of ['trades', 'governance', 'gantt', 'features']) {
+    await page.goto(`/#/${route}`);
+    for (const t of ['aurum', 'light', 'dark', 'material', 'fluent', 'bootstrap', 'high-contrast']) {
+      await page.getByTestId('app-theme').selectOption(t);
+      await page.waitForTimeout(250);
+      await audit(page, `${route}/${t}`);
+    }
   }
+  await page.evaluate(() => localStorage.clear()); // don't leave a chosen theme behind for other tests
 });
 
 test('WCAG 2.2 AA: open states — filter popup, rich select, form editor, view menu, feedback dialog', async ({ page }) => {

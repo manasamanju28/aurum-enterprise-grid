@@ -603,7 +603,8 @@ input[type='range'] { accent-color: var(--agr-accent); }
   --surface: var(--agr-row-bg);
   --radius: 10px;
 }
-:root[data-scheme='light'] { --field-bg: color-mix(in srgb, var(--agr-bg) 92%, #000 8%); }
+/* Light themes: white fields with a clear border read as editable (a grey fill reads as disabled). */
+:root[data-scheme='light'] { --field-bg: var(--agr-input-bg, #fff); --field-border: color-mix(in srgb, var(--agr-fg) 28%, transparent); }
 
 .control {
   height: var(--control-h); border-radius: 8px; padding: 0 12px;
@@ -748,8 +749,9 @@ ul.field-error { margin: 10px 0 0; padding-left: 18px; }
 .faq dt:first-child { margin-top: 0; }
 .faq dd { margin: 4px 0 0; color: var(--agr-muted); }
 .footer-links { display: flex; gap: 16px; }
-.footer-links a { color: var(--agr-muted); text-decoration: none; }
-.footer-links a:hover { color: var(--agr-accent); }
+.footer-links a, .footer-links .link-btn { color: var(--agr-muted); text-decoration: none; font-size: inherit; }
+.footer-links { flex-wrap: wrap; }
+.footer-links a:hover, .footer-links .link-btn:hover { color: var(--agr-accent); }
 /* security page */
 .trust-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
 @media (max-width: 1000px) { .trust-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -784,9 +786,12 @@ html { scroll-padding-top: 84px; }
 .nav-more-pop a { padding: 8px 10px; border-radius: 6px; color: var(--agr-fg); text-decoration: none; font-size: 13.5px; font-weight: 600; }
 .nav-more-pop a:hover, .nav-more-pop a[aria-current='page'] { background: var(--agr-row-hover-bg); color: var(--agr-accent); }
 /* feedback, consent, insights */
-.feedback-fab { position: fixed; left: 16px; bottom: 16px; z-index: 70; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--agr-accent) 60%, transparent); background: var(--agr-popup-bg); color: var(--agr-fg); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+/* A slim tab on the right edge: it never covers the sidebar navigation or the grids' own controls. */
+.feedback-fab { position: fixed; right: 0; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; z-index: 70; display: inline-flex; align-items: center; gap: 6px; padding: 12px 4px; font-size: 12px !important; border-radius: 0 8px 8px 0; border: 1px solid color-mix(in srgb, var(--agr-accent) 60%, transparent); background: var(--agr-popup-bg); color: var(--agr-fg); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+/* the tab is rotated 180°, so its left border is the one against the screen edge */
+.feedback-fab { border-left-width: 0; box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25); }
 .feedback-fab:hover { border-color: var(--agr-accent); color: var(--agr-accent); }
-.feedback-fab .ico { color: var(--agr-accent); }
+.feedback-fab .ico { color: var(--agr-accent); transform: rotate(90deg); }
 .feedback-modal { width: min(520px, 100%); }
 .modal > .panel-head { margin: 0 0 14px; }
 .fb-body { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -815,7 +820,7 @@ html { scroll-padding-top: 84px; }
 .notice-line { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--agr-border); background: color-mix(in srgb, var(--agr-accent) 7%, transparent); font-size: 13.5px; }
 .notice-line .ico { color: var(--agr-accent); margin-top: 2px; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--agr-accent); font: inherit; text-decoration: underline; cursor: pointer; }
-@media (max-width: 700px) { .feedback-fab { padding: 9px 11px; } }
+@media (max-width: 700px) { .feedback-fab { padding: 10px 4px; font-size: 12px; } }
 /* governance workflow */
 .wf-step { display: flex; gap: 12px; align-items: flex-start; }
 .wf-num { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--agr-accent); color: var(--agr-accent-fg); font-weight: 800; }
@@ -915,3 +920,22 @@ a.btn { text-decoration: none; }
 .tour-banner-play { width: 22px; height: 22px; color: var(--agr-accent); margin-left: auto; flex: 0 0 auto; }
 .tour-banner-close { flex: 0 0 auto; min-width: 34px; }
 @media (max-width: 560px) { .tour-banner-link img { display: none; } }
+
+/* numbered how-to strip above feature examples */
+.howto-steps { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 14px; padding: 10px 14px; list-style: none; counter-reset: step; border: 1px solid var(--agr-border); border-radius: 8px; background: color-mix(in srgb, var(--agr-accent) 6%, transparent); font-size: 13.5px; }
+.howto-steps li { counter-increment: step; }
+.howto-steps li::before { content: counter(step); margin-right: 8px; vertical-align: 1px; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--agr-accent); color: var(--agr-accent-fg, #fff); font-size: 12px; font-weight: 700; }
+
+/* guides on the Features page (MCP, AI) */
+.mini-head { margin: 4px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--agr-muted); }
+.mini-head:not(:first-child) { margin-top: 18px; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.mini-table th, .mini-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--agr-border); }
+.mini-table thead th { font-size: 12px; color: var(--agr-muted); font-weight: 600; }
+.mini-table tbody th { font-weight: 600; white-space: nowrap; }
+.tight-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.stack-sm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.code-input { height: auto; min-height: 180px; padding: 10px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
+.mcp-console { margin-top: 14px; align-items: start; }
+.mcp-reply { margin: 0; min-height: 240px; max-height: 420px; overflow: auto; font-size: 12.5px; }
+@media (max-width: 640px) { .mini-table tbody th { white-space: normal; } }

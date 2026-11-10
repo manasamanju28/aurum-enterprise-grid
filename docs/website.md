@@ -20,7 +20,7 @@
 
 ## Taking payments (Stripe Payment Link)
 
-1. Stripe dashboard → **Product catalogue → Add product**: "Aurum Grid Developer licence", $50, recurring yearly.
+1. Stripe dashboard → **Product catalogue → Add product**: "Aurum Grid Developer licence", $20, recurring yearly.
 2. **Create payment link**, tick **"Let customers adjust quantity"** (one per developer).
 3. Under **After payment**, choose a confirmation message telling the customer their key arrives by email.
 4. Copy the link into `VITE_CHECKOUT_URL`.
@@ -54,6 +54,16 @@ in your inbox. Without it, set `VITE_SALES_EMAIL` and the form opens the visitor
   button ids are recorded — never grid data, search text, emails or anything typed.
   Simple options: a small serverless function that writes to a database, or a PostHog/Plausible proxy endpoint.
 - **More → Usage insights** shows what is collected in your own browser tab, so you can check it before switching on.
+
+## What the site remembers
+
+Each visitor's choices are kept in their own browser (localStorage), never sent anywhere:
+
+- the theme they picked (first-time visitors get the light Ivory theme)
+- every grid's layout: sorting, filters, column widths, order, visibility, pinning, grouping and page
+- dismissed tips and banners, saved AI Studio reports, and the framework tab on the Features page
+
+**Reset demo settings** in the footer clears all of it. Grids on the site opt out with `persistLayout={false}` on `GridView`; a saved layout is ignored automatically when a grid's columns change.
 
 ## Demo videos
 

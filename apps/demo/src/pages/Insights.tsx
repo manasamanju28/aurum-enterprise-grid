@@ -93,7 +93,7 @@ export default function InsightsPage() {
                 </li>
               ))}
             </ul>
-          ) : <Empty>No feedback yet. The <strong>Feedback</strong> button is at the bottom-left of every page.</Empty>}
+          ) : <Empty>No feedback yet. The <strong>Feedback</strong> tab is on the right edge of every page.</Empty>}
         </Panel>
         <Panel id="ins-sdk" title="Give your customers the same insight" description="Aurum Grid's usage tracker works inside their apps too — they choose where events go.">
           <pre className="pre" tabIndex={0} aria-label="Usage tracker code example">{SNIPPET}</pre>

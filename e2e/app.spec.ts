@@ -424,7 +424,7 @@ test('feature catalog: Preview/Code tabs; code runs and edits re-run', async ({ 
   await editor.fill('this is not javascript (');
   await page.getByRole('button', { name: /Run/ }).click();
   await expect(page.locator('.playground-result').getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Reset' }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(host.locator('.agr-header-cell', { hasText: 'Total' })).toBeVisible();
   await page.getByRole('tab', { name: 'Preview' }).click();
   await expect(page.getByText('Apply formula')).toBeVisible();

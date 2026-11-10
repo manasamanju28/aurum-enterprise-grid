@@ -232,6 +232,7 @@ export class Grid<T = any> implements GridApi<T> {
       }
     }
     this.refreshModel({ resetScroll: true });
+    this.applyAutoSizeStrategy();
     if (this.options.initialState) {
       try {
         this.setState(this.options.initialState);
@@ -376,6 +377,8 @@ export class Grid<T = any> implements GridApi<T> {
     this.buildColumns(defs);
     this.clientModel.invalidateQuickFilter();
     this.refreshModel();
+    this.fitBaseWidths.clear();
+    this.applyAutoSizeStrategy();
     this.dispatch('displayedColumnsChanged');
   }
 
@@ -470,6 +473,35 @@ export class Grid<T = any> implements GridApi<T> {
 
   autoSizeAllColumns(): void {
     this.autoSizeColumns();
+  }
+
+  private userResizedColumn = false;
+  private fitBaseWidths = new Map<string, number>();
+
+  /** autoSizeStrategy 'fitGridWidth': share the free width between columns, in proportion to their starting widths. */
+  private applyAutoSizeStrategy(): void {
+    const strategy = this.options.autoSizeStrategy;
+    if (strategy?.type !== 'fitGridWidth' || this.userResizedColumn || this.destroyed) return;
+    const cols = this.displayedCols;
+    if (!cols.length || cols.some((c) => c.flex)) return; // flex columns already fill the width
+    const fits = (c: Column<T>) => !c.pinned && !c.colDef.suppressSizeToFit && !(c.colDef.checkboxSelection && !c.colDef.field && !c.colDef.valueGetter);
+    const flexible = cols.filter(fits);
+    if (!flexible.length) return;
+    for (const c of flexible) if (!this.fitBaseWidths.has(c.colId)) this.fitBaseWidths.set(c.colId, c.actualWidth);
+    const fixed = cols.filter((c) => !fits(c)).reduce((s, c) => s + c.actualWidth, 0);
+    const avail = this.viewportWidth() - 2 - fixed;
+    const base = flexible.reduce((s, c) => s + this.fitBaseWidths.get(c.colId)!, 0);
+    if (avail <= 0 || !base) return;
+    const minDefault = strategy.defaultMinWidth ?? 80;
+    let changed = false;
+    for (const c of flexible) {
+      const want = clampWidth(Math.floor((this.fitBaseWidths.get(c.colId)! * avail) / base), { ...c.colDef, minWidth: c.colDef.minWidth ?? minDefault });
+      if (want !== c.actualWidth) {
+        c.actualWidth = want;
+        changed = true;
+      }
+    }
+    if (changed) this.layoutAndRender(true);
   }
 
   sizeColumnsToFit(): void {
@@ -1036,8 +1068,25 @@ export class Grid<T = any> implements GridApi<T> {
     return this.getSelectedNodes().map((n) => n.data as T);
   }
 
-  private handleRowClickSelection(node: RowNode<T>, index: number, e: MouseEvent): void {
-    if (!this.options.rowSelection || this.options.suppressRowClickSelection || !this.canSelect(node)) return;
+  /** True when any column shows row checkboxes. */
+  private usesCheckboxes(): boolean {
+    return this.displayedCols.some((c) => !!c.colDef.checkboxSelection || !!c.colDef.headerCheckboxSelection);
+  }
+
+  /**
+   * Whether a plain click on a row changes the selection. With checkboxes, ticks are the
+   * selection: clicking a cell to read or chart it must not throw them away (as in AG Grid's
+   * current defaults). Set `enableClickSelection: true` to select by clicking anyway.
+   */
+  private clickSelects(): boolean {
+    if (this.options.suppressRowClickSelection) return false;
+    if (this.options.enableClickSelection != null) return this.options.enableClickSelection;
+    return !(this.options.rowSelection === 'multiple' && this.usesCheckboxes());
+  }
+
+  private handleRowClickSelection(node: RowNode<T>, index: number, e: MouseEvent, fromCheckbox = false): void {
+    if (!this.options.rowSelection || !this.canSelect(node)) return;
+    if (!fromCheckbox && !this.clickSelects()) return;
     if (e.shiftKey && this.selectionAnchor != null && this.options.rowSelection === 'multiple') {
       const [a, b] = [Math.min(this.selectionAnchor, index), Math.max(this.selectionAnchor, index)];
       const range: RowNode<T>[] = [];
@@ -1045,8 +1094,10 @@ export class Grid<T = any> implements GridApi<T> {
         const n = this.getDisplayedRowAtIndex(i);
         if (n) range.push(n);
       }
-      if (!(e.ctrlKey || e.metaKey)) this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !range.includes(n)), newValue: false }, 'rowClicked');
-      this.setNodesSelected({ nodes: range, newValue: true }, 'rowClicked');
+      // Shift+tick adds the range to what is already ticked; Shift+click replaces the selection.
+      if (!(e.ctrlKey || e.metaKey) && !fromCheckbox) this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !range.includes(n)), newValue: false }, 'rowClicked');
+      this.setNodesSelected({ nodes: range, newValue: true }, fromCheckbox ? 'checkboxSelected' : 'rowClicked');
+      this.selectionAnchor = index;
       return;
     }
     this.selectionAnchor = index;
@@ -2991,6 +3042,7 @@ export class Grid<T = any> implements GridApi<T> {
       target.removeEventListener('pointerup', up);
       target.removeEventListener('pointercancel', up);
       this.eRoot.classList.remove('agr-resizing');
+      this.userResizedColumn = true; // the user's widths win over autoSizeStrategy from now on
       this.dispatch('columnResized', { column: col, finished: true } as Partial<GridEvent<T>>, this.options.onColumnResized);
     };
     target.addEventListener('pointermove', move);
@@ -3178,7 +3230,7 @@ export class Grid<T = any> implements GridApi<T> {
       }
       if (t.closest('.agr-row-checkbox')) {
         const cb = t.closest<HTMLInputElement>('.agr-row-checkbox')!;
-        if (e.shiftKey && this.selectionAnchor != null) this.handleRowClickSelection(hit.node, hit.index, e);
+        if (e.shiftKey && this.selectionAnchor != null) this.handleRowClickSelection(hit.node, hit.index, e, true);
         else {
           this.selectionAnchor = hit.index;
           this.setNodesSelected({ nodes: [hit.node], newValue: cb.checked }, 'checkboxSelected');
@@ -3237,6 +3289,7 @@ export class Grid<T = any> implements GridApi<T> {
         if (sig === last || this.destroyed) return;
         last = sig;
         this.layoutAndRender(true);
+        this.applyAutoSizeStrategy();
       });
       this.resizeObserver.observe(this.eViewport);
     }

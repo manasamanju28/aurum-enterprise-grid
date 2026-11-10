@@ -133,6 +133,8 @@ export interface ColDef<T = any> {
   headerName?: string;
   headerTooltip?: string;
   width?: number;
+  /** Keep this column's width when the grid stretches columns to fit (autoSizeStrategy). */
+  suppressSizeToFit?: boolean;
   minWidth?: number;
   maxWidth?: number;
   flex?: number;
@@ -445,6 +447,23 @@ export interface GridOptions<T = any> {
   rowSelection?: 'single' | 'multiple';
   rowMultiSelectWithClick?: boolean;
   suppressRowClickSelection?: boolean;
+  /**
+   * Whether clicking a row (not its checkbox) selects it. Default: true, except in a
+   * multi-select grid with checkbox columns, where ticks are the selection and a click
+   * must not clear them. Set true to allow click selection alongside checkboxes.
+   */
+  enableClickSelection?: boolean;
+  /**
+   * Show "Chart" on the right-click menu (needs IntegratedChartsModule from @aurum-grid/charts
+   * to be registered). Users tick rows or drag a range, right-click, and pick a chart type.
+   */
+  enableCharts?: boolean;
+  /**
+   * Fill the grid's width with its columns. 'fitGridWidth' stretches columns on first render and
+   * whenever the grid is resized, never below each column's minWidth (or defaultMinWidth); when
+   * they can't all fit, the grid scrolls sideways. Stops once the user drags a column's width.
+   */
+  autoSizeStrategy?: { type: 'fitGridWidth'; defaultMinWidth?: number };
   isRowSelectable?: (node: RowNode<T>) => boolean;
 
   rowHeight?: number;

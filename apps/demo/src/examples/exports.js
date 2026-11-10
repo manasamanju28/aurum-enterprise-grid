@@ -8,6 +8,7 @@ registerEnterprise();
 export default function example(container, { theme, log }) {
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData: makeTrades(25, 16),
     columnDefs: [{ field: 'tradeId' }, { field: 'desk' }, { field: 'quantity', type: 'numericColumn' }, { field: 'pnl', type: 'numericColumn' }],
   });

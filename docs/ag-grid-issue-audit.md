@@ -57,7 +57,7 @@ Run them with `pnpm test` and `pnpm e2e`.
 | #15781 | Repeated startEditingCell drops cellEditorSelector params | Passed (new `cellEditorSelector`) |
 | #6744 | "Cannot use import statement outside a module" | **Fixed in 0.5:** `aurum-grid` now has a CommonJS build (`require('aurum-grid')`) as well as ESM |
 | #1459, #13273 | Bundle too large / can't be split | Measured: the complete CDN bundle (grid, enterprise, charts, AI, Gantt, dashboards) is 121 KB gzipped. Scoped `@aurum-grid/*` packages allow importing only what you use |
-| #3535, #4820, #690, #1234 | Blazor, Angular Ivy, Aurelia, AngularJS | Not applicable (we support React, Vue, plain JS and Web Components; Angular is on the roadmap) |
+| #3535, #4820, #690, #1234 | Blazor, Angular Ivy, Aurelia, AngularJS | Blazor, Aurelia and AngularJS: not applicable. Angular (20–22) is supported by `@aurum-grid/angular`, compiled in partial-Ivy mode so it isn't affected by the View Engine/Ivy migration issues |
 | #610 | Right-to-left languages | **Not yet supported.** On the roadmap (needed for Arabic and Hebrew markets) |
 | #2361 | Multi-line header cells with auto height | **Not yet supported.** On the roadmap |
 | #13425, #15505, #14373 | Scrollbar clipped at zoom / focus ring overlap / Firefox overlay scrollbar | Not tested automatically (needs visual testing across browsers) |

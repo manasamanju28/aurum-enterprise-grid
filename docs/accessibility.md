@@ -28,7 +28,8 @@ Formal conformance claims (a VPAT / ACR) should be signed off after an independe
 **Automated: axe-core 4.10, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`** (`e2e/a11y.spec.ts`):
 
 - All 12 website pages
-- Light and high-contrast themes
+- Every built-in theme: all pages in the default (Ivory), and the other seven themes on the Trades, Governance, Gantt and Features pages
+- `auditThemeContrast()` checks text, accent, muted, success, danger and warning colours against rows, hover and selection in every theme
 - Open states: filter popup, searchable select editor, popup form editor, menus, dialogs
 
 **Scripted checks for criteria that axe can't fully judge:**
@@ -47,6 +48,11 @@ Formal conformance claims (a VPAT / ACR) should be signed off after an independe
 | 2.3.3 Animation from interactions | `prefers-reduced-motion` turns off row and flash animations |
 | 4.1.2 Name, role, value | Grid / treegrid roles, `aria-rowcount`, `aria-rowindex`, `aria-colindex`, `aria-sort`, `aria-selected`, `aria-expanded`; every control has an accessible name |
 | 4.1.3 Status messages | Filter and search results, edit errors and saves are announced in a polite live region |
+
+## Fixed in 0.6 because of this audit
+
+- **16 colour pairs in 6 themes** were below 4.5:1, for example accent and success text on selected rows, the status-bar label in light themes, and the Gantt "Today" label in light themes. Each was moved by the smallest amount that passes.
+- **Feedback button** no longer covers navigation links.
 
 ## Fixed in 0.5 because of this audit
 

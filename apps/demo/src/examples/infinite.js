@@ -17,6 +17,7 @@ export default function example(container, { theme }) {
   };
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowModelType: 'infinite',
     datasource,
     cacheBlockSize: 100,

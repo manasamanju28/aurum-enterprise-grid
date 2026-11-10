@@ -13,6 +13,7 @@ export default function example(container, { theme }) {
 
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData,
     treeData: true,
     getDataPath: (row) => row.path,

@@ -44,12 +44,12 @@ Enterprise modules are registered automatically. AI helpers are under the `ai` n
 
 ## Frameworks
 
-Use `@aurum-grid/react`, `@aurum-grid/vue`, or `@aurum-grid/vanilla` (the `<aurum-grid>` web component, which also works in Angular).
+Use `@aurum-grid/react`, `@aurum-grid/angular` (Angular 20–22), `@aurum-grid/vue`, or `@aurum-grid/vanilla` (the `<aurum-grid>` web component).
 They accept the same options object.
 
 ## Licence
 
-You can evaluate free for 30 days. After that, a licence costs **$50 per developer per year**.
+You can evaluate free for 30 days. After that, a licence costs **$20 per developer per year**.
 
 ```js
 import { LicenseManager } from 'aurum-grid';

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0 — 2026-11-10
+
+A UX review of the whole product, Angular support, and a lower price.
+
+### Fixed
+- **Checkbox selection no longer clears itself.** In a multi-select grid with checkboxes, clicking a cell (for example to read it or to chart the ticked rows) cleared every tick except that row. Ticks are now the selection; clicking a cell leaves them alone, as in AG Grid's current versions. Shift+tick adds a range to the rows already ticked. **Behaviour change:** to select by clicking as well, set `enableClickSelection: true`.
+- **Right-click "Chart" menu was invisible.** It only appeared if a developer set `onChartRequest`, so most grids never showed it, even though the site told people to right-click. See *Added* for the one-line way to turn it on.
+- **Features page:** the Integrated charts example grew to 34,000 px (its grid had no height limit and rendered all 1,000 rows). Examples on phones no longer scroll sideways, and the formula box fits the screen.
+- **Feedback button** covered the sidebar navigation (and grids on phones). It is now a slim tab on the right edge.
+- **Accessibility:** extending the theme contrast check found 16 failing colour pairs across 6 built-in themes (for example accent text on selected rows, success green on selected rows, the status-bar label and the Gantt "Today" label). Each colour was moved by the smallest amount that passes WCAG AA. Every theme is now audited with axe on every release.
+- **Website code snippets:** the Vue and web-component examples didn't match the real APIs (Vue takes an `options` prop; the web component needs `defineAurumGridElement()`).
+- **Angular renderers on first render:** cells drawn while the grid was being created showed `#ERROR` (found by the new Angular tests before release).
+
+### Added
+- **`@aurum-grid/angular`:** a standalone `<aurum-grid-angular>` component, plus `angularCellRenderer()` and `angularCellEditor()` (forms in a popup, with dependency injection). Supports **Angular 20, 21 and 22**, the versions that still receive security fixes (Angular 19 and earlier have unpatched XSS and token-leak advisories). Built with the Angular 20 toolchain; the published package is tested on 20, 21 and 22. SSR-safe, works with or without zone.js, no third-party runtime dependencies.
+- **Right-click charts in one line:** `enableChartMenu(grid)`, or register `IntegratedChartsModule` once and set `enableCharts: true` on any grid.
+- **`autoSizeStrategy: { type: 'fitGridWidth' }`:** columns fill the grid's width and follow resizes, never below their minimum width; the user's own column widths win. New `suppressSizeToFit` column option.
+- **Website: AI & integrations guides.** *Ask the grid* (runnable), *AI agent with your own model* (runnable, with the code to connect any OpenAI-compatible endpoint) and an *MCP server* guide with settings for AI apps, every option and tool, and a live console running the real server.
+- **Website: remembers each visitor's choices.** Theme, every grid's layout (sorting, filters, column widths, order, visibility, pinning, grouping), dismissed tips and the chosen framework tab. **Reset demo settings** in the footer clears them.
+- **Website: framework tabs** with checked snippets for React, Angular, Vue and the web component.
+
+### Changed
+- **Price: $20 per developer per year** (was $50). Update the price of your Stripe payment link to match.
+- **The website opens in the light Ivory theme.** The dark Aurum theme is one click away and is remembered once chosen.
+- `auditThemeContrast()` checks more colour pairs (accent, muted, success, danger and warning text on rows, hover and selection).
+
+
 ## 0.5.2 — 2026-10-31
 
 ### Website

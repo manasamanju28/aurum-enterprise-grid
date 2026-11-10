@@ -10,6 +10,7 @@ import './styles.css';
 import emblem from './assets/emblem.png';
 import { ThemeProvider, useTheme } from './theme';
 import { Field, Icon } from './components';
+import { resetAllPrefs } from './prefs';
 import { Brand } from './brand';
 import { AiProvider } from './ai-context';
 import { ToastProvider } from './toast';
@@ -165,13 +166,19 @@ function Shell() {
       <FeedbackWidget page={current.label} />
       <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.5.2</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.6.0</span>
         <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
           <a href="#/pricing">Pricing</a>
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
           <a href="#/security">Security</a>
           <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
+          <button type="button" className="link-btn" data-testid="reset-prefs" title="Forget your theme, grid layouts, dismissed tips and saved reports in this browser"
+            onClick={() => {
+              if (!window.confirm('Reset the demo? Your theme, grid layouts, dismissed tips and saved reports in this browser will be cleared.')) return;
+              resetAllPrefs();
+              location.reload();
+            }}>Reset demo settings</button>
         </nav>
         <span>{SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
       </footer>

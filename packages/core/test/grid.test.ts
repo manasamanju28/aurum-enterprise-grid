@@ -221,6 +221,7 @@ describe('grid basics', () => {
 
   it('selection: click, ctrl, shift-range, select all, single mode', () => {
     make();
+    grid.setGridOption('enableClickSelection', true); // this grid has checkboxes; opt in to click selection too
     const row = (id: string) => host.querySelector<HTMLElement>(`.agr-row[data-row-id="${id}"] .agr-cell[data-col-id="ccy"]`)!;
     row('T1').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(grid.getSelectedRows().map((r) => r.id)).toEqual(['T1']);

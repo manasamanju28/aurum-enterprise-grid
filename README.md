@@ -2,11 +2,11 @@
 
 # Aurum Grid — Enterprise Data Grid
 
-A framework-agnostic, AG Grid–compatible data grid for JavaScript, React, Vue and web components,
+A framework-agnostic, AG Grid–compatible data grid for JavaScript, React, Angular, Vue and web components,
 with enterprise modules (pivot, range selection, Excel, advanced filter, tool panels, saved views),
 charts, dashboards, offline AI analysis, a Gantt scheduler, an AG Grid migration codemod and an MCP server.
 
-**Licensing:** free 30-day evaluation, then **$50 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
+**Licensing:** free 30-day evaluation, then **$20 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
 
 ## Why teams choose Aurum Grid
 
@@ -80,7 +80,7 @@ import { AurumGrid, reactCellRenderer } from '@aurum-grid/react';
 | `@aurum-grid/license` | 30-day trial + Ed25519-signed annual keys |
 | `@aurum-grid/enterprise` | Pivot, range selection, Excel import/export, PDF print, advanced filter, side bar, context menu, saved views, streaming & server-side helpers |
 | `@aurum-grid/charts` | 19 SVG chart types, forecasts, trend lines, annotations, recommender, sparklines, ChartStudio toolbar, grid-integrated charts |
-| `@aurum-grid/react` / `@aurum-grid/vue` / `@aurum-grid/vanilla` | Adapters and the `<aurum-grid>` web component (use the web component in Angular) |
+| `@aurum-grid/react` / `@aurum-grid/angular` / `@aurum-grid/vue` / `@aurum-grid/vanilla` | Framework components (Angular 20–22 standalone component) and the `<aurum-grid>` web component |
 | `@aurum-grid/dashboard` | Layout engine, query engine, KPI formatting, cross-filter state, Studio reports (joins, calculated fields, pages, AI report tools) |
 | `@aurum-grid/ai` | Local grid commands, Copilot agents, data cleaning with approval and undo, insights, Q&A; AI toolkit (schema-validated grid state) and tool-calling agent harness; optional secure gateway |
 | `@aurum-grid/gantt` | Scheduling engine + Gantt view built on Aurum Grid |

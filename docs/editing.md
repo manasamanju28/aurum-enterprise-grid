@@ -86,6 +86,10 @@ function SettlementEditor({ value, onValueChange, stopEditing }: CustomCellEdito
 { field: 'settlement', editable: true, cellEditor: reactCellEditor(SettlementEditor, { popup: true }) }
 ```
 
+**Angular:** use `cellEditor: angularCellEditor(MyForm, { popup: true })` from `@aurum-grid/angular`. The
+component declares `@Input() params`, `@Input() value` and `@Output() valueChange`, and calls
+`params.stopEditing()`. Dependency injection works as usual. See `packages/angular/README.md`.
+
 **Vue:** use `cellEditor: vueCellEditor(MyForm, { popup: true })`. The component gets `params` and
 `value`, emits `update:value`, and calls `params.stopEditing()`.
 

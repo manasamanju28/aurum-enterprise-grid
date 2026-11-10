@@ -8,6 +8,7 @@ registerEnterprise();
 export default function example(container, { theme }) {
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData: makeTrades(2000, 9),
     defaultColDef: { resizable: true, sortable: true, valueFormatter: (p) => (typeof p.value === 'number' ? Math.round(p.value).toLocaleString() : p.value ?? '') },
     columnDefs: [{ field: 'desk' }, { field: 'region' }, { field: 'currency' }, { field: 'pnl', headerName: 'P&L', type: 'numericColumn' }],

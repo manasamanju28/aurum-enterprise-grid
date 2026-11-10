@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/license",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Aurum Grid licensing: 30-day trial and signed annual license keys.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

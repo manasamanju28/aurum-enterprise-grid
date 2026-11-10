@@ -6,6 +6,7 @@ export default function example(container, { theme, log }) {
     .map((task, i) => ({ id: `I${i + 1}`, task, owner: ['Maya', 'Ravi', 'Elif'][i % 3], points: [3, 5, 2, 8, 1][i] }));
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData,
     rowDragManaged: true,
     getRowId: ({ data }) => data.id,

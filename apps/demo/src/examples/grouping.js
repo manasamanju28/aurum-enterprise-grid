@@ -9,6 +9,7 @@ export default function example(container, { theme }) {
   const money = (p) => (typeof p.value === 'number' ? Math.round(p.value).toLocaleString() : '');
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData: makeTrades(2000),
     rowGroupPanelShow: 'always',
     groupDefaultExpanded: 1,

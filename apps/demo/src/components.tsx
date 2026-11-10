@@ -2,7 +2,8 @@ import React, { useEffect, useId, useRef, useState, type ReactNode, type SelectH
 import { AurumGrid, type AurumGridRef } from '@aurum-grid/react';
 import { createChart, createChartStudio, createSparkline, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@aurum-grid/charts';
 import { downloadBlob } from '@aurum-grid/core';
-import type { Grid, GridOptions } from '@aurum-grid/core';
+import type { Grid, GridOptions, GridState } from '@aurum-grid/core';
+import { readPref, writePref } from './prefs';
 import { useTheme } from './theme';
 import { createUsageTracker } from '@aurum-grid/enterprise';
 import { track } from './analytics';
@@ -230,10 +231,28 @@ export function StatusPill({ tone, children }: { tone: 'ok' | 'warn' | 'off' | '
 
 /* ---------------- grid & chart wrappers ---------------- */
 
-export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T> & { height?: number | string; onReady?: (api: Grid<T>) => void }) {
+/** Grid events after which the visible layout may have changed. */
+const LAYOUT_EVENTS = ['sortChanged', 'filterChanged', 'columnResized', 'columnMoved', 'columnVisible', 'columnPinned', 'columnRowGroupChanged', 'paginationChanged', 'rowGroupOpened', 'displayedColumnsChanged'] as const;
+
+interface StoredLayout { columns: string; state: Partial<GridState> }
+
+/**
+ * Every grid on the site remembers its layout for this visitor: sorting, filters, column widths,
+ * order, visibility, pinning, grouping, expanded groups and page. Selection and the search box
+ * are deliberately not restored. A layout saved for a different set of columns is ignored.
+ * Turn off per grid with persistLayout={false}; "Reset demo settings" in the footer clears all.
+ */
+export function GridView<T>({ height = 520, onReady, persistLayout = true, ...options }: GridOptions<T> & { height?: number | string; onReady?: (api: Grid<T>) => void; persistLayout?: boolean }) {
   const { tokens } = useTheme();
   const ref = useRef<AurumGridRef<T>>(null);
   const readyCalled = useRef(false);
+  const layoutKey = persistLayout && (options.gridKey ?? options.ariaLabel) ? `grid-layout.${options.gridKey ?? options.ariaLabel}` : null;
+  const columnsSig = (options.columnDefs ?? []).map((c) => ('field' in c && c.field) || ('colId' in c && c.colId) || ('headerName' in c && c.headerName) || '').join('|');
+  const [initialState] = useState(() => {
+    if (!layoutKey) return options.initialState;
+    const saved = readPref<StoredLayout | null>(layoutKey, null);
+    return saved && saved.columns === columnsSig ? { ...options.initialState, ...saved.state } : options.initialState;
+  });
   useEffect(() => {
     if (ref.current?.api && !readyCalled.current) {
       readyCalled.current = true;
@@ -243,7 +262,24 @@ export function GridView<T>({ height = 520, onReady, ...options }: GridOptions<T
       onReady?.(api);
     }
   });
-  return <AurumGrid<T> ref={ref} {...options} theme={tokens} height={height} />;
+  useEffect(() => {
+    const api = ref.current?.api;
+    if (!api || !layoutKey) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const { columnState, filterModel, expandedGroupIds, pagination } = api.getState();
+        writePref(layoutKey, { columns: columnsSig, state: { columnState, filterModel, expandedGroupIds, pagination } } satisfies StoredLayout);
+      }, 400);
+    };
+    const offs = LAYOUT_EVENTS.map((t) => api.addEventListener(t as never, save));
+    return () => {
+      clearTimeout(timer);
+      offs.forEach((off) => off());
+    };
+  }, [layoutKey, columnsSig]);
+  return <AurumGrid<T> ref={ref} {...options} initialState={initialState} theme={tokens} height={height} />;
 }
 
 /** A chart with the full studio toolbar (Chart: type, Customize, Show data, SVG, PNG, Explain, Trend, Forecast, Highlights, Best fit). */

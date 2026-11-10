@@ -1,0 +1,33 @@
+{
+  "name": "@aurum-grid/angular",
+  "version": "0.6.0",
+  "description": "Aurum Grid for Angular: a standalone component plus Angular cell renderers and editors. Works with Angular 20 to 22.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "scripts": {
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node ../../scripts/angular-finish.mjs",
+    "typecheck": "tsc -p tsconfig.lib.json --noEmit"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=20.0.0",
+    "@angular/core": ">=20.0.0"
+  },
+  "dependencies": {
+    "@aurum-grid/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/common": "20.3.35",
+    "@angular/compiler": "20.3.35",
+    "@angular/compiler-cli": "20.3.35",
+    "@angular/core": "20.3.35",
+    "@angular/platform-browser": "20.3.35",
+    "@angular/platform-browser-dynamic": "20.3.35",
+    "ng-packagr": "20.3.2",
+    "rxjs": "7.8.2",
+    "typescript": "5.8.3",
+    "zone.js": "0.15.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  }
+}

@@ -11,6 +11,7 @@ export default function example(container, { theme }) {
   });
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData,
     masterDetail: true,
     detailRowHeight: 170,
@@ -21,6 +22,7 @@ export default function example(container, { theme }) {
       el.style.height = '150px';
       const detail = createGrid(el, {
         theme,
+        autoSizeStrategy: { type: 'fitGridWidth' },
         rowData: data.lines,
         columnDefs: [{ field: 'sku' }, { field: 'item' }, { field: 'qty', type: 'numericColumn' }, { colId: 'amount', formula: '=qty*price', type: 'numericColumn' }],
       });

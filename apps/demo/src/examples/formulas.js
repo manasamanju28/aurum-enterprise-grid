@@ -7,6 +7,7 @@ export default function example(container, { theme }) {
   }));
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData,
     getRowId: ({ data }) => data.sku,
     enableCellChangeFlash: true,

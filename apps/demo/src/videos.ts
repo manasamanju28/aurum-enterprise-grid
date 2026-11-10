@@ -43,7 +43,7 @@ export const TOUR: SiteVideo = {
   recordedWith: '0.4',
   audio: 'music',
   chapters: [
-    { start: 0, title: 'Introduction', shows: ['Aurum Grid — built for banks and data-heavy teams', 'React · Vue · Vanilla JS · TypeScript'] },
+    { start: 0, title: 'Introduction', shows: ['Aurum Grid — built for banks and data-heavy teams', 'React · Vue · Vanilla JS · TypeScript (Angular support was added after this video)'] },
     { start: 15.4, title: 'Speed, live prices, filters and search', shows: ['100,000 rows, zero lag', 'Live streaming prices', 'Excel-style filters', 'Search every column as you type'] },
     { start: 53.6, title: 'Editing cells and whole rows', shows: ['Edit cells like Excel', 'Choose how people edit', 'Edit a whole row at once', 'Review changes before saving'] },
     { start: 94.6, title: 'Import, edit and export spreadsheets', shows: ['Drop in any spreadsheet', 'Upload, edit, save', 'Download the edited file'] },
@@ -54,7 +54,7 @@ export const TOUR: SiteVideo = {
     { start: 243.0, title: 'MCP server for AI assistants', shows: ['Plug your grid into any AI assistant'] },
     { start: 260.9, title: 'Feedback and usage insights', shows: ['Hear from users inside the app', 'One-click "Was this helpful?"', 'See which features people really use'] },
     { start: 294.1, title: 'Themes', shows: ['8 built-in themes, all passing WCAG AA contrast — or build your own'] },
-    { start: 304.8, title: 'Pricing and security', shows: ['$50 per developer per year, 30-day free trial', 'Bank-grade by design: strict CSP, Trusted Types, no eval, zero runtime dependencies'] },
+    { start: 304.8, title: 'Pricing and security', shows: ['Per-developer pricing with a 30-day free trial (the video shows the earlier $50 price; it is now $20 per developer per year)', 'Bank-grade by design: strict CSP, Trusted Types, no eval, zero runtime dependencies'] },
     { start: 320.6, title: 'Wrap-up', shows: ['Start your 30-day free trial', 'npm install aurum-grid'] },
   ],
 };

@@ -5,6 +5,7 @@ import { makeTrades } from './data.js';
 export default function example(container, { theme, log }) {
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     gridKey: 'docs-views',
     rowData: makeTrades(300, 12),
     defaultColDef: { sortable: true, resizable: true },

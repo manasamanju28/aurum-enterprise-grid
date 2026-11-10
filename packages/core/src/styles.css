@@ -293,7 +293,8 @@
   background: var(--agr-header-bg); color: var(--agr-header-fg); font-size: 12px;
 }
 .agr-status-bar[hidden], .agr-paging[hidden] { display: none; }
-.agr-status-label { color: color-mix(in srgb, var(--agr-header-fg) 72%, var(--agr-header-bg)); }
+/* Full header colour: a faded mix failed WCAG contrast on light themes. The value beside it is bold. */
+.agr-status-label { color: var(--agr-header-fg); font-weight: 400; }
 .agr-paging { justify-content: flex-end; }
 .agr-paging-nav { display: inline-flex; align-items: center; gap: 2px; }
 .agr-paging-page { padding: 0 8px; }

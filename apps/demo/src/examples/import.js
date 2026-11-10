@@ -15,6 +15,7 @@ export default function example(container, { theme, log }) {
 
   const grid = createGrid(container, {
     theme,
+    autoSizeStrategy: { type: 'fitGridWidth' },
     rowData: imported.rowData,
     columnDefs: imported.columnDefs.map((c) => ({ ...c, editable: true })),
     defaultColDef: { sortable: true, resizable: true, filter: true },
