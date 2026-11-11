@@ -6,7 +6,7 @@ A framework-agnostic, AG Grid–compatible data grid for JavaScript, React, Angu
 with enterprise modules (pivot, range selection, Excel, advanced filter, tool panels, saved views),
 charts, dashboards, offline AI analysis, a Gantt scheduler, an AG Grid migration codemod and an MCP server.
 
-**Licensing:** free 30-day evaluation, then **$20 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
+**Licensing:** free 30-day evaluation, then **$200 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
 
 ## Why teams choose Aurum Grid
 

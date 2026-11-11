@@ -15,7 +15,7 @@ pnpm license:issue "Acme Ltd" 1 3   # prints a 1-year key for 3 seats
 Back up the private key offline. The key in this repo was generated during development — **replace it** before publishing.
 
 ## Taking payment
-Use a merchant of record (e.g. Lemon Squeezy, Paddle, Stripe + a small webhook). On a successful $20 payment, call the
+Use a merchant of record (e.g. Lemon Squeezy, Paddle, Stripe + a small webhook). On a successful $200 payment, call the
 `license-issue` logic from a server function and email the key. Keep the private key only on that server.
 
 ## Honest limits

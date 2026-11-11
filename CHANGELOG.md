@@ -22,7 +22,7 @@ A UX review of the whole product, Angular support, and a lower price.
 - **Website: framework tabs** with checked snippets for React, Angular, Vue and the web component.
 
 ### Changed
-- **Price: $20 per developer per year** (was $50). Update the price of your Stripe payment link to match.
+- **Price: $200 per developer per year** (was $50). Update the price of your Stripe payment link to match.
 - **The website opens in the light Ivory theme.** The dark Aurum theme is one click away and is remembered once chosen.
 - `auditThemeContrast()` checks more colour pairs (accent, muted, success, danger and warning text on rows, hover and selection).
 

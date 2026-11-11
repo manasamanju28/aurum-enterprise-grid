@@ -20,7 +20,7 @@
 
 ## Taking payments (Stripe Payment Link)
 
-1. Stripe dashboard → **Product catalogue → Add product**: "Aurum Grid Developer licence", $20, recurring yearly.
+1. Stripe dashboard → **Product catalogue → Add product**: "Aurum Grid Developer licence", $200, recurring yearly.
 2. **Create payment link**, tick **"Let customers adjust quantity"** (one per developer).
 3. Under **After payment**, choose a confirmation message telling the customer their key arrives by email.
 4. Copy the link into `VITE_CHECKOUT_URL`.

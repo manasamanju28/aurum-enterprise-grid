@@ -2,7 +2,7 @@
  * Aurum Grid licensing.
  *
  * Model: every install gets a 30-day evaluation trial. After that a signed
- * annual license key ($20/year) removes the watermark and console notices.
+ * annual license key ($200/year) removes the watermark and console notices.
  *
  * Keys are `AGRID1.<base64url payload>.<base64url Ed25519 signature>`.
  * Only the holder of the private signing key (kept OUT of the repo) can mint
@@ -177,14 +177,14 @@ class LicenseManagerImpl {
           next =
             daysLeft > 0
               ? { state: 'valid', licensee: payload.licensee, expires: payload.expires, daysLeft, message: `Licensed to ${payload.licensee} until ${payload.expires}` }
-              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `Aurum Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $20/year.` };
+              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `Aurum Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $200/year.` };
         }
       } else {
         const left = trialDaysLeft(this.trialStart(), this.now());
         next =
           left > 0
             ? { state: 'trial', daysLeft: left, message: `Aurum Grid evaluation: ${left} day${left === 1 ? '' : 's'} left` }
-            : { state: 'trial-expired', daysLeft: 0, message: 'Aurum Grid: the 30-day evaluation has ended. Purchase a $20/year license to remove the watermark.' };
+            : { state: 'trial-expired', daysLeft: 0, message: 'Aurum Grid: the 30-day evaluation has ended. Purchase a $200/year license to remove the watermark.' };
       }
       this.status = next;
       if (next.state !== 'valid' && next.state !== 'trial' && typeof console !== 'undefined') {

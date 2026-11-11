@@ -49,7 +49,7 @@ They accept the same options object.
 
 ## Licence
 
-You can evaluate free for 30 days. After that, a licence costs **$20 per developer per year**.
+You can evaluate free for 30 days. After that, a licence costs **$200 per developer per year**.
 
 ```js
 import { LicenseManager } from 'aurum-grid';

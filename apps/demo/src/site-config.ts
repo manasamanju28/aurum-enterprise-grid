@@ -26,7 +26,7 @@ const safeEmail = (v: string | undefined) => (v && isEmail(v) ? v.trim() : null)
 
 export const SITE = {
   product: 'Aurum Grid',
-  pricePerDeveloper: 20,
+  pricePerDeveloper: 200,
   currency: 'USD',
   trialDays: 30,
   checkoutUrl: safeHttpsUrl(env.VITE_CHECKOUT_URL),

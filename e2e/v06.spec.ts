@@ -101,8 +101,8 @@ test('framework tabs include Angular, and the choice is remembered', async ({ pa
   await expect(page.getByTestId('fw-angular')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('pricing is $20 per developer per year', async ({ page }) => {
+test('pricing is $200 per developer per year', async ({ page }) => {
   await page.goto('/#/pricing');
-  await expect(page.locator('.plan-price').filter({ hasText: 'per developer' })).toContainText('$20');
-  await expect(page.locator('footer')).toContainText('$20 per developer per year');
+  await expect(page.locator('.plan-price').filter({ hasText: 'per developer' })).toContainText('$200');
+  await expect(page.locator('footer')).toContainText('$200 per developer per year');
 });

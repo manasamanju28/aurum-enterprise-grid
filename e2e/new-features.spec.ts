@@ -47,7 +47,7 @@ test('pricing: buy flow and contact form validation', async ({ page }) => {
   await page.goto('/#/license'); // old links still work
   await expect(page.locator('h1')).toHaveText('Pricing');
   await page.getByTestId('dev-count').fill('12');
-  await expect(page.locator('.plan-total')).toContainText('$240'); // 12 × $20
+  await expect(page.locator('.plan-total')).toContainText('$2,400'); // 12 × $200
   await page.getByTestId('buy-now').click();
   // without a checkout link configured, buying opens a prefilled contact request
   const form = page.getByRole('form', { name: 'Contact us' });

@@ -43,7 +43,7 @@ export const TOUR: SiteVideo = {
   recordedWith: '0.6',
   audio: 'music',
   chapters: [
-    { start: 0, title: 'Introduction', shows: ['Aurum Grid — the enterprise data grid with AI built in', 'New in 0.6: Angular, right-click charts, AI & MCP guides, light theme, $20 a year', 'React · Angular · Vue · Vanilla JS · TypeScript'] },
+    { start: 0, title: 'Introduction', shows: ['Aurum Grid — the enterprise data grid with AI built in', 'New in 0.6: Angular, right-click charts, AI & MCP guides, light theme', 'React · Angular · Vue · Vanilla JS · TypeScript'] },
     { start: 15.9, title: 'Speed, live prices, filters and search', shows: ['100,000 rows, zero lag', 'Live streaming prices', 'Excel-style filters', 'Search every column as you type'] },
     { start: 55.3, title: 'Editing cells and whole rows', shows: ['Edit cells like Excel', 'Choose how people edit', 'Edit a whole row at once', 'Review changes before saving'] },
     { start: 98.6, title: 'Import, edit and export spreadsheets', shows: ['Drop in any spreadsheet', 'Upload, edit, save', 'Download the edited file'] },
@@ -55,8 +55,8 @@ export const TOUR: SiteVideo = {
     { start: 277.1, title: 'AI agent and Angular', shows: ['An AI agent with your own model, every tool call checked', 'Native Angular component, plus React, Vue and JavaScript'] },
     { start: 292.0, title: 'Feedback and usage insights', shows: ['Hear from users inside the app', 'One-click "Was this helpful?"', 'See which features people really use'] },
     { start: 326.8, title: 'Themes', shows: ['8 built-in themes, all passing WCAG AA contrast — or build your own'] },
-    { start: 337.5, title: 'Pricing and security', shows: ['$20 per developer per year, 30-day free trial', 'Bank-grade by design: strict CSP, Trusted Types, no eval, zero runtime dependencies'] },
-    { start: 353.5, title: 'Wrap-up', shows: ['Start your 30-day free trial', 'npm install aurum-grid'] },
+    { start: 337.6, title: 'Pricing and security', shows: ['$200 per developer per year, 30-day free trial', 'Bank-grade by design: strict CSP, Trusted Types, no eval, zero runtime dependencies'] },
+    { start: 353.8, title: 'Wrap-up', shows: ['Start your 30-day free trial', 'npm install aurum-grid'] },
   ],
 };
 
