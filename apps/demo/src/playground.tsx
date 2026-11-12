@@ -65,7 +65,7 @@ export function CodeBlock({ code, label }: { code: string; label?: string }) {
   return (
     <div className="code-block">
       <button type="button" className="btn btn-sm code-copy" onClick={async () => toast((await copyText(code)) ? 'Copied.' : 'Copy was blocked — select the code and press Ctrl+C.', 'success')}>Copy</button>
-      <pre aria-label={label}><code>{highlight(code)}</code></pre>
+      <pre aria-label={label} tabIndex={0}><code>{highlight(code)}</code></pre>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { compileFormula, createGrid, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@aurum-grid/core';
+import { compileFormula, createGrid, writeClipboard, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@aurum-grid/core';
 import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../components';
 import { Playground, CodeBlock, type ExampleFn } from '../playground';
 import { ImportStudio } from '../import-studio';
@@ -7,6 +7,7 @@ import { makeTrades, rng, type Trade } from '../data';
 import { McpGuide } from '../mcp-guide';
 import { FrameworkTabs } from '../frameworks';
 import { useTheme } from '../theme';
+import { useToast } from '../toast';
 
 /* ------------------------------------------------------------------ */
 
@@ -157,19 +158,60 @@ function SavedViewsExample() {
   const [api, setApi] = useState<Grid<Trade> | null>(null);
   const [views, setViews] = useState<string[]>([]);
   const [name, setName] = useState('');
+  const [shared, setShared] = useState('');
+  const toast = useToast();
+  const refresh = () => setViews(api?.listViews().map((v) => v.name) ?? []);
   useEffect(() => setViews(api?.listViews().map((v) => v.name) ?? []), [api]);
+  // Opening a shared link (#/features?view=agv1…) imports and applies the view.
+  useEffect(() => {
+    if (!api) return;
+    const token = new URLSearchParams(location.hash.split('?')[1] ?? '').get('view');
+    if (!token) return;
+    try {
+      const v = api.importView(token, { apply: true });
+      history.replaceState(null, '', `${location.pathname}${location.search}#/features?f=views`);
+      setViews(api.listViews().map((x) => x.name));
+      toast(`Opened shared view "${v.name}".`, 'success');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  }, [api, toast]);
+  const share = async (v: string) => {
+    if (!api) return;
+    const link = `${location.origin}${location.pathname}#/features?f=views&view=${api.exportView(v)}`;
+    try {
+      await writeClipboard(link);
+      toast(`Link to "${v}" copied. Anyone with Aurum Grid open at that link gets the same view.`, 'success');
+    } catch {
+      setShared(link);
+      toast('Copying is blocked here. The link is in the "Paste a shared view" box; copy it from there.', 'error');
+    }
+  };
   return (
     <Example title="Saved views" controls={
       <>
         <Field label="Name:">{(id) => <input id={id} className="control" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Big FX trades" />}</Field>
-        <Btn disabled={!name.trim()} onClick={() => { api?.saveView(name); setViews(api?.listViews().map((v) => v.name) ?? []); setName(''); }}>Save view</Btn>
+        <Btn disabled={!name.trim()} onClick={() => { api?.saveView(name); refresh(); setName(''); }}>Save view</Btn>
+        <Field label="Paste a shared view:">{(id) => <input id={id} className="control" value={shared} onChange={(e) => setShared(e.target.value)} placeholder="agv1… or a link" data-testid="views-import-text" />}</Field>
+        <Btn disabled={!shared.trim()} data-testid="views-import" onClick={() => {
+          try {
+            const text = shared.includes('view=') ? new URLSearchParams(shared.split('?')[1] ?? '').get('view') ?? '' : shared;
+            const v = api?.importView(text, { apply: true });
+            refresh();
+            setShared('');
+            if (v) toast(`Imported "${v.name}".`, 'success');
+          } catch (e) {
+            toast((e as Error).message, 'error');
+          }
+        }}>Import</Btn>
       </>
-    } note="A view stores column order, widths, visibility, pinning, sort, filters and grouping. Views persist in this browser.">
+    } note="A view stores column order, widths, visibility, pinning, sort, filters and grouping. Views persist in this browser; Share copies a link that opens the same view for a colleague.">
       <div className="chip-row" style={{ marginBottom: 10 }}>
         {views.length === 0 && <span className="hint" style={{ margin: 0 }}>Change the sort, filters or columns, then save a view.</span>}
         {views.map((v) => (
           <span key={v} className="chip">
             <button type="button" className="chip-x" style={{ fontSize: 12 }} onClick={() => api?.applyView(v)}>{v}</button>
+            <button type="button" className="chip-x" style={{ fontSize: 12 }} aria-label={`Copy a link to view ${v}`} data-testid="views-share" onClick={() => void share(v)}>Share</button>
             <button type="button" className="chip-x" aria-label={`Delete view ${v}`} onClick={() => { api?.deleteView(v); setViews(api?.listViews().map((x) => x.name) ?? []); }}>×</button>
           </span>
         ))}

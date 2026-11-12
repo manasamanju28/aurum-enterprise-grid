@@ -6,7 +6,7 @@ import {
 export type ChartType =
   | 'column' | 'bar' | 'stackedColumn' | 'stackedBar' | 'normalizedColumn' | 'normalizedBar' | 'line' | 'area' | 'stackedArea'
   | 'normalizedArea' | 'pie' | 'donut' | 'nightingale' | 'scatter' | 'bubble' | 'histogram' | 'boxPlot' | 'rangeBar' | 'heatmap'
-  | 'waterfall' | 'funnel' | 'pyramid' | 'gauge' | 'radar' | 'radarArea' | 'radialBar' | 'treemap' | 'sunburst' | 'combo';
+  | 'waterfall' | 'funnel' | 'pyramid' | 'gauge' | 'radar' | 'radarArea' | 'radialBar' | 'treemap' | 'sunburst' | 'sankey' | 'combo';
 
 export const CHART_TYPES: Array<{ value: ChartType; label: string }> = [
   { value: 'column', label: 'Column' }, { value: 'stackedColumn', label: 'Stacked column' }, { value: 'normalizedColumn', label: '100% stacked column' },
@@ -16,7 +16,7 @@ export const CHART_TYPES: Array<{ value: ChartType; label: string }> = [
   { value: 'scatter', label: 'Scatter' }, { value: 'bubble', label: 'Bubble' },
   { value: 'radar', label: 'Radar line' }, { value: 'radarArea', label: 'Radar area' }, { value: 'radialBar', label: 'Radial bar' },
   { value: 'histogram', label: 'Histogram' }, { value: 'boxPlot', label: 'Box plot' }, { value: 'rangeBar', label: 'Range bar' },
-  { value: 'treemap', label: 'Treemap' }, { value: 'sunburst', label: 'Sunburst' },
+  { value: 'treemap', label: 'Treemap' }, { value: 'sunburst', label: 'Sunburst' }, { value: 'sankey', label: 'Sankey (flow)' },
   { value: 'heatmap', label: 'Heatmap' }, { value: 'waterfall', label: 'Waterfall' }, { value: 'gauge', label: 'Gauge' },
   { value: 'funnel', label: 'Funnel' }, { value: 'pyramid', label: 'Pyramid' },
   { value: 'combo', label: 'Combo (column + line)' },
@@ -32,6 +32,7 @@ export const CHART_GROUPS: Array<{ group: string; types: ChartType[] }> = [
   { group: 'Polar', types: ['radar', 'radarArea', 'radialBar'] },
   { group: 'Statistical', types: ['histogram', 'boxPlot', 'rangeBar'] },
   { group: 'Hierarchical', types: ['treemap', 'sunburst'] },
+  { group: 'Flow', types: ['sankey'] },
   { group: 'Specialized', types: ['heatmap', 'waterfall', 'gauge'] },
   { group: 'Funnel', types: ['funnel', 'pyramid'] },
   { group: 'Combination', types: ['combo'] },
@@ -109,6 +110,11 @@ export interface ChartOptions {
   secondaryAxis?: string[];
   /** Sunburst: a second category field for the outer ring (raw, non-aggregated rows). */
   subCategoryKey?: string;
+  /**
+   * Sankey: the field holding each flow's destination (`categoryKey` is the source, the first series
+   * the size). Without it, each category flows into the series, e.g. Desk → P&L and Desk → Notional.
+   */
+  targetKey?: string;
   dataLabels?: boolean;
   palette?: string[] | null;
   axisLabel?: string;
@@ -315,6 +321,8 @@ export class Chart {
         return this.renderRadialBar(box);
       case 'sunburst':
         return this.renderSunburst(box);
+      case 'sankey':
+        return this.renderSankey(box);
       case 'pyramid':
         return this.renderPyramid(box);
       case 'boxPlot':
@@ -342,12 +350,16 @@ export class Chart {
   private summary(): string {
     const o = this.options;
     const label = CHART_TYPES.find((t) => t.value === o.type)?.label ?? o.type;
+    if (o.type === 'sankey') {
+      const { nodes, links } = this.sankeyModel();
+      return `${o.title ?? 'Chart'}: Sankey chart with ${links.length} flows between ${nodes.length} nodes`;
+    }
     return `${o.title ?? 'Chart'}: ${label} chart with ${o.data.length} categories and ${o.series.length} series`;
   }
 
   private renderLegend(): void {
     const o = this.options;
-    const show = o.legend !== false && !['gauge', 'heatmap', 'histogram', 'waterfall', 'treemap', 'funnel', 'pyramid', 'scatter', 'bubble', 'boxPlot', 'rangeBar'].includes(o.type);
+    const show = o.legend !== false && !['sankey', 'gauge', 'heatmap', 'histogram', 'waterfall', 'treemap', 'funnel', 'pyramid', 'scatter', 'bubble', 'boxPlot', 'rangeBar'].includes(o.type);
     this.legendEl.replaceChildren();
     this.legendEl.hidden = !show;
     if (!show) return;
@@ -387,6 +399,30 @@ export class Chart {
     this.tableEl.replaceChildren();
     const cap = document.createElement('caption');
     cap.textContent = o.title ?? 'Chart data';
+    if (o.type === 'sankey' && o.series.length) {
+      const { links } = this.sankeyModel();
+      const thead = document.createElement('thead');
+      const head = document.createElement('tr');
+      for (const name of ['From', 'To', o.series[0].name ?? o.series[0].key]) {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = name;
+        head.append(th);
+      }
+      thead.append(head);
+      const tb = document.createElement('tbody');
+      for (const l of links.slice(0, 500)) {
+        const tr = document.createElement('tr');
+        for (const v of [l.from, l.to, this.fmt(l.value)]) {
+          const td = document.createElement('td');
+          td.textContent = v;
+          tr.append(td);
+        }
+        tb.append(tr);
+      }
+      this.tableEl.append(cap, thead, tb);
+      return;
+    }
     const thead = document.createElement('thead');
     const head = document.createElement('tr');
     for (const name of [o.categoryKey, ...o.series.map((s) => s.name ?? s.key)]) {
@@ -1019,6 +1055,172 @@ export class Chart {
    * Sunburst: inner ring = categories, outer ring = each category split by series
    * (or by `subCategoryKey` when the data is not pre-aggregated).
    */
+  /** Flows aggregated by (from, to); non-positive flows and self-loops dropped, cycles broken. */
+  private sankeyModel(): { nodes: string[]; links: Array<{ from: string; to: string; value: number }>; dropped: number } {
+    const o = this.options;
+    const series = o.series.filter((s) => !this.hidden.has(s.key));
+    const sums = new Map<string, { from: string; to: string; value: number }>();
+    const add = (from: string, to: string, v: number) => {
+      if (!(v > 0) || from === to) return;
+      const k = `${from}\u0000${to}`;
+      const cur = sums.get(k);
+      if (cur) cur.value += v;
+      else sums.set(k, { from, to, value: v });
+    };
+    if (o.targetKey && series[0]) {
+      for (const d of o.data) add(String(d[o.categoryKey] ?? ''), String(d[o.targetKey] ?? ''), toNumber(d[series[0].key]));
+    } else {
+      for (const d of o.data) for (const s of series) add(String(d[o.categoryKey] ?? ''), s.name ?? s.key, toNumber(d[s.key]));
+    }
+    // Keep the graph acyclic: add links largest first, skipping any that would close a loop.
+    const out = new Map<string, Set<string>>();
+    const reaches = (a: string, b: string): boolean => {
+      const seen = new Set<string>();
+      const stack = [a];
+      while (stack.length) {
+        const n = stack.pop()!;
+        if (n === b) return true;
+        if (seen.has(n)) continue;
+        seen.add(n);
+        for (const m of out.get(n) ?? []) stack.push(m);
+      }
+      return false;
+    };
+    const links: Array<{ from: string; to: string; value: number }> = [];
+    let dropped = 0;
+    for (const l of [...sums.values()].sort((a, b) => b.value - a.value)) {
+      if (reaches(l.to, l.from)) {
+        dropped++;
+        continue;
+      }
+      links.push(l);
+      if (!out.has(l.from)) out.set(l.from, new Set());
+      out.get(l.from)!.add(l.to);
+    }
+    const nodes: string[] = [];
+    const seen = new Set<string>();
+    for (const d of o.data) {
+      const n = String(d[o.categoryKey] ?? '');
+      if (!seen.has(n) && links.some((l) => l.from === n || l.to === n)) { seen.add(n); nodes.push(n); }
+    }
+    for (const l of links) for (const n of [l.from, l.to]) if (!seen.has(n)) { seen.add(n); nodes.push(n); }
+    return { nodes, links, dropped };
+  }
+
+  private renderSankey(box: { w: number; h: number }): void {
+    const { nodes, links } = this.sankeyModel();
+    if (!links.length) {
+      this.text(this.svgEl, box.w / 2, box.h / 2, 'No positive flows to draw', { 'text-anchor': 'middle', class: 'agc-axis-text' });
+      return;
+    }
+    // Column = longest path from a source.
+    const depth = new Map<string, number>(nodes.map((n) => [n, 0]));
+    for (let pass = 0; pass < nodes.length; pass++) {
+      let changed = false;
+      for (const l of links) {
+        const d = depth.get(l.from)! + 1;
+        if (d > depth.get(l.to)!) { depth.set(l.to, d); changed = true; }
+      }
+      if (!changed) break;
+    }
+    // Sinks go to the last column so every path ends on the right.
+    const maxDepth = Math.max(...depth.values());
+    for (const n of nodes) if (!links.some((l) => l.from === n)) depth.set(n, maxDepth);
+    const inSum = new Map<string, number>();
+    const outSum = new Map<string, number>();
+    for (const l of links) {
+      outSum.set(l.from, (outSum.get(l.from) ?? 0) + l.value);
+      inSum.set(l.to, (inSum.get(l.to) ?? 0) + l.value);
+    }
+    const value = (n: string) => Math.max(inSum.get(n) ?? 0, outSum.get(n) ?? 0);
+    const cols: string[][] = Array.from({ length: maxDepth + 1 }, () => []);
+    for (const n of nodes) cols[depth.get(n)!].push(n);
+    const labelRoom = Math.min(150, Math.max(60, box.w * 0.16));
+    const nodeW = 14;
+    const pad = 10;
+    const top = 8;
+    const usableH = box.h - top * 2;
+    const left = 4;
+    const right = labelRoom;
+    const colX = (c: number) => left + (cols.length === 1 ? 0 : (c * (box.w - left - right - nodeW)) / (cols.length - 1));
+    const k = Math.min(...cols.map((c) => (usableH - pad * (c.length - 1)) / (c.reduce((a, n) => a + value(n), 0) || 1)));
+    const pos = new Map<string, { x: number; y: number; h: number; i: number; outY: number; inY: number }>();
+    const place = (c: string[], ci: number) => {
+      const total = c.reduce((a, n) => a + value(n) * k, 0) + pad * (c.length - 1);
+      let y = top + (usableH - total) / 2;
+      for (const n of c) {
+        const h = Math.max(1, value(n) * k);
+        pos.set(n, { x: colX(ci), y, h, i: nodes.indexOf(n), outY: y, inY: y });
+        y += h + pad;
+      }
+    };
+    cols.forEach(place);
+    // Fewer crossings: order each column by the weighted centre of its neighbours (two sweeps).
+    const centre = (n: string) => pos.get(n)!.y + pos.get(n)!.h / 2;
+    const bary = (n: string, dir: 'in' | 'out') => {
+      let sw = 0;
+      let sy = 0;
+      for (const l of links) {
+        const other = dir === 'in' ? (l.to === n ? l.from : null) : (l.from === n ? l.to : null);
+        if (other == null) continue;
+        sw += l.value;
+        sy += l.value * centre(other);
+      }
+      return sw ? sy / sw : centre(n);
+    };
+    for (let sweep = 0; sweep < 2; sweep++) {
+      for (let ci = 1; ci < cols.length; ci++) {
+        const b = new Map(cols[ci].map((n) => [n, bary(n, 'in')]));
+        cols[ci].sort((x, y) => b.get(x)! - b.get(y)!);
+        place(cols[ci], ci);
+      }
+      for (let ci = cols.length - 2; ci >= 0; ci--) {
+        const b = new Map(cols[ci].map((n) => [n, bary(n, 'out')]));
+        cols[ci].sort((x, y) => b.get(x)! - b.get(y)!);
+        place(cols[ci], ci);
+      }
+    }
+    const g = svg('g', { class: 'agc-sankey' }, this.svgEl);
+    const lg = svg('g', { class: 'agc-sankey-links' }, g);
+    const ordered = [...links].sort((a, b) => pos.get(a.from)!.y - pos.get(b.from)!.y || pos.get(a.to)!.y - pos.get(b.to)!.y);
+    const s0 = this.options.series[0];
+    for (const l of ordered) {
+      const a = pos.get(l.from)!;
+      const b = pos.get(l.to)!;
+      const w = l.value * k;
+      const x0 = a.x + nodeW;
+      const x1 = b.x;
+      const y0 = a.outY;
+      const y1 = b.inY;
+      a.outY += w;
+      b.inY += w;
+      const mx = (x0 + x1) / 2;
+      const d = `M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}L${x1},${y1 + w}C${mx},${y1 + w} ${mx},${y0 + w} ${x0},${y0 + w}Z`;
+      const path = svg('path', { d, class: 'agc-sankey-link' }, lg);
+      path.style.fill = this.catColor(a.i);
+      const share = outSum.get(l.from) ? ` (${((l.value / outSum.get(l.from)!) * 100).toFixed(1)}% of ${l.from})` : '';
+      this.bindMark(path, { category: l.from, seriesKey: s0?.key ?? '', value: l.value, datum: null }, `${l.from} → ${l.to}: ${this.fmt(l.value)}${share}`);
+    }
+    for (const n of nodes) {
+      const p = pos.get(n)!;
+      const rect = svg('rect', { x: p.x, y: p.y, width: nodeW, height: p.h, rx: 2, class: 'agc-sankey-node' }, g);
+      rect.style.fill = this.catColor(p.i);
+      this.bindMark(rect, { category: n, seriesKey: s0?.key ?? '', value: value(n), datum: null }, `${n}: ${this.fmt(value(n))}`);
+      const last = depth.get(n) === maxDepth && cols.length > 1;
+      // Labels sit right of each node; the halo (CSS paint-order) keeps them legible over flows.
+      const tx = p.x + nodeW + 6;
+      const label = n.length * 6.6 > labelRoom - 10 && last ? n.slice(0, Math.max(1, Math.floor((labelRoom - 16) / 6.6))) + '…' : n;
+      {
+        const t = this.text(g, tx, p.y + p.h / 2 + 4, label, { class: 'agc-axis-text agc-sankey-label' });
+        if (p.h >= 26) {
+          const v = svg('tspan', { x: tx, dy: 14, class: 'agc-sankey-value' }, t);
+          v.textContent = this.fmt(value(n));
+          t.setAttribute('y', String(p.y + p.h / 2 - 3));
+        }
+      }
+    }
+  }
+
   private renderSunburst(box: { w: number; h: number }): void {
     const o = this.options;
     const series = this.visibleSeries();

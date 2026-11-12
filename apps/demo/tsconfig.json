@@ -14,7 +14,8 @@
       "@aurum-grid/react": ["../../packages/react/src/index.tsx"],
       "@aurum-grid/ai": ["../../packages/ai/src/index.ts"],
       "@aurum-grid/dashboard": ["../../packages/dashboard/src/index.ts"],
-      "@aurum-grid/gantt": ["../../packages/gantt/src/index.ts"]
+      "@aurum-grid/gantt": ["../../packages/gantt/src/index.ts"],
+      "@aurum-grid/migrate": ["../../packages/migrate/src/index.ts"]
     }
   },
   "include": ["src"]

@@ -322,6 +322,50 @@ export interface IDatasource<T = any> {
   destroy?(): void;
 }
 
+/** Column description sent to a server-side datasource (AG Grid `ColumnVO`). */
+export interface ColumnVO {
+  id: string;
+  displayName: string;
+  field?: string;
+  aggFunc?: string;
+}
+
+/** The request part of a server-side `getRows` call (AG Grid `IServerSideGetRowsRequest`). */
+export interface IServerSideGetRowsRequest {
+  startRow: number;
+  endRow: number;
+  /** Columns the rows are grouped by, outermost first. */
+  rowGroupCols: ColumnVO[];
+  /** Columns with an aggregation function. */
+  valueCols: ColumnVO[];
+  pivotCols: ColumnVO[];
+  pivotMode: boolean;
+  /** Keys of the group being loaded, outermost first: `[]` for the top level. */
+  groupKeys: string[];
+  filterModel: FilterModel;
+  sortModel: SortModelItem[];
+}
+
+export interface LoadSuccessParams<T = any> {
+  rowData: T[];
+  /** Total rows at this level, when known. Without it the end is found when a block comes back short. */
+  rowCount?: number;
+}
+
+export interface IServerSideGetRowsParams<T = any> {
+  request: IServerSideGetRowsRequest;
+  /** The group being loaded (a root node with level -1 for the top level). */
+  parentNode: import('./row-node.js').RowNode<T>;
+  api: unknown;
+  success(params: LoadSuccessParams<T>): void;
+  fail(): void;
+}
+
+export interface IServerSideDatasource<T = any> {
+  getRows(params: IServerSideGetRowsParams<T>): void;
+  destroy?(): void;
+}
+
 export interface MenuItemDef {
   name: string;
   action?: () => void;
@@ -439,9 +483,15 @@ export interface GridOptions<T = any> {
   columnDefs?: AnyColDef<T>[];
   defaultColDef?: ColDef<T>;
   rowData?: T[] | null;
-  getRowId?: (params: { data: T }) => string;
+  getRowId?: (params: { data: T; parentKeys?: string[]; level?: number }) => string;
   rowModelType?: 'clientSide' | 'infinite' | 'serverSide' | 'viewport';
   datasource?: IDatasource<T>;
+  /** Datasource for `rowModelType: 'serverSide'`: the server groups, sorts, filters and aggregates. */
+  serverSideDatasource?: IServerSideDatasource<T>;
+  /** Server-side model: how many leaf rows a group row holds (default: the row's `childCount` field). */
+  getChildCount?: (data: T) => number | undefined;
+  /** Server-side model: open these groups when they load. */
+  isServerSideGroupOpenByDefault?: (params: { data: T; rowNode: import('./row-node.js').RowNode<T>; route: string[] }) => boolean;
   cacheBlockSize?: number;
 
   rowSelection?: 'single' | 'multiple';

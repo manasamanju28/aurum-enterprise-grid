@@ -65,6 +65,9 @@ importers:
       '@aurum-grid/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
+      '@aurum-grid/migrate':
+        specifier: workspace:*
+        version: link:../../packages/migrate
       '@aurum-grid/react':
         specifier: workspace:*
         version: link:../../packages/react

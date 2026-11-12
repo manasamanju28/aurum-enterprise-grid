@@ -42,16 +42,23 @@ const IDENT_MAP: Array<[RegExp, string, string]> = [
   [/\bnew\s+Grid\s*\(/g, 'createGrid(', 'new-grid'],
   [/\bgridOptions\.api\b/g, 'gridApi', 'grid-options-api'],
   [/\bgridOptions\.columnApi\b/g, 'gridApi', 'column-api'],
+  // event params: params.columnApi.x() → params.api.x() (Aurum Grid events carry one api)
+  [/\b(params|event|e|p)\.columnApi\.(?=\w)/g, '$1.api.', 'column-api'],
   [/\bcolumnApi\.(getColumnState|applyColumnState|setColumnVisible|setColumnsVisible|autoSizeAllColumns|autoSizeColumns|getAllDisplayedColumns)\b/g, 'gridApi.$1', 'column-api'],
   [/\bsetColumnVisible\(\s*([^,]+),/g, 'setColumnsVisible([$1],', 'set-column-visible'],
   [/\bsetQuickFilter\(/g, 'setQuickFilter(', 'quick-filter'],
   [/\bag-theme-(alpine|quartz|balham|material)(-dark)?\b/g, 'aurum-grid-host', 'theme-class'],
+  [/(['"])agTextColumnFilter\1/g, '$1text$1', 'filter-name'],
+  [/(['"])agNumberColumnFilter\1/g, '$1number$1', 'filter-name'],
+  [/(['"])agDateColumnFilter\1/g, '$1date$1', 'filter-name'],
+  [/(['"])agSetColumnFilter\1/g, '$1set$1', 'filter-name'],
 ];
 
 const WARN_PATTERNS: Array<[RegExp, string]> = [
   [/\bModuleRegistry\.register(Modules)?\s*\(\s*\[?\s*(AllCommunityModule|ClientSideRowModelModule)/, 'Community modules are built in to @aurum-grid/core — this registration can be removed.'],
-  [/\bserverSideDatasource\b|\browModelType:\s*['"]serverSide['"]/, "Aurum Grid's server-side model is the infinite row model plus createServerSideDatasource(); server-side grouping is not yet supported."],
+  [/\bserverSideDatasource\b|\browModelType:\s*['"]serverSide['"]/, "The server-side row model is supported with the same getRows({ request, success, fail }) contract (grouping, sorting, filtering and aggregation on the server, refreshServerSide). Not supported yet: server-side pivoting, server-side tree data and applyServerSideTransaction."],
   [/\bfillHandle\b|\benableFillHandle\b/, 'Fill handle is not supported yet.'],
+  [/(['"])agMultiColumnFilter\1/, "Multi filters aren't supported; pick 'text', 'number', 'date' or 'set' for this column."],
   [/\bframeworkComponents\b/, "Use `components` and the adapter's reactCellRenderer()/vueCellRenderer() wrappers."],
   [/\bcellRendererFramework\b/, 'Wrap the component with reactCellRenderer(Component) and pass it as cellRenderer.'],
   [/\benableCharts\b|\bcreateRangeChart\b/, 'Use @aurum-grid/charts createGridChart(grid, el, {...}) for integrated charts.'],
@@ -71,7 +78,20 @@ export function migrateSource(code: string): MigrationResult {
     for (const [re, msg] of WARN_PATTERNS) if (re.test(line)) warnings.push({ line: idx + 1, message: msg });
     return next;
   });
-  let result = out.join('\n');
+  // Several AG Grid stylesheets map to the one Aurum Grid stylesheet: keep the first import only.
+  const seenSideEffect = new Set<string>();
+  for (let i = 0; i < out.length; i++) {
+    const m = /^\s*import\s+(['"])(@aurum-grid\/[\w-]+\/styles\.css)\1;?\s*$/.exec(out[i]);
+    if (!m) continue;
+    if (seenSideEffect.has(m[2])) {
+      const at = changes.findIndex((c) => c.line === i + 1);
+      const entry = { line: i + 1, rule: 'duplicate-import', before: lines[i].trim(), after: '(removed: same stylesheet already imported)' };
+      if (at >= 0) changes[at] = entry;
+      else changes.push(entry);
+      out[i] = '\u0000';
+    } else seenSideEffect.add(m[2]);
+  }
+  let result = out.filter((l) => l !== '\u0000').join('\n');
   if (/\bcreateGrid\(/.test(result) && !/\bcreateGrid\b[^(]/.test(result.replace(/createGrid\(/g, '')) && !/import[^;]*\bcreateGrid\b/.test(result)) {
     // `new Grid(...)` was rewritten: make sure createGrid is imported
     result = result.replace(/import\s*\{([^}]*)\}\s*from\s*(['"])@aurum-grid\/core\2/, (m, names: string, q: string) =>

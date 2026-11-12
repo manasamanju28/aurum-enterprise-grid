@@ -136,7 +136,9 @@
   transform: translateX(var(--agr-sl)); z-index: 3;
 }
 .agr-row-group { font-weight: 600; }
-.agr-row-group-only { background: color-mix(in srgb, var(--agr-header-bg) 55%, var(--agr-row-bg)); }
+/* Between the row and hover colours: themes are audited for text on both, so group labels and counts stay legible
+   (mixing with the header colour failed in themes with a dark header, e.g. bootstrap). */
+.agr-row-group-only { background: color-mix(in srgb, var(--agr-row-hover-bg) 70%, var(--agr-row-bg)); }
 
 .agr-cell {
   position: absolute; top: 0; height: 100%;

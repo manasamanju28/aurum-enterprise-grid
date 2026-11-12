@@ -147,6 +147,31 @@ describe('saved views', () => {
     expect(grid.deleteView('Top P&L')).toBe(true);
     expect(grid.listViews()).toEqual([]);
   });
+  it('shares a view as a text token that another grid can import', () => {
+    grid.setSortModel([{ colId: 'pnl', sort: 'desc' }]);
+    grid.setFilterModel({ region: { filterType: 'text', type: 'equals', filter: 'EMEA' } });
+    grid.saveView('EMEA by P&L — ünïcode');
+    const token = grid.exportView('EMEA by P&L — ünïcode');
+    expect(token.startsWith('agv1.')).toBe(true);
+    expect(token).toMatch(/^[A-Za-z0-9._-]+$/); // URL-safe
+    grid.setSortModel([]);
+    grid.setFilterModel({});
+    grid.deleteView('EMEA by P&L — ünïcode');
+    const v = grid.importView(token, { apply: true });
+    expect(v.name).toBe('EMEA by P&L — ünïcode');
+    expect(grid.getSortModel()).toEqual([{ colId: 'pnl', sort: 'desc' }]);
+    expect(grid.getDisplayedRowCount()).toBe(2);
+    expect(grid.listViews().map((x) => x.name)).toEqual(['EMEA by P&L — ünïcode']);
+  });
+
+  it('rejects tokens that are not views and never keeps selection from a token', () => {
+    expect(() => grid.importView('hello')).toThrow(/not a saved-view link/);
+    expect(() => grid.importView('agv1.!!!')).toThrow(/damaged/);
+    const evil = 'agv1.' + btoa(JSON.stringify({ name: 'x', state: { version: 1, columnState: [], selectedRowIds: ['1', '2'], filterModel: {} } })).replace(/=+$/, '');
+    const v = grid.importView(evil);
+    expect(v.state.selectedRowIds).toEqual([]);
+    expect(() => grid.importView('agv1.' + btoa(JSON.stringify({ state: { version: 2 } })))).toThrow(/damaged/);
+  });
 });
 
 describe('side bar & context menu', () => {

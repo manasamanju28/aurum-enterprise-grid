@@ -30,6 +30,8 @@ export class RowNode<T = any> {
   footer = false;
   /** Position in the source (rowData) order — used for stable unsorted order */
   sourceIndex = 0;
+  /** Server-side model: leaf count reported by the server for this group row. */
+  serverChildCount: number | null = null;
 
   constructor(id: string, data?: T) {
     this.id = id;
@@ -42,6 +44,7 @@ export class RowNode<T = any> {
 
   /** Number of leaf rows under a group after filtering. */
   get childCount(): number {
+    if (this.serverChildCount != null) return this.serverChildCount;
     let n = 0;
     const walk = (node: RowNode<T>) => {
       for (const c of node.childrenAfterFilter) {

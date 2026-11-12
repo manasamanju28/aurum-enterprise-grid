@@ -141,6 +141,9 @@ export function auditThemeContrast(t: ThemeTokens): ContrastIssue[] {
     ['muted / selectedBg', t.muted, t.selectedBg, 4.5],
     ['accent / bg', t.accent, t.bg, 4.5],
     ['accent / rowHoverBg', t.accent, t.rowHoverBg, 4.5],
+    // group rows are drawn between rowBg and rowHoverBg
+    ['fg / rowHoverBg', t.fg, t.rowHoverBg, 4.5],
+    ['muted / rowHoverBg', t.muted, t.rowHoverBg, 4.5],
     ['accent / selectedBg', t.accent, t.selectedBg, 4.5],
     ['success / rowBg', t.success, t.rowBg, 4.5],
     ['success / selectedBg', t.success, t.selectedBg, 4.5],

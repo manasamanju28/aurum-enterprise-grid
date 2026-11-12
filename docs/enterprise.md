@@ -18,4 +18,5 @@ registerEnterprise();                        // all modules
 | SavedViews | `saveView`, `listViews`, `applyView`, `deleteView` (options `gridKey`, `viewStorage`) |
 
 Helpers: `createStreamBuffer(grid)` (batched upserts), `connectWebSocketStream(grid, 'wss://…')`,
-`createServerSideDatasource(fetcher)` (server sorting/filtering with abort + timeout).
+`createServerSideDatasource(fetcher)` (infinite model: server sorting/filtering with abort + timeout).
+For server-side grouping use the core `rowModelType: 'serverSide'` — see [server-side-row-model.md](server-side-row-model.md).

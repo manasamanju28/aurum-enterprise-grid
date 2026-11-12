@@ -32,7 +32,7 @@ export interface CsvExportParams {
 
 export interface AuditEntry {
   at: number;
-  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel' | 'submit' | 'approve' | 'reject' | 'export' | 'comment';
+  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel' | 'submit' | 'approve' | 'reject' | 'export' | 'comment' | 'bulk';
   rowId?: string;
   colId?: string;
   oldValue?: unknown;
@@ -174,6 +174,10 @@ export interface GridApi<T = any> {
   refreshInfiniteCache(): void;
   purgeInfiniteCache(): void;
   setDatasource(ds: GridOptions<T>['datasource']): void;
+  setServerSideDatasource(ds: GridOptions<T>['serverSideDatasource']): void;
+  /** Server-side model: reload from the server; `route` limits it to one group, `purge` empties caches first. */
+  refreshServerSide(params?: { route?: string[]; purge?: boolean }): void;
+  isServerSide(): boolean;
 
   // theme, state, views, audit
   setTheme(theme: string | Partial<ThemeTokens>): void;
@@ -190,5 +194,11 @@ export interface GridApi<T = any> {
   /** Used by modules: computed formatted value for a cell. */
   getCellFormatted(node: RowNode<T>, colId: string): string;
   getCellValue(node: RowNode<T>, colId: string): unknown;
+  /** Set one column on many rows (default: selected rows), with validation, undo, audit and `batchEditing` support. */
+  bulkUpdate(params: {
+    colId: string;
+    value: unknown | ((p: { node: RowNode<T>; data: T; oldValue: unknown }) => unknown);
+    nodes?: RowNode<T>[];
+  }): { updated: number; unchanged: number; skipped: number; rejected: Array<{ rowId: string; message: string }> };
   defaultColDef(): ColDef<T>;
 }

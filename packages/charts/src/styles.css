@@ -219,3 +219,11 @@ button.agc-legend-item:focus-visible { outline: 2px solid var(--agr-focus, #2457
 }
 @media (prefers-reduced-motion: reduce) { .agc-ic, .agc-ic-backdrop { animation: none; } }
 .agc-ic-pane[hidden], .agc-ic-panel[hidden] { display: none; }
+
+/* Sankey */
+.agc-sankey-link { fill-opacity: 0.38; stroke: none; transition: fill-opacity 0.12s; }
+.agc-sankey-link:hover, .agc-sankey-link:focus-visible { fill-opacity: 0.7; outline: none; }
+.agc-sankey-link.agc-dim { fill-opacity: 0.12; }
+.agc-sankey-node { stroke: var(--agr-bg, #fff); stroke-width: 1; }
+.agc-sankey-label { paint-order: stroke; stroke: var(--agr-bg, #fff); stroke-width: 3px; stroke-linejoin: round; font-weight: 600; fill: var(--agr-fg, currentColor); }
+.agc-sankey-value { font-weight: 400; fill: var(--agr-muted, currentColor); }

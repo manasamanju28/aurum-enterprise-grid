@@ -57,7 +57,7 @@ const canEdit = () => currentRole !== 'auditor';
 const MASKED = ['customer', 'email', 'iban', 'card'];
 
 const columnDefs: ColDef<Account>[] = [
-  { field: 'id', headerName: 'Account', width: 120, pinned: 'left', filter: 'text' },
+  { field: 'id', headerName: 'Account', width: 140, pinned: 'left', filter: 'text', checkboxSelection: true, headerCheckboxSelection: true },
   { field: 'customer', width: 170, mask: 'initials' },
   { field: 'email', width: 230, mask: 'email' },
   { field: 'iban', headerName: 'IBAN', width: 220, mask: 'last4' },
@@ -65,7 +65,7 @@ const columnDefs: ColDef<Account>[] = [
   { field: 'country', width: 118, filter: 'set' },
   { field: 'balance', type: 'numericColumn', width: 140, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
   { field: 'lastTxn', headerName: 'Last transaction', type: 'numericColumn', width: 160, editable: canEdit, valueFormatter: (p) => (typeof p.value === 'number' ? money.format(p.value) : String(p.value ?? '')) },
-  { field: 'risk', headerName: 'Risk score', type: 'numericColumn', width: 120, editable: canEdit },
+  { field: 'risk', headerName: 'Risk score', type: 'numericColumn', width: 120, editable: canEdit, validator: (v) => (typeof v !== 'number' || v < 0 || v > 100 ? 'Risk score must be 0–100' : null) },
   { field: 'status', width: 120, editable: canEdit, filter: 'set', cellEditor: 'select', cellEditorParams: { values: ['Active', 'Review', 'Dormant', 'Frozen'] } },
 ];
 
@@ -91,6 +91,10 @@ export default function GovernancePage() {
   const [search, setSearch] = useState('');
   const toast = useToast();
   currentRole = role;
+  // bulk update of selected accounts
+  const [selected, setSelected] = useState(0);
+  const [bulkCol, setBulkCol] = useState<'status' | 'risk'>('status');
+  const [bulkValue, setBulkValue] = useState('Review');
   // four-eyes approvals
   const workflow = useRef<ApprovalWorkflow | null>(null);
   const [approvals, setApprovals] = useState(false);
@@ -123,6 +127,14 @@ export default function GovernancePage() {
     api?.refreshCells({ force: true });
   }, [api, role]);
   useEffect(() => api?.setQuickFilter(search), [api, search]);
+  useEffect(() => api?.addEventListener('selectionChanged', () => setSelected(api.getSelectedNodes().length)), [api]);
+  const applyBulk = () => {
+    if (!api) return;
+    // Goes through the column's parser, validator and editable rule; with "Require approval" on, the changes wait as drafts.
+    const res = api.bulkUpdate({ colId: bulkCol, value: bulkValue });
+    const extra = [res.unchanged && `${res.unchanged} already had that value`, res.skipped && `${res.skipped} not editable`, res.rejected.length && `${res.rejected.length} rejected: ${res.rejected[0].message}`].filter(Boolean).join(' · ');
+    toast(`${res.updated} account${res.updated === 1 ? '' : 's'} ${approvals ? 'drafted for approval' : 'updated'}${extra ? ` (${extra})` : ''}.`, res.rejected.length ? 'error' : 'success');
+  };
 
   // comments / data-issue flags (right-click a cell) and export controls
   useEffect(() => {
@@ -294,8 +306,29 @@ export default function GovernancePage() {
             {found && <span><Icon name="sparkle" /> <strong>{found.length}</strong> unusual values flagged in red</span>}
           </div>
         )}
+        <div className="bulk-bar" role="group" aria-label="Bulk update" data-testid="gov-bulk">
+          <strong className="bulk-count">{selected ? `${selected} selected` : 'Tick accounts to update them together'}</strong>
+          <Ctl label="Set">{(id) => (
+            <select id={id} className="control" value={bulkCol} disabled={!selected || role === 'auditor'} onChange={(e) => { const c = e.target.value as 'status' | 'risk'; setBulkCol(c); setBulkValue(c === 'status' ? 'Review' : '50'); }}>
+              <option value="status">Status</option>
+              <option value="risk">Risk score</option>
+            </select>
+          )}</Ctl>
+          <Ctl label="To">{(id) => bulkCol === 'status' ? (
+            <select id={id} className="control" value={bulkValue} disabled={!selected || role === 'auditor'} onChange={(e) => setBulkValue(e.target.value)} data-testid="gov-bulk-value">
+              {['Active', 'Review', 'Dormant', 'Frozen'].map((v) => <option key={v}>{v}</option>)}
+            </select>
+          ) : (
+            <input id={id} className="control" type="number" min={0} max={100} style={{ width: 90 }} value={bulkValue} disabled={!selected || role === 'auditor'} onChange={(e) => setBulkValue(e.target.value)} data-testid="gov-bulk-value" />
+          )}</Ctl>
+          <Btn variant="primary" disabled={!selected || role === 'auditor'} onClick={applyBulk} data-testid="gov-bulk-apply">
+            {approvals ? 'Draft for approval' : selected ? `Apply to ${selected} account${selected === 1 ? '' : 's'}` : 'Apply'}
+          </Btn>
+          {selected > 0 && <Btn variant="ghost" onClick={() => api?.deselectAll()}>Clear selection</Btn>}
+        </div>
         <div className="grid-frame" style={{ height: 520 }}>
           <GridView<Account> height="100%" onReady={setApi} rowData={rows} columnDefs={columnDefs} getRowId={({ data }) => data.id}
+            rowSelection="multiple" suppressRowClickSelection
             defaultColDef={{ sortable: true, resizable: true }} statusBar undoRedoCellEditing ariaLabel="Customer accounts" />
         </div>
       </Panel>

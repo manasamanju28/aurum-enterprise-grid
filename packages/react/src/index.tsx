@@ -196,9 +196,14 @@ function AurumGridInner<T>(props: AurumGridProps<T>, ref: React.ForwardedRef<Aur
 function createGridDeferred<T>(el: HTMLElement, options: GridOptions<T>, beforeRender: (api: Grid<T>) => void): Grid<T> {
   const rowData = options.rowData;
   const datasource = options.datasource;
-  const g = createGrid<T>(el, { ...options, rowData: [], datasource: undefined, rowModelType: options.rowModelType === 'infinite' ? undefined : options.rowModelType });
+  const lazy = options.rowModelType === 'infinite' || options.rowModelType === 'serverSide';
+  const g = createGrid<T>(el, {
+    ...options, rowData: [], datasource: undefined, serverSideDatasource: undefined,
+    rowModelType: lazy ? undefined : options.rowModelType,
+  });
   beforeRender(g);
   if (options.rowModelType === 'infinite') g.setDatasource(datasource);
+  else if (options.rowModelType === 'serverSide') g.setServerSideDatasource(options.serverSideDatasource);
   else g.setRowData(rowData ?? []);
   return g;
 }

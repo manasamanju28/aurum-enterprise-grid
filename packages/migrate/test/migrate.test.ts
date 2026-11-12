@@ -26,6 +26,20 @@ describe('migrateSource', () => {
     const r = migrateSource("import { Grid } from 'ag-grid-community';\nnew Grid(el, gridOptions);");
     expect(r.code).toBe("import { createGrid } from '@aurum-grid/core';\ncreateGrid(el, gridOptions);");
   });
+  it('maps filter names, event columnApi calls and duplicate stylesheet imports', () => {
+    const r = migrateSource([
+      "import 'ag-grid-community/styles/ag-grid.css';",
+      "import 'ag-grid-community/styles/ag-theme-quartz.css';",
+      "const cols = [{ field: 'a', filter: 'agSetColumnFilter' }, { field: 'b', filter: \"agNumberColumnFilter\" }, { field: 'c', filter: 'agMultiColumnFilter' }];",
+      'const onGridReady = (params) => params.columnApi.autoSizeAllColumns();',
+    ].join('\n'));
+    expect(r.code).toBe([
+      "import '@aurum-grid/core/styles.css';",
+      "const cols = [{ field: 'a', filter: 'set' }, { field: 'b', filter: \"number\" }, { field: 'c', filter: 'agMultiColumnFilter' }];",
+      'const onGridReady = (params) => params.api.autoSizeAllColumns();',
+    ].join('\n'));
+    expect(r.warnings.map((w) => w.message).join(' ')).toMatch(/Multi filters/);
+  });
   it('leaves unrelated code untouched', () => {
     const r = migrateSource('const grid = 1;');
     expect(r.changed).toBe(false);

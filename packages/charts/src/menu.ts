@@ -28,6 +28,7 @@ export const CHART_MENU_GROUPS: Array<{ name: string; types: Array<[string, Char
   { name: 'Polar', types: [['Radar line', 'radar'], ['Radar area', 'radarArea'], ['Radial bar', 'radialBar']] },
   { name: 'Statistical', types: [['Histogram', 'histogram'], ['Box plot', 'boxPlot'], ['Range bar', 'rangeBar']] },
   { name: 'Hierarchical', types: [['Treemap', 'treemap'], ['Sunburst', 'sunburst']] },
+  { name: 'Flow', types: [['Sankey', 'sankey']] },
   { name: 'Specialized', types: [['Heatmap', 'heatmap'], ['Waterfall', 'waterfall'], ['Gauge', 'gauge']] },
   { name: 'Funnel', types: [['Funnel', 'funnel'], ['Pyramid', 'pyramid']] },
 ];

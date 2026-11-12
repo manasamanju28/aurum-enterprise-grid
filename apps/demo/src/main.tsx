@@ -16,6 +16,9 @@ import { AiProvider } from './ai-context';
 import { ToastProvider } from './toast';
 import { AiOptionsMenu } from './ai-options';
 import TradesPage from './pages/Trades';
+import KycQueuePage from './pages/KycQueue';
+import CompatibilityPage from './pages/Compatibility';
+import AccessibilityPage from './pages/Accessibility';
 import FinanceDashboardPage from './pages/FinanceDashboard';
 import PeopleDashboardPage from './pages/PeopleDashboard';
 import AiLabPage from './pages/AiLab';
@@ -63,8 +66,9 @@ void host?.use?.('downloads').then((dl) => {
 const ROUTES: Array<{ path: string; label: string; Component: ComponentType; more?: boolean }> = [
   { path: 'trades', label: 'Trades', Component: TradesPage },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
-  { path: 'people', label: 'People', Component: PeopleDashboardPage },
-  { path: 'import', label: 'Import', Component: ImportPage },
+  { path: 'people', label: 'People', Component: PeopleDashboardPage, more: true },
+  { path: 'kyc', label: 'KYC', Component: KycQueuePage },
+  { path: 'import', label: 'Import', Component: ImportPage, more: true },
   { path: 'governance', label: 'Governance', Component: GovernancePage },
   { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
   { path: 'studio', label: 'AI Studio', Component: StudioPage },
@@ -72,6 +76,8 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; mor
   { path: 'pricing', label: 'Pricing', Component: PricingPage },
   { path: 'security', label: 'Security', Component: SecurityPage },
   { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
+  { path: 'compatibility', label: 'Compatibility', Component: CompatibilityPage, more: true },
+  { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, more: true },
   { path: 'gantt', label: 'Gantt', Component: GanttPage, more: true },
   { path: 'themes', label: 'Themes', Component: ThemeStudioPage, more: true },
   { path: 'insights', label: 'Usage insights', Component: InsightsPage, more: true },

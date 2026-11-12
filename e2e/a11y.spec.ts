@@ -8,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const PAGES = ['trades', 'dashboard', 'people', 'import', 'governance', 'ai', 'studio', 'pricing', 'security', 'features', 'gantt', 'themes', 'insights', 'tour'];
+const PAGES = ['trades', 'dashboard', 'people', 'kyc', 'import', 'governance', 'ai', 'studio', 'pricing', 'security', 'features', 'gantt', 'themes', 'insights', 'tour', 'compatibility', 'accessibility'];
 
 async function audit(page: Page, label: string, include?: string) {
   let b = new AxeBuilder({ page }).withTags(TAGS);
@@ -27,8 +27,8 @@ for (const p of PAGES) {
 }
 
 test('WCAG 2.2 AA: every other built-in theme (the pages above use the default, Ivory)', async ({ page }) => {
-  test.setTimeout(240_000); // 4 pages × 7 themes = 28 full axe audits
-  for (const route of ['trades', 'governance', 'gantt', 'features']) {
+  test.setTimeout(240_000); // 5 pages × 7 themes = 35 full axe audits
+  for (const route of ['trades', 'governance', 'gantt', 'features', 'kyc']) {
     await page.goto(`/#/${route}`);
     for (const t of ['aurum', 'light', 'dark', 'material', 'fluent', 'bootstrap', 'high-contrast']) {
       await page.getByTestId('app-theme').selectOption(t);

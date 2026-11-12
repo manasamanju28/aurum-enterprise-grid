@@ -10,6 +10,8 @@ A UX review of the whole product, Angular support, and a lower price.
 - **Features page:** the Integrated charts example grew to 34,000 px (its grid had no height limit and rendered all 1,000 rows). Examples on phones no longer scroll sideways, and the formula box fits the screen.
 - **Feedback button** covered the sidebar navigation (and grids on phones). It is now a slim tab on the right edge.
 - **Accessibility:** extending the theme contrast check found 16 failing colour pairs across 6 built-in themes (for example accent text on selected rows, success green on selected rows, the status-bar label and the Gantt "Today" label). Each colour was moved by the smallest amount that passes WCAG AA. Every theme is now audited with axe on every release.
+- **Group rows in themes with a dark header** (Bootstrap): the group-row tint mixed in the header colour and fell to 4.27:1 (group count 1.66:1). Group rows now sit between the row and hover colours, and `auditThemeContrast()` checks text on the hover colour too.
+- **Website theme picker lost its accessible name below 1,360 px** (its label was `display: none`). The label is now visually hidden instead, and hides from 1,480 px so the navigation's *More* menu stays on screen.
 - **Website code snippets:** the Vue and web-component examples didn't match the real APIs (Vue takes an `options` prop; the web component needs `defineAurumGridElement()`).
 - **Angular renderers on first render:** cells drawn while the grid was being created showed `#ERROR` (found by the new Angular tests before release).
 
@@ -20,9 +22,19 @@ A UX review of the whole product, Angular support, and a lower price.
 - **Website: AI & integrations guides.** *Ask the grid* (runnable), *AI agent with your own model* (runnable, with the code to connect any OpenAI-compatible endpoint) and an *MCP server* guide with settings for AI apps, every option and tool, and a live console running the real server.
 - **Website: remembers each visitor's choices.** Theme, every grid's layout (sorting, filters, column widths, order, visibility, pinning, grouping), dismissed tips and the chosen framework tab. **Reset demo settings** in the footer clears them.
 - **Website: framework tabs** with checked snippets for React, Angular, Vue and the web component.
+- **Server-side row model** (`rowModelType: 'serverSide'`) with the same `getRows({ request, success, fail })` contract as AG Grid. Grouping, sorting, filtering and aggregation run on the server; each group's rows load when it is opened; `refreshServerSide({ route, purge })`, `isServerSideGroupOpenByDefault`, `getChildCount`. Display lookups use a binary search over open groups, so 2,000,000 rows cost the same as 2,000. Not yet: server-side pivoting, tree data and transactions. Guide: `docs/server-side-row-model.md`. `createMemoryServerSideDatasource(rows)` answers the same requests from an array, for prototypes and tests.
+- **`api.bulkUpdate({ colId, value, nodes? })`:** set one column on many rows (default: the selected rows). Each value goes through the column's parser, validator and `editable` rule; one undo step; one audit entry per cell; with `batchEditing` the changes wait for four-eyes approval.
+- **Shareable saved views:** `exportView(name)` gives a URL-safe token and `importView(token, { apply })` saves it in another browser. Tokens are checked and carry no selection.
+- **Sankey chart** (`type: 'sankey'`, `targetKey` for the destination) for ownership and money-flow views: flows are summed, loops are dropped, every band and node is keyboard-reachable when clickable, and a data table of flows is exposed to screen readers.
+- **Website: KYC operations queue.** 1,000,000 (or 2,000,000) generated cases on the server-side row model with multi-level grouping, a Sankey of where the exposure sits, and a benchmark you run in your browser. Numbers from one run are in `docs/benchmarks.md`.
+- **Website: AG Grid compatibility page** with a live converter (the same code as `npx @aurum-grid/migrate`), the converted options running in Aurum Grid, and a feature-by-feature table that says what is supported, what has a different API and what isn't built yet.
+- **Website: Accessibility page** listing what is tested on every release, what still needs people with screen readers, and what the checks have found and fixed.
+- **Governance page:** tick accounts and set Status or Risk score on all of them; with "Require approval" on, they become drafts for the checker.
+- **Migration codemod:** renames `agTextColumnFilter` / `agNumberColumnFilter` / `agDateColumnFilter` / `agSetColumnFilter`, rewrites `params.columnApi.x()` to `params.api.x()`, removes the duplicate stylesheet import, and warns on multi filters and the server-side features that aren't supported yet.
 
 ### Changed
 - **Price: $200 per developer per year** (was $50). Update the price of your Stripe payment link to match.
+- **Website navigation:** *KYC* (the KYC queue) is in the top bar; *People* and *Import* moved to the *More* menu so *More* stays visible at 1440 px.
 - **The website opens in the light Ivory theme.** The dark Aurum theme is one click away and is remembered once chosen.
 - `auditThemeContrast()` checks more colour pairs (accent, muted, success, danger and warning text on rows, hover and selection).
 

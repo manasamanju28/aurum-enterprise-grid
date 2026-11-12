@@ -19,6 +19,7 @@
     "@aurum-grid/gantt": "workspace:*",
     "@aurum-grid/license": "workspace:*",
     "@aurum-grid/mcp": "workspace:*",
+    "@aurum-grid/migrate": "workspace:*",
     "@aurum-grid/react": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

@@ -442,6 +442,38 @@ describe('row dragging', () => {
   });
 });
 
+describe('bulk update', () => {
+  it('updates the selected rows in one undo step and reports rejections', () => {
+    make();
+    const seen: string[] = [];
+    grid.addEventListener('cellValueChanged', (e) => seen.push(`${e.node!.id}:${String(e.newValue)}`));
+    grid.setNodesSelected({ nodes: ['T1', 'T2', 'T3'].map((id) => grid.getRowNode(id)!), newValue: true });
+    const r = grid.bulkUpdate({ colId: 'qty', value: ({ oldValue }) => (oldValue as number) - 60 });
+    // T1 100→40, T2 50→-10 (validator: must be positive), T3 300→240
+    expect(r).toMatchObject({ updated: 2, unchanged: 0, skipped: 0 });
+    expect(r.rejected).toEqual([{ rowId: 'T2', message: 'Must be positive' }]);
+    expect(grid.getRowNode('T1')!.data!.qty).toBe(40);
+    expect(grid.getRowNode('T3')!.data!.qty).toBe(240);
+    expect(seen.sort()).toEqual(['T1:40', 'T3:240']);
+    expect(grid.getCurrentUndoSize()).toBe(1);
+    grid.undoCellEditing();
+    expect(grid.getRowNode('T1')!.data!.qty).toBe(100);
+    expect(grid.getRowNode('T3')!.data!.qty).toBe(300);
+  });
+
+  it('skips cells that are not editable and keeps changes pending with batchEditing', () => {
+    make({ batchEditing: true });
+    const nodes = ['T1', 'T2'].map((id) => grid.getRowNode(id)!);
+    expect(grid.bulkUpdate({ colId: 'desk', value: 'Ops', nodes })).toMatchObject({ updated: 0, skipped: 2 });
+    const r = grid.bulkUpdate({ colId: 'price', value: '7', nodes });
+    expect(r.updated).toBe(2);
+    expect(grid.getRowNode('T1')!.data!.price).toBe(2); // not written yet
+    expect(grid.getPendingEdits().map((p) => p.value)).toEqual([7, 7]);
+    grid.commitPendingEdits();
+    expect(grid.getRowNode('T2')!.data!.price).toBe(7);
+  });
+});
+
 describe('infinite row model', () => {
   it('loads blocks lazily and reports failures', async () => {
     const all = Array.from({ length: 250 }, (_, i) => ({ id: `R${i}`, desk: 'FX', ccy: 'GBP', qty: i, price: 1, date: '2026-01-01' }));

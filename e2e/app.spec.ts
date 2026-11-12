@@ -22,12 +22,12 @@ test('every navigation item loads its page without errors', async ({ page }) => 
   const errors = await collectErrors(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  for (const name of ['Trades', 'Finance', 'People', 'Import', 'Governance', 'AI Studio', 'Pricing', 'Security']) {
+  for (const name of ['Trades', 'Finance', 'KYC', 'Governance', 'AI Studio', 'Pricing', 'Security']) {
     await nav.getByRole('link', { name, exact: true }).click();
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
   }
-  for (const name of ['AI Lab', 'Product tour', 'All features', 'Gantt', 'Themes', 'Usage insights']) {
+  for (const name of ['People', 'Import', 'AI Lab', 'Product tour', 'All features', 'Compatibility', 'Accessibility', 'Gantt', 'Themes', 'Usage insights']) {
     await page.getByTestId('nav-more').click();
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByTestId('nav-more')).toContainText(name);
@@ -39,7 +39,8 @@ test('every navigation item loads its page without errors', async ({ page }) => 
 test('theme switching applies a coordinated, legible palette (dark & high-contrast)', async ({ page }) => {
   await page.goto('/#/trades');
   const sel = page.getByTestId('app-theme');
-  await expect(page.getByText('Theme:', { exact: true }).first()).toBeVisible();
+  // The "Theme:" text is visually hidden below 1480 px to make room for the navigation; the select keeps its name.
+  await expect(page.getByRole('combobox', { name: 'Theme:' })).toBeVisible();
   for (const theme of ['dark', 'high-contrast', 'light', 'aurum']) {
     await sel.selectOption(theme);
     const header = page.locator('.agr-header-cell').first();

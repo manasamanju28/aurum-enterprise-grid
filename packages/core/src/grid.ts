@@ -4,6 +4,7 @@ import { RowNode } from './row-node.js';
 import { EventService } from './events.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
+import { ServerSideRowModel, type LazyRowModel } from './server-side.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu, clampToViewport } from './menus.js';
 import { instantiateEditor, editorOptions } from './editors.js';
@@ -100,7 +101,9 @@ export class Grid<T = any> implements GridApi<T> {
   private filterModel: FilterModel = {};
   private filterHooks = new Map<string, (node: RowNode<T>) => boolean>();
   clientModel: ClientRowModel<T>;
-  infiniteModel: InfiniteRowModel<T> | null = null;
+  /** Lazily loaded model: infinite or server-side (null for the client-side model). */
+  infiniteModel: LazyRowModel<T> | null = null;
+  private serverModel: ServerSideRowModel<T> | null = null;
   private displayed: RowNode<T>[] = [];
   private offsets: Float64Array = new Float64Array(1);
   private page = 0;
@@ -723,7 +726,34 @@ export class Grid<T = any> implements GridApi<T> {
   private setupRowModel(): void {
     this.infiniteModel?.destroy();
     this.infiniteModel = null;
-    if (this.options.rowModelType === 'infinite') {
+    this.serverModel = null;
+    if (this.options.rowModelType === 'serverSide') {
+      this.serverModel = new ServerSideRowModel<T>({
+        options: this.options,
+        api: this,
+        getSortModel: () => this.getSortModel(),
+        getFilterModel: () => this.filterModel,
+        getRowGroupCols: () => this.getRowGroupColumns().map((c) => ({
+          id: c.colId, field: c.colDef.field ?? c.colId, displayName: c.colDef.headerName ?? c.colId,
+        })),
+        getValueCols: () => this.columns.filter((c) => !!c.aggFunc).map((c) => ({
+          id: c.colId, field: c.colDef.field ?? c.colId, displayName: c.colDef.headerName ?? c.colId,
+          aggFunc: typeof c.aggFunc === 'string' ? c.aggFunc : 'custom',
+        })),
+        onBlockLoaded: () => {
+          if (this.destroyed) return;
+          this.loadError = null;
+          this.refreshModel({ keepRenderedContent: false });
+        },
+        onBlockFailed: (err) => {
+          if (this.destroyed) return;
+          this.loadError = err instanceof Error ? err.message : String(err ?? 'Failed to load rows');
+          this.dispatch('loadError', { error: err } as Partial<GridEvent<T>>);
+          this.refreshModel();
+        },
+      });
+      this.infiniteModel = this.serverModel;
+    } else if (this.options.rowModelType === 'infinite') {
       this.infiniteModel = new InfiniteRowModel<T>({
         options: this.options,
         getSortModel: () => this.getSortModel(),
@@ -747,6 +777,36 @@ export class Grid<T = any> implements GridApi<T> {
 
   isInfinite(): boolean {
     return !!this.infiniteModel;
+  }
+
+  isServerSide(): boolean {
+    return !!this.serverModel;
+  }
+
+  /** Switch to the server-side row model with this datasource. */
+  setServerSideDatasource(ds: GridOptions<T>['serverSideDatasource']): void {
+    this.options.serverSideDatasource = ds;
+    this.options.rowModelType = 'serverSide';
+    this.setupRowModel();
+    this.refreshModel({ resetScroll: true });
+  }
+
+  /**
+   * Server-side model: reload rows from the server. `route` limits it to one group and its
+   * children (e.g. `['Germany']`); `purge: true` empties the caches first instead of
+   * keeping the old rows on screen until the new ones arrive.
+   */
+  refreshServerSide(params: { route?: string[]; purge?: boolean } = {}): void {
+    if (!this.serverModel) return;
+    this.serverModel.refreshServerSide(params);
+    this.loadError = null;
+    this.refreshModel();
+  }
+
+  /** Server-side model: the state of every block cache (for diagnostics and tests). */
+  getCacheBlockState(): ReturnType<ServerSideRowModel<T>['getCacheState']> | Record<number, string> {
+    if (this.serverModel) return this.serverModel.getCacheState();
+    return this.infiniteModel?.getBlockStates() ?? {};
   }
 
   setDatasource(ds: GridOptions<T>['datasource']): void {
@@ -1244,6 +1304,7 @@ export class Grid<T = any> implements GridApi<T> {
     }
     this.ensureAutoGroupColumn();
     this.clientModel.invalidateQuickFilter();
+    this.serverModel?.resetGrouping();
     this.refreshModel({ resetScroll: true });
     this.dispatch('columnRowGroupChanged', { colIds } as Partial<GridEvent<T>>);
   }
@@ -1260,6 +1321,7 @@ export class Grid<T = any> implements GridApi<T> {
   setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void {
     if (node.expanded === expanded) return;
     node.expanded = expanded;
+    if (node.group) this.serverModel?.onExpandedChanged(node);
     this.refreshModel();
     this.dispatch('rowGroupOpened', { node, expanded } as Partial<GridEvent<T>>, this.options.onRowGroupOpened);
     this.announce(`${node.key ?? 'Row'} ${expanded ? 'expanded' : 'collapsed'}`);
@@ -1274,6 +1336,11 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   private setAllExpanded(v: boolean): void {
+    if (this.serverModel) {
+      this.serverModel.setAllExpanded(v);
+      this.refreshModel();
+      return;
+    }
     const walk = (list: RowNode<T>[]) => {
       for (const n of list) {
         if (n.group) n.expanded = v;
@@ -1314,6 +1381,71 @@ export class Grid<T = any> implements GridApi<T> {
     this.logAudit({ action: source === 'undo' ? 'undo' : source === 'redo' ? 'redo' : 'edit', rowId: node.id, colId, oldValue, newValue: value });
     this.afterValueChange(node, col, oldValue, value, source);
     return true;
+  }
+
+  /**
+   * Set one column on many rows at once (default: the selected rows). Each value goes through the
+   * column's parser, validator and `editable` rule like a typed edit. With `batchEditing` the
+   * changes stay pending, so an approval workflow can review them; otherwise they are written as
+   * one undo step and one audit entry per cell.
+   */
+  bulkUpdate(params: {
+    colId: string;
+    value: unknown | ((p: { node: RowNode<T>; data: T; oldValue: unknown }) => unknown);
+    nodes?: RowNode<T>[];
+  }): { updated: number; unchanged: number; skipped: number; rejected: Array<{ rowId: string; message: string }> } {
+    const col = this.getColumn(params.colId);
+    const res = { updated: 0, unchanged: 0, skipped: 0, rejected: [] as Array<{ rowId: string; message: string }> };
+    if (!col) throw new Error(`Unknown column "${params.colId}"`);
+    const nodes = (params.nodes ?? this.getSelectedNodes()).filter((n) => !n.stub && !n.detail);
+    const undo: UndoEntry<T> = [];
+    const written: Array<{ node: RowNode<T>; oldValue: unknown; value: unknown }> = [];
+    for (const node of nodes) {
+      if (node.data === undefined || node.group || !this.isCellEditable(col, node)) {
+        res.skipped++;
+        continue;
+      }
+      const oldValue = this.valueOf(col, node);
+      const raw = typeof params.value === 'function'
+        ? (params.value as (p: { node: RowNode<T>; data: T; oldValue: unknown }) => unknown)({ node, data: node.data, oldValue })
+        : params.value;
+      const prep = this.prepareValue(node, col, raw, 'bulk');
+      if (!prep.ok) {
+        res.rejected.push({ rowId: node.id, message: prep.message });
+        continue;
+      }
+      if (Object.is(oldValue, prep.value)) {
+        res.unchanged++;
+        continue;
+      }
+      if (this.options.batchEditing) {
+        this.pending.set(this.pendingKey(node, col.colId), { node, colId: col.colId, value: prep.value });
+        res.updated++;
+        continue;
+      }
+      if (!this.writeValue(node, col, prep.value, oldValue)) {
+        res.skipped++;
+        continue;
+      }
+      undo.push({ node, colId: col.colId, oldValue, newValue: prep.value });
+      written.push({ node, oldValue, value: prep.value });
+      this.logAudit({ action: 'edit', rowId: node.id, colId: col.colId, oldValue, newValue: prep.value, detail: 'bulk update' });
+      res.updated++;
+    }
+    if (this.options.batchEditing) {
+      if (res.updated) this.dispatch('pendingEditsChanged', { count: this.pending.size } as Partial<GridEvent<T>>);
+    } else if (undo.length) {
+      this.pushUndo(undo);
+      for (const w of written) this.clientModel.invalidateQuickFilter(w.node);
+    }
+    this.logAudit({ action: 'bulk', detail: `${col.headerName}: ${res.updated} updated, ${res.unchanged} unchanged, ${res.skipped} skipped, ${res.rejected.length} rejected` });
+    this.refreshModel({ keepRenderedContent: true });
+    if (this.totalRowPosition() && col.colDef.aggFunc) this.renderTotalRow();
+    for (const w of written) {
+      this.dispatch('cellValueChanged', { node: w.node, data: w.node.data, column: col, colId: col.colId, oldValue: w.oldValue, newValue: w.value, value: w.value, source: 'bulk' }, this.options.onCellValueChanged);
+    }
+    this.announce(`${col.headerName} updated on ${res.updated} row${res.updated === 1 ? '' : 's'}${res.rejected.length ? `, ${res.rejected.length} rejected` : ''}${this.options.batchEditing && res.updated ? ', pending approval' : ''}`);
+    return res;
   }
 
   /** Parses and validates a typed value without writing it. */

@@ -22,6 +22,10 @@ declare module '@aurum-grid/core' {
     listViews(): SavedView[];
     applyView(name: string): boolean;
     deleteView(name: string): boolean;
+    /** A saved view as a compact text token (base64url JSON) to send to a colleague or put in a link. */
+    exportView(name: string): string;
+    /** Save a view from `exportView()` text. Returns the saved view, or throws if the text is not a view. */
+    importView(text: string, opts?: { name?: string; apply?: boolean }): SavedView;
   }
 }
 
@@ -92,6 +96,51 @@ function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
 }
 
+const VIEW_PREFIX = 'agv1.';
+const MAX_VIEW_TOKEN = 64 * 1024;
+
+function toBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(token: string): string {
+  const b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+/** Decode and check a token from exportView(). Only plain data is accepted; nothing is executed. */
+export function parseViewToken(text: string): { name: string; state: GridState } {
+  const token = text.trim();
+  if (!token.startsWith(VIEW_PREFIX) || token.length > MAX_VIEW_TOKEN) throw new Error('This is not a saved-view link.');
+  let data: unknown;
+  try {
+    data = JSON.parse(fromBase64Url(token.slice(VIEW_PREFIX.length)));
+  } catch {
+    throw new Error('This saved-view link is damaged.');
+  }
+  const d = data as { name?: unknown; state?: Partial<GridState> };
+  const st = d?.state;
+  if (!st || typeof st !== 'object' || st.version !== 1 || !Array.isArray(st.columnState) || (st.filterModel != null && typeof st.filterModel !== 'object')) {
+    throw new Error('This saved-view link is damaged.');
+  }
+  const state: GridState = {
+    version: 1,
+    columnState: st.columnState.filter((c) => c && typeof c === 'object' && typeof (c as { colId?: unknown }).colId === 'string'),
+    filterModel: (st.filterModel ?? {}) as FilterModel,
+    quickFilterText: typeof st.quickFilterText === 'string' ? st.quickFilterText.slice(0, 500) : '',
+    selectedRowIds: [],
+    expandedGroupIds: Array.isArray(st.expandedGroupIds) ? st.expandedGroupIds.filter((x): x is string => typeof x === 'string') : [],
+    focusedCell: null,
+    ...(st.pagination && typeof st.pagination === 'object' ? { pagination: st.pagination } : {}),
+    ...(typeof st.viewMode === 'string' ? { viewMode: st.viewMode } : {}),
+  };
+  return { name: typeof d.name === 'string' ? d.name : 'Imported view', state };
+}
+
 export const SavedViewsModule: GridModule = {
   name: 'SavedViewsModule',
   install(grid: Grid<any>) {
@@ -144,6 +193,20 @@ export const SavedViewsModule: GridModule = {
         const next = views.filter((v) => v.name !== name);
         write(next);
         return next.length !== views.length;
+      },
+      exportView(name: string): string {
+        const v = read().find((x) => x.name === name);
+        if (!v) throw new Error(`No saved view called "${name}"`);
+        return VIEW_PREFIX + toBase64Url(JSON.stringify({ name: v.name, state: v.state }));
+      },
+      importView(text: string, opts: { name?: string; apply?: boolean } = {}): SavedView {
+        const parsed = parseViewToken(text);
+        const clean = (opts.name ?? parsed.name).trim().slice(0, 80) || 'Imported view';
+        const view: SavedView = { name: clean, savedAt: new Date().toISOString(), state: parsed.state };
+        write([...read().filter((v) => v.name !== clean), view]);
+        if (opts.apply) grid.setState(view.state);
+        grid.announce(`Imported view "${clean}"`);
+        return view;
       },
     };
     Object.assign(grid, api);

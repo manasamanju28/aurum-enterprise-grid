@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => ({
       { find: '@aurum-grid/ai', replacement: pkg('ai/src/index.ts') },
       { find: '@aurum-grid/dashboard', replacement: pkg('dashboard/src/index.ts') },
       { find: '@aurum-grid/gantt', replacement: pkg('gantt/src/index.ts') },
+      { find: '@aurum-grid/migrate', replacement: pkg('migrate/src/index.ts') },
     ],
   },
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 2000, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096 },
