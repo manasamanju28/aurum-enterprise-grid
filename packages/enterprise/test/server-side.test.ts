@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  createGrid, createMemoryServerSideDatasource, type Grid, type GridOptions, type IServerSideGetRowsRequest,
-} from '../src/index';
+import { createGrid, ModuleRegistry, type Grid, type GridOptions, type IServerSideGetRowsRequest } from '@aurum-grid/core';
+import { createMemoryServerSideDatasource, ServerSideRowModelModule, RowGroupingModule, SetFilterModule } from '../src/index';
 
 interface Case {
   id: string;
@@ -27,6 +26,7 @@ let host: HTMLDivElement;
 let grid: Grid<Case>;
 
 beforeEach(() => {
+  ModuleRegistry.register(ServerSideRowModelModule, RowGroupingModule, SetFilterModule);
   host = document.createElement('div');
   host.style.height = '400px';
   document.body.append(host);
@@ -34,6 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   grid?.destroy();
   host.remove();
+  ModuleRegistry.unregisterAll();
 });
 
 function make(opts: Partial<GridOptions<Case>>): Grid<Case> {

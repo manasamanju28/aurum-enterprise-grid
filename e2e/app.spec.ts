@@ -22,14 +22,14 @@ test('every navigation item loads its page without errors', async ({ page }) => 
   const errors = await collectErrors(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  for (const name of ['Trades', 'Finance', 'KYC', 'Governance', 'AI Studio', 'Pricing', 'Security']) {
+  for (const name of ['Trades', 'Finance', 'Big data', 'Governance', 'AI Studio', 'Get started', 'Pricing']) {
     await nav.getByRole('link', { name, exact: true }).click();
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
   }
-  for (const name of ['People', 'Import', 'AI Lab', 'Product tour', 'All features', 'Compatibility', 'Accessibility', 'Gantt', 'Themes', 'Usage insights']) {
+  for (const name of ['People', 'Import', 'AI Lab', 'Product tour', 'All features', 'Compatibility', 'Accessibility', 'Security', 'Gantt', 'Themes', 'Usage insights']) {
     await page.getByTestId('nav-more').click();
-    await page.getByRole('link', { name, exact: true }).click();
+    await page.locator('.nav-more-pop').getByRole('link', { name, exact: true }).click();
     await expect(page.getByTestId('nav-more')).toContainText(name);
     await expect(page.locator('h1')).toBeVisible();
   }

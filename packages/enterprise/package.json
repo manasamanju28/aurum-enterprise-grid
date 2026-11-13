@@ -22,7 +22,7 @@
     "*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -38,6 +38,7 @@
     "table",
     "enterprise",
     "pivot",
-    "ag-grid alternative"
+    "ag-grid alternative",
+    "aurum-grid-enterprise"
   ]
 }

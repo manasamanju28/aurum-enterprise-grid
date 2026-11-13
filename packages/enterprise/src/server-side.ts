@@ -1,35 +1,15 @@
-import { RowNode } from './row-node.js';
-import type {
-  ColumnVO,
-  FilterModel,
-  GridOptions,
-  IServerSideDatasource,
-  IServerSideGetRowsRequest,
-  SortModelItem,
-} from './types.js';
-
-/** What the grid needs from any lazily loaded row model (infinite or server-side). */
-export interface LazyRowModel<T = any> {
-  getRowCount(): number;
-  getRow(index: number): RowNode<T>;
-  getLoadedNodes(): RowNode<T>[];
-  isLastRowKnown(): boolean;
-  getBlockStates(): Record<number, string>;
-  purge(): void;
-  refresh(): void;
-  destroy(): void;
-}
-
-export interface ServerSideHost<T> {
-  options: GridOptions<T>;
-  api: unknown;
-  getSortModel(): SortModelItem[];
-  getFilterModel(): FilterModel;
-  getRowGroupCols(): ColumnVO[];
-  getValueCols(): ColumnVO[];
-  onBlockLoaded(): void;
-  onBlockFailed(error: unknown): void;
-}
+/*
+ * Aurum Grid Enterprise: server-side row model. Licensed under the Aurum Grid Enterprise licence.
+ */
+import {
+  RowNode,
+  type ColumnVO,
+  type GridModule,
+  type IServerSideDatasource,
+  type IServerSideGetRowsRequest,
+  type ServerSideHost,
+  type ServerSideModel,
+} from '@aurum-grid/core';
 
 interface Block<T> {
   state: 'loading' | 'loaded' | 'failed';
@@ -105,7 +85,7 @@ interface Segment<T> {
  * Display indexes are resolved through a list of segments and a binary search, so
  * the cost does not grow with the total number of rows on the server.
  */
-export class ServerSideRowModel<T = any> implements LazyRowModel<T> {
+export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
   private root: Store<T>;
   private stores = new Map<string, Store<T>>();
   private expandedIds = new Set<string>();
@@ -466,3 +446,10 @@ export class ServerSideRowModel<T = any> implements LazyRowModel<T> {
     this.datasource?.destroy?.();
   }
 }
+
+/** `rowModelType: 'serverSide'`. */
+export const ServerSideRowModelModule: GridModule = {
+  name: 'ServerSideRowModel',
+  provides: { serverSideRowModel: <T>(host: ServerSideHost<T>) => new ServerSideRowModel<T>(host) },
+  install() {},
+};

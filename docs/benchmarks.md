@@ -2,13 +2,13 @@
 
 ## Server-side row model: 1M and 2M rows
 
-The KYC queue page on the website (`#/kyc`) has a **Run** button that measures these steps in
+The *Big data* page on the website (`#/big-data`) has a **Run** button that measures these steps in
 your own browser. Run it there for numbers on your hardware; the table below is one run.
 
 **Machine:** 2-core Intel Xeon @ 2.30 GHz cloud VM, 7 GB RAM, headless Chromium 153, Linux.
 **Date:** 12 November 2026. Each step starts with an empty cache and no network delay.
 
-The "server" is JavaScript in the same tab, holding the cases column by column in typed arrays.
+The "server" is JavaScript in the same tab, holding the records column by column in typed arrays.
 In production a database does the grouping, sorting and filtering, so those rows depend on your
 database; the two **Grid** rows are the grid's own cost and do not grow with the data set.
 
@@ -38,6 +38,6 @@ server-side row model.
 
 ```bash
 pnpm --filter @aurum-grid/demo build && pnpm --filter @aurum-grid/demo preview
-# open http://localhost:4173/#/kyc, pick 1,000,000 or 2,000,000 cases, press Run
+# open http://localhost:4173/#/big-data, pick 1,000,000 or 2,000,000 rows, press Run
 pnpm vitest run packages/core/test/server-side.test.ts   # includes a 1,000,000-row test
 ```

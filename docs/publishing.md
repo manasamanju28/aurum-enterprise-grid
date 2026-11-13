@@ -1,5 +1,8 @@
 # Publishing to GitHub and npm
 
+For the full 0.6 release checklist (both editions, Stripe, website, onboarding) see [deploy.md](deploy.md).
+All packages are public on npm: Community packages are MIT, Enterprise packages carry the Enterprise licence.
+
 ## 1. Push to GitHub
 ```bash
 gh repo create manasamanju28/aurum-enterprise-grid --private --source=. --push
@@ -17,13 +20,13 @@ Replace `YOUR-ORG` in `packages/aurum-grid/package.json` (repository/homepage) a
 ```bash
 npm login
 pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
-pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites workspace:* to 0.2.0
+pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites workspace:* to the release version
 ```
 
 ## 4. Or publish from CI (recommended)
 1. Create an npm **automation** token and add it to GitHub as the `NPM_TOKEN` secret, in an environment named `npm`.
-2. Bump versions: `pnpm -r exec npm version 0.2.1 --no-git-tag-version`.
-3. Commit, then tag and push: `git tag v0.2.1 && git push --tags`.
+2. Bump versions: `pnpm release 0.6.1` (sets every version).
+3. Commit, then tag and push: `git tag v0.6.1 && git push --tags`.
 4. `.github/workflows/release.yml` then:
    - audits dependencies;
    - runs every check;
@@ -33,6 +36,6 @@ pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites works
 ## Try the tarballs locally first
 ```bash
 mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$PWD/release"
-cd /some/app && npm install /path/to/release/aurum-grid-0.2.0.tgz /path/to/release/aurum-grid-core-0.2.0.tgz …
+cd /some/app && npm install /path/to/release/aurum-grid-core-0.6.0.tgz   # Community; add aurum-grid-enterprise-0.6.0.tgz for Enterprise
 ```
 Packages ship only `dist/`, README and LICENSE.

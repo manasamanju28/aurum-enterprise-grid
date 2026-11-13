@@ -1,12 +1,16 @@
 <p align="center"><img src="apps/demo/src/assets/logo-full.png" width="160" alt="Aurum Grid"></p>
 
-# Aurum Grid — Enterprise Data Grid
+# Aurum Grid — Data Grid for JavaScript, React, Angular and Vue
 
-A framework-agnostic, AG Grid–compatible data grid for JavaScript, React, Angular, Vue and web components,
-with enterprise modules (pivot, range selection, Excel, advanced filter, tool panels, saved views),
-charts, dashboards, offline AI analysis, a Gantt scheduler, an AG Grid migration codemod and an MCP server.
+A framework-agnostic, AG Grid–compatible data grid in two editions:
 
-**Licensing:** free 30-day evaluation, then **$200 per developer per year** (see [LICENSE.md](LICENSE.md) and [docs/licensing.md](docs/licensing.md)).
+- **Aurum Grid Community** — free and open source (MIT). Sorting, filtering, editing, selection, CSV,
+  pinning, pagination, infinite scrolling, themes and accessibility, for React, Angular, Vue and plain JavaScript.
+- **Aurum Grid Enterprise** — **$200 per developer per year**, 30-day free trial. Adds grouping and aggregation,
+  tree data, master/detail, pivoting, the server-side row model, Excel, range selection, tool panels, saved views,
+  bulk update, governance (audit, approvals), charts, dashboards, Gantt and AI.
+
+Feature by feature: [docs/editions.md](docs/editions.md). Licences: [LICENSE.md](LICENSE.md), [docs/licensing.md](docs/licensing.md).
 
 ## Why teams choose Aurum Grid
 
@@ -33,22 +37,23 @@ See [docs/governance.md](docs/governance.md), [docs/security-overview.md](docs/s
 ## Quick start
 
 ```bash
-npm install aurum-grid                  # everything: grid, enterprise, charts, dashboards, Gantt, AI
-# or pick packages:
-npm install @aurum-grid/core            # + @aurum-grid/react | @aurum-grid/vue | @aurum-grid/vanilla
-npm install @aurum-grid/enterprise      # optional modules
+# Community (free, MIT)
+npm install @aurum-grid/core            # + @aurum-grid/react | @aurum-grid/angular | @aurum-grid/vue | @aurum-grid/vanilla
+
+# Enterprise (30-day trial, then a licence key)
+npm install @aurum-grid/enterprise      # Enterprise grid features
+npm install aurum-grid                  # or everything at once: grid, Enterprise, charts, dashboards, Gantt, AI
 ```
 
 CDN: `https://cdn.jsdelivr.net/npm/aurum-grid/dist/aurum-grid.umd.js` (exposes `window.AurumGrid`) + `dist/aurum-grid.css`.
 
 ```ts
-import { createGrid, LicenseManager } from '@aurum-grid/core';
-import { registerEnterprise } from '@aurum-grid/enterprise';
+import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';   // Enterprise only; leave out for Community
 import '@aurum-grid/core/styles.css';
 import '@aurum-grid/enterprise/styles.css';
 
-LicenseManager.setLicenseKey(import.meta.env.VITE_AGRID_KEY); // optional during the trial
-registerEnterprise();
+registerEnterprise({ licenseKey: import.meta.env.VITE_AGRID_KEY }); // key optional during the trial
 
 const api = createGrid(document.querySelector('#grid')!, {
   columnDefs: [

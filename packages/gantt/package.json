@@ -19,16 +19,20 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@aurum-grid/core": "workspace:*"
+    "@aurum-grid/core": "workspace:*",
+    "@aurum-grid/enterprise": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
   },
   "sideEffects": [
     "*.css"
+  ],
+  "keywords": [
+    "aurum-grid-enterprise"
   ]
 }

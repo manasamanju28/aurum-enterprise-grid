@@ -49,7 +49,7 @@ export default function AccessibilityPage() {
         <Panel id="a11y-auto" title="Automated on every release" description="axe-core with the wcag2a, wcag2aa, wcag21a, wcag21aa and wcag22aa rules.">
           <ul className="check-list">
             <li>Every page of this website, including this one, in the default theme</li>
-            <li>All eight built-in themes on the Trades, Governance, Gantt, Features and KYC queue pages</li>
+            <li>All eight built-in themes on the Trades, Governance, Gantt, Features and Big data pages</li>
             <li>States that only exist after a click: filter popup, select and form editors, menus and dialogs</li>
             <li>Colour contrast of every theme token pair with <code>auditThemeContrast()</code></li>
           </ul>

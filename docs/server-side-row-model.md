@@ -5,10 +5,13 @@ a time. Grouping, sorting, filtering and aggregation run on the server; a group'
 fetched when the user opens it.
 
 The contract is the same as AG Grid's `rowModelType: 'serverSide'`, so an existing AG Grid
-server-side datasource usually works unchanged.
+server-side datasource usually works unchanged. It is an **Enterprise** feature.
 
 ```ts
 import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
+
+registerEnterprise();
 
 createGrid(el, {
   rowModelType: 'serverSide',
@@ -92,11 +95,11 @@ arrive after a reload are ignored.
 
 ## Trying it without a server
 
-`createMemoryServerSideDatasource(rows, { latencyMs })` answers the same requests from an in-memory
+`createMemoryServerSideDatasource(rows, { latencyMs })` (from `@aurum-grid/enterprise`) answers the same requests from an in-memory
 array — grouping, sorting, filtering and aggregating like a server would. Use it for prototypes,
 tests and demos.
 
-The KYC queue on the website (`#/kyc`) runs 1,000,000 or 2,000,000 generated cases through the
+The large-data page on the website (`#/big-data`) runs 1,000,000 or 2,000,000 generated cases through the
 server-side model, with a benchmark you can run in the browser — see [benchmarks.md](benchmarks.md).
 
 ## Not supported yet

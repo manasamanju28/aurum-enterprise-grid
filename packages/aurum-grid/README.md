@@ -49,7 +49,9 @@ They accept the same options object.
 
 ## Licence
 
+`aurum-grid` is **Aurum Grid Enterprise** in one package (Enterprise features are registered when you import it).
 You can evaluate free for 30 days. After that, a licence costs **$200 per developer per year**.
+For the free, MIT-licensed Community edition install `@aurum-grid/core` instead.
 
 ```js
 import { LicenseManager } from 'aurum-grid';

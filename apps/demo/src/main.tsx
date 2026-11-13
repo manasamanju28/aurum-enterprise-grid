@@ -1,7 +1,8 @@
 import { StrictMode, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerEnterprise } from '@aurum-grid/enterprise';
-import { LicenseManager, THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
+import { THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
+import { LicenseManager } from '@aurum-grid/enterprise';
 import '@aurum-grid/core/styles.css';
 import '@aurum-grid/enterprise/styles.css';
 import '@aurum-grid/charts/styles.css';
@@ -16,7 +17,8 @@ import { AiProvider } from './ai-context';
 import { ToastProvider } from './toast';
 import { AiOptionsMenu } from './ai-options';
 import TradesPage from './pages/Trades';
-import KycQueuePage from './pages/KycQueue';
+import BigDataPage from './pages/BigData';
+import GetStartedPage from './pages/GetStarted';
 import CompatibilityPage from './pages/Compatibility';
 import AccessibilityPage from './pages/Accessibility';
 import FinanceDashboardPage from './pages/FinanceDashboard';
@@ -36,7 +38,10 @@ import { FeedbackWidget, PageHelpful } from './feedback';
 import { ConsentBanner, trackPage } from './analytics';
 import { SITE } from './site-config';
 
-registerEnterprise();
+// `?edition=community` runs the whole site as Aurum Grid Community (no Enterprise modules), so visitors
+// can see exactly what the free edition does. Not remembered: reload without it to get Enterprise back.
+const COMMUNITY_PREVIEW = new URLSearchParams(location.search).get('edition') === 'community';
+if (!COMMUNITY_PREVIEW) registerEnterprise();
 // The evaluation watermark links to checkout (or to the pricing page when no checkout is configured).
 LicenseManager.setPurchaseUrl(SITE.checkoutUrl ?? (location.protocol === 'https:' ? `${location.origin}${location.pathname}#/pricing` : null));
 // The hosted single-file preview runs in a sandbox that blocks print dialogs.
@@ -67,14 +72,15 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; mor
   { path: 'trades', label: 'Trades', Component: TradesPage },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
   { path: 'people', label: 'People', Component: PeopleDashboardPage, more: true },
-  { path: 'kyc', label: 'KYC', Component: KycQueuePage },
+  { path: 'big-data', label: 'Big data', Component: BigDataPage },
   { path: 'import', label: 'Import', Component: ImportPage, more: true },
   { path: 'governance', label: 'Governance', Component: GovernancePage },
   { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
   { path: 'studio', label: 'AI Studio', Component: StudioPage },
   { path: 'tour', label: 'Product tour', Component: TourPage, more: true },
+  { path: 'get-started', label: 'Get started', Component: GetStartedPage },
   { path: 'pricing', label: 'Pricing', Component: PricingPage },
-  { path: 'security', label: 'Security', Component: SecurityPage },
+  { path: 'security', label: 'Security', Component: SecurityPage, more: true },
   { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
   { path: 'compatibility', label: 'Compatibility', Component: CompatibilityPage, more: true },
   { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, more: true },
@@ -122,13 +128,20 @@ function useRoute(): string {
 }
 
 function LicenseBadge() {
+  if (COMMUNITY_PREVIEW) {
+    return <a className="license-badge lb-valid" href={`${location.pathname}#/get-started`} title="You are viewing the Community edition. Click to return to the full site." data-testid="community-preview">Community edition · free</a>;
+  }
+  return <EnterpriseBadge />;
+}
+
+function EnterpriseBadge() {
   const [status, setStatus] = useState(LicenseManager.getStatus());
   useEffect(() => {
     void LicenseManager.ready().then(setStatus);
     return LicenseManager.subscribe(setStatus);
   }, []);
-  const text = status.state === 'valid' ? 'Licensed' : status.state === 'trial' ? `Trial · ${status.daysLeft}d left` : status.state === 'checking' ? 'Checking license' : 'License needed';
-  return <a className={`license-badge lb-${status.state}`} href="#/pricing" title="Pricing and licence keys">{status.state === 'valid' ? text : `${text} · Buy`}</a>;
+  const text = status.state === 'valid' ? 'Enterprise licensed' : status.state === 'trial' ? `Enterprise trial · ${status.daysLeft}d` : status.state === 'checking' ? 'Checking licence' : 'Licence needed';
+  return <a className={`license-badge lb-${status.state}`} href="#/pricing" title="Enterprise licence status, pricing and keys">{status.state === 'valid' ? text : `${text} · Buy`}</a>;
 }
 
 function Shell() {
@@ -186,7 +199,7 @@ function Shell() {
               location.reload();
             }}>Reset demo settings</button>
         </nav>
-        <span>{SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
+        <span>Community: free, MIT licence. Enterprise: {SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
       </footer>
     </>
   );

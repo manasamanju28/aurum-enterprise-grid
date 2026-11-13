@@ -3,6 +3,7 @@ import type { Column } from './column.js';
 import type { AggFunc, ColumnFilterModel, FilterModel, GridOptions } from './types.js';
 import { evaluateColumnFilter, isFilterModelActive } from './filters.js';
 import { defaultCompare } from './utils.js';
+import { ModuleRegistry, hasEnterpriseFeature } from './modules.js';
 
 /** What the row model needs from the grid. Kept narrow so it is unit-testable. */
 export interface RowModelHost<T = any> {
@@ -23,6 +24,13 @@ export interface RowModelHost<T = any> {
 }
 
 export const AUTO_GROUP_COL_ID = 'ag-Grid-AutoColumn';
+
+/** Row grouping, tree data and aggregation. Supplied by @aurum-grid/enterprise (RowGroupingModule). */
+export interface RowGroupingEngine {
+  group<T>(model: ClientRowModel<T>, nodes: RowNode<T>[], cols: Column<T>[], level: number, parent: RowNode<T>): RowNode<T>[];
+  buildTree<T>(model: ClientRowModel<T>, filterFn: ((n: RowNode<T>) => boolean) | null): void;
+  aggregateTree<T>(model: ClientRowModel<T>, node: RowNode<T>): void;
+}
 
 export function aggregate(fn: AggFunc, values: unknown[]): unknown {
   if (typeof fn === 'function') return fn(values);
@@ -47,13 +55,14 @@ export class ClientRowModel<T = any> {
   /** Rows after filter/sort/group/flatten (before pagination). */
   flat: RowNode<T>[] = [];
   /** Group nodes we have created, reused so state survives refreshes. */
-  private groupCache = new Map<string, RowNode<T>>();
+  /** @internal Group nodes by id, reused so open/closed state survives refreshes. */
+  groupCache = new Map<string, RowNode<T>>();
   private detailCache = new Map<string, RowNode<T>>();
   private quickCache = new WeakMap<RowNode<T>, string>();
   private idCounter = 0;
   filteredLeafCount = 0;
 
-  constructor(private host: RowModelHost<T>) {}
+  constructor(readonly host: RowModelHost<T>) {}
 
   /* ------------ data management ------------ */
 
@@ -164,27 +173,37 @@ export class ClientRowModel<T = any> {
   refresh(): void {
     const { options } = this.host;
     const filterFn = this.buildFilter();
+    const engine = ModuleRegistry.getProvider<RowGroupingEngine>('rowGrouping');
 
-    if (options.treeData && options.getDataPath) {
-      this.buildTree(filterFn);
+    if (options.treeData && options.getDataPath && hasEnterpriseFeature('treeData') && engine) {
+      engine.buildTree(this, filterFn);
     } else {
       const filtered = filterFn ? this.leaves.filter(filterFn) : this.leaves.slice();
       for (const n of this.leaves) n.parent = null;
       this.filteredLeafCount = filtered.length;
-      const groupCols = this.host.getRowGroupColumns();
-      this.root.childrenAfterGroup = groupCols.length ? this.group(filtered, groupCols, 0, this.root) : filtered;
+      let groupCols = this.host.getRowGroupColumns();
+      if (groupCols.length && !(hasEnterpriseFeature('rowGrouping') && engine)) groupCols = [];
+      this.root.childrenAfterGroup = groupCols.length ? engine!.group(this, filtered, groupCols, 0, this.root) : filtered;
       this.root.childrenAfterFilter = this.root.childrenAfterGroup;
       this.root.allLeafChildren = filtered;
       for (const n of filtered) if (!groupCols.length) n.level = 0;
     }
-    if (options.masterDetail) {
+    if (this.masterDetailOn()) {
       for (const n of this.leaves) n.master = n.data !== undefined && (options.isRowMaster?.(n.data) ?? true);
     }
     this.host.getPivotHook()?.(this.root.allLeafChildren);
-    this.aggregateTree(this.root);
+    if (engine && this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup) && hasEnterpriseFeature('rowGrouping')) {
+      engine.aggregateTree(this, this.root);
+    } else if (this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup)) {
+      hasEnterpriseFeature('rowGrouping');
+    }
     this.sortTree(this.root);
     this.flat = [];
     this.flatten(this.root.childrenAfterFilter, this.flat);
+  }
+
+  private masterDetailOn(): boolean {
+    return !!this.host.options.masterDetail && hasEnterpriseFeature('masterDetail');
   }
 
   private buildFilter(): ((n: RowNode<T>) => boolean) | null {
@@ -223,7 +242,8 @@ export class ClientRowModel<T = any> {
     };
   }
 
-  private groupNode(id: string, key: string, field: string, level: number, parent: RowNode<T>): RowNode<T> {
+  /** @internal */
+  groupNode(id: string, key: string, field: string, level: number, parent: RowNode<T>): RowNode<T> {
     let g = this.groupCache.get(id);
     if (!g) {
       g = new RowNode<T>(id);
@@ -237,145 +257,6 @@ export class ClientRowModel<T = any> {
     g.level = level;
     g.parent = parent === this.root ? null : parent;
     return g;
-  }
-
-  private group(nodes: RowNode<T>[], cols: Column<T>[], level: number, parent: RowNode<T>): RowNode<T>[] {
-    const col = cols[level];
-    const buckets = new Map<string, RowNode<T>[]>();
-    for (const n of nodes) {
-      const v = this.host.getValue(col, n);
-      const key = v == null || v === '' ? '(Blanks)' : String(v instanceof Date ? v.toISOString().slice(0, 10) : v);
-      let arr = buckets.get(key);
-      if (!arr) buckets.set(key, (arr = []));
-      arr.push(n);
-    }
-    const out: RowNode<T>[] = [];
-    const prefix = parent === this.root ? '' : parent.id.slice(6) + '\u0001';
-    for (const [key, members] of buckets) {
-      const g = this.groupNode(`group:${prefix}${key}`, key, col.colId, level, parent);
-      g.allLeafChildren = members;
-      if (level + 1 < cols.length) {
-        g.childrenAfterGroup = this.group(members, cols, level + 1, g);
-      } else {
-        g.childrenAfterGroup = members;
-        for (const m of members) {
-          m.level = level + 1;
-          m.parent = g;
-        }
-      }
-      g.childrenAfterFilter = g.childrenAfterGroup;
-      out.push(g);
-    }
-    return out;
-  }
-
-  private buildTree(filterFn: ((n: RowNode<T>) => boolean) | null): void {
-    const getPath = this.host.options.getDataPath!;
-    const nodesByPath = new Map<string, RowNode<T>>();
-    const top: RowNode<T>[] = [];
-    const ensure = (path: string[]): RowNode<T> => {
-      const key = path.join('\u0001');
-      let n = nodesByPath.get(key);
-      if (n) return n;
-      n = this.groupNode(`group:${key}`, path[path.length - 1], AUTO_GROUP_COL_ID, path.length - 1, this.root);
-      n.filler = true;
-      n.data = undefined;
-      n.childrenAfterGroup = [];
-      nodesByPath.set(key, n);
-      attach(n, path);
-      return n;
-    };
-    const attach = (n: RowNode<T>, path: string[]) => {
-      if (path.length === 1) {
-        n.parent = null;
-        top.push(n);
-      } else {
-        const p = ensure(path.slice(0, -1));
-        n.parent = p;
-        p.childrenAfterGroup.push(n);
-      }
-    };
-    for (const leaf of this.leaves) {
-      const path = getPath(leaf.data as T).map(String);
-      if (!path.length) continue;
-      leaf.key = path[path.length - 1];
-      leaf.level = path.length - 1;
-      leaf.childrenAfterGroup = [];
-      leaf.group = false;
-      const key = path.join('\u0001');
-      const existing = nodesByPath.get(key);
-      if (existing && existing.filler) {
-        // A filler was created for this path before the real row arrived: adopt its children.
-        leaf.childrenAfterGroup = existing.childrenAfterGroup;
-        for (const c of leaf.childrenAfterGroup) c.parent = leaf;
-        const siblings = existing.parent ? existing.parent.childrenAfterGroup : top;
-        siblings.splice(siblings.indexOf(existing), 1, leaf);
-        leaf.parent = existing.parent;
-        nodesByPath.set(key, leaf);
-      } else {
-        nodesByPath.set(key, leaf);
-        attach(leaf, path);
-      }
-    }
-    // Nodes with children behave as groups (expandable).
-    for (const n of nodesByPath.values()) {
-      n.group = n.childrenAfterGroup.length > 0;
-      if (n.group && !n.filler && !this.groupCache.has(`tree:${n.id}`)) {
-        const def = this.host.options.groupDefaultExpanded ?? 0;
-        n.expanded = n.expanded || def === -1 || n.level < def;
-        this.groupCache.set(`tree:${n.id}`, n);
-      }
-    }
-    // filter: keep a node if it passes, or any descendant passes; children of a passing node stay.
-    let count = 0;
-    const applyFilter = (list: RowNode<T>[], ancestorPassed: boolean): RowNode<T>[] => {
-      const out: RowNode<T>[] = [];
-      for (const n of list) {
-        const self = !n.filler && (!filterFn || filterFn(n));
-        const kids = applyFilter(n.childrenAfterGroup, ancestorPassed || self);
-        n.childrenAfterFilter = kids;
-        if (self || ancestorPassed || kids.length) {
-          out.push(n);
-          if (!n.filler) count++;
-        }
-      }
-      return out;
-    };
-    this.root.childrenAfterGroup = top;
-    this.root.childrenAfterFilter = applyFilter(top, false);
-    this.filteredLeafCount = count;
-    const leaves: RowNode<T>[] = [];
-    const collect = (list: RowNode<T>[]) => {
-      for (const n of list) {
-        if (!n.filler) leaves.push(n);
-        collect(n.childrenAfterFilter);
-      }
-    };
-    collect(this.root.childrenAfterFilter);
-    this.root.allLeafChildren = leaves;
-  }
-
-  private aggregateTree(node: RowNode<T>): void {
-    const valueCols = this.host.getAllColumns().filter((c) => c.aggFunc && !c.isAutoGroup);
-    if (!valueCols.length) return;
-    const visit = (n: RowNode<T>): RowNode<T>[] => {
-      // collect the filtered data rows under n (group rows have no data; tree parents do)
-      const leaves: RowNode<T>[] = [];
-      for (const c of n.childrenAfterFilter) {
-        if (c.data !== undefined && !c.filler && !c.detail) leaves.push(c);
-        if (c.childrenAfterFilter.length) leaves.push(...visit(c));
-      }
-      if (n.group && n !== this.root) {
-        n.aggData = {};
-        for (const col of valueCols) {
-          n.aggData[col.colId] = aggregate(col.aggFunc!, leaves.map((l) => this.host.getValue(col, l)));
-        }
-      }
-      return leaves;
-    };
-    const all = visit(node);
-    this.root.aggData = {};
-    for (const col of valueCols) this.root.aggData[col.colId] = aggregate(col.aggFunc!, all.map((l) => this.host.getValue(col, l)));
   }
 
   private sortTree(node: RowNode<T>): void {
@@ -420,11 +301,10 @@ export class ClientRowModel<T = any> {
   }
 
   private flatten(list: RowNode<T>[], out: RowNode<T>[]): void {
-    const { options } = this.host;
     for (const n of list) {
       out.push(n);
       if (n.group && n.expanded) this.flatten(n.childrenAfterFilter, out);
-      if (options.masterDetail && n.master && n.expanded) {
+      if (n.master && n.expanded && this.masterDetailOn()) {
         let d = this.detailCache.get(n.id);
         if (!d) {
           d = new RowNode<T>(`detail_${n.id}`, n.data);

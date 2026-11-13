@@ -5,6 +5,9 @@ import { ExcelExportModule } from './excel.js';
 import { AdvancedFilterModule } from './advanced-filter.js';
 import { SideBarModule } from './sidebar.js';
 import { ContextMenuModule, SavedViewsModule } from './extras.js';
+import { RowGroupingModule } from './row-grouping.js';
+import { ServerSideRowModelModule } from './server-side.js';
+import { LicenseModule, LicenseManager } from './licensing.js';
 
 export * from './pivot.js';
 export * from './range.js';
@@ -14,8 +17,26 @@ export * from './sidebar.js';
 export * from './extras.js';
 export * from './import.js';
 export * from './sync.js';
+export * from './licensing.js';
+export { RowGroupingModule, rowGroupingEngine } from './row-grouping.js';
+export { ServerSideRowModel, ServerSideRowModelModule } from './server-side.js';
+export { createMemoryServerSideDatasource } from './memory-datasource.js';
+export type { MemoryServerSideOptions } from './memory-datasource.js';
+
+/** Master / detail rows (masterDetail, detailCellRenderer). */
+export const MasterDetailModule: GridModule = { name: 'MasterDetail', install() {} };
+/** filter: 'set' — pick values from a list. */
+export const SetFilterModule: GridModule = { name: 'SetFilter', install() {} };
+/** api.bulkUpdate(): set one column on many rows with validation, undo, audit and approval. */
+export const BulkUpdateModule: GridModule = { name: 'BulkUpdate', install() {} };
 
 export const AllEnterpriseModules: GridModule[] = [
+  LicenseModule,
+  RowGroupingModule,
+  ServerSideRowModelModule,
+  MasterDetailModule,
+  SetFilterModule,
+  BulkUpdateModule,
   RangeSelectionModule,
   ExcelExportModule,
   AdvancedFilterModule,
@@ -26,13 +47,17 @@ export const AllEnterpriseModules: GridModule[] = [
 ];
 
 /**
- * Opt in to every enterprise feature. Call once before creating grids:
+ * Turn on Aurum Grid Enterprise. Call once before creating grids:
  *   import { registerEnterprise } from '@aurum-grid/enterprise';
  *   import '@aurum-grid/enterprise/styles.css';
- *   registerEnterprise();
+ *   registerEnterprise({ licenseKey: 'AGRID1.…' });   // omit the key during the 30-day trial
+ *
+ * The licence check is always included, even when you pass your own module list.
  */
-export function registerEnterprise(modules: GridModule[] = AllEnterpriseModules): void {
-  ModuleRegistry.register(...modules);
+export function registerEnterprise(opts: GridModule[] | { licenseKey?: string | null; modules?: GridModule[] } = {}): void {
+  const { licenseKey, modules = AllEnterpriseModules } = Array.isArray(opts) ? { modules: opts, licenseKey: undefined } : opts;
+  ModuleRegistry.register(LicenseModule, ...modules.filter((m) => m !== LicenseModule));
+  if (licenseKey) void LicenseManager.setLicenseKey(licenseKey);
 }
 export { createAuditTrail, verifyAuditChain, sha256Hex, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies } from './governance.js';
 export type { AuditRecord, AuditTrail, AuditTrailOptions, Snapshot, SnapshotDiff, ChangeHighlighter, Anomaly, AnomalyHighlighter } from './governance.js';

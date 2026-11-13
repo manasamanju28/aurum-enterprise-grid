@@ -68,7 +68,8 @@
     "dashboard",
     "ag-grid alternative",
     "react",
-    "vue"
+    "vue",
+    "aurum-grid-enterprise"
   ],
   "engines": {
     "node": ">=18"

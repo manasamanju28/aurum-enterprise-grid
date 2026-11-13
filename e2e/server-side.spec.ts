@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test';
 
-test('KYC queue: a million cases on the server-side row model, loaded a block at a time', async ({ page }) => {
+test('Big data: a million records on the server-side row model, loaded a block at a time', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/#/kyc');
-  await expect(page.locator('h1')).toHaveText('KYC operations queue');
-  const grid = page.getByRole('treegrid', { name: 'KYC case queue' }).or(page.getByRole('grid', { name: 'KYC case queue' }));
+  await page.goto('/#/big-data');
+  await expect(page.locator('h1')).toContainText('One million rows, server-side');
+  const grid = page.getByRole('treegrid', { name: 'Customer records' }).or(page.getByRole('grid', { name: 'Customer records' }));
   // top-level groups arrive from the "server"
   const emea = page.locator('.agr-row').filter({ hasText: 'EMEA' }).first();
   await expect(emea).toBeVisible({ timeout: 15_000 });
   await expect(emea.locator('.agr-group-count')).toHaveText(/\(\d{3},\d{3}\)/);
-  const sentBefore = Number((await page.getByTestId('kyc-rows-sent').textContent())!.replace(/,/g, ''));
+  const sentBefore = Number((await page.getByTestId('bd-rows-sent').textContent())!.replace(/,/g, ''));
   expect(sentBefore).toBeLessThan(10);
 
   // open EMEA, then High risk inside it: the request carries the group path
@@ -18,28 +18,28 @@ test('KYC queue: a million cases on the server-side row model, loaded a block at
   const high = page.locator('.agr-row').filter({ hasText: /^.*High/ }).filter({ has: page.locator('.agr-group-toggle') }).first();
   await expect(high).toBeVisible();
   await high.locator('.agr-group-toggle').click();
-  await expect(page.getByTestId('kyc-last-request')).toContainText('["EMEA","High"]');
-  await expect(page.locator('.agr-row').filter({ hasText: /KYC-\d{7}/ }).first()).toBeVisible();
-  const sent = Number((await page.getByTestId('kyc-rows-sent').textContent())!.replace(/,/g, ''));
-  expect(sent).toBeLessThan(1000); // a few blocks, not the 100k+ cases in the group
+  await expect(page.getByTestId('bd-last-request')).toContainText('["EMEA","High"]');
+  await expect(page.locator('.agr-row').filter({ hasText: /C-\d{7}/ }).first()).toBeVisible();
+  const sent = Number((await page.getByTestId('bd-rows-sent').textContent())!.replace(/,/g, ''));
+  expect(sent).toBeLessThan(1000); // a few blocks, not the 100k+ records in the group
 
   // sort is sent to the server
-  await page.locator('.agr-header-cell[data-col-id="exposure"] .agr-header-label').click();
-  await expect(page.getByTestId('kyc-last-request')).toContainText('sort exposure');
+  await page.locator('.agr-header-cell[data-col-id="value"] .agr-header-label').click();
+  await expect(page.getByTestId('bd-last-request')).toContainText('sort value');
 
   // regroup by status
-  await page.getByTestId('kyc-grouping').selectOption('status-analyst');
+  await page.getByTestId('bd-grouping').selectOption('status-owner');
   await expect(page.locator('.agr-row').filter({ hasText: 'Escalated' }).first()).toBeVisible();
   await expect(grid).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('KYC queue benchmark runs in the browser and reports every step', async ({ page }) => {
+test('Big data benchmark runs in the browser and reports every step', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto('/#/kyc');
-  await page.getByTestId('kyc-size').selectOption('250000');
-  await page.getByTestId('kyc-bench-run').click();
-  const table = page.getByTestId('kyc-bench-table');
+  await page.goto('/#/big-data');
+  await page.getByTestId('bd-size').selectOption('250000');
+  await page.getByTestId('bd-bench-run').click();
+  const table = page.getByTestId('bd-bench-table');
   await expect(table).toBeVisible({ timeout: 90_000 });
   await expect(table.locator('tbody tr')).toHaveCount(8);
   await expect(table).toContainText('Grid: jump to the middle');

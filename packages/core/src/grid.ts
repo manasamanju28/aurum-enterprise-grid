@@ -4,7 +4,8 @@ import { RowNode } from './row-node.js';
 import { EventService } from './events.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
-import { ServerSideRowModel, type LazyRowModel } from './server-side.js';
+import type { LazyRowModel, ServerSideModel, ServerSideModelFactory, ServerSideCacheState } from './lazy.js';
+import { hasEnterpriseFeature } from './modules.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu, clampToViewport } from './menus.js';
 import { instantiateEditor, editorOptions } from './editors.js';
@@ -18,7 +19,6 @@ import { toCsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } 
 import {
   h, icon, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
 } from './utils.js';
-import { LicenseManager, needsWatermark, type LicenseStatus } from '@aurum-grid/license';
 import type {
   AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
   ColumnState, FilterModel, FrameworkRendererResult, GridEvent, GridEventListener, GridEventType, GridOptions,
@@ -103,7 +103,7 @@ export class Grid<T = any> implements GridApi<T> {
   clientModel: ClientRowModel<T>;
   /** Lazily loaded model: infinite or server-side (null for the client-side model). */
   infiniteModel: LazyRowModel<T> | null = null;
-  private serverModel: ServerSideRowModel<T> | null = null;
+  private serverModel: ServerSideModel<T> | null = null;
   private displayed: RowNode<T>[] = [];
   private offsets: Float64Array = new Float64Array(1);
   private page = 0;
@@ -124,7 +124,6 @@ export class Grid<T = any> implements GridApi<T> {
   private resizeObserver: ResizeObserver | null = null;
   private disposers: Array<() => void> = [];
   private moduleDisposers: Array<() => void> = [];
-  private licenseStatus: LicenseStatus;
   private loadError: string | null = null;
 
   // layout
@@ -169,8 +168,6 @@ export class Grid<T = any> implements GridApi<T> {
     this.options = { ...options };
     for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
-    if (this.options.licenseKey) void LicenseManager.setLicenseKey(this.options.licenseKey);
-    this.licenseStatus = LicenseManager.getStatus();
 
     const host: RowModelHost<T> = {
       options: this.options,
@@ -220,11 +217,8 @@ export class Grid<T = any> implements GridApi<T> {
     this.initialColumnState = this.getColumnState();
     this.setupRowModel();
     this.wireDom();
-    this.updateWatermark(this.licenseStatus);
-    this.disposers.push(LicenseManager.subscribe((s) => this.updateWatermark(s)));
-    void LicenseManager.ready().then((s) => {
-      if (!this.destroyed) this.updateWatermark(s);
-    });
+    // Enterprise: a licence key passed as a grid option goes to the licence manager.
+    if (this.options.licenseKey) ModuleRegistry.getProvider<(key: string | null | undefined) => void>('setLicenseKey')?.(this.options.licenseKey);
 
     for (const m of ModuleRegistry.getRegistered()) {
       try {
@@ -282,7 +276,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.onFilterChanged();
     }
     if ('loading' in patch) this.renderOverlay();
-    if ('licenseKey' in patch) void LicenseManager.setLicenseKey(patch.licenseKey);
+    if ('licenseKey' in patch) ModuleRegistry.getProvider<(key: string | null | undefined) => void>('setLicenseKey')?.(patch.licenseKey);
     if ('ariaLabel' in patch) this.eViewport.setAttribute('aria-label', patch.ariaLabel ?? 'Data grid');
     const relayout: Array<keyof GridOptions<T>> = [
       'rowHeight', 'headerHeight', 'pagination', 'paginationPageSize', 'treeData', 'getDataPath', 'masterDetail',
@@ -348,7 +342,8 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   private ensureAutoGroupColumn(): void {
-    const needs = !!this.options.treeData || this.columns.some((c) => c.rowGroupActive);
+    const needs = (!!this.options.treeData && hasEnterpriseFeature('treeData'))
+      || (this.columns.some((c) => c.rowGroupActive) && hasEnterpriseFeature('rowGrouping'));
     if (!needs) {
       if (this.autoGroupCol) this.colById.delete(AUTO_GROUP_COL_ID);
       this.autoGroupCol = null;
@@ -727,8 +722,11 @@ export class Grid<T = any> implements GridApi<T> {
     this.infiniteModel?.destroy();
     this.infiniteModel = null;
     this.serverModel = null;
-    if (this.options.rowModelType === 'serverSide') {
-      this.serverModel = new ServerSideRowModel<T>({
+    const ssrm = this.options.rowModelType === 'serverSide' && hasEnterpriseFeature('serverSide')
+      ? ModuleRegistry.getProvider<ServerSideModelFactory>('serverSideRowModel')
+      : undefined;
+    if (ssrm) {
+      this.serverModel = ssrm<T>({
         options: this.options,
         api: this,
         getSortModel: () => this.getSortModel(),
@@ -804,7 +802,7 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   /** Server-side model: the state of every block cache (for diagnostics and tests). */
-  getCacheBlockState(): ReturnType<ServerSideRowModel<T>['getCacheState']> | Record<number, string> {
+  getCacheBlockState(): ServerSideCacheState[] | Record<number, string> {
     if (this.serverModel) return this.serverModel.getCacheState();
     return this.infiniteModel?.getBlockStates() ?? {};
   }
@@ -1397,6 +1395,7 @@ export class Grid<T = any> implements GridApi<T> {
     const col = this.getColumn(params.colId);
     const res = { updated: 0, unchanged: 0, skipped: 0, rejected: [] as Array<{ rowId: string; message: string }> };
     if (!col) throw new Error(`Unknown column "${params.colId}"`);
+    if (!hasEnterpriseFeature('bulkUpdate')) return res;
     const nodes = (params.nodes ?? this.getSelectedNodes()).filter((n) => !n.stub && !n.detail);
     const undo: UndoEntry<T> = [];
     const written: Array<{ node: RowNode<T>; oldValue: unknown; value: unknown }> = [];
@@ -3907,23 +3906,15 @@ export class Grid<T = any> implements GridApi<T> {
     );
   }
 
-  private updateWatermark(status: LicenseStatus): void {
-    this.licenseStatus = status;
-    const show = needsWatermark(status);
+  /**
+   * Show or clear the notice drawn over the grid. Community grids never show one; the Enterprise
+   * licence module uses it during an expired trial or with an invalid key.
+   */
+  setWatermark(content: Array<Node | string> | null): void {
+    const show = !!content?.length;
     this.eWatermark.hidden = !show;
     this.eRoot.classList.toggle('agr-unlicensed', show);
-    if (show) {
-      this.eWatermark.replaceChildren(
-        h('strong', { text: 'Aurum Grid Enterprise' }),
-        h('span', { text: status.state === 'trial-expired' ? ' · 30-day evaluation ended — license required' : ' · License invalid or expired' }),
-      );
-      const buy = LicenseManager.getPurchaseUrl?.();
-      if (buy) this.eWatermark.append(h('a', { class: 'agr-watermark-link', href: buy, target: '_blank', rel: 'noopener noreferrer', text: 'Buy a licence' }));
-    }
-  }
-
-  getLicenseStatus(): LicenseStatus {
-    return this.licenseStatus;
+    this.eWatermark.replaceChildren(...(content ?? []));
   }
 
   /* ======================================================================

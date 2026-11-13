@@ -1,22 +1,22 @@
 /*
- * A stand-in for a KYC case database: N synthetic cases held column by column in typed arrays
- * (about 20 bytes a case), answering the grid's server-side requests the way a SQL backend would:
+ * A stand-in for a database: N synthetic customer records held column by column in typed arrays
+ * (about 20 bytes a record), answering the grid's server-side requests the way a SQL backend would:
  * WHERE (filters) → GROUP BY (rowGroupCols at the current depth) → ORDER BY → LIMIT/OFFSET.
  * All names and numbers are generated. No real people or institutions.
  */
 import { evaluateColumnFilter, isFilterModelActive, type FilterModel, type IServerSideDatasource, type IServerSideGetRowsRequest, type SortModelItem } from '@aurum-grid/core';
 
-export interface KycCase {
-  caseId: string;
+export interface CaseRecord {
+  recordId: string;
   customer: string;
   region: string;
   country: string;
   segment: string;
-  risk: string;
+  priority: string;
   status: string;
-  analyst: string;
-  pep: string;
-  exposure: number;
+  owner: string;
+  channel: string;
+  value: number;
   openedDaysAgo: number;
   slaDaysLeft: number;
 }
@@ -24,37 +24,38 @@ export interface KycCase {
 export const REGIONS = ['EMEA', 'Americas', 'APAC'];
 const COUNTRIES: Record<string, string[]> = { EMEA: ['GB', 'DE', 'FR', 'NL', 'AE', 'ZA'], Americas: ['US', 'CA', 'BR', 'MX'], APAC: ['SG', 'HK', 'JP', 'AU', 'IN'] };
 const ALL_COUNTRIES = REGIONS.flatMap((r) => COUNTRIES[r]);
-export const RISKS = ['High', 'Medium', 'Low'];
-export const STATUSES = ['New', 'In review', 'Awaiting documents', 'Escalated', 'Closed'];
-const SEGMENTS = ['Retail', 'SME', 'Corporate', 'Private banking'];
-const ANALYSTS = ['A. Okafor', 'B. Lindqvist', 'C. Moreau', 'D. Tanaka', 'E. Rossi', 'F. Haddad', 'G. Novak', 'H. Silva', 'I. Kowalski', 'J. Mensah', 'K. Iyer', 'L. Brennan'];
+export const PRIORITIES = ['High', 'Medium', 'Low'];
+export const STATUSES = ['New', 'In progress', 'Waiting on customer', 'Escalated', 'Closed'];
+const SEGMENTS = ['Consumer', 'Small business', 'Mid-market', 'Enterprise'];
+const OWNERS = ['A. Okafor', 'B. Lindqvist', 'C. Moreau', 'D. Tanaka', 'E. Rossi', 'F. Haddad', 'G. Novak', 'H. Silva', 'I. Kowalski', 'J. Mensah', 'K. Iyer', 'L. Brennan'];
 const FIRST = ['Ada', 'Alan', 'Grace', 'Linus', 'Katherine', 'Tim', 'Margaret', 'Dennis', 'Barbara', 'Ken', 'Radia', 'Edsger', 'Frances', 'John', 'Hedy', 'Claude'];
 const LAST = ['Lovelace', 'Turing', 'Hopper', 'Torvalds', 'Johnson', 'Berners-Lee', 'Hamilton', 'Ritchie', 'Liskov', 'Thompson', 'Perlman', 'Dijkstra', 'Allen', 'Backus', 'Lamarr', 'Shannon'];
-const SLA_BY_RISK = [10, 30, 60];
+const SLA_BY_PRIORITY = [10, 30, 60];
+const CHANNELS = ['Web', 'Email', 'Phone', 'Partner'];
 
 type Dict = { values: string[]; codes: Uint8Array };
 
-export interface KycStats {
+export interface ServerStats {
   requests: number;
   rowsSent: number;
   lastMs: number;
   last: IServerSideGetRowsRequest | null;
 }
 
-export interface KycServer {
+export interface RecordsServer {
   size: number;
   buildMs: number;
-  datasource: IServerSideDatasource<KycCase>;
-  stats: KycStats;
+  datasource: IServerSideDatasource<CaseRecord>;
+  stats: ServerStats;
   /** Answer a request synchronously (used by the benchmark). */
-  query(req: IServerSideGetRowsRequest): { rowData: KycCase[]; rowCount: number; ms: number };
-  /** Where the exposure sits: Segment → Risk → Status totals, for the flow chart. */
-  flows(measure: 'exposure' | 'cases'): Array<{ from: string; to: string; value: number }>;
+  query(req: IServerSideGetRowsRequest): { rowData: CaseRecord[]; rowCount: number; ms: number };
+  /** Where the value sits: Segment → Priority → Status totals, for the flow chart. */
+  flows(measure: 'value' | 'records'): Array<{ from: string; to: string; value: number }>;
   setLatency(ms: number): void;
   onChange(cb: () => void): () => void;
 }
 
-export function createKycServer(size: number, seed = 20261112): KycServer {
+export function createRecordsServer(size: number, seed = 20261112): RecordsServer {
   const t0 = performance.now();
   let s = seed >>> 0;
   const rand = () => {
@@ -67,11 +68,11 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
   const region = new Uint8Array(size);
   const country = new Uint8Array(size);
   const segment = new Uint8Array(size);
-  const risk = new Uint8Array(size);
+  const priority = new Uint8Array(size);
   const status = new Uint8Array(size);
-  const analyst = new Uint8Array(size);
-  const pep = new Uint8Array(size);
-  const exposure = new Float64Array(size);
+  const owner = new Uint8Array(size);
+  const channel = new Uint8Array(size);
+  const value = new Float64Array(size);
   const opened = new Uint16Array(size);
   for (let i = 0; i < size; i++) {
     const r = rand();
@@ -81,50 +82,50 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
     country[i] = ALL_COUNTRIES.indexOf(cs[Math.floor(rand() * cs.length)]);
     const seg = rand();
     segment[i] = seg < 0.55 ? 0 : seg < 0.82 ? 1 : seg < 0.95 ? 2 : 3;
-    const isPep = rand() < 0.012;
-    pep[i] = isPep ? 1 : 0;
-    const rk = rand() + (isPep ? 0.5 : 0) + (segment[i] === 3 ? 0.2 : 0);
-    risk[i] = rk > 0.88 ? 0 : rk > 0.55 ? 1 : 2;
+    const ch = rand();
+    channel[i] = ch < 0.45 ? 0 : ch < 0.75 ? 1 : ch < 0.93 ? 2 : 3;
+    const pr = rand() + (segment[i] === 3 ? 0.2 : 0);
+    priority[i] = pr > 0.88 ? 0 : pr > 0.55 ? 1 : 2;
     const st = rand();
-    status[i] = st < 0.18 ? 0 : st < 0.46 ? 1 : st < 0.62 ? 2 : st < 0.67 + (risk[i] === 0 ? 0.08 : 0) ? 3 : 4;
-    analyst[i] = Math.floor(rand() * ANALYSTS.length);
+    status[i] = st < 0.18 ? 0 : st < 0.46 ? 1 : st < 0.62 ? 2 : st < 0.67 + (priority[i] === 0 ? 0.08 : 0) ? 3 : 4;
+    owner[i] = Math.floor(rand() * OWNERS.length);
     const scale = [2_000, 40_000, 900_000, 3_500_000][segment[i]];
-    exposure[i] = Math.round(scale * (0.2 + rand() * 1.6));
+    value[i] = Math.round(scale * (0.2 + rand() * 1.6));
     opened[i] = Math.floor(rand() * 120);
   }
   const dicts: Record<string, Dict> = {
     region: { values: REGIONS, codes: region },
     country: { values: ALL_COUNTRIES, codes: country },
     segment: { values: SEGMENTS, codes: segment },
-    risk: { values: RISKS, codes: risk },
+    priority: { values: PRIORITIES, codes: priority },
     status: { values: STATUSES, codes: status },
-    analyst: { values: ANALYSTS, codes: analyst },
-    pep: { values: ['No', 'Yes'], codes: pep },
+    owner: { values: OWNERS, codes: owner },
+    channel: { values: CHANNELS, codes: channel },
   };
-  const slaLeft = (i: number) => SLA_BY_RISK[risk[i]] - opened[i];
-  const value = (i: number, col: string): string | number => {
+  const slaLeft = (i: number) => SLA_BY_PRIORITY[priority[i]] - opened[i];
+  const cell = (i: number, col: string): string | number => {
     const d = dicts[col];
     if (d) return d.values[d.codes[i]];
     switch (col) {
-      case 'caseId': return `KYC-${String(i + 1).padStart(7, '0')}`;
+      case 'recordId': return `C-${String(i + 1).padStart(7, '0')}`;
       case 'customer': return `${FIRST[(i * 7) % FIRST.length]} ${LAST[(i * 13 + (i >> 4)) % LAST.length]}`;
-      case 'exposure': return exposure[i];
+      case 'value': return value[i];
       case 'openedDaysAgo': return opened[i];
       case 'slaDaysLeft': return slaLeft(i);
       default: return '';
     }
   };
-  const row = (i: number): KycCase => ({
-    caseId: value(i, 'caseId') as string,
-    customer: value(i, 'customer') as string,
+  const row = (i: number): CaseRecord => ({
+    recordId: cell(i, 'recordId') as string,
+    customer: cell(i, 'customer') as string,
     region: REGIONS[region[i]],
     country: ALL_COUNTRIES[country[i]],
     segment: SEGMENTS[segment[i]],
-    risk: RISKS[risk[i]],
+    priority: PRIORITIES[priority[i]],
     status: STATUSES[status[i]],
-    analyst: ANALYSTS[analyst[i]],
-    pep: pep[i] ? 'Yes' : 'No',
-    exposure: exposure[i],
+    owner: OWNERS[owner[i]],
+    channel: CHANNELS[channel[i]],
+    value: value[i],
     openedDaysAgo: opened[i],
     slaDaysLeft: slaLeft(i),
   });
@@ -142,7 +143,7 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
     for (let i = 0; i < size; i++) {
       let ok = true;
       for (const [col, m] of active) {
-        if (!evaluateColumnFilter(m, value(i, col))) { ok = false; break; }
+        if (!evaluateColumnFilter(m, cell(i, col))) { ok = false; break; }
       }
       if (ok) out[n++] = i;
     }
@@ -165,10 +166,10 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
         [...d.values].map((v, k) => [v, k] as const).sort((a, b) => a[0].localeCompare(b[0])).forEach(([, k], r) => (rank[k] = r));
         return (a: number, b: number) => dir * (rank[d.codes[a]] - rank[d.codes[b]]);
       }
-      if (m.colId === 'exposure') return (a: number, b: number) => dir * (exposure[a] - exposure[b]);
+      if (m.colId === 'value') return (a: number, b: number) => dir * (value[a] - value[b]);
       if (m.colId === 'openedDaysAgo') return (a: number, b: number) => dir * (opened[a] - opened[b]);
       if (m.colId === 'slaDaysLeft') return (a: number, b: number) => dir * (slaLeft(a) - slaLeft(b));
-      return (a: number, b: number) => dir * String(value(a, m.colId)).localeCompare(String(value(b, m.colId)));
+      return (a: number, b: number) => dir * String(cell(a, m.colId)).localeCompare(String(cell(b, m.colId)));
     });
     out.sort((a, b) => {
       for (const c of cmps) {
@@ -186,7 +187,7 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
     const t = performance.now();
     const base = where(req.filterModel);
     const depth = req.groupKeys.length;
-    const key = JSON.stringify([req.groupKeys, req.rowGroupCols.map((c) => c.id), depth < req.rowGroupCols.length ? req.sortModel.filter((m) => m.colId === req.rowGroupCols[depth].id || m.colId === 'exposure') : req.sortModel]);
+    const key = JSON.stringify([req.groupKeys, req.rowGroupCols.map((c) => c.id), depth < req.rowGroupCols.length ? req.sortModel.filter((m) => m.colId === req.rowGroupCols[depth].id || m.colId === 'value') : req.sortModel]);
     let entry = cache.get(key);
     if (!entry) {
       // rows inside the opened group
@@ -200,29 +201,28 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
         let n = 0;
         for (let j = 0; j < base.length; j++) {
           const i = base[j];
-          if (scopeCols.every((c) => (c.dict ? c.dict.codes[i] === c.code : String(value(i, c.id)) === c.k))) out[n++] = i;
+          if (scopeCols.every((c) => (c.dict ? c.dict.codes[i] === c.code : String(cell(i, c.id)) === c.k))) out[n++] = i;
         }
         scope = out.subarray(0, n);
       }
       if (depth < req.rowGroupCols.length) {
         const col = req.rowGroupCols[depth].id;
-        const buckets = new Map<string, { n: number; sum: number; high: number }>();
+        const buckets = new Map<string, { n: number; sum: number }>();
         for (let j = 0; j < scope.length; j++) {
           const i = scope[j];
-          const v = String(value(i, col));
+          const v = String(cell(i, col));
           let b = buckets.get(v);
-          if (!b) buckets.set(v, (b = { n: 0, sum: 0, high: 0 }));
+          if (!b) buckets.set(v, (b = { n: 0, sum: 0 }));
           b.n++;
-          b.sum += exposure[i];
-          if (risk[i] === 0) b.high++;
+          b.sum += value[i];
         }
-        let groups = [...buckets.entries()].map(([k, b]) => ({ [col]: k, childCount: b.n, exposure: b.sum, highRisk: b.high }) as Record<string, unknown>);
-        const sort = req.sortModel.find((m) => m.colId === col || m.colId === 'exposure');
+        let groups = [...buckets.entries()].map(([k, b]) => ({ [col]: k, childCount: b.n, value: b.sum }) as Record<string, unknown>);
+        const sort = req.sortModel.find((m) => m.colId === col || m.colId === 'value');
         groups.sort((a, b) => String(a[col]).localeCompare(String(b[col])));
         if (sort) {
           const dir = sort.sort === 'desc' ? -1 : 1;
-          groups = sort.colId === 'exposure'
-            ? groups.sort((a, b) => dir * ((a.exposure as number) - (b.exposure as number)))
+          groups = sort.colId === 'value'
+            ? groups.sort((a, b) => dir * ((a.value as number) - (b.value as number)))
             : groups.sort((a, b) => dir * String(a[col]).localeCompare(String(b[col])));
         }
         entry = { groups };
@@ -231,10 +231,10 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
       }
       cache.set(key, entry);
     }
-    let rowData: KycCase[];
+    let rowData: CaseRecord[];
     let rowCount: number;
     if (entry.groups) {
-      rowData = entry.groups.slice(req.startRow, req.endRow) as unknown as KycCase[];
+      rowData = entry.groups.slice(req.startRow, req.endRow) as unknown as CaseRecord[];
       rowCount = entry.groups.length;
     } else {
       const leaves = entry.leaves!;
@@ -248,8 +248,8 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
 
   let latency = 150;
   const listeners = new Set<() => void>();
-  const stats: KycStats = { requests: 0, rowsSent: 0, lastMs: 0, last: null };
-  const datasource: IServerSideDatasource<KycCase> = {
+  const stats: ServerStats = { requests: 0, rowsSent: 0, lastMs: 0, last: null };
+  const datasource: IServerSideDatasource<CaseRecord> = {
     getRows(params) {
       setTimeout(() => {
         try {
@@ -266,17 +266,17 @@ export function createKycServer(size: number, seed = 20261112): KycServer {
       }, latency);
     },
   };
-  const flows = (measure: 'exposure' | 'cases') => {
-    const a = new Float64Array(SEGMENTS.length * RISKS.length);
-    const b = new Float64Array(RISKS.length * STATUSES.length);
+  const flows = (measure: 'value' | 'records') => {
+    const a = new Float64Array(SEGMENTS.length * PRIORITIES.length);
+    const b = new Float64Array(PRIORITIES.length * STATUSES.length);
     for (let i = 0; i < size; i++) {
-      const v = measure === 'cases' ? 1 : exposure[i];
-      a[segment[i] * RISKS.length + risk[i]] += v;
-      b[risk[i] * STATUSES.length + status[i]] += v;
+      const v = measure === 'records' ? 1 : value[i];
+      a[segment[i] * PRIORITIES.length + priority[i]] += v;
+      b[priority[i] * STATUSES.length + status[i]] += v;
     }
     const out: Array<{ from: string; to: string; value: number }> = [];
-    SEGMENTS.forEach((sg, x) => RISKS.forEach((rk, y) => out.push({ from: sg, to: `${rk} risk`, value: a[x * RISKS.length + y] })));
-    RISKS.forEach((rk, x) => STATUSES.forEach((st, y) => out.push({ from: `${rk} risk`, to: st, value: b[x * STATUSES.length + y] })));
+    SEGMENTS.forEach((sg, x) => PRIORITIES.forEach((pr, y) => out.push({ from: sg, to: `${pr} priority`, value: a[x * PRIORITIES.length + y] })));
+    PRIORITIES.forEach((pr, x) => STATUSES.forEach((st, y) => out.push({ from: `${pr} priority`, to: st, value: b[x * STATUSES.length + y] })));
     return out;
   };
   return {

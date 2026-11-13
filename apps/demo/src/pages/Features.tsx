@@ -6,6 +6,7 @@ import { ImportStudio } from '../import-studio';
 import { makeTrades, rng, type Trade } from '../data';
 import { McpGuide } from '../mcp-guide';
 import { FrameworkTabs } from '../frameworks';
+import { ENTERPRISE_EXAMPLES } from '../editions';
 import { useTheme } from '../theme';
 import { useToast } from '../toast';
 
@@ -466,9 +467,20 @@ function AccessibilityExample() {
 /* ---------------- runnable examples (Preview + Code) ---------------- */
 
 const SOURCES = import.meta.glob('../examples/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const MODULES = import.meta.glob('../examples/*.js', { eager: true }) as Record<string, { default?: ExampleFn }>;
+// Loaded on demand: some examples call registerEnterprise() at the top, as real apps do, so importing
+// them eagerly would switch Enterprise on for the whole site (and spoil the ?edition=community preview).
+const MODULES = import.meta.glob('../examples/*.js') as Record<string, () => Promise<{ default?: ExampleFn }>>;
 const sourceOf = (id: string) => SOURCES[`../examples/${id}.js`];
-const moduleOf = (id: string) => MODULES[`../examples/${id}.js`]?.default;
+const moduleOf = (id: string): ExampleFn | undefined => {
+  const load = MODULES[`../examples/${id}.js`];
+  if (!load) return undefined;
+  return (el, ctx) => {
+    let cleanup: void | (() => void);
+    let dead = false;
+    void load().then((m) => { if (!dead) cleanup = m.default?.(el, ctx); });
+    return () => { dead = true; if (typeof cleanup === 'function') cleanup(); };
+  };
+};
 
 /** Runs a vanilla example module as-is (used where the preview *is* the code). */
 function RunExample({ id, height = 420 }: { id: string; height?: number }) {
@@ -558,10 +570,13 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
 ];
 const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
 
-const INSTALL = `npm install aurum-grid
+const INSTALL = `# Community (free, MIT)
+npm install @aurum-grid/core
 
-// or pick only what you need
-npm install @aurum-grid/core @aurum-grid/enterprise @aurum-grid/charts`;
+# Enterprise (30-day trial): add the Enterprise packages you use
+npm install @aurum-grid/enterprise @aurum-grid/charts
+# or everything at once
+npm install aurum-grid`;
 
 function readHash() {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -598,13 +613,17 @@ export default function FeaturesPage() {
   };
   return (
     <div className="stack">
-      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app.</PageHeader>
+      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app. Examples marked <span className="edition-badge is-small">Ent</span> need <a href="#/get-started?track=enterprise">Aurum Grid Enterprise</a>; the rest are free in Community.</PageHeader>
       <div className="cols-side-main">
         <nav className="feature-nav" aria-label="Features">
           {GROUPS.map((g) => (
             <div key={g} className="feature-group">
               <p className="feature-group-label">{g}</p>
-              {FEATURES.filter((f) => f.group === g).map((f) => <button key={f.id} type="button" aria-current={f.id === active} onClick={() => go(f.id, tab)}>{f.label}</button>)}
+              {FEATURES.filter((f) => f.group === g).map((f) => (
+                <button key={f.id} type="button" aria-current={f.id === active} onClick={() => go(f.id, tab)}>
+                  {f.label}{ENTERPRISE_EXAMPLES.has(f.id) && <span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span>}
+                </button>
+              ))}
             </div>
           ))}
         </nav>

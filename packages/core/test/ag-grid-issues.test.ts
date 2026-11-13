@@ -287,7 +287,7 @@ describe('API stability (#9556 — "breaking changes" was AG Grid\'s most-reacte
   // Removing or renaming any of these is a breaking change and must wait for a major version.
   const STABLE_EXPORTS = [
     'createGrid', 'Grid', 'RowNode', 'Column', 'ClientRowModel', 'InfiniteRowModel', 'ModuleRegistry', 'THEMES', 'resolveTheme',
-    'toCsv', 'downloadText', 'PopupManager', 'buildMenu', 'h', 'icon', 'applyMask', 'rowActionsRenderer', 'RichSelectEditor', 'LicenseManager',
+    'toCsv', 'downloadText', 'PopupManager', 'buildMenu', 'h', 'icon', 'applyMask', 'rowActionsRenderer', 'RichSelectEditor', 'hasEnterpriseFeature',
   ];
   const STABLE_API = [
     'setGridOption', 'updateGridOptions', 'getGridOption', 'destroy', 'isDestroyed', 'setColumnDefs', 'getColumns', 'getColumnState', 'applyColumnState',

@@ -1,3 +1,4 @@
+import { hasEnterpriseFeature } from './modules.js';
 import type { ColumnFilterModel, FilterKind, NumberFilterType, SimpleFilterModel } from './types.js';
 import type { Column } from './column.js';
 
@@ -5,6 +6,7 @@ export function filterKindFor(col: Column): FilterKind | null {
   if (col.masked) return null; // filtering a masked column would reveal its values
   const f = col.colDef.filter;
   if (f === false) return null;
+  if (f === 'set') return hasEnterpriseFeature('setFilter') ? 'set' : 'text';
   if (typeof f === 'string') return f;
   if (col.isNumeric) return 'number';
   if (col.colDef.type === 'dateColumn' || col.colDef.cellEditor === 'date') return 'date';

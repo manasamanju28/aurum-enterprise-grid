@@ -2,7 +2,7 @@
   "name": "@aurum-grid/core",
   "version": "0.6.0",
   "description": "Framework-agnostic enterprise data grid engine (Aurum Grid).",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,11 +22,8 @@
     "*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node ../../scripts/copy-css.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
-  },
-  "dependencies": {
-    "@aurum-grid/license": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
@@ -37,6 +34,7 @@
     "table",
     "enterprise",
     "pivot",
-    "ag-grid alternative"
+    "ag-grid alternative",
+    "aurum-grid-community"
   ]
 }

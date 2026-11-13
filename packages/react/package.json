@@ -2,7 +2,7 @@
   "name": "@aurum-grid/react",
   "version": "0.6.0",
   "description": "Aurum Grid React adapter.",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,7 +21,7 @@
     "*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -36,7 +36,8 @@
     "table",
     "enterprise",
     "pivot",
-    "ag-grid alternative"
+    "ag-grid alternative",
+    "aurum-grid-community"
   ],
   "peerDependencies": {
     "react": ">=18",

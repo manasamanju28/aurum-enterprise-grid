@@ -63,7 +63,7 @@ const WARN_PATTERNS: Array<[RegExp, string]> = [
   [/\bcellRendererFramework\b/, 'Wrap the component with reactCellRenderer(Component) and pass it as cellRenderer.'],
   [/\benableCharts\b|\bcreateRangeChart\b/, 'Use @aurum-grid/charts createGridChart(grid, el, {...}) for integrated charts.'],
   [/\bthemeQuartz\b|\bthemeAlpine\b|\bthemeBalham\b/, "Theming API objects aren't supported; pass theme: 'light' | 'dark' | 'material' | 'fluent' | 'bootstrap' | 'high-contrast' | 'aurum' | 'ivory'."],
-  [/\bLicenseManager\.setLicenseKey\b/, 'Aurum Grid also uses LicenseManager.setLicenseKey — replace the key with your Aurum Grid license key.'],
+  [/\bLicenseManager\.setLicenseKey\b/, 'Aurum Grid also uses LicenseManager.setLicenseKey (from @aurum-grid/enterprise) — replace the key with your Aurum Grid license key, and call registerEnterprise() once so Enterprise features (grouping, pivoting, server-side rows…) switch on.'],
 ];
 
 export function migrateSource(code: string): MigrationResult {

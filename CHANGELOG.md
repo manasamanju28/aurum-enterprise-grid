@@ -15,6 +15,13 @@ A UX review of the whole product, Angular support, and a lower price.
 - **Website code snippets:** the Vue and web-component examples didn't match the real APIs (Vue takes an `options` prop; the web component needs `defineAurumGridElement()`).
 - **Angular renderers on first render:** cells drawn while the grid was being created showed `#ERROR` (found by the new Angular tests before release).
 
+### Editions — Community (free, MIT) and Enterprise ($200 per developer per year)
+- **Aurum Grid Community** — `@aurum-grid/core`, `react`, `angular`, `vue`, `vanilla` and `migrate` are now **MIT-licensed and free**. They have no licence check and never show a watermark.
+- **Aurum Grid Enterprise** — `@aurum-grid/enterprise`, `charts`, `gantt`, `dashboard`, `ai`, `mcp`, `license` and `aurum-grid`, under the Enterprise licence with a 30-day trial.
+- The row-grouping / aggregation / tree-data engine and the server-side row model moved into `@aurum-grid/enterprise` (`RowGroupingModule`, `ServerSideRowModelModule`). Master/detail, the set filter and bulk update are switched on by `MasterDetailModule`, `SetFilterModule` and `BulkUpdateModule`. `registerEnterprise()` registers all of them; `registerEnterprise({ licenseKey })` also sets the key.
+- Asking for an Enterprise feature without Enterprise keeps the grid working without it and logs one console message naming the package. `hasEnterpriseFeature()` and `ENTERPRISE_FEATURES` are exported for apps that want to check.
+- **Breaking:** `LicenseManager`, `TRIAL_DAYS` and `LicenseStatus` are no longer exported from `@aurum-grid/core`; import them from `@aurum-grid/enterprise` (or `aurum-grid`). `grid.getLicenseStatus()` is replaced by `LicenseManager.getStatus()`; the grid gains `setWatermark()`. `ServerSideRowModel` and `createMemoryServerSideDatasource` moved to `@aurum-grid/enterprise`. Guide: `docs/editions.md`.
+
 ### Added
 - **`@aurum-grid/angular`:** a standalone `<aurum-grid-angular>` component, plus `angularCellRenderer()` and `angularCellEditor()` (forms in a popup, with dependency injection). Supports **Angular 20, 21 and 22**, the versions that still receive security fixes (Angular 19 and earlier have unpatched XSS and token-leak advisories). Built with the Angular 20 toolchain; the published package is tested on 20, 21 and 22. SSR-safe, works with or without zone.js, no third-party runtime dependencies.
 - **Right-click charts in one line:** `enableChartMenu(grid)`, or register `IntegratedChartsModule` once and set `enableCharts: true` on any grid.
@@ -26,7 +33,7 @@ A UX review of the whole product, Angular support, and a lower price.
 - **`api.bulkUpdate({ colId, value, nodes? })`:** set one column on many rows (default: the selected rows). Each value goes through the column's parser, validator and `editable` rule; one undo step; one audit entry per cell; with `batchEditing` the changes wait for four-eyes approval.
 - **Shareable saved views:** `exportView(name)` gives a URL-safe token and `importView(token, { apply })` saves it in another browser. Tokens are checked and carry no selection.
 - **Sankey chart** (`type: 'sankey'`, `targetKey` for the destination) for ownership and money-flow views: flows are summed, loops are dropped, every band and node is keyboard-reachable when clickable, and a data table of flows is exposed to screen readers.
-- **Website: KYC operations queue.** 1,000,000 (or 2,000,000) generated cases on the server-side row model with multi-level grouping, a Sankey of where the exposure sits, and a benchmark you run in your browser. Numbers from one run are in `docs/benchmarks.md`.
+- **Website: Big data page** (*One million rows, server-side*). 1,000,000 (or 2,000,000) generated customer records on the server-side row model with multi-level grouping, a Sankey of where the value sits, and a benchmark you run in your browser. Numbers from one run are in `docs/benchmarks.md`.
 - **Website: AG Grid compatibility page** with a live converter (the same code as `npx @aurum-grid/migrate`), the converted options running in Aurum Grid, and a feature-by-feature table that says what is supported, what has a different API and what isn't built yet.
 - **Website: Accessibility page** listing what is tested on every release, what still needs people with screen readers, and what the checks have found and fixed.
 - **Governance page:** tick accounts and set Status or Risk score on all of them; with "Require approval" on, they become drafts for the checker.
@@ -34,7 +41,10 @@ A UX review of the whole product, Angular support, and a lower price.
 
 ### Changed
 - **Price: $200 per developer per year** (was $50). Update the price of your Stripe payment link to match.
-- **Website navigation:** *KYC* (the KYC queue) is in the top bar; *People* and *Import* moved to the *More* menu so *More* stays visible at 1440 px.
+- **Website navigation:** *Big data* and *Get started* are in the top bar; *People*, *Import* and *Security* moved to the *More* menu so *More* stays visible at 1440 px.
+- **Website: two product videos** — *Aurum Grid Community* and *Aurum Grid Enterprise*, about two minutes each with chapters and a text version — replace the single six-minute tour. The Trades banner links to the Enterprise video.
+- **Website: Community preview** — add `?edition=community` to any page to run the site with no Enterprise modules, exactly as `npm install @aurum-grid/core` behaves.
+- **Website: Get started** page with a Community track (install, first grid, migration) and an Enterprise onboarding track (trial, buy, add the key, renew), and **Pricing** rebuilt around the two editions with a feature-by-feature comparison. Feature catalog examples that need Enterprise are marked.
 - **The website opens in the light Ivory theme.** The dark Aurum theme is one click away and is remembered once chosen.
 - `auditThemeContrast()` checks more colour pairs (accent, muted, success, danger and warning text on rows, hover and selection).
 

@@ -1,6 +1,7 @@
-import { evaluateColumnFilter, isFilterModelActive } from './filters.js';
-import { defaultCompare, getPath } from './utils.js';
-import type { FilterModel, IServerSideDatasource, IServerSideGetRowsRequest, SortModelItem } from './types.js';
+import {
+  evaluateColumnFilter, isFilterModelActive, defaultCompare, getPath,
+  type FilterModel, type IServerSideDatasource, type IServerSideGetRowsRequest, type SortModelItem,
+} from '@aurum-grid/core';
 
 export interface MemoryServerSideOptions {
   /** Simulated network delay in ms (default 0: answers on the next tick). */

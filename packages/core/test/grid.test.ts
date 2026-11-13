@@ -3,6 +3,9 @@ import {
   createGrid, Grid, ModuleRegistry, THEMES, auditThemeContrast, evaluateFormula, FormulaError,
   evaluateColumnFilter, describeFilter, csvEscape, type GridOptions,
 } from '../src/index';
+// These tests cover the full grid, so the Enterprise row features are switched on for them.
+// Community behaviour without them is covered in community.test.ts.
+import { RowGroupingModule, MasterDetailModule, SetFilterModule, BulkUpdateModule } from '@aurum-grid/enterprise';
 
 interface Trade {
   id: string;
@@ -62,6 +65,7 @@ const ids = (g: Grid<Trade>) => {
 };
 
 beforeEach(() => {
+  ModuleRegistry.register(RowGroupingModule, MasterDetailModule, SetFilterModule, BulkUpdateModule);
   host = document.createElement('div');
   host.style.height = '500px';
   document.body.append(host);

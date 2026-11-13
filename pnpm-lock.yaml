@@ -168,11 +168,7 @@ importers:
 
   packages/charts: {}
 
-  packages/core:
-    dependencies:
-      '@aurum-grid/license':
-        specifier: workspace:*
-        version: link:../license
+  packages/core: {}
 
   packages/dashboard: {}
 
@@ -190,6 +186,9 @@ importers:
       '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
+      '@aurum-grid/enterprise':
+        specifier: workspace:*
+        version: link:../enterprise
 
   packages/license: {}
 

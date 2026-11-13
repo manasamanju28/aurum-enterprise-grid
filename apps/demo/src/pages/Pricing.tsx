@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { LicenseManager, TRIAL_DAYS, type LicenseStatus } from '@aurum-grid/core';
+import { LicenseManager, TRIAL_DAYS, type LicenseStatus } from '@aurum-grid/enterprise';
 import { PageHeader, Panel, Btn, StatusPill, Ctl, Icon } from '../components';
 import { SITE, isEmail, canContact } from '../site-config';
 import { useToast } from '../toast';
+import { EDITION_ROWS } from '../editions';
 
-const INSTALL = `npm install aurum-grid
+const INSTALL_COMMUNITY = `npm install @aurum-grid/core
 
-import { createGrid, LicenseManager } from 'aurum-grid';
-import 'aurum-grid/styles.css';
-
-LicenseManager.setLicenseKey('AGRID1.…');   // omit during your ${TRIAL_DAYS}-day trial
+import { createGrid } from '@aurum-grid/core';
+import '@aurum-grid/core/styles.css';
 
 createGrid(document.getElementById('grid'), {
   columnDefs: [{ field: 'make' }, { field: 'price', type: 'numericColumn' }],
   rowData: [{ make: 'Tesla', price: 64950 }],
 });`;
+
+const INSTALL_ENTERPRISE = `npm install @aurum-grid/core @aurum-grid/enterprise
+
+import { registerEnterprise } from '@aurum-grid/enterprise';
+import '@aurum-grid/enterprise/styles.css';
+
+registerEnterprise({ licenseKey: 'AGRID1.…' });   // leave the key out during your ${TRIAL_DAYS}-day trial`;
 
 type Topic = 'sales' | 'enterprise' | 'security' | 'support';
 const TOPICS: Array<{ value: Topic; label: string }> = [
@@ -135,29 +141,31 @@ export default function PricingPage() {
   return (
     <div className="stack">
       <PageHeader title="Pricing" actions={<StatusPill tone={tone}>{status.message}</StatusPill>}>
-        Start free for {TRIAL_DAYS} days with every feature. Buy when you're ready — one simple price per developer.
+        Aurum Grid Community is free for everyone. Aurum Grid Enterprise adds the features large teams need, with a
+        {' '}{TRIAL_DAYS}-day free trial and one simple price per developer.
       </PageHeader>
 
       <div className="plans">
-        <section className="plan" aria-labelledby="plan-trial">
-          <h2 id="plan-trial">Free trial</h2>
-          <div className="plan-price">$0 <small>for {TRIAL_DAYS} days</small></div>
+        <section className="plan" aria-labelledby="plan-community">
+          <h2 id="plan-community">Community</h2>
+          <div className="plan-price">Free <small>forever · MIT licence</small></div>
           <ul className="check-list">
-            <li>Every feature, no sign-up, no card</li>
-            <li>Use it in development and prototypes</li>
-            <li>A small watermark appears after {TRIAL_DAYS} days</li>
+            <li>Sorting, filtering, editing, selection, CSV, pinning, pagination, infinite scrolling</li>
+            <li>React, Angular, Vue, web component and plain JavaScript</li>
+            <li>Use it anywhere, commercially too. No key, no watermark</li>
           </ul>
-          <a className="btn plan-cta" href={SITE.npmUrl} target="_blank" rel="noopener noreferrer"><Icon name="download" />npm install aurum-grid</a>
+          <a className="btn plan-cta" href="#/get-started" data-testid="plan-community-cta"><Icon name="download" />Get started free</a>
+          <p className="hint-line"><code>npm install @aurum-grid/core</code></p>
         </section>
 
         <section className="plan plan-featured" aria-labelledby="plan-dev">
           <span className="plan-badge">Most popular</span>
-          <h2 id="plan-dev">Developer</h2>
+          <h2 id="plan-dev">Enterprise</h2>
           <div className="plan-price">${SITE.pricePerDeveloper} <small>per developer / year</small></div>
           <ul className="check-list">
-            <li>Grid, charts, AI, dashboards, Gantt, import studio and MCP</li>
-            <li>Unlimited end users and deployments</li>
-            <li>All updates for a year · email support</li>
+            <li>Everything in Community, plus grouping, pivoting, server-side rows, Excel, tool panels and governance</li>
+            <li>Charts, dashboards, Gantt, AI and MCP</li>
+            <li>{TRIAL_DAYS}-day free trial · unlimited end users · updates and email support for a year</li>
           </ul>
           <div className="plan-calc">
             <Ctl label="Developers">{(id) => (
@@ -166,26 +174,43 @@ export default function PricingPage() {
             <div className="plan-total" aria-live="polite"><span className="ctl-label">Total per year</span><strong>${total.toLocaleString()}</strong></div>
           </div>
           <Btn variant="primary" className="plan-cta" onClick={buy} data-testid="buy-now"><Icon name="cart" />{SITE.checkoutUrl ? 'Buy now' : 'Request licences'}</Btn>
-          <p className="hint-line">{SITE.checkoutUrl ? 'Secure checkout. Your licence key arrives by email right after payment.' : 'We\'ll send an invoice and your licence key by email.'}</p>
+          <p className="hint-line">{SITE.checkoutUrl ? 'Secure checkout. Your licence key arrives by email right after payment.' : 'We\'ll send an invoice and your licence key by email.'} <a href="#/get-started?track=enterprise">Start the free trial</a></p>
         </section>
 
         <section className="plan" aria-labelledby="plan-ent">
-          <h2 id="plan-ent">Enterprise</h2>
+          <h2 id="plan-ent">Volume</h2>
           <div className="plan-price">Custom <small>for 20+ developers</small></div>
           <ul className="check-list">
-            <li>Volume pricing, invoices and purchase orders</li>
-            <li>Security review pack, SBOM and questionnaire support</li>
+            <li>Enterprise for your whole organisation, with volume pricing</li>
+            <li>Invoices, purchase orders, security review pack and SBOM</li>
             <li>Priority support with a named contact</li>
           </ul>
-          <Btn className="plan-cta" onClick={() => contact('enterprise', 'We are evaluating Aurum Grid for our organisation and would like to discuss volume pricing.')} data-testid="contact-sales"><Icon name="mail" />Contact sales</Btn>
+          <Btn className="plan-cta" onClick={() => contact('enterprise', 'We are evaluating Aurum Grid Enterprise for our organisation and would like to discuss volume pricing.')} data-testid="contact-sales"><Icon name="mail" />Contact sales</Btn>
         </section>
       </div>
 
-      <Panel id="how" title="How buying works" description="From trial to licensed in a few minutes.">
+      <Panel id="compare" title="Community and Enterprise, feature by feature" description="Start on Community; your code doesn't change when you add Enterprise.">
+        <div className="table-wrap" style={{ maxHeight: 'none' }}>
+          <table className="control-table editions-table" data-testid="editions-table">
+            <thead><tr><th scope="col">Feature</th><th scope="col">Community</th><th scope="col">Enterprise</th></tr></thead>
+            <tbody>
+              {EDITION_ROWS.map((r) => (
+                <tr key={r.feature}>
+                  <th scope="row">{r.feature}</th>
+                  <td>{r.edition === 'community' ? <span className="tick" aria-label="Included">✓</span> : <span className="dash" aria-label="Not included">—</span>}</td>
+                  <td><span className="tick" aria-label="Included">✓</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <Panel id="how" title="How buying Enterprise works" description="From trial to licensed in a few minutes.">
         <ol className="steps">
-          <li><strong>Buy</strong><span>Pay by card at checkout, or ask us for an invoice.</span></li>
-          <li><strong>Get your key</strong><span>Your signed licence key (AGRID1…) arrives by email.</span></li>
-          <li><strong>Add one line</strong><span><code>LicenseManager.setLicenseKey('AGRID1…')</code> — the watermark disappears. No server calls.</span></li>
+          <li><strong>Try</strong><span>Install <code>@aurum-grid/enterprise</code> and call <code>registerEnterprise()</code>. Every feature works for {TRIAL_DAYS} days.</span></li>
+          <li><strong>Buy</strong><span>Pay by card at checkout, or ask us for an invoice. Your signed licence key (AGRID1…) arrives by email.</span></li>
+          <li><strong>Add the key</strong><span><code>registerEnterprise({'{'} licenseKey {'}'})</code> — the trial notice never appears. No server calls.</span></li>
         </ol>
       </Panel>
 
@@ -205,7 +230,8 @@ export default function PricingPage() {
           </Panel>
           <Panel id="faq" title="Common questions">
             <dl className="faq">
-              <dt>What happens after the trial?</dt><dd>Nothing breaks. A small watermark and a console note appear until you add a key.</dd>
+              <dt>Is Community really free?</dt><dd>Yes, under the MIT licence, for personal and commercial use. It never shows a watermark.</dd>
+              <dt>What happens after the Enterprise trial?</dt><dd>Nothing breaks. In apps that register Enterprise, a small notice appears on the grids until you add a key. Apps that use only Community never show it.</dd>
               <dt>Do my end users need licences?</dt><dd>No. You license the developers who build with Aurum Grid; deploy to as many users as you like.</dd>
               <dt>Does the licence check call home?</dt><dd>No. Keys are verified offline with an Ed25519 signature, so it works behind firewalls and air-gapped.</dd>
               <dt>Can we pay by invoice?</dt><dd>Yes — choose "Contact sales" and we'll send an invoice or accept your purchase order.</dd>
@@ -214,7 +240,10 @@ export default function PricingPage() {
         </div>
       </div>
 
-      <Panel id="install" title="Install" description="Everything ships in one package."><pre className="pre" tabIndex={0} aria-label="Install commands" style={{ maxHeight: 'none' }}>{INSTALL}</pre></Panel>
+      <div className="cols-2">
+        <Panel id="install" title="Install Community"><pre className="pre" tabIndex={0} aria-label="Community install commands" style={{ maxHeight: 'none' }}>{INSTALL_COMMUNITY}</pre></Panel>
+        <Panel id="install-enterprise" title="Add Enterprise"><pre className="pre" tabIndex={0} aria-label="Enterprise install commands" style={{ maxHeight: 'none' }}>{INSTALL_ENTERPRISE}</pre></Panel>
+      </div>
     </div>
   );
 }

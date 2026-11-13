@@ -28,7 +28,7 @@ Formal conformance claims (a VPAT / ACR) should be signed off after an independe
 **Automated: axe-core 4.10, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`** (`e2e/a11y.spec.ts`):
 
 - All 17 website pages
-- Every built-in theme: all pages in the default (Ivory), and the other seven themes on the Trades, Governance, Gantt, Features and KYC queue pages
+- Every built-in theme: all pages in the default (Ivory), and the other seven themes on the Trades, Governance, Gantt, Features and Big data pages
 - `auditThemeContrast()` checks text, accent, muted, success, danger and warning colours against rows, hover and selection in every theme
 - Open states: filter popup, searchable select editor, popup form editor, menus, dialogs
 

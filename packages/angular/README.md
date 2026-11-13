@@ -88,4 +88,4 @@ Tab moves between the form's fields, Enter saves, Escape cancels, and the column
 
 **Why Angular 20 and later?** Those are the versions that still get security fixes. Angular 19 and earlier have published, unpatched XSS and token-leak advisories, so a bank shouldn't be running them.
 
-Licensing: 30-day evaluation, then $200 per developer per year. See LICENSE.md.
+**Aurum Grid Community** — free and open source under the MIT licence. Grouping, pivoting, the server-side row model, Excel and more are in [Aurum Grid Enterprise](https://www.npmjs.com/package/@aurum-grid/enterprise) (30-day free trial, then $200 per developer per year).
