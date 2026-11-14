@@ -1,3 +1,22 @@
+/** What a row node needs from the grid that owns it (the Grid implements this). */
+export interface RowNodeOwner<T = any> {
+  ownsNode(node: RowNode<T>): boolean;
+  setNodesSelected(params: { nodes: RowNode<T>[]; newValue: boolean }, source?: string): void;
+  deselectAll(): void;
+  setCellValue(node: RowNode<T>, colId: string, value: unknown, source?: string): boolean;
+  setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void;
+  replaceNodeData(node: RowNode<T>, data: T): void;
+}
+
+const liveOwners = new Set<RowNodeOwner>();
+const ownerCache = new WeakMap<RowNode, RowNodeOwner>();
+
+/** @internal Grids register themselves so row nodes can find them (AG Grid style node.setSelected etc.). */
+export function registerRowNodeOwner(owner: RowNodeOwner, on: boolean): void {
+  if (on) liveOwners.add(owner);
+  else liveOwners.delete(owner);
+}
+
 export class RowNode<T = any> {
   id: string;
   data: T | undefined;
@@ -38,6 +57,53 @@ export class RowNode<T = any> {
   constructor(id: string, data?: T) {
     this.id = id;
     this.data = data;
+  }
+
+  private owner(): RowNodeOwner<T> {
+    const cached = ownerCache.get(this);
+    if (cached && liveOwners.has(cached)) return cached as RowNodeOwner<T>;
+    for (const o of liveOwners) {
+      if (o.ownsNode(this)) {
+        ownerCache.set(this, o);
+        return o as RowNodeOwner<T>;
+      }
+    }
+    throw new Error(`Aurum Grid: row node "${this.id}" is not in a live grid (was the grid destroyed or the row removed?)`);
+  }
+
+  /** Select or deselect this row. `clearSelection` deselects every other row first (AG Grid compatible). */
+  setSelected(newValue: boolean, clearSelection = false, source = 'api'): void {
+    const o = this.owner();
+    if (clearSelection && newValue) o.deselectAll();
+    o.setNodesSelected({ nodes: [this], newValue }, source);
+  }
+
+  isSelected(): boolean {
+    return this.selected;
+  }
+
+  /** Replace the row's data and repaint it (no cellValueChanged events, like AG Grid). */
+  setData(data: T): void {
+    this.owner().replaceNodeData(this, data);
+  }
+
+  /** Same as setData (AG Grid compatible). */
+  updateData(data: T): void {
+    this.owner().replaceNodeData(this, data);
+  }
+
+  /** Set one cell through the column's parser, validator and editable rule, with undo and events. */
+  setDataValue(colKey: string | { colId: string }, newValue: unknown, source = 'api'): boolean {
+    return this.owner().setCellValue(this, typeof colKey === 'string' ? colKey : colKey.colId, newValue, source);
+  }
+
+  /** Open or close a group, tree or master row. */
+  setExpanded(expanded: boolean): void {
+    this.owner().setRowNodeExpanded(this, expanded);
+  }
+
+  isExpandable(): boolean {
+    return (this.group && !this.leafGroup) || this.master;
   }
 
   get isLeaf(): boolean {

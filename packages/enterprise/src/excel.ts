@@ -1,4 +1,4 @@
-import { downloadBlob, type Grid, type GridModule } from '@aurum-grid/core';
+import { downloadBlob, localIsoDate, type Grid, type GridModule } from '@aurum-grid/core';
 
 /* ---------------- minimal ZIP (store) writer & reader ---------------- */
 
@@ -180,7 +180,7 @@ export function buildXlsx(sheets: XlsxSheet[]): Uint8Array<ArrayBuffer> {
       if (v == null || v === '') return `<c r="${ref}"${st}/>`;
       if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${st || ' s="2"'}><v>${v}</v></c>`;
       if (typeof v === 'boolean') return `<c r="${ref}" t="b"${st}><v>${v ? 1 : 0}</v></c>`;
-      return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${esc(v instanceof Date ? v.toISOString().slice(0, 10) : String(v))}</t></is></c>`;
+      return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${esc(v instanceof Date ? localIsoDate(v) : String(v))}</t></is></c>`;
     };
     lines.push(`<row r="1">${s.header.map((h, c) => cell(h, 1, c, 1)).join('')}</row>`);
     s.rows.forEach((row, ri) => lines.push(`<row r="${ri + 2}">${row.map((v, c) => cell(v, ri + 2, c)).join('')}</row>`));

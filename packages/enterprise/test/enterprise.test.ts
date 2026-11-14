@@ -210,3 +210,28 @@ describe('server-side datasource', () => {
     expect(String(err)).toContain('nope');
   });
 });
+
+describe('advanced filter builder keeps nested groups', () => {
+  it('opening the builder and pressing Apply does not drop a nested OR group', async () => {
+    const { AdvancedFilterModule } = await import('../src/index');
+    const { ModuleRegistry: MR, createGrid: cg } = await import('@aurum-grid/core');
+    MR.register(AdvancedFilterModule);
+    const el = document.createElement('div');
+    document.body.append(el);
+    const g = cg<{ a: string; n: number }>(el, { rowData: [{ a: 'x', n: 1 }, { a: 'y', n: 5 }, { a: 'z', n: 9 }], columnDefs: [{ field: 'a', filter: 'text' }, { field: 'n', filter: 'number' }] });
+    const model = { type: 'join' as const, op: 'AND' as const, conditions: [
+      { type: 'condition' as const, colId: 'n', op: 'greaterThan' as const, value: 0 },
+      { type: 'join' as const, op: 'OR' as const, conditions: [{ type: 'condition' as const, colId: 'a', op: 'equals' as const, value: 'x' }, { type: 'condition' as const, colId: 'a', op: 'equals' as const, value: 'z' }] },
+    ] };
+    g.setAdvancedFilterModel(model);
+    expect(g.getDisplayedRowCount()).toBe(2);
+    g.showAdvancedFilterBuilder(el);
+    const apply = [...document.querySelectorAll<HTMLButtonElement>('.agr-adv-actions button')].find((b) => b.textContent === 'Apply')!;
+    expect(document.querySelector('.agr-adv-nested')!.textContent).toContain('OR');
+    apply.click();
+    expect(g.getAdvancedFilterModel()).toEqual(model);
+    expect(g.getDisplayedRowCount()).toBe(2);
+    g.destroy();
+    el.remove();
+  });
+});

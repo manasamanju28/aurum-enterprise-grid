@@ -80,8 +80,8 @@ export const AdvancedFilterModule: GridModule = {
       showAdvancedFilterBuilder(anchor: HTMLElement) {
         const cols = grid.getColumns().filter((c) => filterKindFor(c) && !c.isAutoGroup);
         const draft: AdvancedJoin = model?.type === 'join' ? structuredClone(model) : { type: 'join', op: 'AND', conditions: model ? [structuredClone(model)] : [] };
-        const flat = draft.conditions.filter((c): c is AdvancedCondition => c.type === 'condition');
-        draft.conditions = flat.length ? flat : [{ type: 'condition', colId: cols[0]?.colId ?? '', op: isNum(cols[0]?.colId ?? '') ? 'greaterThan' : 'contains', value: '' }];
+        // nested groups made through the API are kept as they are (shown read-only, removable)
+        if (!draft.conditions.length) draft.conditions = [{ type: 'condition', colId: cols[0]?.colId ?? '', op: isNum(cols[0]?.colId ?? '') ? 'greaterThan' : 'contains', value: '' }];
         const wrap = h('div', { class: 'agr-adv-builder' });
         const preview = h('code', { class: 'agr-adv-preview' });
         const render = () => {
@@ -94,7 +94,19 @@ export const AdvancedFilterModule: GridModule = {
           });
           wrap.append(h('label', { class: 'agr-inline-field' }, [h('span', { text: 'Match:' }), joinSel]));
           draft.conditions.forEach((c, i) => {
-            const cond = c as AdvancedCondition;
+            if (c.type === 'join') {
+              const del = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': `Remove condition group ${i + 1}`, title: 'Remove' }, [icon('close', 13)]);
+              del.addEventListener('click', () => {
+                draft.conditions.splice(i, 1);
+                render();
+              });
+              wrap.append(h('div', { class: 'agr-adv-row agr-adv-group' }, [
+                h('code', { class: 'agr-adv-nested', text: `(${describeAdvancedFilter(c, (id) => grid.getColumn(id)?.headerName ?? id)})` }),
+                del,
+              ]));
+              return;
+            }
+            const cond = c;
             const colSel = h('select', { class: 'agr-input', 'aria-label': `Condition ${i + 1} column` });
             for (const col of cols) colSel.append(h('option', { value: col.colId, text: col.headerName, selected: col.colId === cond.colId }));
             const ops = isNum(cond.colId) ? NUM_OPS : TEXT_OPS;
@@ -132,10 +144,7 @@ export const AdvancedFilterModule: GridModule = {
           });
           const apply = h('button', { type: 'button', class: 'agr-btn', text: 'Apply' });
           apply.addEventListener('click', () => {
-            const valid = draft.conditions.filter((c) => {
-              const cc = c as AdvancedCondition;
-              return cc.op === 'blank' || cc.op === 'notBlank' || (cc.value !== '' && cc.value != null);
-            });
+            const valid = draft.conditions.filter((c) => c.type === 'join' || c.op === 'blank' || c.op === 'notBlank' || (c.value !== '' && c.value != null));
             api.setAdvancedFilterModel(valid.length ? { ...draft, conditions: valid } : null);
             grid.popups.close();
           });

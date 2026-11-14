@@ -11,12 +11,12 @@ export { ModuleRegistry, hasEnterpriseFeature, ENTERPRISE_FEATURES } from './mod
 export type { GridModule, EnterpriseFeature } from './modules.js';
 export { THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast } from './themes.js';
 export type { ContrastIssue } from './themes.js';
-export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor } from './filters.js';
+export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor, dayKey } from './filters.js';
 export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS } from './formula.js';
-export { toCsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
+export { toCsv, toTsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';
-export { h, icon, isSafeUrl, getPath, setPath, defaultCompare, formatDefault, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
+export { h, icon, isSafeUrl, getPath, setPath, defaultCompare, formatDefault, localIsoDate, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
 export * from './types.js';
 export { applyMask } from './mask.js';
 export { rowActionsRenderer } from './row-actions.js';

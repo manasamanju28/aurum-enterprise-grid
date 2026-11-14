@@ -60,19 +60,89 @@ export function downloadText(fileName: string, text: string, mime = 'text/plain'
   downloadBlob(fileName, new Blob([text], { type: `${mime};charset=utf-8` }));
 }
 
-export async function writeClipboard(text: string): Promise<void> {
-  try {
-    await navigator.clipboard?.writeText(text);
-  } catch {
-    // Clipboard may be blocked (permissions / insecure context). Callers still get the text back.
-  }
+
+/**
+ * Tab-separated text for the clipboard, in the format Excel and Google Sheets use: a cell that
+ * contains a tab, a line break or starts with a quote is wrapped in quotes, with quotes doubled.
+ */
+export function toTsv(rows: string[][]): string {
+  const cell = (v: string) => (/[\t\r\n]|^"/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return rows.map((r) => r.map(cell).join('\t')).join('\n');
 }
 
-/** Parse tab-separated clipboard text into a 2D array. */
+/**
+ * Parse tab-separated clipboard text (from Excel, Sheets, Numbers or a grid) into a 2D array.
+ * Quoted cells may contain tabs and line breaks. One trailing line break is ignored.
+ */
 export function parseTsv(text: string): string[][] {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/\n$/, '')
-    .split('\n')
-    .map((line) => line.split('\t'));
+  const src = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let i = 0;
+  const n = src.length;
+  for (;;) {
+    let value = '';
+    if (src[i] === '"') {
+      // a quoted cell only counts as quoted if the closing quote ends the cell
+      let j = i + 1;
+      let buf = '';
+      let closed = false;
+      while (j < n) {
+        if (src[j] === '"') {
+          if (src[j + 1] === '"') { buf += '"'; j += 2; continue; }
+          closed = j + 1 >= n || src[j + 1] === '\t' || src[j + 1] === '\n';
+          break;
+        }
+        buf += src[j++];
+      }
+      if (closed) {
+        value = buf;
+        i = j + 1;
+      }
+    }
+    if (i < n && src[i] !== '\t' && src[i] !== '\n' && !value) {
+      let j = i;
+      while (j < n && src[j] !== '\t' && src[j] !== '\n') j++;
+      value = src.slice(i, j);
+      i = j;
+    }
+    row.push(value);
+    if (i >= n) break;
+    if (src[i] === '\n') {
+      rows.push(row);
+      row = [];
+    }
+    i++;
+  }
+  rows.push(row);
+  return rows;
+}
+
+/** Copy text: the async Clipboard API, falling back to a hidden textarea where it is unavailable (plain http, older browsers). */
+export async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // blocked by permissions or focus; try the fallback below
+  }
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false;
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+  const active = document.activeElement as HTMLElement | null;
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  ta.remove();
+  active?.focus?.({ preventScroll: true });
+  return ok;
 }

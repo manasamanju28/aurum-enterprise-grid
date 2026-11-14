@@ -201,8 +201,10 @@ export interface GridApi<T = any> {
   /** Used by modules: computed formatted value for a cell. */
   getCellFormatted(node: RowNode<T>, colId: string): string;
   getCellValue(node: RowNode<T>, colId: string): unknown;
-  /** Write several cells as one undoable change; values are parsed and validated like typed edits. */
-  setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>): { applied: number; rejected: number };
+  /** Write several cells as one undo step (paste, fill, scripts). Goes through parsers, validators and editable rules; with batchEditing the values wait for approval. */
+  setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>, source?: string): { applied: number; rejected: number; unchanged: number };
+  /** Copy what Ctrl/Cmd+C would copy: the cell range, the selected rows or the focused cell. */
+  copyToClipboard(): Promise<string>;
   /** Set one column on many rows (default: selected rows), with validation, undo, audit and `batchEditing` support. */
   bulkUpdate(params: {
     colId: string;

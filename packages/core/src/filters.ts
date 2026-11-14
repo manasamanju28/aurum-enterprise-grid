@@ -33,11 +33,20 @@ function compareNumber(type: NumberFilterType, v: number, a: number | undefined,
   return true;
 }
 
-function toTime(v: unknown): number {
-  if (v instanceof Date) return v.getTime();
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string' && v) return Date.parse(v.length === 10 ? v + 'T00:00:00Z' : v);
-  return NaN;
+/**
+ * The calendar day of a value, in the user's time zone, as a sortable number (NaN when not a date).
+ * 'YYYY-MM-DD' strings are taken as written, so a date never shifts by a day east or west of UTC.
+ */
+export function dayKey(v: unknown): number {
+  if (v == null || v === '') return NaN;
+  if (typeof v === 'string') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
+    if (m) return Number(m[1]) * 512 + Number(m[2]) * 32 + Number(m[3]);
+  }
+  const d = v instanceof Date ? v : new Date(typeof v === 'number' ? v : Date.parse(String(v)));
+  const t = d.getTime();
+  if (Number.isNaN(t)) return NaN;
+  return d.getFullYear() * 512 + (d.getMonth() + 1) * 32 + d.getDate();
 }
 
 export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, display?: string): boolean {
@@ -63,12 +72,11 @@ export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, d
       return compareNumber(model.type, n, model.filter, model.filterTo);
     }
     case 'date': {
-      const t = isBlank(value) ? NaN : toTime(value);
-      const a = model.dateFrom ? toTime(model.dateFrom) : undefined;
-      const b = model.dateTo ? toTime(model.dateTo) : undefined;
-      // compare at day granularity
-      const day = (x: number | undefined) => (x == null || Number.isNaN(x) ? x : Math.floor(x / 86_400_000));
-      return compareNumber(model.type, day(t) as number, day(a), day(b));
+      // compare calendar days in the user's time zone
+      const t = isBlank(value) ? NaN : dayKey(value);
+      const a = model.dateFrom ? dayKey(model.dateFrom) : undefined;
+      const b = model.dateTo ? dayKey(model.dateTo) : undefined;
+      return compareNumber(model.type, t, a, b);
     }
     case 'set': {
       const key = value == null ? '' : String(value);

@@ -1,5 +1,19 @@
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, render, type Component, type PropType } from 'vue';
+import {
+  defineComponent, getCurrentInstance, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, render,
+  type AppContext, type Component, type PropType, type VNode,
+} from 'vue';
 import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor, type ICellEditorParams } from '@aurum-grid/core';
+
+/** The Vue app each grid lives in, so cell components can use provide/inject, plugins (router, i18n, Pinia) and global components. */
+const contexts = new WeakMap<object, AppContext>();
+/** The app of the grid being created right now: createGrid renders its first rows before it returns. */
+let creating: AppContext | null = null;
+
+function mount(vnode: VNode, el: HTMLElement, api: unknown): void {
+  const ctx = (api ? contexts.get(api as object) : undefined) ?? creating;
+  if (ctx) vnode.appContext = ctx;
+  render(vnode, el);
+}
 
 /**
  * <AurumGrid :options="gridOptions" @grid-ready="onReady" />
@@ -16,8 +30,15 @@ export const AurumGrid = defineComponent({
     const host = ref<HTMLDivElement | null>(null);
     const api = shallowRef<Grid<any> | null>(null);
     let prev: Record<string, unknown> = {};
+    const appContext = getCurrentInstance()?.appContext ?? null;
     onMounted(() => {
-      api.value = createGrid(host.value!, { ...props.options });
+      creating = appContext;
+      try {
+        api.value = createGrid(host.value!, { ...props.options });
+      } finally {
+        creating = null;
+      }
+      if (appContext) contexts.set(api.value, appContext);
       prev = { ...props.options };
       emit('grid-ready', api.value);
     });
@@ -44,10 +65,10 @@ export const AurumGrid = defineComponent({
 export function vueCellRenderer(comp: Component) {
   return (params: CellRendererParams): FrameworkRendererResult => {
     const el = document.createElement('span');
-    render(h(comp, { params }), el);
+    mount(h(comp, { params }), el, params.api);
     return {
       element: el,
-      update: (p) => render(h(comp, { params: p }), el),
+      update: (p) => mount(h(comp, { params: p }), el, params.api),
       destroy: () => render(null, el),
     };
   };
@@ -63,10 +84,10 @@ export function vueCellEditor(comp: Component, opts: { popup?: boolean; popupPos
     const el = document.createElement('div');
     el.className = 'agr-vue-editor';
     let value = params.value;
-    const draw = () => render(h(comp, {
+    const draw = () => mount(h(comp, {
       params, value,
       'onUpdate:value': (v: unknown) => { value = v; params.onValueChange(v); draw(); },
-    }), el);
+    }), el, params.api);
     draw();
     return {
       getGui: () => el,

@@ -215,8 +215,8 @@
 /* flashing */
 .agr-flash-up { animation: agr-flash-up 0.9s ease-out; }
 .agr-flash-down { animation: agr-flash-down 0.9s ease-out; }
-@keyframes agr-flash-up { from { background-color: color-mix(in srgb, var(--agr-success) 38%, transparent); } }
-@keyframes agr-flash-down { from { background-color: color-mix(in srgb, var(--agr-danger) 38%, transparent); } }
+@keyframes agr-flash-up { from { background-color: color-mix(in srgb, var(--agr-success) 16%, transparent); } }
+@keyframes agr-flash-down { from { background-color: color-mix(in srgb, var(--agr-danger) 16%, transparent); } }
 
 /* ---------- row dragging ---------- */
 .agr-row-drag-handle {

@@ -46,6 +46,8 @@
 /* advanced filter builder */
 .agr-adv-builder { display: flex; flex-direction: column; gap: 8px; padding: 4px 6px 8px; min-width: 300px; }
 .agr-adv-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; align-items: center; }
+.agr-adv-row.agr-adv-group { grid-template-columns: 1fr auto; }
+.agr-adv-nested { font-size: 12px; padding: 6px 8px; border-radius: 4px; background: var(--agr-header-bg); overflow-wrap: anywhere; }
 .agr-adv-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--agr-muted); }
 .agr-adv-preview { display: block; padding: 6px 8px; border-radius: 4px; background: var(--agr-input-bg); border: 1px solid var(--agr-border); white-space: pre-wrap; font-size: 12px; }
 .agr-adv-actions { display: flex; justify-content: flex-end; gap: 6px; }

@@ -619,6 +619,12 @@ export interface GridOptions<T = any> {
   initialState?: Partial<GridState>;
   /** Let users select cell text with the mouse and copy it (disables drag range selection). */
   enableCellTextSelection?: boolean;
+  /** Ignore Ctrl/Cmd+V in the grid. */
+  suppressClipboardPaste?: boolean;
+  /** Change each cell's text as it is copied (AG Grid compatible). Return the text to copy. */
+  processCellForClipboard?: (params: ProcessCellForClipboardParams<T>) => unknown;
+  /** Change each pasted value before it is written (AG Grid compatible). Return the value to set. */
+  processCellFromClipboard?: (params: ProcessCellForClipboardParams<T>) => unknown;
   /** Highlight the quick-filter text inside cells (plain text cells, not custom renderers). */
   highlightQuickFilterMatches?: boolean;
   /** Milliseconds before a tooltip appears (default 600) and hides after leaving (default 0). */
@@ -697,3 +703,12 @@ export interface GridOptions<T = any> {
 /** Built-in masks, or a function that returns the masked text. */
 /** 'pan' = card numbers: first 6 + last 4 digits only (PCI DSS 3.4.1). */
 export type MaskMode = 'full' | 'last4' | 'email' | 'initials' | 'pan' | ((value: unknown) => string);
+
+export interface ProcessCellForClipboardParams<T = any> {
+  /** The formatted text (copy) or the pasted text (paste). */
+  value: unknown;
+  node: RowNode<T> | null;
+  column: Column<T>;
+  /** 'clipboard' when copying, 'paste' when pasting. */
+  type: 'clipboard' | 'paste';
+}

@@ -196,14 +196,15 @@ function AurumGridInner<T>(props: AurumGridProps<T>, ref: React.ForwardedRef<Aur
 function createGridDeferred<T>(el: HTMLElement, options: GridOptions<T>, beforeRender: (api: Grid<T>) => void): Grid<T> {
   const rowData = options.rowData;
   const datasource = options.datasource;
-  const lazy = options.rowModelType === 'infinite' || options.rowModelType === 'serverSide';
+  const lazy = options.rowModelType === 'infinite' || options.rowModelType === 'serverSide' || options.rowModelType === 'viewport';
   const g = createGrid<T>(el, {
-    ...options, rowData: [], datasource: undefined, serverSideDatasource: undefined,
+    ...options, rowData: [], datasource: undefined, serverSideDatasource: undefined, viewportDatasource: undefined,
     rowModelType: lazy ? undefined : options.rowModelType,
   });
   beforeRender(g);
   if (options.rowModelType === 'infinite') g.setDatasource(datasource);
   else if (options.rowModelType === 'serverSide') g.setServerSideDatasource(options.serverSideDatasource);
+  else if (options.rowModelType === 'viewport') g.updateGridOptions({ rowModelType: 'viewport', viewportDatasource: options.viewportDatasource });
   else g.setRowData(rowData ?? []);
   return g;
 }
@@ -212,7 +213,7 @@ export const AurumGrid = forwardRef(AurumGridInner) as <T>(
   props: AurumGridProps<T> & { ref?: React.Ref<AurumGridRef<T>> },
 ) => ReturnType<typeof AurumGridInner>;
 
-/** Hook form: returns a ref callback and the grid API once mounted. */
+/** Hook form: returns a ref callback and the grid API once mounted. Changed options are applied on each render, as with <AurumGrid>. */
 export function useAurumGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivElement | null) => void; api: Grid<T> | null } {
   const [api, setApi] = useState<Grid<T> | null>(null);
   const optsRef = useRef(options);
@@ -228,6 +229,19 @@ export function useAurumGrid<T>(options: GridOptions<T>): { ref: (el: HTMLDivEle
       setApi(null);
     }
   }, []);
+  // apply changed options after mount, like <AurumGrid> does
+  const applied = useRef<GridOptions<T>>(options);
+  useEffect(() => {
+    const g = gridRef.current;
+    if (!g) {
+      applied.current = options;
+      return;
+    }
+    const patch: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(options)) if ((applied.current as Record<string, unknown>)[k] !== v) patch[k] = v;
+    applied.current = options;
+    if (Object.keys(patch).length) g.updateGridOptions(patch as Partial<GridOptions<T>>);
+  });
   return { ref, api };
 }
 

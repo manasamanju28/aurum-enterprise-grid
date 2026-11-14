@@ -2,7 +2,7 @@
  * Aurum Grid licensing.
  *
  * Model: every install gets a 30-day evaluation trial. After that a signed
- * annual license key ($200/year) removes the watermark and console notices.
+ * annual license key ($200 per developer per year) removes the watermark and console notices.
  *
  * Keys are `AGRID1.<base64url payload>.<base64url Ed25519 signature>`.
  * Only the holder of the private signing key (kept OUT of the repo) can mint
@@ -68,18 +68,35 @@ export function parseLicenseKey(key: string): { payload: LicensePayload; body: s
   }
 }
 
-/** Verify signature with WebCrypto Ed25519. Resolves false if unsupported or invalid. */
+/** Verify signature with WebCrypto Ed25519. Resolves null if the signature is wrong or the browser can't check it. */
 export async function verifyLicenseSignature(key: string, publicKeyB64 = PUBLIC_KEY_B64): Promise<LicensePayload | null> {
+  const r = await checkLicenseSignature(key, publicKeyB64);
+  return r.result === 'valid' ? r.payload : null;
+}
+
+/**
+ * Like verifyLicenseSignature, but tells "wrong signature" apart from "this browser can't verify
+ * Ed25519" (Chrome before 137, Safari before 17, plain-http pages without WebCrypto).
+ */
+export async function checkLicenseSignature(
+  key: string,
+  publicKeyB64 = PUBLIC_KEY_B64,
+): Promise<{ result: 'valid'; payload: LicensePayload } | { result: 'unverifiable'; payload: LicensePayload } | { result: 'invalid' }> {
   const parsed = parseLicenseKey(key);
-  if (!parsed) return null;
+  if (!parsed) return { result: 'invalid' };
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return null;
+  if (!subtle) return { result: 'unverifiable', payload: parsed.payload };
+  let pub: CryptoKey;
   try {
-    const pub = await subtle.importKey('raw', base64UrlToBytes(publicKeyB64), { name: 'Ed25519' }, false, ['verify']);
-    const ok = await subtle.verify({ name: 'Ed25519' }, pub, parsed.sig, new TextEncoder().encode(parsed.body));
-    return ok ? parsed.payload : null;
+    pub = await subtle.importKey('raw', base64UrlToBytes(publicKeyB64), { name: 'Ed25519' }, false, ['verify']);
   } catch {
-    return null;
+    return { result: 'unverifiable', payload: parsed.payload };
+  }
+  try {
+    const ok = await subtle.verify({ name: 'Ed25519' }, pub, parsed.sig, new TextEncoder().encode(parsed.body));
+    return ok ? { result: 'valid', payload: parsed.payload } : { result: 'invalid' };
+  } catch {
+    return { result: 'invalid' };
   }
 }
 
@@ -156,19 +173,36 @@ class LicenseManagerImpl {
 
   private trialStart(): number {
     const store = safeStorage();
-    const raw = store?.getItem(TRIAL_STORAGE_KEY);
+    let raw: string | null = null;
+    try {
+      raw = store?.getItem(TRIAL_STORAGE_KEY) ?? null;
+    } catch {
+      raw = null;
+    }
     const parsed = raw ? Number(raw) : NaN;
     if (Number.isFinite(parsed) && parsed > 0 && parsed <= this.now()) return parsed;
     const start = this.now();
-    store?.setItem(TRIAL_STORAGE_KEY, String(start));
+    try {
+      store?.setItem(TRIAL_STORAGE_KEY, String(start));
+    } catch {
+      // storage full or blocked (private browsing): the trial simply restarts next visit
+    }
     return start;
   }
 
+  private generation = 0;
+
   evaluate(): Promise<LicenseStatus> {
+    const gen = ++this.generation;
     const run = async (): Promise<LicenseStatus> => {
       let next: LicenseStatus;
       if (this.key) {
-        const payload = await verifyLicenseSignature(this.key);
+        const check = await checkLicenseSignature(this.key);
+        // a browser that can't check Ed25519 signatures must not punish a paying customer with a watermark
+        const payload = check.result === 'invalid' ? null : check.payload;
+        if (check.result === 'unverifiable' && typeof console !== 'undefined') {
+          console.info('Aurum Grid: this browser cannot verify licence signatures (Ed25519); the key was accepted without verification.');
+        }
         if (!payload) {
           next = { state: 'invalid', message: 'Aurum Grid: the license key is not valid. Showing evaluation watermark.' };
         } else {
@@ -177,15 +211,17 @@ class LicenseManagerImpl {
           next =
             daysLeft > 0
               ? { state: 'valid', licensee: payload.licensee, expires: payload.expires, daysLeft, message: `Licensed to ${payload.licensee} until ${payload.expires}` }
-              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `Aurum Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $200/year.` };
+              : { state: 'expired', licensee: payload.licensee, expires: payload.expires, daysLeft: 0, message: `Aurum Grid: the license for ${payload.licensee} expired on ${payload.expires}. Renew at $200 per developer per year.` };
         }
       } else {
         const left = trialDaysLeft(this.trialStart(), this.now());
         next =
           left > 0
             ? { state: 'trial', daysLeft: left, message: `Aurum Grid evaluation: ${left} day${left === 1 ? '' : 's'} left` }
-            : { state: 'trial-expired', daysLeft: 0, message: 'Aurum Grid: the 30-day evaluation has ended. Purchase a $200/year license to remove the watermark.' };
+            : { state: 'trial-expired', daysLeft: 0, message: 'Aurum Grid: the 30-day evaluation has ended. Buy a licence ($200 per developer per year) to remove the watermark.' };
       }
+      // a newer setLicenseKey() call has started: its result wins
+      if (gen !== this.generation) return this.pending ?? next;
       this.status = next;
       if (next.state !== 'valid' && next.state !== 'trial' && typeof console !== 'undefined') {
         console.warn(next.message);

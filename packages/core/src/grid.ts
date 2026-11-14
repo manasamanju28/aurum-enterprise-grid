@@ -1,6 +1,6 @@
 import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
 import { Column, clampWidth } from './column.js';
-import { RowNode } from './row-node.js';
+import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
 import { EventService } from './events.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
@@ -16,9 +16,10 @@ import { filterKindFor, isFilterModelActive } from './filters.js';
 import { compileFormula } from './formula.js';
 import { applyThemeVars, resolveTheme } from './themes.js';
 import { RowDragController } from './row-drag.js';
-import { toCsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
+import { toCsv, toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
 import {
   h, icon, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
+  localIsoDate,
 } from './utils.js';
 import type {
   AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
@@ -41,6 +42,8 @@ export interface GridHooks<T> {
   contextMenuItems: Set<(params: GetContextMenuItemsParams<T>) => MenuItemDef[]>;
   columnMenuItems: Set<(col: Column<T>) => MenuItemDef[]>;
   copyText: Set<() => string | null>;
+  /** Paste handlers (e.g. range selection). Return a count of cells written to take over the paste, or null to let the grid handle it. */
+  paste: Set<(matrix: string[][]) => number | null>;
   afterRender: Set<() => void>;
   /** Every audit-log entry (edits, undo/redo, transactions, commits). */
   audit: Set<(entry: AuditEntry) => void>;
@@ -78,7 +81,7 @@ const raf: (cb: () => void) => number =
 const caf: (id: number) => void =
   typeof cancelAnimationFrame === 'function' ? (id) => cancelAnimationFrame(id) : (id) => clearTimeout(id);
 
-export class Grid<T = any> implements GridApi<T> {
+export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   readonly gridId = uid('agrid');
   /** Column ids whose mask has been lifted. */
   private unmasked = new Set<string>();
@@ -87,7 +90,7 @@ export class Grid<T = any> implements GridApi<T> {
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
     statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(),
-    afterRender: new Set(),
+    paste: new Set(), afterRender: new Set(),
     audit: new Set(),
   };
   /** Free-form per-module state, persisted in grid state under `extra`. */
@@ -185,6 +188,7 @@ export class Grid<T = any> implements GridApi<T> {
       getPivotHook: () => null,
     };
     this.clientModel = new ClientRowModel<T>(host);
+    registerRowNodeOwner(this, true);
 
     // ---------- DOM ----------
     this.eLive = h('div', { class: 'agr-sr-only', 'aria-live': 'polite', role: 'status' });
@@ -271,8 +275,12 @@ export class Grid<T = any> implements GridApi<T> {
     Object.assign(this.options, patch);
     if ('theme' in patch && patch.theme) this.setTheme(patch.theme);
     if ('columnDefs' in patch && patch.columnDefs) this.setColumnDefs(patch.columnDefs);
+    else if ('defaultColDef' in patch && this.options.columnDefs) this.setColumnDefs(this.options.columnDefs);
     if ('rowData' in patch) this.setRowData(patch.rowData ?? []);
-    if ('datasource' in patch || 'rowModelType' in patch || 'viewportDatasource' in patch) this.setupRowModel();
+    if ('datasource' in patch || 'rowModelType' in patch || 'viewportDatasource' in patch || 'serverSideDatasource' in patch) {
+      this.setupRowModel();
+      this.refreshModel({ resetScroll: true });
+    }
     if ('enableRtl' in patch) {
       this.applyRtl();
       this.setScrollX(0);
@@ -467,7 +475,7 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   autoSizeColumns(colIds?: string[]): void {
-    const ids = colIds ?? this.displayedCols.map((c) => c.colId);
+    const ids = (colIds ?? this.displayedCols.map((c) => c.colId)).filter((id) => this.getColumn(id));
     const sample = this.displayed.slice(0, 300);
     const widths = ids.map((id) => {
       const col = this.getColumn(id)!;
@@ -515,13 +523,32 @@ export class Grid<T = any> implements GridApi<T> {
     if (changed) this.layoutAndRender(true);
   }
 
+  /**
+   * Resize the columns so they exactly fill the grid's width, in proportion to their current widths.
+   * Columns with suppressSizeToFit keep their width; minWidth and maxWidth are respected.
+   */
   sizeColumnsToFit(): void {
-    const avail = this.viewportWidth() - 2;
     const cols = this.displayedCols;
-    const total = cols.reduce((s, c) => s + c.actualWidth, 0);
-    if (!total) return;
-    const ratio = avail / total;
-    this.setColumnWidths(cols.map((c) => ({ key: c.colId, newWidth: c.actualWidth * ratio })));
+    let avail = this.viewportWidth() - 2 - cols.filter((c) => c.colDef.suppressSizeToFit).reduce((s, c) => s + c.actualWidth, 0);
+    let free = cols.filter((c) => !c.colDef.suppressSizeToFit);
+    const out = new Map<string, number>();
+    // columns that hit their min/max are fixed at that width, and the rest share what is left
+    for (let pass = 0; pass < 10 && free.length && avail > 0; pass++) {
+      const total = free.reduce((s, c) => s + c.actualWidth, 0);
+      if (!total) break;
+      const clamped: Column<T>[] = [];
+      for (const c of free) {
+        const want = (c.actualWidth * avail) / total;
+        const got = clampWidth(want, c.colDef);
+        out.set(c.colId, got);
+        if (got !== Math.round(want) && Math.abs(got - want) >= 1) clamped.push(c);
+      }
+      if (!clamped.length) break;
+      for (const c of clamped) avail -= out.get(c.colId)!;
+      free = free.filter((c) => !clamped.includes(c));
+    }
+    if (!out.size) return;
+    this.setColumnWidths([...out].map(([key, newWidth]) => ({ key, newWidth })));
   }
 
   getColumnState(): ColumnState[] {
@@ -1188,6 +1215,23 @@ export class Grid<T = any> implements GridApi<T> {
     return this.options.isRowSelectable ? this.options.isRowSelectable(node) : true;
   }
 
+  /** @internal RowNodeOwner: is this node one of this grid's rows? */
+  ownsNode(node: RowNode<T>): boolean {
+    if (this.destroyed) return false;
+    if (this.infiniteModel) return this.infiniteModel.getLoadedNodes().includes(node) || this.displayed.includes(node);
+    return this.clientModel.getNode(node.id) === node;
+  }
+
+  /** @internal RowNodeOwner: node.setData / node.updateData */
+  replaceNodeData(node: RowNode<T>, data: T): void {
+    node.data = data;
+    this.clientModel.invalidateQuickFilter(node);
+    if (this.getRowGroupColumns().length || this.options.treeData) this.refreshModel({ keepRenderedContent: true });
+    else this.refreshRowCells(node);
+    this.renderStatusBar();
+    if (this.totalRowPosition()) this.renderTotalRow();
+  }
+
   setNodesSelected({ nodes, newValue }: { nodes: RowNode<T>[]; newValue: boolean }, source = 'api'): void {
     let changed = false;
     const apply = (n: RowNode<T>) => {
@@ -1201,11 +1245,12 @@ export class Grid<T = any> implements GridApi<T> {
       this.dispatch('rowSelected', { node: n, data: n.data, source }, this.options.onRowSelected);
     };
     if (this.options.rowSelection === 'single' && newValue) {
+      nodes = nodes.slice(0, 1);
       for (const n of this.getSelectedNodes()) if (!nodes.includes(n)) {
         n.selected = false;
         changed = true;
+        this.dispatch('rowSelected', { node: n, data: n.data, source }, this.options.onRowSelected);
       }
-      nodes = nodes.slice(0, 1);
     }
     nodes.forEach(apply);
     if (changed) {
@@ -1474,7 +1519,7 @@ export class Grid<T = any> implements GridApi<T> {
       return false;
     }
     const value = prep.value;
-    if (Object.is(oldValue, value)) return false;
+    if (sameValue(oldValue, value)) return false;
 
     if (this.options.batchEditing && source === 'edit') {
       this.pending.set(this.pendingKey(node, colId), { node, colId, value });
@@ -1524,7 +1569,7 @@ export class Grid<T = any> implements GridApi<T> {
         res.rejected.push({ rowId: node.id, message: prep.message });
         continue;
       }
-      if (Object.is(oldValue, prep.value)) {
+      if (sameValue(oldValue, prep.value)) {
         res.unchanged++;
         continue;
       }
@@ -1571,6 +1616,12 @@ export class Grid<T = any> implements GridApi<T> {
       if (Number.isNaN(value)) return { ok: false, message: 'Enter a valid number' };
     } else if (typeof oldValue === 'boolean' && typeof raw === 'string') {
       value = raw === 'true' || raw === 'Yes' || raw === '1';
+    } else if (oldValue instanceof Date && typeof raw === 'string') {
+      // keep Date columns as Dates: 'YYYY-MM-DD' from the date editor or a paste becomes a local date
+      const t = raw.trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+      value = t === '' ? null : m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(t);
+      if (value instanceof Date && Number.isNaN(value.getTime())) return { ok: false, message: 'Enter a valid date' };
     }
     if (col.colDef.validator) {
       const err = col.colDef.validator(value, { ...base, newValue: value });
@@ -1889,7 +1940,7 @@ export class Grid<T = any> implements GridApi<T> {
         type: kind === 'number' ? 'text' : kind === 'date' ? 'date' : 'text',
         inputmode: kind === 'number' ? 'decimal' : undefined,
       });
-      input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+      input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? localIsoDate(value) : String(value);
     }
     return { input, kind };
   }
@@ -2542,7 +2593,8 @@ export class Grid<T = any> implements GridApi<T> {
    * ==================================================================== */
 
   private pageSize(): number {
-    return Math.max(1, this.options.paginationPageSize ?? 100);
+    const size = Math.floor(Number(this.options.paginationPageSize ?? 100));
+    return Number.isFinite(size) && size >= 1 ? size : 100;
   }
 
   paginationGetCurrentPage(): number {
@@ -2673,10 +2725,25 @@ export class Grid<T = any> implements GridApi<T> {
     return lines.join('\n');
   }
 
+  /** Text of one cell for the clipboard, through processCellForClipboard when set. */
+  clipboardText(col: Column<T>, node: RowNode<T> | null, formatted: string): string {
+    const fn = this.options.processCellForClipboard;
+    if (!fn) return formatted;
+    const v = fn({ value: formatted, node, column: col, type: 'clipboard' });
+    return v == null ? '' : String(v);
+  }
+
   private selectionAsTsv(includeHeaders = false): string {
     const m = this.getExportMatrix({ onlySelected: true });
-    const rows = includeHeaders ? [m.header, ...m.rows] : m.rows;
-    return rows.map((r) => r.join('\t')).join('\n');
+    const rows = m.rows.map((r, ri) => r.map((v, ci) => this.clipboardText(m.columns[ci], m.nodes[ri], v)));
+    return toTsv(includeHeaders ? [m.header, ...rows] : rows);
+  }
+
+  private focusedCellText(): string {
+    if (!this.focused || this.focused.rowIndex < 0) return '';
+    const node = this.getDisplayedRowAtIndex(this.focused.rowIndex);
+    const col = this.getColumn(this.focused.colId);
+    return node && col ? this.clipboardText(col, node, this.formattedOf(col, node)) : '';
   }
 
   private copyText(): string {
@@ -2685,12 +2752,7 @@ export class Grid<T = any> implements GridApi<T> {
       if (t != null) return t;
     }
     if (this.getSelectedNodes().length) return this.selectionAsTsv(false);
-    if (this.focused && this.focused.rowIndex >= 0) {
-      const node = this.getDisplayedRowAtIndex(this.focused.rowIndex);
-      const col = this.getColumn(this.focused.colId);
-      if (node && col) return this.formattedOf(col, node);
-    }
-    return '';
+    return this.focusedCellText();
   }
 
   /** Runs copy policies (hooks.beforeCopy). Returns null when copying is blocked. */
@@ -2710,15 +2772,27 @@ export class Grid<T = any> implements GridApi<T> {
     const raw = this.selectionAsTsv(params.includeHeaders);
     const text = this.guardCopy(raw, 'api');
     if (text == null) return '';
-    await writeClipboard(text);
-    this.announce(`Copied ${this.getSelectedNodes().length} rows`);
+    const ok = await writeClipboard(text);
+    const n = this.getSelectedNodes().length;
+    this.announce(ok ? `Copied ${n} row${n === 1 ? '' : 's'}` : 'Copying is blocked by the browser');
     return text;
   }
 
+  /** Copies the focused cell only (not the selected rows). */
   async copyFocusedCellToClipboard(): Promise<string> {
-    const text = this.guardCopy(this.copyText(), 'menu');
+    const text = this.guardCopy(this.focusedCellText(), 'menu');
     if (text == null) return '';
-    await writeClipboard(text);
+    const ok = await writeClipboard(text);
+    if (!ok) this.announce('Copying is blocked by the browser');
+    return text;
+  }
+
+  /** What Ctrl/Cmd+C copies right now: the cell range, the selected rows or the focused cell, after copy policies. */
+  async copyToClipboard(): Promise<string> {
+    const text = this.guardCopy(this.copyText(), 'api');
+    if (text == null || !text) return '';
+    const ok = await writeClipboard(text);
+    this.announce(ok ? 'Copied' : 'Copying is blocked by the browser');
     return text;
   }
 
@@ -2726,43 +2800,102 @@ export class Grid<T = any> implements GridApi<T> {
    * Write several cells as one undoable change (fill handle, paste, scripted edits). Each value goes
    * through the column's parser, validator and editable rule; rejected cells are left as they were.
    */
-  setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>): { applied: number; rejected: number } {
+  setCellValues(
+    changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>,
+    source = 'batch',
+  ): { applied: number; rejected: number; unchanged: number } {
     const undo: UndoEntry<T> = [];
     let rejected = 0;
+    let unchanged = 0;
+    let pendingAdded = 0;
+    const written: Array<{ node: RowNode<T>; col: Column<T>; oldValue: unknown; value: unknown }> = [];
     for (const { node, colId, value } of changes) {
       const col = this.getColumn(colId);
-      if (!col || node.stub || !this.isCellEditable(col, node)) { rejected++; continue; }
-      const old = this.valueOf(col, node);
-      if (this.setCellValue(node, colId, value, 'batch')) undo.push({ node, colId, oldValue: old, newValue: this.valueOf(col, node) });
-      else rejected++;
+      if (!col || node.stub || node.data === undefined || !this.isCellEditable(col, node)) { rejected++; continue; }
+      const oldValue = this.valueOf(col, node);
+      const prep = this.prepareValue(node, col, value, source);
+      if (!prep.ok) {
+        this.rejectEdit(node, col, value, prep.message);
+        rejected++;
+        continue;
+      }
+      if (sameValue(oldValue, prep.value)) { unchanged++; continue; }
+      if (this.options.batchEditing) {
+        // with an approval workflow, pasted and filled values wait for review like typed edits
+        this.pending.set(this.pendingKey(node, colId), { node, colId, value: prep.value });
+        this.refreshRowCells(node);
+        pendingAdded++;
+        continue;
+      }
+      if (!this.writeValue(node, col, prep.value, oldValue)) { rejected++; continue; }
+      undo.push({ node, colId, oldValue, newValue: prep.value });
+      written.push({ node, col, oldValue, value: prep.value });
+      this.clientModel.invalidateQuickFilter(node);
+      this.logAudit({ action: 'edit', rowId: node.id, colId, oldValue, newValue: prep.value, detail: source });
     }
-    if (undo.length) this.pushUndo(undo);
-    return { applied: undo.length, rejected };
+    if (undo.length) {
+      this.pushUndo(undo);
+      // one repaint for the whole batch, however many cells changed
+      if (this.getRowGroupColumns().length || this.options.treeData) this.refreshModel({ keepRenderedContent: true });
+      else {
+        const byNode = new Map<RowNode<T>, string[]>();
+        for (const w of written) byNode.set(w.node, [...(byNode.get(w.node) ?? []), w.col.colId]);
+        for (const [node, colIds] of byNode) this.refreshRowCells(node, this.options.enableCellChangeFlash ? colIds : undefined);
+      }
+      this.renderStatusBar();
+      if (this.totalRowPosition()) this.renderTotalRow();
+      for (const w of written) {
+        this.dispatch('cellValueChanged', { node: w.node, data: w.node.data, column: w.col, colId: w.col.colId, oldValue: w.oldValue, newValue: w.value, value: w.value, source }, this.options.onCellValueChanged);
+      }
+    }
+    if (pendingAdded) {
+      this.renderStatusBar();
+      this.dispatch('pendingEditsChanged', { count: this.pending.size } as Partial<GridEvent<T>>);
+    }
+    return { applied: undo.length + pendingAdded, rejected, unchanged };
   }
 
+  /** Value to write for one pasted cell, through processCellFromClipboard when set. */
+  pastedValue(col: Column<T>, node: RowNode<T>, text: string): unknown {
+    const fn = this.options.processCellFromClipboard;
+    return fn ? fn({ value: text, node, column: col, type: 'paste' }) : text;
+  }
+
+  /**
+   * Paste tab-separated text (as copied from Excel, Sheets or a grid) starting at the focused cell.
+   * Each value goes through processCellFromClipboard, the column's parser, validator and editable rule;
+   * the paste is one undo step. Returns the number of cells written.
+   */
   pasteFromText(text: string): number {
-    if (!this.focused || this.focused.rowIndex < 0) return 0;
+    if (this.options.suppressClipboardPaste) return 0;
     const matrix = parseTsv(text);
+    for (const hook of this.hooks.paste) {
+      const handled = hook(matrix);
+      if (handled != null) return handled;
+    }
+    if (!this.focused || this.focused.rowIndex < 0) return 0;
     const cols = this.displayedCols;
     const c0 = cols.findIndex((c) => c.colId === this.focused!.colId);
-    const undo: UndoEntry<T> = [];
-    let count = 0;
+    if (c0 < 0) return 0;
+    const changes: Array<{ node: RowNode<T>; colId: string; value: unknown }> = [];
+    let skipped = 0;
     matrix.forEach((line, ri) => {
       const node = this.getDisplayedRowAtIndex(this.focused!.rowIndex + ri);
       if (!node) return;
       line.forEach((val, ci) => {
         const col = cols[c0 + ci];
-        if (!col || !this.isCellEditable(col, node)) return;
-        const old = this.valueOf(col, node);
-        if (this.setCellValue(node, col.colId, val, 'batch')) {
-          undo.push({ node, colId: col.colId, oldValue: old, newValue: this.valueOf(col, node) });
-          count++;
+        if (!col) return;
+        if (!this.isCellEditable(col, node)) {
+          skipped++;
+          return;
         }
+        changes.push({ node, colId: col.colId, value: this.pastedValue(col, node, val) });
       });
     });
-    if (undo.length) this.pushUndo(undo);
-    this.announce(`Pasted ${count} cell${count === 1 ? '' : 's'}`);
-    return count;
+    const { applied, rejected } = this.setCellValues(changes, 'paste');
+    const notDone = rejected + skipped;
+    this.announce(`Pasted ${applied} cell${applied === 1 ? '' : 's'}${notDone ? `; ${notDone} could not be changed` : ''}`);
+    return applied;
   }
 
   /* ======================================================================
@@ -3483,7 +3616,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.announce('Copied');
     });
     on(vp, 'paste', (e) => {
-      if (this.editing) return;
+      if (this.editing || this.options.suppressClipboardPaste) return;
       const text = e.clipboardData?.getData('text/plain');
       if (text) {
         e.preventDefault();
@@ -4153,6 +4286,7 @@ export class Grid<T = any> implements GridApi<T> {
 
   destroy(): void {
     if (this.destroyed) return;
+    registerRowNodeOwner(this, false);
     this.dispatch('gridPreDestroyed');
     this.stopEditing(true);
     this.cancelRowEdit();

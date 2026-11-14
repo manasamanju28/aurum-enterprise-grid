@@ -54,4 +54,16 @@ describe('Vue adapter', () => {
     g.destroy();
     host.remove();
   });
+
+  it('cell components can inject values provided by the app', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const Cell = defineComponent({ props: ['params'], inject: ['currency'], render() { return h('b', { class: 'money' }, `${(this as any).currency}${(this as any).params.value}`); } });
+    const app = createApp({ render: () => h(AurumGrid, { options: { rowData: [{ n: 5 }], columnDefs: [{ field: 'n', cellRenderer: vueCellRenderer(Cell) }] }, height: 200 }) });
+    app.provide('currency', '£');
+    app.mount(host);
+    await nextTick();
+    expect(host.querySelector('.money')!.textContent).toBe('£5');
+    app.unmount();
+  });
 });

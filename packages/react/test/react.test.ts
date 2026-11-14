@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement, act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AurumGrid, reactCellRenderer, reactCellEditor, type AurumGridRef, type CustomCellEditorProps } from '../src/index';
+import { AurumGrid, useAurumGrid, reactCellRenderer, reactCellEditor, type AurumGridRef, type CustomCellEditorProps } from '../src/index';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,5 +66,54 @@ describe('React adapter', () => {
     expect(document.querySelector('.agr-editor-popup')).toBeNull();
     expect(api.getRowNode('a')!.data.address).toEqual({ line1: '1 Main St', city: 'Paris' });
     await act(async () => root.unmount());
+  });
+
+  it('useAurumGrid applies changed options after mount', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    let api: any = null;
+    let setText: (t: string) => void = () => {};
+    function App() {
+      const [text, set] = useState('');
+      setText = set;
+      const g = useAurumGrid({ rowData: [{ a: 'apple' }, { a: 'pear' }], columnDefs: [{ field: 'a' }], quickFilterText: text });
+      api = g.api;
+      return createElement('div', { ref: g.ref, style: { height: 200 } });
+    }
+    await act(async () => root.render(createElement(App)));
+    await act(async () => {});
+    expect(api.getDisplayedRowCount()).toBe(2);
+    await act(async () => setText('pear'));
+    expect(api.getDisplayedRowCount()).toBe(1);
+    await act(async () => root.unmount());
+  });
+
+  it('viewport row model: React renderers work from the first rows', async () => {
+    const { ModuleRegistry } = await import('@aurum-grid/core');
+    const { ViewportRowModelModule } = await import('@aurum-grid/enterprise');
+    ModuleRegistry.register(ViewportRowModelModule);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const ref = { current: null as AurumGridRef | null };
+    const Badge = (p: { value: unknown }) => createElement('i', { className: 'vp-badge' }, String(p.value));
+    const datasource = {
+      init(p: any) { p.setRowCount(3); },
+      setViewportRange(first: number, last: number, ) {
+        const rows: Record<number, unknown> = {};
+        for (let i = first; i <= Math.min(last, 2); i++) rows[i] = { n: `row ${i}` };
+        params?.setRowData(rows);
+      },
+    };
+    let params: any = null;
+    const init = datasource.init;
+    datasource.init = (p: any) => { params = p; init(p); };
+    await act(async () => root.render(createElement(AurumGrid as any, { ref, height: 300, rowModelType: 'viewport', viewportDatasource: datasource, columnDefs: [{ field: 'n', cellRenderer: reactCellRenderer(Badge as any) }] })));
+    await act(async () => {});
+    await act(async () => {});
+    expect([...host.querySelectorAll('.vp-badge')].map((b) => b.textContent)).toEqual(['row 0', 'row 1', 'row 2']);
+    await act(async () => root.unmount());
+    ModuleRegistry.unregisterAll();
   });
 });

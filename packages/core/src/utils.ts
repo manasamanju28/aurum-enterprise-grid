@@ -44,11 +44,18 @@ export function defaultCompare(a: unknown, b: unknown): number {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+/** 'YYYY-MM-DD' of a Date in the user's time zone (toISOString() would use UTC and can show the day before or after). */
+export function localIsoDate(d: Date): string {
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 export function formatDefault(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'number') return Number.isFinite(value) ? numberFormat.format(value) : '';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return localIsoDate(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);

@@ -78,3 +78,33 @@ describe('fill handle', () => {
     expect(cellEl(1, 'qty').classList).not.toContain('agr-fill-corner');
   });
 });
+
+describe('paste into a cell range', () => {
+  it('one copied value fills the whole range, as one undo step', () => {
+    grid.addCellRange({ rowStartIndex: 2, rowEndIndex: 4, columnStart: 'qty', columnEnd: 'name' });
+    expect(grid.pasteFromText('3')).toBe(6); // qty and name on 3 rows
+    expect([qty(2), qty(3), qty(4)]).toEqual([3, 3, 3]);
+    grid.undoCellEditing();
+    expect([qty(2), qty(3), qty(4)]).toEqual([0, 0, 0]);
+  });
+  it('a block that fits the range a whole number of times is repeated', () => {
+    grid.addCellRange({ rowStartIndex: 0, rowEndIndex: 3, columnStart: 'qty', columnEnd: 'qty' });
+    grid.pasteFromText('4\n5\n');
+    expect([qty(0), qty(1), qty(2), qty(3)]).toEqual([4, 5, 4, 5]);
+  });
+  it('otherwise pastes at the top-left of the range; locked and invalid cells are skipped', () => {
+    grid.addCellRange({ rowStartIndex: 0, rowEndIndex: 2, columnStart: 'qty', columnEnd: 'locked' });
+    const n = grid.pasteFromText('2\ta\t9\n9\tb\t9');
+    expect(n).toBe(3); // qty 2, name a, name b; qty 9 rejected (max 5); locked not editable
+    expect(qty(0)).toBe(2);
+    expect(qty(1)).toBe(2);
+    expect(grid.getRowNode('r1')!.data!.name).toBe('b');
+    expect(grid.getRowNode('r0')!.data!.locked).toBe(0);
+  });
+  it('copies the range as TSV that keeps multi-line cells together', () => {
+    grid.getRowNode('r0')!.setDataValue('name', 'two\nlines');
+    grid.addCellRange({ rowStartIndex: 0, rowEndIndex: 1, columnStart: 'qty', columnEnd: 'name' });
+    const hook = [...grid.hooks.copyText][0];
+    expect(hook()).toBe('1\t"two\nlines"\n2\t');
+  });
+});

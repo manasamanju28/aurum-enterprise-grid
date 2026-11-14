@@ -2,14 +2,14 @@
  * Aurum Grid Enterprise: row grouping, tree data and aggregation for the client-side row model.
  * Licensed under the Aurum Grid Enterprise licence (see LICENSE.md).
  */
-import { RowNode, AUTO_GROUP_COL_ID, aggregate, type ClientRowModel, type Column, type GridModule, type RowGroupingEngine } from '@aurum-grid/core';
+import { RowNode, AUTO_GROUP_COL_ID, localIsoDate, aggregate, type ClientRowModel, type Column, type GridModule, type RowGroupingEngine } from '@aurum-grid/core';
 
 function group<T>(m: ClientRowModel<T>, nodes: RowNode<T>[], cols: Column<T>[], level: number, parent: RowNode<T>): RowNode<T>[] {
   const col = cols[level];
   const buckets = new Map<string, RowNode<T>[]>();
   for (const n of nodes) {
     const v = m.host.getValue(col, n);
-    const key = v == null || v === '' ? '(Blanks)' : String(v instanceof Date ? v.toISOString().slice(0, 10) : v);
+    const key = v == null || v === '' ? '(Blanks)' : String(v instanceof Date ? localIsoDate(v) : v);
     let arr = buckets.get(key);
     if (!arr) buckets.set(key, (arr = []));
     arr.push(n);

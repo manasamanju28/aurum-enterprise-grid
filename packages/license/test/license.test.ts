@@ -52,3 +52,36 @@ describe('trial', () => {
     expect(s.state).toBe('invalid');
   });
 });
+
+describe('robustness', () => {
+  beforeEach(() => localStorage.clear());
+  it('a browser without Ed25519 support accepts a well-formed key instead of showing a watermark', async () => {
+    const { checkLicenseSignature } = await import('../src/index');
+    const subtle = globalThis.crypto.subtle;
+    const orig = subtle.importKey.bind(subtle);
+    (subtle as any).importKey = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError'));
+    try {
+      const r = await checkLicenseSignature(issue(base), pubB64);
+      expect(r.result).toBe('unverifiable');
+      expect((await checkLicenseSignature('AGRID1.bad.sig', pubB64)).result).toBe('invalid');
+    } finally {
+      (subtle as any).importKey = orig;
+    }
+  });
+  it('the last setLicenseKey call wins even if an earlier check finishes later', async () => {
+    const first = LicenseManager.setLicenseKey('AGRID1.not-valid.x');
+    const second = LicenseManager.setLicenseKey(null);
+    await Promise.all([first, second]);
+    expect(LicenseManager.getStatus().state).toBe('trial');
+  });
+  it('blocked storage does not break the trial check', async () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('QuotaExceededError'); };
+    try {
+      const s = await LicenseManager.setLicenseKey(null);
+      expect(s.state).toBe('trial');
+    } finally {
+      Storage.prototype.setItem = set;
+    }
+  });
+});

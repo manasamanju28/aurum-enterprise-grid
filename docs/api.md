@@ -2,12 +2,12 @@
 
 The full typed surface is `GridApi` in `packages/core/src/api.ts`; names follow AG Grid where an equivalent exists.
 
-**Options (selection):** `columnDefs`, `defaultColDef`, `rowData`, `getRowId`, `rowModelType` (`clientSide` | `infinite`),
+**Options (selection):** `columnDefs`, `defaultColDef`, `rowData`, `getRowId`, `rowModelType` (`clientSide` | `infinite` | `serverSide` | `viewport`),
 `datasource`, `rowSelection`, `enableClickSelection` (default: off when checkboxes are used, so clicks don't clear ticks), `suppressRowClickSelection`, `rowMultiSelectWithClick`, `rowHeight`, `getRowHeight`, `headerHeight`, `quickFilterText`, `isExternalFilterPresent`/`doesExternalFilterPass`,
 `pagination`, `paginationPageSize`, `treeData` + `getDataPath`, `groupDefaultExpanded`, `autoGroupColumnDef`, `rowGroupPanelShow`,
 `masterDetail` + `detailCellRenderer`, `rowDragManaged`, `undoRedoCellEditing`, `batchEditing`, `enableCellChangeFlash`,
 `suppressRowVirtualisation`, `suppressColumnVirtualisation`, `theme`, `statusBar`, `zebraRows`, `domLayout`, `licenseKey`, `editType` (`cell|fullRow`), `singleClickEdit`,
-`initialState`, `grandTotalRow` (`top|bottom`), `enableCellTextSelection`, `highlightQuickFilterMatches`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode` (`standard|whenTruncated`), `autoSizeStrategy` (`{ type: 'fitGridWidth', defaultMinWidth? }`), `enableCharts` (with `IntegratedChartsModule`), and `on<Event>` callbacks.
+`initialState`, `grandTotalRow` (`top|bottom`), `enableCellTextSelection`, `suppressClipboardPaste`, `processCellForClipboard`, `processCellFromClipboard`, `enableCellSpan`, `enableRtl`, `enableFillHandle`, `highlightQuickFilterMatches`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode` (`standard|whenTruncated`), `autoSizeStrategy` (`{ type: 'fitGridWidth', defaultMinWidth? }`), `enableCharts` (with `IntegratedChartsModule`), and `on<Event>` callbacks.
 
 **ColDef:** `field`, `colId`, `headerName`, `width`/`minWidth`/`maxWidth`/`flex`, `hide`, `pinned`, `sortable`, `comparator`,
 `filter` (`text|number|date|set|boolean`), `floatingFilter`, `editable`, `cellEditor` (`text|number|date|select|richSelect|multiSelect|checkbox|largeText`, or a custom editor class / factory — see [editing](editing.md)),
@@ -26,9 +26,13 @@ The full typed surface is `GridApi` in `packages/core/src/api.ts`; names follow 
 - Editing: `startEditingCell`, `startEditingRow`, `saveRowEdit`, `cancelRowEdit`, `isRowEditing`, `getEditingRow`, `stopEditing`, `setCellValue`, `undoCellEditing`, `redoCellEditing`, `getPendingEdits`, `commitPendingEdits`, `cancelPendingEdits`.
 - Navigation: `setFocusedCell`, `getFocusedCell`, `ensureIndexVisible`, `ensureColumnVisible`, `getRenderedRange`.
 - Pagination: `paginationGoTo*`, `setPaginationPageSize`.
-- Export/clipboard: `getDataAsCsv`, `exportDataAsCsv`, `getDataAsJson`, `getDataAsXml`, `copySelectedRowsToClipboard`, `pasteFromText`.
+- Export/clipboard: `getDataAsCsv`, `exportDataAsCsv`, `getDataAsJson`, `getDataAsXml`, `copyToClipboard`, `copySelectedRowsToClipboard`, `copyFocusedCellToClipboard`, `pasteFromText`, `setCellValues`. Clipboard text uses the Excel / Google Sheets format, so multi-line cells survive a round trip; pasting one value into a cell range fills the range.
 - Infinite: `setDatasource`, `refreshInfiniteCache`, `purgeInfiniteCache`.
 - Theme/state: `setTheme`, `getTheme`, `getState`, `setState`, `setViewMode` (`grid|compact|comfortable`), `getAuditLog`, `announce`.
+
+**Row nodes** (as in AG Grid): `node.setSelected(value, clearSelection?)`, `node.isSelected()`, `node.setDataValue(colKey, value)`,
+`node.setData(data)` / `node.updateData(data)`, `node.setExpanded(open)`, `node.isExpandable()`, plus `id`, `data`, `rowIndex`, `level`, `group`,
+`expanded`, `parent`, `allLeafChildren`, `childrenAfterFilter`, `aggData`.
 
 **Events:** `gridReady`, `modelUpdated`, `rowDataUpdated`, `selectionChanged`, `cellValueChanged`, `cellEditRejected`,
 `sortChanged`, `filterChanged`, `columnResized/Moved/Visible/Pinned`, `rowGroupOpened`, `rowDragMove/End/Cancel`,

@@ -1,4 +1,4 @@
-import type { Grid, GridModule } from '@aurum-grid/core';
+import { toTsv, type Grid, type GridModule } from '@aurum-grid/core';
 
 export interface CellRange {
   startRow: number;
@@ -170,7 +170,7 @@ export const RangeSelectionModule: GridModule = {
             fillSeries(src, targets.length, mode).forEach((v, k) => changes.push({ node, colId: cols[targets[k]].colId, value: v }));
           }
         }
-        const { applied, rejected } = grid.setCellValues(changes);
+        const { applied, rejected } = grid.setCellValues(changes, 'fill');
         // the range grows to cover what was filled, as in Excel
         anchor = { row: dir === 'up' ? to : b.r0, col: dir === 'left' ? to : b.c0 };
         end = { row: dir === 'down' ? to : b.r1, col: dir === 'right' ? to : b.c1 };
@@ -352,7 +352,9 @@ export const RangeSelectionModule: GridModule = {
     const copy = () => {
       const d = api.getRangeData();
       if (!d) return null;
-      return d.formatted.map((r) => r.join('\t')).join('\n');
+      const displayed = grid.getAllDisplayedColumns();
+      const b = bounds()!;
+      return toTsv(d.formatted.map((r, ri) => r.map((v, ci) => grid.clipboardText(displayed[b.c0 + ci], grid.getDisplayedRowAtIndex(b.r0 + ri) ?? null, v))));
     };
     grid.hooks.cellMouseDown.add(onDown);
     grid.hooks.cellMouseOver.add(onOver);
@@ -360,6 +362,40 @@ export const RangeSelectionModule: GridModule = {
     grid.hooks.cellClass.add(cellClass as never);
     grid.hooks.statusBarItems.add(status);
     grid.hooks.copyText.add(copy);
+    /**
+     * Paste into a cell range like a spreadsheet: one copied value fills the whole range, a block that
+     * fits the range a whole number of times is repeated, anything else is pasted at the range's top-left.
+     */
+    const paste = (matrix: string[][]): number | null => {
+      const b = bounds();
+      if (!b || !isMulti() || !matrix.length) return null;
+      const h = matrix.length;
+      const w = Math.max(...matrix.map((r) => r.length));
+      const rows = b.r1 - b.r0 + 1;
+      const cols = b.c1 - b.c0 + 1;
+      const tile = rows % h === 0 && cols % w === 0;
+      const outRows = tile ? rows : h;
+      const outCols = tile ? cols : w;
+      const displayed = grid.getAllDisplayedColumns();
+      const changes: Array<{ node: any; colId: string; value: unknown }> = [];
+      let skipped = 0;
+      for (let r = 0; r < outRows; r++) {
+        const node = grid.getDisplayedRowAtIndex(b.r0 + r);
+        if (!node) break;
+        for (let c = 0; c < outCols; c++) {
+          const col = displayed[b.c0 + c];
+          const text = matrix[r % h][c % w];
+          if (!col || text === undefined) continue;
+          if (!grid.isCellEditable(col, node)) { skipped++; continue; }
+          changes.push({ node, colId: col.colId, value: grid.pastedValue(col, node, text) });
+        }
+      }
+      const { applied, rejected } = grid.setCellValues(changes, 'paste');
+      const notDone = rejected + skipped;
+      grid.announce(`Pasted ${applied} cell${applied === 1 ? '' : 's'}${notDone ? `; ${notDone} could not be changed` : ''}`);
+      return applied;
+    };
+    grid.hooks.paste.add(paste);
     grid.eRoot.classList.add('agr-range-enabled');
     return () => {
       grid.hooks.cellMouseDown.delete(onDown);
@@ -368,6 +404,7 @@ export const RangeSelectionModule: GridModule = {
       grid.hooks.cellClass.delete(cellClass as never);
       grid.hooks.statusBarItems.delete(status);
       grid.hooks.copyText.delete(copy);
+      grid.hooks.paste.delete(paste);
       for (const k of Object.keys(api)) delete (grid as any)[k];
     };
   },
