@@ -4,7 +4,8 @@ import { RowNode } from './row-node.js';
 import { EventService } from './events.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
-import type { LazyRowModel, ServerSideModel, ServerSideModelFactory, ServerSideCacheState } from './lazy.js';
+import type { LazyRowModel, ServerSideModel, ServerSideModelFactory, ServerSideCacheState, ViewportModelFactory } from './lazy.js';
+import type { ServerSideTransaction, ServerSideTransactionResult } from './types.js';
 import { hasEnterpriseFeature } from './modules.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu, clampToViewport } from './menus.js';
@@ -207,6 +208,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eWatermark, this.eLive,
     ]);
     if (prefersReducedMotion()) this.eRoot.classList.add('agr-reduced-motion');
+    this.applyRtl();
     if (this.options.enableCellTextSelection) this.eRoot.classList.add('agr-text-selectable');
     container.append(this.eRoot);
     this.popups = new PopupManager(this.eRoot);
@@ -270,7 +272,18 @@ export class Grid<T = any> implements GridApi<T> {
     if ('theme' in patch && patch.theme) this.setTheme(patch.theme);
     if ('columnDefs' in patch && patch.columnDefs) this.setColumnDefs(patch.columnDefs);
     if ('rowData' in patch) this.setRowData(patch.rowData ?? []);
-    if ('datasource' in patch || 'rowModelType' in patch) this.setupRowModel();
+    if ('datasource' in patch || 'rowModelType' in patch || 'viewportDatasource' in patch) this.setupRowModel();
+    if ('enableRtl' in patch) {
+      this.applyRtl();
+      this.setScrollX(0);
+      for (const r of this.renderedRows.values()) r.el.remove();
+      this.renderedRows.clear();
+      this.layoutAndRender(true);
+    }
+    if ('pivotMode' in patch && this.serverModel) {
+      this.serverModel.resetPivot();
+      this.refreshModel({ resetScroll: true });
+    }
     if ('quickFilterText' in patch) {
       this.page = 0;
       this.onFilterChanged();
@@ -734,10 +747,15 @@ export class Grid<T = any> implements GridApi<T> {
         getRowGroupCols: () => this.getRowGroupColumns().map((c) => ({
           id: c.colId, field: c.colDef.field ?? c.colId, displayName: c.colDef.headerName ?? c.colId,
         })),
-        getValueCols: () => this.columns.filter((c) => !!c.aggFunc).map((c) => ({
+        getValueCols: () => this.ssPrimaryColumns().filter((c) => !!c.aggFunc).map((c) => ({
           id: c.colId, field: c.colDef.field ?? c.colId, displayName: c.colDef.headerName ?? c.colId,
           aggFunc: typeof c.aggFunc === 'string' ? c.aggFunc : 'custom',
         })),
+        getPivotCols: () => this.ssPrimaryColumns().filter((c) => c.pivotActive).map((c) => ({
+          id: c.colId, field: c.colDef.field ?? c.colId, displayName: c.colDef.headerName ?? c.colId,
+        })),
+        isPivotMode: () => !!this.options.pivotMode,
+        onPivotResultFields: (fields) => this.setServerSidePivotResultFields(fields),
         onBlockLoaded: () => {
           if (this.destroyed) return;
           this.loadError = null;
@@ -751,6 +769,17 @@ export class Grid<T = any> implements GridApi<T> {
         },
       });
       this.infiniteModel = this.serverModel;
+    } else if (this.options.rowModelType === 'viewport') {
+      const vp = hasEnterpriseFeature('viewport') ? ModuleRegistry.getProvider<ViewportModelFactory>('viewportRowModel') : undefined;
+      if (vp) {
+        this.infiniteModel = vp<T>({
+          options: this.options,
+          onChanged: ({ flash, countChanged }) => {
+            if (this.destroyed) return;
+            this.refreshModel({ flash, keepRenderedContent: !countChanged });
+          },
+        });
+      }
     } else if (this.options.rowModelType === 'infinite') {
       this.infiniteModel = new InfiniteRowModel<T>({
         options: this.options,
@@ -799,6 +828,88 @@ export class Grid<T = any> implements GridApi<T> {
     this.serverModel.refreshServerSide(params);
     this.loadError = null;
     this.refreshModel();
+  }
+
+  /* ---- server-side pivoting ---- */
+
+  /** Column definitions before pivot result columns replaced them (server-side pivot mode). */
+  private ssPivotPrimary: { defs: AnyColDef<T>[]; columns: Column<T>[] } | null = null;
+
+  private ssPrimaryColumns(): Column<T>[] {
+    return this.ssPivotPrimary?.columns ?? this.columns;
+  }
+
+  /**
+   * Build column groups from the server's pivotResultFields (AG Grid format: pivot keys and the value
+   * column id joined by serverSidePivotResultFieldSeparator, e.g. "2025_gold" → 2025 › Gold).
+   */
+  private setServerSidePivotResultFields(fields: string[] | null): void {
+    if (!fields) {
+      if (!this.ssPivotPrimary) return;
+      const { defs } = this.ssPivotPrimary;
+      this.ssPivotPrimary = null;
+      this.setColumnDefs(defs);
+      return;
+    }
+    if (!this.ssPivotPrimary) this.ssPivotPrimary = { defs: this.getColumnDefs(), columns: this.columns.slice() };
+    const primary = this.ssPivotPrimary.columns;
+    const sep = this.options.serverSidePivotResultFieldSeparator ?? '_';
+    const valueCols = primary.filter((c) => !!c.aggFunc);
+    type Node = { key: string; children: Map<string, Node>; leaves: AnyColDef<T>[] };
+    const root: Node = { key: '', children: new Map(), leaves: [] };
+    for (const f of fields) {
+      // the value column id is the longest known value-column suffix (ids may contain the separator)
+      const vc = valueCols.find((c) => f === c.colId || f.endsWith(sep + c.colId));
+      const keys = vc ? (f === vc.colId ? [] : f.slice(0, f.length - vc.colId.length - sep.length).split(sep)) : f.split(sep).slice(0, -1);
+      let node = root;
+      for (const k of keys) {
+        let next = node.children.get(k);
+        if (!next) node.children.set(k, (next = { key: k, children: new Map(), leaves: [] }));
+        node = next;
+      }
+      const base = vc ? { ...vc.colDef } as Record<string, unknown> : {};
+      for (const k of ['field', 'colId', 'aggFunc', 'pivot', 'pivotIndex', 'rowGroup', 'rowGroupIndex', 'hide', 'valueGetter']) delete base[k];
+      node.leaves.push({ ...(base as object), colId: f, field: f, headerName: vc ? vc.headerName : f.split(sep).pop(), sortable: true } as AnyColDef<T>);
+    }
+    const toDefs = (n: Node): AnyColDef<T>[] => [
+      ...n.leaves,
+      ...[...n.children.values()].map((c) => ({ headerName: c.key, groupId: `pivot:${c.key}`, children: toDefs(c) }) as unknown as AnyColDef<T>),
+    ];
+    const keep = primary.filter((c) => c.rowGroupActive && !c.isAutoGroup).map((c) => ({ ...c.colDef, hide: true }) as AnyColDef<T>);
+    this.setColumnDefs([...keep, ...toDefs(root)]);
+  }
+
+  /**
+   * Server-side model: apply changes the server has already made to the rows held in the browser
+   * (AG Grid applyServerSideTransaction). Needs getRowId for update and remove.
+   */
+  applyServerSideTransaction(tx: ServerSideTransaction<T>): ServerSideTransactionResult<T> | null {
+    if (!this.serverModel) return null;
+    const res = this.serverModel.applyTransaction(tx);
+    // Changed cells flash, like client-side transactions.
+    if (res.status === 'Success') this.refreshModel({ flash: res.update.length > 0 });
+    return res;
+  }
+
+  private ssTxQueue: Array<{ tx: ServerSideTransaction<T>; cb?: (r: ServerSideTransactionResult<T> | null) => void }> = [];
+  private ssTxTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Batches transactions arriving within asyncTransactionWaitMillis (default 50 ms) into one redraw. */
+  applyServerSideTransactionAsync(tx: ServerSideTransaction<T>, callback?: (r: ServerSideTransactionResult<T> | null) => void): void {
+    this.ssTxQueue.push({ tx, cb: callback });
+    if (this.ssTxTimer) return;
+    this.ssTxTimer = setTimeout(() => this.flushServerSideTransactions(), this.options.asyncTransactionWaitMillis ?? 50);
+  }
+
+  /** Apply queued async transactions now. */
+  flushServerSideTransactions(): void {
+    if (this.ssTxTimer) clearTimeout(this.ssTxTimer);
+    this.ssTxTimer = null;
+    const q = this.ssTxQueue.splice(0);
+    if (!this.serverModel || !q.length) { for (const { cb } of q) cb?.(null); return; }
+    const results = q.map(({ tx }) => this.serverModel!.applyTransaction(tx));
+    this.refreshModel({ flash: results.some((r) => r.update.length > 0) });
+    q.forEach(({ cb }, i) => cb?.(results[i]));
   }
 
   /** Server-side model: the state of every block cache (for diagnostics and tests). */
@@ -899,7 +1010,7 @@ export class Grid<T = any> implements GridApi<T> {
         class: `agr-cell ${this.pinClass(col)} ${col.isNumeric ? 'agr-cell-right' : ''}`, role: 'gridcell',
         'aria-colindex': String(i + 1), 'data-col-id': col.colId, text,
       });
-      cell.style.left = `${this.colX.get(col.colId)}px`;
+      this.placeX(cell, this.colX.get(col.colId));
       cell.style.width = `${col.actualWidth}px`;
       row.append(cell);
     });
@@ -1317,7 +1428,7 @@ export class Grid<T = any> implements GridApi<T> {
   }
 
   setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void {
-    if (node.expanded === expanded) return;
+    if (node.expanded === expanded || node.leafGroup) return;
     node.expanded = expanded;
     if (node.group) this.serverModel?.onExpandedChanged(node);
     this.refreshModel();
@@ -2222,14 +2333,14 @@ export class Grid<T = any> implements GridApi<T> {
     const x = this.colX.get(colId);
     if (x == null) return;
     const vw = this.viewportWidth();
-    const sl = this.eViewport.scrollLeft;
+    const sl = this.scrollX();
     const minX = sl + this.leftWidth;
     const maxX = sl + vw - this.rightWidth;
     let next = sl;
     if (x < minX) next = x - this.leftWidth;
     else if (x + col.actualWidth > maxX) next = x + col.actualWidth - vw + this.rightWidth;
     if (next !== sl) {
-      this.eViewport.scrollLeft = Math.max(0, next);
+      this.setScrollX(Math.max(0, next));
       this.onScroll(true);
     }
   }
@@ -2274,6 +2385,10 @@ export class Grid<T = any> implements GridApi<T> {
     }
     for (const hook of this.hooks.keyDown) if (hook(e)) return;
     if (this.rowDrag.handleKey(e)) return;
+    // In RTL the next column is to the left: swap the arrow keys for navigation and resizing.
+    if (this.rtl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e = new Proxy(e, { get: (t, k) => (k === 'key' ? (t.key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft') : typeof (t as any)[k] === 'function' ? (t as any)[k].bind(t) : (t as any)[k]) });
+    }
     const count = this.getDisplayedRowCount();
     const cols = this.displayedCols;
     if (!cols.length) return;
@@ -2605,6 +2720,24 @@ export class Grid<T = any> implements GridApi<T> {
     if (text == null) return '';
     await writeClipboard(text);
     return text;
+  }
+
+  /**
+   * Write several cells as one undoable change (fill handle, paste, scripted edits). Each value goes
+   * through the column's parser, validator and editable rule; rejected cells are left as they were.
+   */
+  setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>): { applied: number; rejected: number } {
+    const undo: UndoEntry<T> = [];
+    let rejected = 0;
+    for (const { node, colId, value } of changes) {
+      const col = this.getColumn(colId);
+      if (!col || node.stub || !this.isCellEditable(col, node)) { rejected++; continue; }
+      const old = this.valueOf(col, node);
+      if (this.setCellValue(node, colId, value, 'batch')) undo.push({ node, colId, oldValue: old, newValue: this.valueOf(col, node) });
+      else rejected++;
+    }
+    if (undo.length) this.pushUndo(undo);
+    return { applied: undo.length, rejected };
   }
 
   pasteFromText(text: string): number {
@@ -2948,8 +3081,43 @@ export class Grid<T = any> implements GridApi<T> {
     this.eRoot.style.setProperty('--agr-sl', `${sl}px`);
     this.eRoot.style.setProperty('--agr-rs', `${rs}px`);
     this.eRoot.style.setProperty('--agr-vw', `${this.viewportWidth()}px`);
-    this.eRoot.classList.toggle('agr-scrolled-x', sl > 0);
-    this.eRoot.classList.toggle('agr-scroll-more-x', sl < this.totalWidth - this.viewportWidth() - 1);
+    const x = this.scrollX();
+    this.eRoot.classList.toggle('agr-scrolled-x', x > 0);
+    this.eRoot.classList.toggle('agr-scroll-more-x', x < this.totalWidth - this.viewportWidth() - 1);
+  }
+
+  /* ---- right-to-left ---- */
+
+  private rtl = false;
+
+  /** enableRtl: mirror the grid (columns start on the right, pinned 'left' columns sit on the right). */
+  private applyRtl(): void {
+    this.rtl = !!this.options.enableRtl;
+    this.eRoot.setAttribute('dir', this.rtl ? 'rtl' : 'ltr');
+    this.eRoot.classList.toggle('agr-rtl', this.rtl);
+  }
+
+  isRtl(): boolean {
+    return this.rtl;
+  }
+
+  /** How far the body is scrolled from its start edge (the right edge in RTL), always >= 0. */
+  private scrollX(): number {
+    return this.rtl ? Math.abs(this.eViewport.scrollLeft) : this.eViewport.scrollLeft;
+  }
+
+  private setScrollX(x: number): void {
+    this.eViewport.scrollLeft = this.rtl ? -x : x;
+  }
+
+  /** Inline style placing something `x` px from the start edge. */
+  private xCss(x: number | undefined): string {
+    return this.rtl ? `right:${x}px` : `left:${x}px`;
+  }
+
+  private placeX(el: HTMLElement, x: number | undefined): void {
+    if (this.rtl) { el.style.left = ''; el.style.right = `${x}px`; }
+    else { el.style.right = ''; el.style.left = `${x}px`; }
   }
 
   private onScroll(sync = false): void {
@@ -2997,7 +3165,7 @@ export class Grid<T = any> implements GridApi<T> {
         const cell = h('div', {
           class: `agr-header-group-cell ${this.pinClass(col)} ${g?.headerClass ?? ''} ${g ? '' : 'agr-header-group-empty'}`,
           role: 'columnheader', 'aria-colindex': String(i + 1), 'aria-colspan': String(j - i),
-          style: `left:${this.colX.get(col.colId)}px;width:${width}px;height:${hh}px`,
+          style: `${this.xCss(this.colX.get(col.colId))};width:${width}px;height:${hh}px`,
         }, [g ? h('span', { class: 'agr-header-label', text: g.headerName }) : '']);
         row.append(cell);
         i = j;
@@ -3020,7 +3188,7 @@ export class Grid<T = any> implements GridApi<T> {
         'aria-sort': col.sort === 'asc' ? 'ascending' : col.sort === 'desc' ? 'descending' : col.sortable ? 'none' : undefined,
         'data-col-id': col.colId,
         title: col.colDef.headerTooltip,
-        style: `left:${this.colX.get(col.colId)}px;width:${col.actualWidth}px;height:${hh}px`,
+        style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${hh}px`,
         draggable: !col.isAutoGroup && !col.colDef.suppressMovable && !col.colDef.lockPosition ? 'true' : undefined,
       });
       if (col.colDef.headerCheckboxSelection && this.options.rowSelection === 'multiple') {
@@ -3104,7 +3272,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.displayedCols.forEach((col, i) => {
         const cell = h('div', {
           class: `agr-floating-cell ${this.pinClass(col)}`, role: 'gridcell', 'aria-colindex': String(i + 1),
-          style: `left:${this.colX.get(col.colId)}px;width:${col.actualWidth}px;height:${fh}px`,
+          style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${fh}px`,
         });
         const kind = col.colDef.floatingFilter ? filterKindFor(col) : null;
         if (kind === 'text' || kind === 'number') {
@@ -3163,7 +3331,7 @@ export class Grid<T = any> implements GridApi<T> {
     }
     this.eRoot.classList.add('agr-resizing');
     const move = (ev: PointerEvent) => {
-      const dx = (ev.clientX - startX) * (col.pinned === 'right' ? -1 : 1);
+      const dx = (ev.clientX - startX) * (col.pinned === 'right' ? -1 : 1) * (this.rtl ? -1 : 1);
       col.actualWidth = clampWidth(startW + dx, col.colDef);
       col.flex = null;
       this.layoutAndRender(false);
@@ -3460,11 +3628,20 @@ export class Grid<T = any> implements GridApi<T> {
       first = Math.max(0, indexAtOffset(this.offsets, top) - buffer);
       last = Math.min(count - 1, indexAtOffset(this.offsets, top + vh) + buffer);
     }
+    this.spanCache.clear();
+    // Row spanning: a merged cell is drawn by the row it starts in, so render that row too.
+    if (this.options.enableCellSpan && count) {
+      for (const c of this.displayedCols) {
+        if (!c.colDef.spanRows) continue;
+        const sp = this.spanOf(c, first);
+        if (sp) first = Math.min(first, sp.start);
+      }
+    }
     this.renderedRange = { first, last };
 
     // visible columns
     const vw = this.viewportWidth();
-    const sl = this.eViewport.scrollLeft;
+    const sl = this.scrollX();
     const colBuffer = 220;
     const visCols = this.displayedCols.filter((c) => {
       if (c.pinned || this.options.suppressColumnVirtualisation) return true;
@@ -3549,7 +3726,7 @@ export class Grid<T = any> implements GridApi<T> {
     if (node.selected) r.el.setAttribute('aria-selected', 'true');
     else if (this.options.rowSelection) r.el.setAttribute('aria-selected', 'false');
     else r.el.removeAttribute('aria-selected');
-    if (node.group) r.el.setAttribute('aria-expanded', String(node.expanded));
+    if (node.group && !node.leafGroup) r.el.setAttribute('aria-expanded', String(node.expanded));
     else r.el.removeAttribute('aria-expanded');
     if (this.options.treeData || this.getRowGroupColumns().length) r.el.setAttribute('aria-level', String(node.level + 1));
     else r.el.removeAttribute('aria-level');
@@ -3615,7 +3792,7 @@ export class Grid<T = any> implements GridApi<T> {
         r.el.append(cell);
         r.cells.set(col.colId, cell);
       }
-      cell.style.left = `${this.colX.get(col.colId)}px`;
+      this.placeX(cell, this.colX.get(col.colId));
       cell.style.width = `${col.actualWidth}px`;
       cell.setAttribute('aria-colindex', String((colIndex.get(col.colId) ?? 0) + 1));
       cell.id = this.cellDomId(index, col.colId);
@@ -3623,7 +3800,58 @@ export class Grid<T = any> implements GridApi<T> {
         if (this.editing && this.editing.node === node && this.editing.col === col && (this.editing.comp || cell.querySelector('.agr-cell-editor'))) continue;
         if (this.rowEdit && this.rowEdit.node === node && cell.querySelector('.agr-cell-editor')) continue;
         this.renderCell(cell, node, col, index);
-      }
+      } else this.applySpan(cell, col, index);
+    }
+  }
+
+  /* ---- row spanning (enableCellSpan + colDef.spanRows) ---- */
+
+  private spanCache = new Map<string, { start: number; end: number } | null>();
+
+  /** The run of rows sharing this cell's value, if it spans more than one row. */
+  private spanOf(col: Column<T>, i: number): { start: number; end: number } | null {
+    const key = `${col.colId}\u0000${i}`;
+    if (this.spanCache.has(key)) return this.spanCache.get(key)!;
+    const rule = col.colDef.spanRows;
+    const at = (k: number) => {
+      const n = this.getDisplayedRowAtIndex(k);
+      return n && !n.group && !n.stub && !n.detail && !n.footer ? n : null;
+    };
+    const same = (a: number, b: number): boolean => {
+      const na = at(a), nb = at(b);
+      if (!na || !nb) return false;
+      const va = this.valueOf(col, na), vb = this.valueOf(col, nb);
+      if (typeof rule === 'function') return !!rule({ valueA: va, valueB: vb, nodeA: na, nodeB: nb, column: col, colDef: col.colDef });
+      return va != null && va !== '' && Object.is(va, vb);
+    };
+    let res: { start: number; end: number } | null = null;
+    if (at(i)) {
+      const count = this.getDisplayedRowCount();
+      let start = i, end = i;
+      // bounded so a column of identical values can't make one render walk the whole data set
+      while (start > 0 && i - start < 500 && same(start - 1, start)) start--;
+      while (end < count - 1 && end - i < 500 && same(end, end + 1)) end++;
+      if (end > start) res = { start, end };
+    }
+    this.spanCache.set(key, res);
+    return res;
+  }
+
+  private applySpan(cell: HTMLElement, col: Column<T>, index: number): void {
+    const sp = this.options.enableCellSpan && col.colDef.spanRows ? this.spanOf(col, index) : null;
+    cell.classList.remove('agr-cell-span', 'agr-cell-span-covered');
+    cell.style.height = '';
+    cell.removeAttribute('aria-rowspan');
+    cell.removeAttribute('aria-hidden');
+    if (!sp) return;
+    if (sp.start === index) {
+      cell.classList.add('agr-cell-span');
+      cell.style.height = `${this.offsets[sp.end + 1] - this.offsets[sp.start]}px`;
+      cell.setAttribute('aria-rowspan', String(sp.end - sp.start + 1));
+      cell.parentElement?.classList.add('agr-row-has-span');
+    } else {
+      cell.classList.add('agr-cell-span-covered');
+      cell.setAttribute('aria-hidden', 'true');
     }
   }
 
@@ -3681,7 +3909,7 @@ export class Grid<T = any> implements GridApi<T> {
     const prevText = cell.dataset.v;
     cell.className = cls.join(' ');
     cell.removeAttribute('style');
-    cell.style.left = `${this.colX.get(col.colId)}px`;
+    this.placeX(cell, this.colX.get(col.colId));
     cell.style.width = `${col.actualWidth}px`;
     if (def.cellStyle) {
       const st = typeof def.cellStyle === 'function' ? def.cellStyle(params) : def.cellStyle;
@@ -3715,11 +3943,12 @@ export class Grid<T = any> implements GridApi<T> {
     if (col.isAutoGroup) {
       const indent = h('span', { class: 'agr-indent', style: `width:${node.level * 18}px` });
       kids.push(indent);
-      if (node.group) kids.push(this.toggleButton(node, `${node.expanded ? 'Collapse' : 'Expand'} ${formatted}`, false));
+      if (node.group && !node.leafGroup) kids.push(this.toggleButton(node, `${node.expanded ? 'Collapse' : 'Expand'} ${formatted}`, false));
       else kids.push(h('span', { class: 'agr-toggle-spacer', 'aria-hidden': 'true' }));
       kids.push(h('span', { class: 'agr-group-label', text: formatted }));
-      if (node.group && !this.options.treeData) kids.push(h('span', { class: 'agr-group-count', text: `(${node.childCount.toLocaleString()})` }));
-      else if (node.group && this.options.treeData) kids.push(h('span', { class: 'agr-group-count', text: `(${node.childCount.toLocaleString()})` }));
+      // on the server-side model a group's children aren't loaded, so show a count only when the server sent one
+      const countKnown = this.options.rowModelType !== 'serverSide' || node.serverChildCount != null;
+      if (node.group && countKnown) kids.push(h('span', { class: 'agr-group-count', text: `(${node.childCount.toLocaleString()})` }));
     } else if (def.cellRenderer && !(node.group && node.data === undefined)) {
       kids.push(...this.runRenderer(def.cellRenderer, cell, { ...params, valueFormatted: formatted, eGridCell: cell, setValue: (v: unknown) => this.setCellValue(node, col.colId, v, 'edit') }));
     } else {
@@ -3732,6 +3961,7 @@ export class Grid<T = any> implements GridApi<T> {
       this.flashCell(cell, typeof value === 'number' && Number(prevText.replace(/[^\d.-]/g, '')) > value ? 'down' : 'up');
     }
     cell.dataset.v = formatted;
+    this.applySpan(cell, col, rowIndex);
   }
 
   private toggleButton(node: RowNode<T>, label: string, detail: boolean): HTMLElement {

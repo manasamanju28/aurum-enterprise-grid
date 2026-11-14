@@ -200,6 +200,9 @@ importers:
       '@aurum-grid/dashboard':
         specifier: workspace:*
         version: link:../dashboard
+      '@aurum-grid/migrate':
+        specifier: workspace:*
+        version: link:../migrate
     devDependencies:
       '@types/node':
         specifier: ^22.8.6

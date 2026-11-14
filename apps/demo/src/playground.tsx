@@ -60,12 +60,12 @@ export function highlight(code: string): ReactNode[] {
   return out;
 }
 
-export function CodeBlock({ code, label }: { code: string; label?: string }) {
+export function CodeBlock({ code, label, plain = false }: { code: string; label?: string; /** prose such as a prompt: no highlighting, lines wrap */ plain?: boolean }) {
   const toast = useToast();
   return (
-    <div className="code-block">
+    <div className={`code-block${plain ? ' is-plain' : ''}`}>
       <button type="button" className="btn btn-sm code-copy" onClick={async () => toast((await copyText(code)) ? 'Copied.' : 'Copy was blocked — select the code and press Ctrl+C.', 'success')}>Copy</button>
-      <pre aria-label={label} tabIndex={0}><code>{highlight(code)}</code></pre>
+      <pre aria-label={label} tabIndex={0}><code>{plain ? code : highlight(code)}</code></pre>
     </div>
   );
 }

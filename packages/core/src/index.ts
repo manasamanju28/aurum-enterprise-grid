@@ -6,7 +6,7 @@ export { Column, humanize } from './column.js';
 export { ClientRowModel, aggregate, AUTO_GROUP_COL_ID } from './row-model.js';
 export type { RowModelHost, RowGroupingEngine } from './row-model.js';
 export { InfiniteRowModel } from './infinite.js';
-export type { LazyRowModel, ServerSideHost, ServerSideModel, ServerSideModelFactory, ServerSideCacheState } from './lazy.js';
+export type { LazyRowModel, ServerSideHost, ServerSideModel, ServerSideModelFactory, ServerSideCacheState, ViewportHost, ViewportModelFactory } from './lazy.js';
 export { ModuleRegistry, hasEnterpriseFeature, ENTERPRISE_FEATURES } from './modules.js';
 export type { GridModule, EnterpriseFeature } from './modules.js';
 export { THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast } from './themes.js';

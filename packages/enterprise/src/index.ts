@@ -7,6 +7,7 @@ import { SideBarModule } from './sidebar.js';
 import { ContextMenuModule, SavedViewsModule } from './extras.js';
 import { RowGroupingModule } from './row-grouping.js';
 import { ServerSideRowModelModule } from './server-side.js';
+import { ViewportRowModelModule } from './viewport.js';
 import { LicenseModule, LicenseManager } from './licensing.js';
 
 export * from './pivot.js';
@@ -20,6 +21,7 @@ export * from './sync.js';
 export * from './licensing.js';
 export { RowGroupingModule, rowGroupingEngine } from './row-grouping.js';
 export { ServerSideRowModel, ServerSideRowModelModule } from './server-side.js';
+export { ViewportRowModel, ViewportRowModelModule } from './viewport.js';
 export { createMemoryServerSideDatasource } from './memory-datasource.js';
 export type { MemoryServerSideOptions } from './memory-datasource.js';
 
@@ -34,6 +36,7 @@ export const AllEnterpriseModules: GridModule[] = [
   LicenseModule,
   RowGroupingModule,
   ServerSideRowModelModule,
+  ViewportRowModelModule,
   MasterDetailModule,
   SetFilterModule,
   BulkUpdateModule,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateSource } from '../src/index';
+import { migrateSource, buildMigrationPrompt, reportFromPackageJson } from '../src/index';
 
 describe('migrateSource', () => {
   it('rewrites imports, components and column API calls', () => {
@@ -43,5 +43,39 @@ describe('migrateSource', () => {
   it('leaves unrelated code untouched', () => {
     const r = migrateSource('const grid = 1;');
     expect(r.changed).toBe(false);
+  });
+});
+
+describe('Angular and the one-prompt migration', () => {
+  it('rewrites the Angular component, template tag and import, and flags inputs to check', () => {
+    const r = migrateSource([
+      "import { AgGridAngular } from 'ag-grid-angular';",
+      '<ag-grid-angular [rowData]="rows" [columnDefs]="cols" (gridReady)="ready($event)"></ag-grid-angular>',
+    ].join('\n'));
+    expect(r.code).toBe([
+      "import { AurumGridAngular } from '@aurum-grid/angular';",
+      '<aurum-grid-angular [rowData]="rows" [columnDefs]="cols" (gridReady)="ready($event)"></aurum-grid-angular>',
+    ].join('\n'));
+    expect(r.warnings[0].message).toMatch(/\[gridOptions\]/);
+  });
+
+  it('builds one prompt with the packages to install and every place left to fix', () => {
+    const info = reportFromPackageJson({
+      dependencies: { react: '^19', 'ag-grid-react': '^33', 'ag-grid-enterprise': '^33', 'ag-grid-community': '^33' },
+      scripts: { build: 'vite build', test: 'vitest' },
+    });
+    expect(info).toMatchObject({ frameworks: ['react'], usesEnterprise: true });
+    const prompt = buildMigrationPrompt({
+      ...info, wrote: true,
+      files: [{ path: 'src/Grid.tsx', changes: 3, warnings: [{ line: 12, message: 'Use @aurum-grid/charts createGridChart' }] }],
+    }, 'pnpm');
+    expect(prompt).toContain('pnpm remove ag-grid-react ag-grid-enterprise ag-grid-community');
+    expect(prompt).toContain('pnpm add @aurum-grid/core @aurum-grid/react @aurum-grid/enterprise');
+    expect(prompt).toContain('registerEnterprise({ licenseKey');
+    expect(prompt).toContain('`src/Grid.tsx`\n  - line 12: Use @aurum-grid/charts createGridChart');
+    expect(prompt).toContain('Run `pnpm build`, `pnpm test`');
+    const community = buildMigrationPrompt({ ...reportFromPackageJson({ dependencies: { 'ag-grid-community': '^33' } }), wrote: false, files: [] });
+    expect(community).toContain('MIT-licensed Aurum Grid Community is enough');
+    expect(community).not.toContain('registerEnterprise');
   });
 });

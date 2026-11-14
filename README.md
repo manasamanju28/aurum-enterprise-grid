@@ -106,3 +106,7 @@ Docs: [getting started](docs/getting-started.md) · [API](docs/api.md) · [editi
 [enterprise](docs/enterprise.md) · [charts & dashboards](docs/charts-dashboards.md) · [AI](docs/ai.md) ·
 [Gantt](docs/gantt.md) · [accessibility](docs/accessibility.md) · [migration](docs/migration.md) · [MCP](docs/mcp.md) ·
 [licensing & selling](docs/licensing.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md) · [publishing](docs/publishing.md) · [architecture](docs/architecture.md) · [roadmap](docs/roadmap.md)
+
+---
+
+AG Grid is a trademark of AG Grid Ltd. Aurum Grid is an independent product and is not affiliated with, endorsed by or sponsored by AG Grid Ltd. "AG Grid compatible" means Aurum Grid accepts the same option names and data shapes; it shares no code with AG Grid.

@@ -20,6 +20,7 @@ export const ENTERPRISE_FEATURES = {
   treeData: { module: 'RowGrouping', label: 'Tree data' },
   masterDetail: { module: 'MasterDetail', label: 'Master / detail' },
   serverSide: { module: 'ServerSideRowModel', label: 'The server-side row model' },
+  viewport: { module: 'ViewportRowModel', label: 'The viewport row model' },
   setFilter: { module: 'SetFilter', label: 'The set filter' },
   bulkUpdate: { module: 'BulkUpdate', label: 'Bulk update' },
 } as const;

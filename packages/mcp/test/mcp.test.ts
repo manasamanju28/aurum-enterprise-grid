@@ -49,3 +49,15 @@ describe('MCP server', () => {
     expect(parseCsv('a,b\n"x, y",2\n"q""t",3\n')).toEqual([{ a: 'x, y', b: 2 }, { a: 'q"t', b: 3 }]);
   });
 });
+
+describe('MCP migration tools', () => {
+  it('converts AG Grid code and writes the migration prompt', () => {
+    const s = createMcpServer({ rows: rows() });
+    const r = call(s, 'migrate_ag_grid_code', { code: "import { AgGridReact } from 'ag-grid-react';" });
+    expect(r.isError).toBe(false);
+    expect(r.data.code).toBe("import { AurumGrid } from '@aurum-grid/react';");
+    expect(call(s, 'migrate_ag_grid_code', { code: 42 }).isError).toBe(true);
+    const p = call(s, 'ag_grid_migration_prompt', { packageJson: { dependencies: { 'ag-grid-angular': '^33', '@angular/core': '^21' } }, packageManager: 'pnpm' });
+    expect(p.data.prompt).toContain('pnpm add @aurum-grid/core @aurum-grid/angular');
+  });
+});

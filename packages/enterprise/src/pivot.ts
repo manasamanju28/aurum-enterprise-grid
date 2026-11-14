@@ -112,6 +112,12 @@ export const PivotModule: GridModule = {
     };
     const api = {
       setPivotMode(on: boolean, config?: PivotConfig) {
+        // Server-side row model: the server pivots; the grid only sends pivotMode + pivotCols.
+        if (grid.isServerSide()) {
+          grid.setGridOption('pivotMode', on);
+          grid.moduleState.set('pivot', { active: on, config: st.config });
+          return;
+        }
         if (config) st.config = config;
         if (on && !st.active) {
           if (!st.config) {
@@ -141,7 +147,7 @@ export const PivotModule: GridModule = {
         grid.moduleState.set('pivot', { active: st.active, config: st.config });
         grid.dispatch('columnRowGroupChanged', { source: 'pivot' });
       },
-      isPivotMode: () => st.active,
+      isPivotMode: () => (grid.isServerSide() ? !!grid.options.pivotMode : st.active),
       getPivotConfig: () => st.config,
       setPivotConfig(config: PivotConfig) {
         st.config = config;

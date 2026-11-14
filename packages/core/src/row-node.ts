@@ -30,6 +30,8 @@ export class RowNode<T = any> {
   footer = false;
   /** Position in the source (rowData) order — used for stable unsorted order */
   sourceIndex = 0;
+  /** A group row that cannot be opened (the deepest level in server-side pivot mode). */
+  leafGroup = false;
   /** Server-side model: leaf count reported by the server for this group row. */
   serverChildCount: number | null = null;
 

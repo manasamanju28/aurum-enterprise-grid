@@ -13,18 +13,21 @@ features large teams and regulated businesses need, for **USD 200 per developer 
 | Cell and full-row editing, validation, undo / redo, batch editing | ✓ | ✓ |
 | Row selection, checkbox selection, row dragging | ✓ | ✓ |
 | Column groups, pinning, resizing, moving, auto-size | ✓ | ✓ |
+| Row spanning (`enableCellSpan`, `spanRows`), right-to-left layouts (`enableRtl`) | ✓ | ✓ |
 | Pagination, infinite row model | ✓ | ✓ |
 | CSV export, clipboard copy / paste, formulas, PII masking | ✓ | ✓ |
 | Themes, keyboard navigation, WCAG 2.2 AA tested, strict CSP | ✓ | ✓ |
 | React, Angular (20–22), Vue, web component, vanilla JS | ✓ | ✓ |
-| AG Grid migration codemod (`npx @aurum-grid/migrate`) | ✓ | ✓ |
+| AG Grid migration codemod and one-prompt migration (`npx @aurum-grid/migrate --write --prompt`) | ✓ | ✓ |
 | Row grouping and aggregation, group footers, grand total row | | ✓ |
 | Tree data, master / detail | | ✓ |
 | Pivoting | | ✓ |
 | Server-side row model (server grouping, sorting, filtering, aggregation) | | ✓ |
+| Server-side tree data, pivoting and transactions | | ✓ |
+| Viewport row model (live data) | | ✓ |
 | Set filter, advanced filter | | ✓ |
 | Excel import and export | | ✓ |
-| Range selection, context menu, side bar and tool panels | | ✓ |
+| Range selection, fill handle, context menu, side bar and tool panels | | ✓ |
 | Saved and shareable views, bulk update | | ✓ |
 | Governance: audit trail, maker-checker approvals, export policy, cell comments, change tracking | | ✓ |
 | Charts (`@aurum-grid/charts`), dashboards, Gantt, AI Copilot and AI Studio, MCP server | | ✓ |

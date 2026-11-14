@@ -104,6 +104,7 @@ a { color: var(--agr-accent); }
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 24px;
   border-top: 1px solid var(--agr-border); color: var(--agr-muted); font-size: 12px;
 }
+.footer-legal { flex-basis: 100%; margin: 0; font-size: 11px; }
 
 /* ---------- page furniture ---------- */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
@@ -962,6 +963,7 @@ a.btn { text-decoration: none; }
 .compat-src { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12.5px; line-height: 1.5; min-height: 420px; resize: vertical; white-space: pre; }
 .compat-code .code-block { flex: 1; }
 .compat-code .code-block pre { min-height: 420px; }
+.code-block.is-plain pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .compat-h { font-size: 13px; margin: 0 0 6px; }
 .compat-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; }
 .compat-list li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }

@@ -8,6 +8,8 @@ export interface MemoryServerSideOptions {
   latencyMs?: number;
   /** Called with every request, e.g. to log or count them. */
   onRequest?: (request: IServerSideGetRowsRequest) => void;
+  /** Must match the grid's serverSidePivotResultFieldSeparator (default `_`). */
+  pivotSeparator?: string;
 }
 
 type Rec = Record<string, unknown>;
@@ -21,7 +23,7 @@ type Rec = Record<string, unknown>;
 export function createMemoryServerSideDatasource<T extends object>(
   rows: T[],
   options: MemoryServerSideOptions = {},
-): IServerSideDatasource<T> & { requests: number } {
+): IServerSideDatasource<T> & { requests: number; invalidate(): void } {
   let filteredKey = '';
   let filtered: T[] = rows;
   const groupCache = new Map<string, Rec[]>();
@@ -53,6 +55,12 @@ export function createMemoryServerSideDatasource<T extends object>(
 
   const ds = {
     requests: 0,
+    /** Call after changing `rows` in place (e.g. before applyServerSideTransaction), so the next request sees it. */
+    invalidate() {
+      filteredKey = '';
+      groupCache.clear();
+      leafCache.clear();
+    },
     getRows(params: Parameters<IServerSideDatasource<T>['getRows']>[0]) {
       ds.requests++;
       const req = params.request;
@@ -61,7 +69,7 @@ export function createMemoryServerSideDatasource<T extends object>(
         try {
           const base = applyFilter(req.filterModel);
           const depth = req.groupKeys.length;
-          const scopeKey = JSON.stringify([req.groupKeys, req.rowGroupCols.map((c) => c.field ?? c.id), req.sortModel, req.valueCols]);
+          const scopeKey = JSON.stringify([req.groupKeys, req.rowGroupCols.map((c) => c.field ?? c.id), req.sortModel, req.valueCols, req.pivotMode, req.pivotCols]);
           const inScope = (r: T) => req.groupKeys.every((k, i) => {
             const col = req.rowGroupCols[i];
             const v = getPath(r, col.field ?? col.id);
@@ -81,16 +89,31 @@ export function createMemoryServerSideDatasource<T extends object>(
                 if (!bucket) buckets.set(k, (bucket = { key: v, rows: [] }));
                 bucket.rows.push(r);
               }
+              const sep = options.pivotSeparator ?? '_';
+              const pivot = req.pivotMode && req.pivotCols.length > 0;
               groups = [...buckets.values()].map(({ key, rows: members }) => {
                 const g: Rec = { [field]: key, childCount: members.length };
-                for (const vc of req.valueCols) g[vc.id] = aggregateFast(vc.aggFunc ?? 'sum', members, vc.field ?? vc.id);
+                if (pivot) {
+                  // one value per (pivot keys, value column): "2025_gold"
+                  const byKeys = new Map<string, T[]>();
+                  for (const r of members) {
+                    const k = req.pivotCols.map((pc) => String(getPath(r, pc.field ?? pc.id) ?? '')).join(sep);
+                    let list = byKeys.get(k);
+                    if (!list) byKeys.set(k, (list = []));
+                    list.push(r);
+                  }
+                  for (const [k, list] of byKeys) for (const vc of req.valueCols) g[`${k}${sep}${vc.id}`] = aggregateFast(vc.aggFunc ?? 'sum', list, vc.field ?? vc.id);
+                } else {
+                  for (const vc of req.valueCols) g[vc.id] = aggregateFast(vc.aggFunc ?? 'sum', members, vc.field ?? vc.id);
+                }
                 return g;
               });
               const sort = req.sortModel.filter((s) => s.colId === field || req.valueCols.some((v) => v.id === s.colId));
               groups = sort.length ? sortRows(groups, sort) : groups.sort((a, b) => defaultCompare(a[field], b[field]));
               groupCache.set(scopeKey, groups);
             }
-            params.success({ rowData: groups.slice(req.startRow, req.endRow) as T[], rowCount: groups.length });
+            const pivotResultFields = req.pivotMode && req.pivotCols.length ? pivotFields(base, req, options.pivotSeparator ?? '_') : undefined;
+            params.success({ rowData: groups.slice(req.startRow, req.endRow) as T[], rowCount: groups.length, pivotResultFields });
             return;
           }
           let leaves = leafCache.get(scopeKey);
@@ -107,6 +130,13 @@ export function createMemoryServerSideDatasource<T extends object>(
     },
   };
   return ds;
+}
+
+/** Every pivot key combination in the (filtered) data × every value column, sorted. */
+function pivotFields(rows: object[], req: IServerSideGetRowsRequest, sep: string): string[] {
+  const keys = new Set<string>();
+  for (const r of rows) keys.add(req.pivotCols.map((pc) => String(getPath(r, pc.field ?? pc.id) ?? '')).join(sep));
+  return [...keys].sort((a, b) => defaultCompare(a, b)).flatMap((k) => req.valueCols.map((vc) => `${k}${sep}${vc.id}`));
 }
 
 function aggregateFast(fn: string, rows: object[], field: string): unknown {

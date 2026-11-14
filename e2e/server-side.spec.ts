@@ -89,8 +89,9 @@ test('AG Grid compatibility page converts code live and runs the result', async 
   await expect(page.getByLabel('Converted code')).toContainText("filter: 'set'");
   await expect(page.getByTestId('compat-warnings')).toContainText('license key');
   await page.getByTestId('compat-src').fill("const opts = { rowModelType: 'serverSide', enableFillHandle: true };");
-  await expect(page.getByTestId('compat-warnings')).toContainText('server-side pivoting');
-  await expect(page.getByTestId('compat-warnings')).toContainText('Fill handle');
+  // server-side and the fill handle are supported now, so nothing is left to check by hand
+  await expect(page.getByTestId('compat-warnings')).toBeEmpty();
   await expect(page.getByRole('treegrid', { name: 'Converted sample' })).toBeVisible();
   await expect(page.getByTestId('compat-matrix')).toContainText('Viewport');
+  await expect(page.getByTestId('compat-matrix').locator('tr', { hasText: 'Fill handle' })).toContainText('Supported');
 });

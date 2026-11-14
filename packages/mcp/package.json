@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "@aurum-grid/ai": "workspace:*",
-    "@aurum-grid/dashboard": "workspace:*"
+    "@aurum-grid/dashboard": "workspace:*",
+    "@aurum-grid/migrate": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.8.6"

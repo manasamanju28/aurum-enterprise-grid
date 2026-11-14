@@ -9,6 +9,7 @@
  *    is started with allowWrite, edits in memory only, and is capped per call.
  *  - All tool arguments are validated; results are size-limited.
  */
+import { migrateSource, buildMigrationPrompt, reportFromPackageJson } from '@aurum-grid/migrate';
 import { inferSchema, dataQuality, suggestCharts, answerQuestion, sanitizeQuestion, type Row } from '@aurum-grid/ai';
 import { runQuery, type Query, type QueryFilter, type Agg } from '@aurum-grid/dashboard';
 
@@ -120,6 +121,39 @@ export function createMcpServer(opts: McpServerOptions) {
         if (!q) throw new ToolError('question is required');
         const ans = answerQuestion(q, rows);
         return { ok: ans.ok, answer: ans.text, rationale: ans.rationale, table: ans.table?.slice(0, 50), followUps: ans.followUps };
+      },
+    },
+    {
+      name: 'migrate_ag_grid_code',
+      description: 'Convert AG Grid source code (one file: TS/JS/JSX/Vue/Angular template/CSS) to Aurum Grid. Returns the converted code, each change, and warnings for anything that needs a person. Does not touch the disk.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['code'],
+        properties: { code: { type: 'string', maxLength: 200000, description: 'The file contents' } },
+      },
+      run: (a) => {
+        if (typeof a.code !== 'string' || a.code.length > 200_000) throw new ToolError('code must be a string of at most 200,000 characters');
+        const r = migrateSource(a.code);
+        return { changed: r.changed, code: r.code, changes: r.changes, warnings: r.warnings };
+      },
+    },
+    {
+      name: 'ag_grid_migration_prompt',
+      description: 'Step-by-step instructions to migrate a whole project from AG Grid to Aurum Grid. Pass the project package.json (as an object) and, optionally, the warnings from migrate_ag_grid_code per file.',
+      inputSchema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          packageJson: { type: 'object', description: 'The project package.json' },
+          packageManager: { type: 'string', enum: ['npm', 'pnpm', 'yarn'] },
+          files: {
+            type: 'array', maxItems: 500,
+            items: { type: 'object', required: ['path'], properties: { path: { type: 'string' }, changes: { type: 'number' }, warnings: { type: 'array', items: { type: 'object', properties: { line: { type: 'number' }, message: { type: 'string' } } } } } },
+          },
+        },
+      },
+      run: (a) => {
+        const info = reportFromPackageJson(a.packageJson && typeof a.packageJson === 'object' ? a.packageJson : {});
+        const files = Array.isArray(a.files) ? a.files.slice(0, 500).map((f: any) => ({ path: String(f.path), changes: Number(f.changes) || 0, warnings: Array.isArray(f.warnings) ? f.warnings.map((w: any) => ({ line: Number(w.line) || 0, message: String(w.message ?? '') })) : [] })) : [];
+        return { prompt: buildMigrationPrompt({ ...info, files, wrote: false }, ['npm', 'pnpm', 'yarn'].includes(a.packageManager) ? a.packageManager : 'npm') };
       },
     },
   ];

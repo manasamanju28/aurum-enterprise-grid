@@ -32,12 +32,15 @@ const IMPORT_MAP: Array<[RegExp, string]> = [
   [/(['"])ag-grid-enterprise\1/g, `$1@aurum-grid/enterprise$1`],
   [/(['"])ag-grid-react\1/g, `$1@aurum-grid/react$1`],
   [/(['"])ag-grid-vue3\1/g, `$1@aurum-grid/vue$1`],
+  [/(['"])ag-grid-angular\1/g, `$1@aurum-grid/angular$1`],
   [/(['"])ag-charts-(community|enterprise)\1/g, `$1@aurum-grid/charts$1`],
 ];
 
 const IDENT_MAP: Array<[RegExp, string, string]> = [
   [/\bAgGridReact\b/g, 'AurumGrid', 'react-component'],
   [/\bAgGridVue\b/g, 'AurumGrid', 'vue-component'],
+  [/\bAgGridAngular\b/g, 'AurumGridAngular', 'angular-component'],
+  [/<(\/?)ag-grid-angular\b/g, '<$1aurum-grid-angular', 'angular-template'],
   [/\bGridOptions\b/g, 'GridOptions', 'types'],
   [/\bnew\s+Grid\s*\(/g, 'createGrid(', 'new-grid'],
   [/\bgridOptions\.api\b/g, 'gridApi', 'grid-options-api'],
@@ -55,9 +58,9 @@ const IDENT_MAP: Array<[RegExp, string, string]> = [
 ];
 
 const WARN_PATTERNS: Array<[RegExp, string]> = [
+  [/<ag-grid-angular\b/, 'Angular: <aurum-grid-angular> has inputs for columnDefs, rowData, defaultColDef, rowSelection, getRowId, theme, pagination, paginationPageSize, quickFilterText, autoSizeStrategy and height; move any other [option] bindings into [gridOptions]. (gridReady) emits the grid API itself, so use $event instead of $event.api.'],
   [/\bModuleRegistry\.register(Modules)?\s*\(\s*\[?\s*(AllCommunityModule|ClientSideRowModelModule)/, 'Community modules are built in to @aurum-grid/core — this registration can be removed.'],
-  [/\bserverSideDatasource\b|\browModelType:\s*['"]serverSide['"]/, "The server-side row model is supported with the same getRows({ request, success, fail }) contract (grouping, sorting, filtering and aggregation on the server, refreshServerSide). Not supported yet: server-side pivoting, server-side tree data and applyServerSideTransaction."],
-  [/\bfillHandle\b|\benableFillHandle\b/, 'Fill handle is not supported yet.'],
+  [/(['"])ag-grid-enterprise\1|\bAllEnterpriseModule\b/, 'Enterprise features need registerEnterprise() from @aurum-grid/enterprise, called once at start-up (it replaces ModuleRegistry.registerModules([AllEnterpriseModule])).'],
   [/(['"])agMultiColumnFilter\1/, "Multi filters aren't supported; pick 'text', 'number', 'date' or 'set' for this column."],
   [/\bframeworkComponents\b/, "Use `components` and the adapter's reactCellRenderer()/vueCellRenderer() wrappers."],
   [/\bcellRendererFramework\b/, 'Wrap the component with reactCellRenderer(Component) and pass it as cellRenderer.'],
@@ -99,3 +102,6 @@ export function migrateSource(code: string): MigrationResult {
   }
   return { code: result, changes, warnings, changed: result !== code };
 }
+
+export { buildMigrationPrompt, reportFromPackageJson } from './prompt.js';
+export type { ProjectReport, Framework } from './prompt.js';

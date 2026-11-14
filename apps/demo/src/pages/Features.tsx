@@ -517,6 +517,54 @@ function ChartsExample() {
   );
 }
 
+function SpanningExample() {
+  return (
+    <Example title="Row spanning" note={<>Set <code>enableCellSpan: true</code> and <code>spanRows: true</code> on a column; equal neighbouring values merge into one cell. Pass a function to <code>spanRows</code> for your own rule. Screen readers get <code>aria-rowspan</code>.</>}>
+      <RunExample id="spanning" height={380} />
+    </Example>
+  );
+}
+
+function RtlExample() {
+  return (
+    <Example title="Right-to-left layout" note={<>Set <code>enableRtl: true</code>. Columns start on the right, pinned columns swap sides, and ←/→ follow the reading direction.</>}>
+      <RunExample id="rtl" height={300} />
+    </Example>
+  );
+}
+
+function FillHandleExample() {
+  return (
+    <Example title="Fill handle" note={<>Select cells, then drag the square at the selection's corner. <b>1, 2</b> continues as 3, 4, 5…; hold <kbd>Alt</kbd> to copy. <kbd>Ctrl</kbd>+<kbd>D</kbd> fills down, <kbd>Ctrl</kbd>+<kbd>R</kbd> fills right, and one <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the whole fill.</>}>
+      <RunExample id="fill" height={380} />
+    </Example>
+  );
+}
+
+function ViewportExample() {
+  return (
+    <Example title="Viewport row model (live data)" note={<>The server holds 50,000 instruments and only sends and ticks the rows on screen. Scroll and watch the server's range follow you.</>}>
+      <RunExample id="viewport" height={380} />
+    </Example>
+  );
+}
+
+function ServerTreeExample() {
+  return (
+    <Example title="Server-side tree data & transactions" note={<>Each folder is loaded from the server when opened. The buttons apply transactions to rows already loaded, without a reload. Open <b>Technology</b> first.</>}>
+      <RunExample id="ss-tree" height={400} />
+    </Example>
+  );
+}
+
+function ServerPivotExample() {
+  return (
+    <Example title="Server-side pivoting" note={<>The server aggregates 20,000 trades and returns pivot result fields; the grid builds the region and currency column groups.</>}>
+      <RunExample id="ss-pivot" height={400} />
+    </Example>
+  );
+}
+
 function AiCommandsExample() {
   return (
     <Example title="Ask the grid in plain English" note={<>Uses <code>parseGridCommand</code> and <code>applyGridActions</code> from <code>@aurum-grid/ai</code>. It runs in the browser with built-in rules, so no AI account is needed and no data leaves the page. For a real AI model, see <b>AI agent with your own model</b>.</>}>
@@ -555,17 +603,23 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
   { id: 'exports', label: 'Exports', C: ExportExample, group: 'Data' },
   { id: 'infinite', label: 'Infinite scrolling', C: InfiniteExample, group: 'Data' },
   { id: 'tree', label: 'Tree data', C: TreeExample, group: 'Data' },
+  { id: 'ss-tree', label: 'Server-side tree & transactions', C: ServerTreeExample, group: 'Data' },
+  { id: 'viewport', label: 'Viewport row model', C: ViewportExample, group: 'Data' },
   { id: 'grouping', label: 'Grouping & aggregation', C: GroupingExample, group: 'Analysis' },
   { id: 'pivot', label: 'Pivoting', C: PivotExample, group: 'Analysis' },
+  { id: 'ss-pivot', label: 'Server-side pivoting', C: ServerPivotExample, group: 'Analysis' },
   { id: 'charts', label: 'Integrated charts', C: ChartsExample, group: 'Analysis' },
   { id: 'formulas', label: 'Calculated columns', C: FormulaExample, group: 'Analysis' },
   { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
   { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
   { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },
   { id: 'editing', label: 'Editing & undo', C: EditingExample, group: 'Interaction' },
+  { id: 'fill', label: 'Fill handle', C: FillHandleExample, group: 'Interaction' },
   { id: 'drag', label: 'Row dragging', C: RowDragExample, group: 'Interaction' },
   { id: 'master', label: 'Master / detail', C: MasterDetailExample, group: 'Layout' },
   { id: 'pinning', label: 'Pinning & column groups', C: PinningExample, group: 'Layout' },
+  { id: 'spanning', label: 'Row spanning', C: SpanningExample, group: 'Layout' },
+  { id: 'rtl', label: 'Right-to-left', C: RtlExample, group: 'Layout' },
   { id: 'a11y', label: 'Keyboard & accessibility', C: AccessibilityExample, group: 'Layout' },
 ];
 const GROUPS = [...new Set(FEATURES.map((f) => f.group))];

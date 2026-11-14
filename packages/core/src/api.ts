@@ -1,6 +1,8 @@
 import type { RowNode } from './row-node.js';
 import type { Column } from './column.js';
 import type {
+  ServerSideTransaction,
+  ServerSideTransactionResult,
   AnyColDef,
   ApplyColumnStateParams,
   CellPosition,
@@ -178,6 +180,11 @@ export interface GridApi<T = any> {
   /** Server-side model: reload from the server; `route` limits it to one group, `purge` empties caches first. */
   refreshServerSide(params?: { route?: string[]; purge?: boolean }): void;
   isServerSide(): boolean;
+  /** Server-side model: apply changes the server already made to the loaded rows (needs getRowId). */
+  applyServerSideTransaction(tx: ServerSideTransaction<T>): ServerSideTransactionResult<T> | null;
+  /** Like applyServerSideTransaction, batched into one redraw every asyncTransactionWaitMillis. */
+  applyServerSideTransactionAsync(tx: ServerSideTransaction<T>, callback?: (r: ServerSideTransactionResult<T> | null) => void): void;
+  flushServerSideTransactions(): void;
 
   // theme, state, views, audit
   setTheme(theme: string | Partial<ThemeTokens>): void;
@@ -194,6 +201,8 @@ export interface GridApi<T = any> {
   /** Used by modules: computed formatted value for a cell. */
   getCellFormatted(node: RowNode<T>, colId: string): string;
   getCellValue(node: RowNode<T>, colId: string): unknown;
+  /** Write several cells as one undoable change; values are parsed and validated like typed edits. */
+  setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>): { applied: number; rejected: number };
   /** Set one column on many rows (default: selected rows), with validation, undo, audit and `batchEditing` support. */
   bulkUpdate(params: {
     colId: string;

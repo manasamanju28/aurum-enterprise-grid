@@ -200,6 +200,7 @@ function Shell() {
             }}>Reset demo settings</button>
         </nav>
         <span>Community: free, MIT licence. Enterprise: {SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
+        <p className="footer-legal">AG Grid is a trademark of AG Grid Ltd. Aurum Grid is an independent product and is not affiliated with, endorsed by or sponsored by AG Grid Ltd.</p>
       </footer>
     </>
   );

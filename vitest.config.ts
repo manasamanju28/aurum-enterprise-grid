@@ -11,6 +11,7 @@ export default defineConfig({
       { find: /^@aurum-grid\/core$/, replacement: src('core/src/index.ts') },
       { find: /^@aurum-grid\/enterprise$/, replacement: src('enterprise/src/index.ts') },
       { find: /^@aurum-grid\/license$/, replacement: src('license/src/index.ts') },
+      { find: /^@aurum-grid\/migrate$/, replacement: src('migrate/src/index.ts') },
     ],
   },
   test: {

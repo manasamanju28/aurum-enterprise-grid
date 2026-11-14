@@ -184,6 +184,11 @@ export interface ColDef<T = any> {
   rowGroupIndex?: number;
   enableRowGroup?: boolean;
   pivot?: boolean;
+  /**
+   * With gridOptions.enableCellSpan: merge this column's cell across consecutive rows with the same
+   * value (or where your function returns true).
+   */
+  spanRows?: boolean | ((params: { valueA: unknown; valueB: unknown; nodeA: import('./row-node.js').RowNode<T>; nodeB: import('./row-node.js').RowNode<T>; column: unknown; colDef: unknown }) => boolean);
   enablePivot?: boolean;
   checkboxSelection?: boolean;
   headerCheckboxSelection?: boolean;
@@ -322,6 +327,23 @@ export interface IDatasource<T = any> {
   destroy?(): void;
 }
 
+/** AG Grid `IViewportDatasourceParams`: what the viewport datasource is given in init(). */
+export interface IViewportDatasourceParams<T = any> {
+  /** Total number of rows. Call again whenever it changes. */
+  setRowCount(count: number, keepRenderedRows?: boolean): void;
+  /** Row data by row index, e.g. `{ 40: {...}, 41: {...} }`. Changed cells flash. */
+  setRowData(rowData: Record<number, T>): void;
+  getRow(rowIndex: number): import('./row-node.js').RowNode<T>;
+}
+
+/** AG Grid `IViewportDatasource`: the server pushes only the rows in the visible range (e.g. live prices). */
+export interface IViewportDatasource<T = any> {
+  init(params: IViewportDatasourceParams<T>): void;
+  /** The rows the grid now shows (inclusive), rounded out to viewportRowModelPageSize plus the buffer. */
+  setViewportRange(firstRow: number, lastRow: number): void;
+  destroy?(): void;
+}
+
 /** Column description sent to a server-side datasource (AG Grid `ColumnVO`). */
 export interface ColumnVO {
   id: string;
@@ -350,6 +372,31 @@ export interface LoadSuccessParams<T = any> {
   rowData: T[];
   /** Total rows at this level, when known. Without it the end is found when a block comes back short. */
   rowCount?: number;
+  /**
+   * Server-side pivoting: the value fields your rows carry, e.g. `['2025_gold', '2025_silver', '2026_gold']`.
+   * Each is split by `serverSidePivotResultFieldSeparator` (default `_`) into pivot keys + value column id,
+   * and the grid builds the column groups from them.
+   */
+  pivotResultFields?: string[];
+}
+
+/** AG Grid `ServerSideTransaction`: changes the server has already made, applied to the loaded rows. */
+export interface ServerSideTransaction<T = any> {
+  /** Group path the rows belong to (`[]` or omitted: top level). */
+  route?: string[];
+  add?: T[];
+  /** Where to insert `add` rows (default: the end of the loaded rows). */
+  addIndex?: number;
+  update?: T[];
+  remove?: T[];
+}
+
+export interface ServerSideTransactionResult<T = any> {
+  /** StoreNotFound: that group isn't open or loaded, so there is nothing to change (it will load fresh). */
+  status: 'Success' | 'StoreNotFound' | 'StoreLoading';
+  add: import('./row-node.js').RowNode<T>[];
+  update: import('./row-node.js').RowNode<T>[];
+  remove: import('./row-node.js').RowNode<T>[];
 }
 
 export interface IServerSideGetRowsParams<T = any> {
@@ -486,10 +533,38 @@ export interface GridOptions<T = any> {
   getRowId?: (params: { data: T; parentKeys?: string[]; level?: number }) => string;
   rowModelType?: 'clientSide' | 'infinite' | 'serverSide' | 'viewport';
   datasource?: IDatasource<T>;
+  /**
+   * Enterprise (with range selection): drag the square at the corner of a selected range to fill
+   * cells, like Excel. Numbers continue a series; text repeats. Alt while dragging copies instead.
+   * Same as AG Grid's `cellSelection: { handle: { mode: 'fill' } }` (also accepted).
+   */
+  enableFillHandle?: boolean;
+  /** AG Grid 32+ style: `{ handle: { mode: 'fill', direction?: 'x' | 'y' | 'xy' } }`. */
+  cellSelection?: boolean | { handle?: { mode: 'fill' | 'range'; direction?: 'x' | 'y' | 'xy' } };
+  /** Turn on row spanning for columns with `spanRows` (merged cells for repeated values). */
+  enableCellSpan?: boolean;
+  /** Right-to-left layout for Arabic, Hebrew, Persian and Urdu: columns start on the right, arrows follow. */
+  enableRtl?: boolean;
+  /** Datasource for `rowModelType: 'viewport'` (Enterprise). */
+  viewportDatasource?: IViewportDatasource<T>;
+  /** Viewport model: the range is rounded to this many rows (default 5). */
+  viewportRowModelPageSize?: number;
+  /** Viewport model: extra rows asked for above and below what is on screen (default 5). */
+  viewportRowModelBufferSize?: number;
   /** Datasource for `rowModelType: 'serverSide'`: the server groups, sorts, filters and aggregates. */
   serverSideDatasource?: IServerSideDatasource<T>;
   /** Server-side model: how many leaf rows a group row holds (default: the row's `childCount` field). */
   getChildCount?: (data: T) => number | undefined;
+  /** Server-side tree data (with treeData: true): does this row have children on the server? */
+  isServerSideGroup?: (data: T) => boolean;
+  /** Server-side tree data: the key sent in groupKeys when the row is opened. */
+  getServerSideGroupKey?: (data: T) => string;
+  /** Pivot mode: columns with `pivot: true` become column groups. With the server-side model the server does the pivoting. */
+  pivotMode?: boolean;
+  /** Separator in server-side `pivotResultFields` (default `_`). */
+  serverSidePivotResultFieldSeparator?: string;
+  /** Batch window for applyServerSideTransactionAsync, in ms (default 50). */
+  asyncTransactionWaitMillis?: number;
   /** Server-side model: open these groups when they load. */
   isServerSideGroupOpenByDefault?: (params: { data: T; rowNode: import('./row-node.js').RowNode<T>; route: string[] }) => boolean;
   cacheBlockSize?: number;
