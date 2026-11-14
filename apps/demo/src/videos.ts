@@ -35,19 +35,20 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 export const PROMO_VIDEO: SiteVideo = {
   id: 'overview',
-  title: 'Aurum Grid in 60 seconds',
-  summary: 'What Aurum Grid does, in one minute: the free Community grid, the Enterprise features, switching from AG Grid and pricing.',
+  title: 'Aurum Grid in 70 seconds',
+  summary: 'What Aurum Grid does: the free Community grid, Enterprise features, integrated charts, AI, the MCP server, switching from AG Grid and pricing.',
   src: safeHttpsUrl(env.VITE_PROMO_VIDEO_URL) ?? `${base}media/aurum-grid-promo.mp4`,
   poster: `${base}media/aurum-grid-promo-poster.jpg`,
-  duration: 60.4,
+  duration: 70.3,
   recordedWith: '0.6',
   audio: 'music',
   chapters: [
     { start: 0, title: 'Aurum Grid', shows: ['Aurum Grid — the data grid for serious apps', 'Free grid. Enterprise power. React · Angular · Vue · JavaScript'] },
     { start: 7.3, title: 'Free in Community', shows: ['Filter as you type', 'Paste straight from Excel', 'Right-to-left, built in'] },
-    { start: 18.5, title: 'Enterprise', shows: ['Group and total in one drag', 'Excel-style fill handle', 'Server-side tree data', 'Live data on 50,000 rows', 'Charts that follow the grid', 'Ask in plain English'] },
-    { start: 43.0, title: 'Scale and switching', shows: ['1,000,000 rows on the server-side model', 'WCAG 2.2 AA · Right-to-left · Live data · 25+ runnable examples', 'Coming from AG Grid? Same options. One command: npx @aurum-grid/migrate --write --prompt'] },
-    { start: 51.6, title: 'Pricing', shows: ['Community: free, MIT licence', 'Enterprise: $200 per developer per year', '30-day free trial · unlimited end users · no sales call', 'npm install @aurum-grid/core'] },
+    { start: 18.5, title: 'Enterprise', shows: ['Group and total in one drag', 'Excel-style fill handle', 'Server-side tree data', 'Live data on 50,000 rows', 'Chart any selection, any type'] },
+    { start: 39.5, title: 'AI and MCP', shows: ['Ask in plain English', 'Connect your own AI model', 'Let AI assistants query your data with the MCP server'] },
+    { start: 52.9, title: 'Scale and switching', shows: ['1,000,000 rows on the server-side model', 'WCAG 2.2 AA · Right-to-left · Live data · 25+ runnable examples', 'Coming from AG Grid? Same options. One command: npx @aurum-grid/migrate --write --prompt'] },
+    { start: 61.6, title: 'Pricing', shows: ['Community: free, MIT licence', 'Enterprise: $200 per developer per year', '30-day free trial · unlimited end users · no sales call', 'npm install @aurum-grid/core'] },
   ],
 };
 
@@ -75,28 +76,30 @@ export const COMMUNITY_VIDEO: SiteVideo = {
 export const ENTERPRISE_VIDEO: SiteVideo = {
   id: 'enterprise',
   title: 'Enterprise, step by step',
-  summary: 'How to use every Enterprise feature: setup and licence, grouping, pivoting and charts, server-side tree data, transactions and pivoting, the viewport model, cell ranges, the fill handle, master/detail, AI, governance and pricing.',
+  summary: 'How to use every Enterprise feature: setup, grouping and pivoting, integrated charts, server-side tree data, transactions and pivoting, the viewport model, cell ranges, the fill handle, master/detail, Ask the grid, your own AI model, the MCP server, AI Studio, governance and pricing.',
   src: safeHttpsUrl(env.VITE_ENTERPRISE_VIDEO_URL) ?? `${base}media/aurum-grid-enterprise-guide.mp4`,
   poster: `${base}media/aurum-grid-enterprise-guide-poster.jpg`,
-  duration: 241.5,
+  duration: 315.1,
   recordedWith: '0.6',
   audio: 'music',
   chapters: [
     { start: 0, title: 'Introduction', shows: ['How to use Aurum Grid Enterprise — everything in Community, plus what data-heavy teams need'] },
-    { start: 11.2, title: 'Set up', shows: ['Install, then registerEnterprise(); without a key it runs as a 30-day trial'] },
-    { start: 21.7, title: 'Group, pivot and chart', shows: ['Group and total by any column: drag a header into the bar', 'Pivot: regions across, desks down', 'Tick rows and the chart follows; or right-click → Chart'] },
-    { start: 67.3, title: 'Server-side and live data', shows: ['Server-side tree data: each folder loads when it is opened', 'Server-side transactions: live changes, no reload', 'Server-side pivoting: your server aggregates', 'Viewport row model: live prices on 50,000 rows'] },
-    { start: 126.0, title: 'Ranges, fill handle and details', shows: ['Select a range and see the totals', 'Drag the corner to continue a series; Alt copies; one Ctrl+Z undoes it', 'Master/detail: open a row to see its details'] },
-    { start: 167.4, title: 'AI', shows: ['Type what you want to see; built-in rules, nothing leaves the page', 'MCP server: let AI assistants read your data'] },
-    { start: 196.6, title: 'Governance', shows: ['Bulk update', 'Four-eyes approval', 'Masking by role', 'Tamper-evident audit trail'] },
-    { start: 222.6, title: 'Pricing and wrap-up', shows: ['$200 per developer per year; unlimited end users; licence key by email', 'Start your 30-day free trial: npm install @aurum-grid/enterprise'] },
+    { start: 11.3, title: 'Set up', shows: ['Install, then registerEnterprise(); without a key it runs as a 30-day trial'] },
+    { start: 21.8, title: 'Group, pivot and integrated charts', shows: ['Group and total by any column: drag a header into the bar', 'Pivot: regions across, desks down', 'Tick rows and the chart follows', 'Right-click → Chart: every chart type on the rows you picked', 'Chart window: switch type, set up, customise; download PNG or SVG'] },
+    { start: 83.1, title: 'Server-side and live data', shows: ['Server-side tree data: each folder loads when it is opened', 'Server-side transactions: live changes, no reload', 'Server-side pivoting: your server aggregates', 'Viewport row model: live prices on 50,000 rows'] },
+    { start: 141.9, title: 'Ranges, fill handle and details', shows: ['Select a range and see the totals', 'Drag the corner to continue a series; Alt copies; one Ctrl+Z undoes it', 'Master/detail: open a row to see its details'] },
+    { start: 183.3, title: 'Ask AI and your own model', shows: ['Ask the grid: type what you want to see; built-in rules, nothing leaves the page', 'Connect any model (OpenAI-compatible, Azure, local) as an agent; every tool call is checked and logged'] },
+    { start: 226.8, title: 'MCP server', shows: ['Let AI assistants such as Claude Desktop, Cursor and VS Code query your data', 'Add one entry to the AI app\'s settings', 'Ask for total P&L by desk: the exact reply the assistant receives', 'Unknown fields are refused, with the reason'] },
+    { start: 248.4, title: 'AI Studio', shows: ['Build reports by asking: questions, charts and KPIs from a sentence', 'Every step the agent took is shown'] },
+    { start: 272.1, title: 'Governance', shows: ['Bulk update', 'Four-eyes approval', 'Masking by role', 'Tamper-evident audit trail'] },
+    { start: 296.3, title: 'Pricing and wrap-up', shows: ['$200 per developer per year; unlimited end users; licence key by email', 'Start your 30-day free trial: npm install @aurum-grid/enterprise'] },
   ],
 };
 
 export const VIDEOS: SiteVideo[] = [PROMO_VIDEO, COMMUNITY_VIDEO, ENTERPRISE_VIDEO];
 
 /** Short silent clip of a Features example (public/media/clips/<id>.mp4), shown next to its guide. */
-export const FEATURE_CLIPS = new Set(['filtering', 'editing', 'pinning', 'spanning', 'rtl', 'drag', 'infinite', 'a11y', 'grouping', 'pivot', 'ss-tree', 'ss-pivot', 'viewport', 'selection', 'fill', 'master', 'charts', 'ai-commands']);
+export const FEATURE_CLIPS = new Set(['filtering', 'editing', 'pinning', 'spanning', 'rtl', 'drag', 'infinite', 'a11y', 'grouping', 'pivot', 'ss-tree', 'ss-pivot', 'viewport', 'selection', 'fill', 'master', 'charts', 'ai-commands', 'ai-agent']);
 export const clipUrl = (id: string) => ({ src: `${base}media/clips/${id}.mp4`, poster: `${base}media/clips/${id}.jpg` });
 
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

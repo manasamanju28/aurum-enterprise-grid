@@ -644,7 +644,7 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
   return (
     <Panel
       id="feature-guide"
-      title={`Add ${label.toLowerCase()} to your app`}
+      title={`How to add it to your app: ${label}`}
       actions={onShowCode && <Btn onClick={onShowCode}>Open the full example code</Btn>}
     >
       <div className="guide">
@@ -657,7 +657,7 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
         {FEATURE_CLIPS.has(id) && (
           <figure className="guide-clip">
             <video key={id} src={clipUrl(id).src} poster={clipUrl(id).poster} muted loop playsInline controls preload="none"
-              aria-label={`Short demo of ${label.toLowerCase()} (no sound)`} data-testid="feature-clip" />
+              aria-label={`Short demo: ${label} (no sound)`} data-testid="feature-clip" />
             <figcaption>Watch it in 10 seconds. No sound; the steps describe everything shown.</figcaption>
           </figure>
         )}

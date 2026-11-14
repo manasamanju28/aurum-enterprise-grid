@@ -215,8 +215,10 @@
 /* flashing */
 .agr-flash-up { animation: agr-flash-up 0.9s ease-out; }
 .agr-flash-down { animation: agr-flash-down 0.9s ease-out; }
-@keyframes agr-flash-up { from { background-color: color-mix(in srgb, var(--agr-success) 16%, transparent); } }
-@keyframes agr-flash-down { from { background-color: color-mix(in srgb, var(--agr-danger) 16%, transparent); } }
+/* a light tint plus a bar on the cell's start edge: the change is visible without the colour alone,
+   and coloured text in the cell keeps WCAG AA contrast on every row background */
+@keyframes agr-flash-up { from { background-color: color-mix(in srgb, var(--agr-success) 6%, transparent); box-shadow: inset 3px 0 0 var(--agr-success); } }
+@keyframes agr-flash-down { from { background-color: color-mix(in srgb, var(--agr-danger) 6%, transparent); box-shadow: inset 3px 0 0 var(--agr-danger); } }
 
 /* ---------- row dragging ---------- */
 .agr-row-drag-handle {
@@ -486,3 +488,8 @@
 .agr-row-has-span { z-index: 1; }
 .agr-cell.agr-cell-span { background: var(--agr-row-bg); align-items: flex-start; padding-top: calc((var(--agr-row-height, 32px) - 1.4em) / 2); border-bottom: 1px solid color-mix(in srgb, var(--agr-border) 70%, transparent); box-shadow: inset 0 -1px 0 transparent; }
 .agr-cell.agr-cell-span-covered { visibility: hidden; }
+.agr-rtl .agr-flash-up, .agr-rtl .agr-flash-down { animation-name: none; }
+.agr-rtl .agr-flash-up { animation: agr-flash-up-rtl 0.9s ease-out; }
+.agr-rtl .agr-flash-down { animation: agr-flash-down-rtl 0.9s ease-out; }
+@keyframes agr-flash-up-rtl { from { background-color: color-mix(in srgb, var(--agr-success) 6%, transparent); box-shadow: inset -3px 0 0 var(--agr-success); } }
+@keyframes agr-flash-down-rtl { from { background-color: color-mix(in srgb, var(--agr-danger) 6%, transparent); box-shadow: inset -3px 0 0 var(--agr-danger); } }

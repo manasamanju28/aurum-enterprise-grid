@@ -83,3 +83,16 @@ describe('chart rendering', () => {
     expect(tb.el.getAttribute('role')).toBe('toolbar');
   });
 });
+
+describe('pie charts with negative values', () => {
+  it('say how many values are not shown instead of dropping them silently', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    createChart(host, { type: 'donut', categoryKey: 'desk', series: [{ key: 'pnl', name: 'P&L' }], width: 500, height: 320,
+      data: [{ desk: 'FX', pnl: 10 }, { desk: 'Rates', pnl: -4 }, { desk: 'Credit', pnl: -1 }] });
+    expect(host.textContent).toContain('2 negative values are not shown');
+    expect(host.textContent).toContain('P&L (positive)');
+    expect(host.textContent).toContain('Rates (negative, not shown)');
+    host.remove();
+  });
+});

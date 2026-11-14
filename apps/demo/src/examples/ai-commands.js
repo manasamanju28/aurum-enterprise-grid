@@ -27,7 +27,7 @@ export default function example(container, { theme, log }) {
   go.className = 'btn btn-primary';
   go.textContent = 'Apply';
   form.append(input, go);
-  for (const prompt of ['Only FX and Rates', 'pnl over 50000', 'Group by desk', 'Top 10 by pnl', 'Reset']) {
+  for (const prompt of ['Only FX and Rates', 'pnl over 20000', 'Group by desk', 'Top 10 by pnl', 'Reset']) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip';

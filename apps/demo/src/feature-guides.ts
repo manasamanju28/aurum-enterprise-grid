@@ -67,7 +67,7 @@ const parsed = parseGridCommand('only FX, sort by pnl desc', columns);
 if (parsed.kind === 'command') applyGridActions(grid, parsed.actions, parsed.descriptions);`,
       },
     ],
-    tryIt: ['Click a suggested prompt such as "Group by desk".', 'Type "pnl over 50000" and press Apply.', 'Click Reset to clear everything.'],
+    tryIt: ['Click a suggested prompt such as "Group by desk".', 'Type "pnl over 20000" and press Apply.', 'Click Reset to clear everything.'],
   },
   'ai-agent': {
     summary: 'Connect your own AI model (OpenAI-compatible, Azure, a local model) as an agent that changes the grid through checked tool calls.',

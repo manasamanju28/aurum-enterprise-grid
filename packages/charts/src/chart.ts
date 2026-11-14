@@ -365,7 +365,11 @@ export class Chart {
     if (!show) return;
     const cats = [...new Set(o.data.map((d) => String(d[o.categoryKey])))];
     const items = ['pie', 'donut', 'nightingale', 'radialBar', 'sunburst'].includes(o.type)
-      ? cats.slice(0, 24).map((c, i) => ({ key: c, name: c, color: this.catColor(i), toggle: false, dash: false }))
+      ? cats.slice(0, 24).map((c, i) => {
+        const v = o.series[0] ? toNumber(o.data.find((d) => String(d[o.categoryKey]) === c)?.[o.series[0].key]) : 0;
+        const hiddenNeg = o.type !== 'sunburst' && v < 0;
+        return { key: c, name: hiddenNeg ? `${c} (negative, not shown)` : c, color: this.catColor(i), toggle: false, dash: false };
+      })
       : o.series.map((s) => ({ key: s.key, name: s.name ?? s.key, color: this.color(s), toggle: o.series.length > 1, dash: false }));
     if (o.forecast && ['line', 'area', 'column', 'combo'].includes(o.type)) items.push({ key: '__fc', name: 'Forecast', color: this.color(o.series[0]), toggle: false, dash: true });
     if (o.trendline && ['line', 'area', 'column', 'combo', 'bar'].includes(o.type)) items.push({ key: '__tr', name: 'Trend', color: 'var(--agr-muted, #777)', toggle: false, dash: true });
@@ -825,9 +829,14 @@ export class Chart {
       }
       a0 = a1;
     });
+    // a pie can only show parts of a positive whole: say so instead of silently dropping negatives
+    const negatives = o.data.filter((d) => toNumber(d[s.key]) < 0).length;
     if (donut) {
       this.text(g, cx, cy - 2, this.fmt(total), { 'text-anchor': 'middle', class: 'agc-big' });
-      this.text(g, cx, cy + 16, s.name ?? s.key, { 'text-anchor': 'middle', class: 'agc-axis-text' });
+      this.text(g, cx, cy + 16, negatives ? `${s.name ?? s.key} (positive)` : s.name ?? s.key, { 'text-anchor': 'middle', class: 'agc-axis-text' });
+    }
+    if (negatives) {
+      this.text(g, cx, box.h - 2, `${negatives} negative value${negatives === 1 ? ' is' : 's are'} not shown; try a column or waterfall chart.`, { 'text-anchor': 'middle', class: 'agc-axis-text agc-note' });
     }
   }
 
