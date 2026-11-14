@@ -453,7 +453,7 @@ grid.importView(token, { apply: true });`,
   ],`),
       { title: 'Sort first', body: 'Spanning merges neighbours, so sort by the spanned columns for the clearest result. Screen readers hear the span through aria-rowspan.' },
     ],
-    tryIt: ['Scroll: a merged cell stays readable while its rows are on screen.', 'Sort by P&L to see spans split up.'],
+    tryIt: ['Look at Desk and Region: each value appears once for its whole block of rows.', 'Scroll down: the next desk starts a new merged cell.'],
   },
   rtl: {
     summary: 'Right-to-left layout for Arabic, Hebrew, Persian and Urdu: columns, pinning, scrolling and arrow keys all mirror.',

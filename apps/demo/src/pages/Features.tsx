@@ -441,14 +441,14 @@ function PinningExample() {
   const rows = useMemo(() => makeTrades(300, 19), []);
   const cols = useMemo<AnyColDef<Trade>[]>(() => [
     { field: 'tradeId', pinned: 'left', width: 120 },
-    { headerName: 'Trade', children: [{ field: 'desk', width: 120 }, { field: 'instrument', width: 140 }, { field: 'currency', width: 90 }, { field: 'side', width: 80 }] },
+    { headerName: 'Trade', children: [{ field: 'desk', width: 120 }, { field: 'instrument', width: 140 }, { field: 'currency', width: 115 }, { field: 'side', width: 95 }] },
     { headerName: 'Economics', children: [{ field: 'quantity', type: 'numericColumn', width: 120 }, { field: 'price', type: 'numericColumn', width: 110 }, { colId: 'notional', headerName: 'Notional', formula: '=quantity*price', type: 'numericColumn', width: 140, valueFormatter: (p) => money(p.value) }] },
     { headerName: 'Lifecycle', children: [{ field: 'tradeDate', width: 120 }, { field: 'counterparty', width: 150 }, { field: 'trader', width: 130 }] },
     { field: 'pnl', headerName: 'P&L', type: 'numericColumn', pinned: 'right', width: 120, valueFormatter: (p) => money(p.value) },
   ], []);
   return (
     <Example title="Pinning & column groups" note="Scroll sideways: Trade ID stays left and P&L stays right. Pin any column from its header menu; resize by dragging header edges, or Shift+←/→ on a focused header.">
-      <div style={{ height: 360 }}><GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} defaultColDef={{ resizable: true, sortable: true }} /></div>
+      <div style={{ height: 360 }}><GridView<Trade> height="100%" rowData={rows} columnDefs={cols} defaultColDef={{ resizable: true, sortable: true }} /></div>
     </Example>
   );
 }
