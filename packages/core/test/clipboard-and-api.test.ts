@@ -209,3 +209,18 @@ describe('changing the row model through setGridOption', () => {
     expect(host.querySelectorAll('.agr-row[data-row-index]').length).toBeGreaterThan(0);
   });
 });
+
+describe('defaultColDef updates from frameworks', () => {
+  it('an identical new object (inline in React) does not rebuild the columns', () => {
+    make();
+    grid.setGridOption('defaultColDef', { sortable: true, valueFormatter: (p: { value: unknown }) => String(p.value) });
+    const header = host.querySelector('.agr-header-cell');
+    const events: string[] = [];
+    grid.addEventListener('displayedColumnsChanged', () => events.push('rebuilt'));
+    grid.setGridOption('defaultColDef', { sortable: true, valueFormatter: (p: { value: unknown }) => String(p.value) });
+    expect(events).toEqual([]);
+    expect(host.querySelector('.agr-header-cell')).toBe(header);
+    grid.setGridOption('defaultColDef', { sortable: false });
+    expect(events).toEqual(['rebuilt']);
+  });
+});

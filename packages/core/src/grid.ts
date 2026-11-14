@@ -272,10 +272,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   }
 
   updateGridOptions(patch: Partial<GridOptions<T>>): void {
+    // React/Vue often pass a new but identical defaultColDef object on every render: only a real change rebuilds columns
+    const defaultColDefChanged = 'defaultColDef' in patch && !sameShape(this.options.defaultColDef, patch.defaultColDef);
     Object.assign(this.options, patch);
     if ('theme' in patch && patch.theme) this.setTheme(patch.theme);
     if ('columnDefs' in patch && patch.columnDefs) this.setColumnDefs(patch.columnDefs);
-    else if ('defaultColDef' in patch && this.options.columnDefs) this.setColumnDefs(this.options.columnDefs);
+    else if (defaultColDefChanged && this.options.columnDefs) this.setColumnDefs(this.options.columnDefs);
     if ('rowData' in patch) this.setRowData(patch.rowData ?? []);
     if ('datasource' in patch || 'rowModelType' in patch || 'viewportDatasource' in patch || 'serverSideDatasource' in patch) {
       this.setupRowModel();
@@ -4322,6 +4324,18 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   listenerCount(): number {
     return this.events.count();
   }
+}
+
+/** Deep equality for option objects; functions count as equal when their source is the same (inline arrow functions). */
+function sameShape(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a === 'function' && typeof b === 'function') return a.toString() === b.toString();
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || depth > 6) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a as object);
+  const kb = Object.keys(b as object);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => sameShape((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], depth + 1));
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
