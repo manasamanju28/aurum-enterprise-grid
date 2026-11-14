@@ -116,4 +116,32 @@ describe('React adapter', () => {
     await act(async () => root.unmount());
     ModuleRegistry.unregisterAll();
   });
+
+  it('inline columnDefs + state updates on an edit do not close the editor or lose sort', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const ref = { current: null as AurumGridRef | null };
+    let setMsg: (m: string) => void = () => {};
+    function App() {
+      const [msg, set] = useState('');
+      setMsg = set;
+      return createElement('div', null, createElement('p', null, msg), createElement(AurumGrid as any, {
+        ref, height: 300, rowData: [{ id: 'a', q: 1 }, { id: 'b', q: 2 }], getRowId: ({ data }: any) => data.id,
+        // a new array and new functions on every render, as people often write it
+        columnDefs: [{ field: 'id' }, { field: 'q', editable: true, validator: (v: number) => (v > 0 ? null : 'positive') }],
+        onCellEditRejected: (e: any) => set(e.message),
+      }));
+    }
+    await act(async () => root.render(createElement(App)));
+    await act(async () => {});
+    const api = ref.current!.api!;
+    api.applyColumnState({ state: [{ colId: 'q', sort: 'desc' }] });
+    api.startEditingCell({ rowIndex: 0, colKey: 'q' });
+    await act(async () => setMsg('something changed'));
+    expect(api.getEditingCells().length).toBe(1);
+    expect(api.getColumnState().find((c: any) => c.colId === 'q').sort).toBe('desc');
+    api.stopEditing(true);
+    await act(async () => root.unmount());
+  });
 });

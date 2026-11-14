@@ -224,3 +224,30 @@ describe('defaultColDef updates from frameworks', () => {
     expect(events).toEqual(['rebuilt']);
   });
 });
+
+describe('new columnDefs from a framework re-render', () => {
+  it('an identical new array keeps an open editor and uses the new functions', () => {
+    make();
+    let label = 'A';
+    const defs = () => [{ field: 'name', editable: true, valueFormatter: (p: { value: unknown }) => `${label}:${p.value}` }, { field: 'qty' }, { field: 'price' }];
+    grid.setGridOption('columnDefs', defs());
+    grid.startEditingCell({ rowIndex: 0, colKey: 'name' });
+    expect(grid.getEditingCells().length).toBe(1);
+    label = 'B';
+    grid.setGridOption('columnDefs', defs());
+    expect(grid.getEditingCells().length).toBe(1);
+    grid.stopEditing(true);
+    grid.refreshCells({ force: true });
+    expect(host.querySelector('.agr-row[data-row-index="0"] .agr-cell[data-col-id="name"]')!.textContent).toContain('B:');
+  });
+  it("a changed array keeps the user's sort and width unless the new definition sets them", () => {
+    make();
+    grid.applyColumnState({ state: [{ colId: 'qty', sort: 'desc', width: 222 }] });
+    grid.setGridOption('columnDefs', [{ field: 'name' }, { field: 'qty', headerName: 'Quantity' }, { field: 'price' }]);
+    const qty = grid.getColumnState().find((c) => c.colId === 'qty')!;
+    expect(qty.sort).toBe('desc');
+    expect(qty.width).toBe(222);
+    grid.setGridOption('columnDefs', [{ field: 'name' }, { field: 'qty', sort: 'asc' }, { field: 'price' }]);
+    expect(grid.getColumnState().find((c) => c.colId === 'qty')!.sort).toBe('asc');
+  });
+});

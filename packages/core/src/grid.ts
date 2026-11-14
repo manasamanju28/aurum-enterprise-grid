@@ -22,7 +22,7 @@ import {
   localIsoDate,
 } from './utils.js';
 import type {
-  AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
+  AggFunc, AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
   ColumnState, FilterModel, FrameworkRendererResult, GridEvent, GridEventListener, GridEventType, GridOptions,
   GridState, ICellRendererComp, MenuItemDef, RowTransaction, RowTransactionResult, SortModelItem, ThemeTokens,
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
@@ -274,9 +274,15 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   updateGridOptions(patch: Partial<GridOptions<T>>): void {
     // React/Vue often pass a new but identical defaultColDef object on every render: only a real change rebuilds columns
     const defaultColDefChanged = 'defaultColDef' in patch && !sameShape(this.options.defaultColDef, patch.defaultColDef);
+    const prevColumnDefs = this.options.columnDefs;
     Object.assign(this.options, patch);
     if ('theme' in patch && patch.theme) this.setTheme(patch.theme);
-    if ('columnDefs' in patch && patch.columnDefs) this.setColumnDefs(patch.columnDefs);
+    if ('columnDefs' in patch && patch.columnDefs) {
+      // a re-render that passes an identical new array (inline in React/Vue) only refreshes the functions;
+      // rebuilding would close an open editor and repaint every header
+      if (prevColumnDefs && prevColumnDefs !== patch.columnDefs && sameShape(prevColumnDefs, patch.columnDefs)) this.swapColDefFunctions(patch.columnDefs);
+      else this.setColumnDefs(patch.columnDefs);
+    }
     else if (defaultColDefChanged && this.options.columnDefs) this.setColumnDefs(this.options.columnDefs);
     if ('rowData' in patch) this.setRowData(patch.rowData ?? []);
     if ('datasource' in patch || 'rowModelType' in patch || 'viewportDatasource' in patch || 'serverSideDatasource' in patch) {
@@ -356,12 +362,50 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     // normalise group indexes
     this.getRowGroupColumns().forEach((c, i) => (c.rowGroupIndex = i));
     if (prevState) {
+      // new columnDefs keep what the user changed (sort, width, visibility, pinning, grouping) unless the
+      // new definition sets it explicitly, as in AG Grid
       for (const col of this.columns) {
         const s = prevState.get(col.colId);
-        if (s && s.width != null && col.colDef.width == null) col.actualWidth = s.width;
+        if (!s) continue;
+        const d = col.colDef;
+        if (s.width != null && d.width == null && d.flex == null) col.actualWidth = s.width;
+        if (d.sort === undefined && d.sortIndex === undefined) {
+          col.sort = s.sort ?? null;
+          col.sortIndex = s.sortIndex ?? null;
+        }
+        if (d.hide === undefined && s.hide != null) col.visible = !s.hide;
+        if (d.pinned === undefined && s.pinned !== undefined) col.pinned = s.pinned ?? null;
+        if (d.rowGroup === undefined && d.rowGroupIndex === undefined && s.rowGroup != null) {
+          col.rowGroupActive = !!s.rowGroup;
+          col.rowGroupIndex = s.rowGroupIndex ?? null;
+        }
+        if (d.aggFunc === undefined && s.aggFunc) col.aggFunc = s.aggFunc as AggFunc;
       }
     }
     this.ensureAutoGroupColumn();
+  }
+
+  /** Same shape, new function references: point each column at its new definition without rebuilding. */
+  private swapColDefFunctions(defs: AnyColDef<T>[]): void {
+    const used = new Set<string>();
+    let index = 0;
+    const walk = (list: AnyColDef<T>[]) => {
+      for (const def of list) {
+        if ('children' in def) {
+          walk((def as ColGroupDef<T>).children);
+          continue;
+        }
+        const merged: ColDef<T> = { ...this.options.defaultColDef, ...(def as ColDef<T>) };
+        let id = merged.colId ?? merged.field ?? `col_${index}`;
+        let n = 1;
+        while (used.has(id)) id = `${merged.colId ?? merged.field}_${n++}`;
+        used.add(id);
+        index++;
+        const col = this.colById.get(id);
+        if (col) col.colDef = merged;
+      }
+    };
+    walk(defs);
   }
 
   private ensureAutoGroupColumn(): void {
@@ -394,6 +438,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   }
 
   setColumnDefs(defs: AnyColDef<T>[]): void {
+    const hadFocus = typeof document !== 'undefined' && this.eRoot.contains(document.activeElement);
+    if (this.editing) this.stopEditing(true); // the editor's column is about to be replaced
     this.options.columnDefs = defs;
     this.buildColumns(defs);
     this.clientModel.invalidateQuickFilter();
@@ -401,6 +447,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     this.fitBaseWidths.clear();
     this.applyAutoSizeStrategy();
     this.dispatch('displayedColumnsChanged');
+    // keep keyboard users inside the grid instead of dropping focus on <body>
+    if (hadFocus && !this.eRoot.contains(document.activeElement)) this.eViewport.focus({ preventScroll: true });
   }
 
   getColumnDefs(): AnyColDef<T>[] {
