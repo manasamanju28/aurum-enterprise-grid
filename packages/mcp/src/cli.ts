@@ -18,15 +18,29 @@ if (!dataPath) {
   process.stderr.write('Usage: aurum-grid-mcp --data <file.json|file.csv> [--name <dataset>] [--allow-write] [--max-rows N]\n');
   process.exit(2);
 }
-const abs = resolve(dataPath);
-const raw = readFileSync(abs, 'utf8');
-const rows = extname(abs).toLowerCase() === '.csv' ? parseCsv(raw) : JSON.parse(raw);
-if (!Array.isArray(rows)) {
-  process.stderr.write('Dataset must be a JSON array of objects or a CSV file\n');
+const fail = (message: string): never => {
+  process.stderr.write(`aurum-grid-mcp: ${message}\n`);
   process.exit(2);
+};
+const abs = resolve(dataPath);
+let raw = '';
+try {
+  raw = readFileSync(abs, 'utf8');
+} catch {
+  fail(`can't read ${abs}. Check the path given to --data (use an absolute path in MCP client configs).`);
 }
-const server = createMcpServer({ rows, datasetName: arg('--name') ?? basename(abs), allowWrite: args.includes('--allow-write'), maxRows: Number(arg('--max-rows') ?? 200) });
-process.stderr.write(`aurum-grid-mcp: serving ${rows.length} rows from ${basename(abs)} (${args.includes('--allow-write') ? 'read/write in memory' : 'read-only'})\n`);
+let rows: unknown;
+try {
+  rows = extname(abs).toLowerCase() === '.csv' ? parseCsv(raw) : JSON.parse(raw);
+} catch (e) {
+  fail(`${basename(abs)} is not valid JSON (${e instanceof Error ? e.message : String(e)}).`);
+}
+if (!Array.isArray(rows)) fail('the dataset must be a JSON array of objects or a CSV file.');
+const maxRowsArg = arg('--max-rows');
+const maxRows = maxRowsArg == null ? 200 : Number(maxRowsArg);
+if (!Number.isInteger(maxRows) || maxRows < 1) fail('--max-rows must be a whole number of 1 or more.');
+const server = createMcpServer({ rows: rows as Record<string, unknown>[], datasetName: arg('--name') ?? basename(abs), allowWrite: args.includes('--allow-write'), maxRows });
+process.stderr.write(`aurum-grid-mcp: serving ${(rows as unknown[]).length} rows from ${basename(abs)} (${args.includes('--allow-write') ? 'read/write in memory' : 'read-only'})\n`);
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;

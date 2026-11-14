@@ -13,7 +13,10 @@ export { createGrid } from '@aurum-grid/core';
  * Attributes: theme, quick-filter, aria-label.
  * Events: every grid event is re-dispatched as a DOM CustomEvent named `agrid-<type>`.
  */
-export class AurumGridElement<T = any> extends HTMLElement {
+// Importing on the server (SSR, Node scripts) must not fail: there is no HTMLElement there.
+const ElementBase = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
+
+export class AurumGridElement<T = any> extends ElementBase {
   static observedAttributes = ['theme', 'quick-filter', 'aria-label'];
   private grid: Grid<T> | null = null;
   private opts: GridOptions<T> = {};
@@ -28,9 +31,14 @@ export class AurumGridElement<T = any> extends HTMLElement {
   }
 
   set options(value: GridOptions<T>) {
+    const prev = this.opts as Record<string, unknown>;
     this.opts = { ...value };
-    if (this.grid) this.grid.updateGridOptions(this.opts);
-    else if (this.isConnected) this.mount();
+    if (this.grid) {
+      // only send what changed, so replacing the options object doesn't reset rows or columns needlessly
+      const patch: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(this.opts)) if (prev[k] !== v) patch[k] = v;
+      if (Object.keys(patch).length) this.grid.updateGridOptions(patch as Partial<GridOptions<T>>);
+    } else if (this.isConnected) this.mount();
   }
 
   connectedCallback(): void {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, extname, relative, dirname } from 'node:path';
 import { migrateSource, buildMigrationPrompt, reportFromPackageJson, type ProjectReport } from './index.js';
 
@@ -13,18 +13,32 @@ if (args.includes('--help') || args.includes('-h')) {
             (Claude Code, Cursor, Copilot…) that finishes this project's migration and checks it`);
   process.exit(0);
 }
+const KNOWN = new Set(['--write', '--prompt', '--help', '-h']);
+for (const a of args) if (a.startsWith('-') && !KNOWN.has(a)) {
+  console.error(`Unknown option ${a}. Run with --help to see the options.`);
+  process.exit(2);
+}
 const write = args.includes('--write');
 const wantPrompt = args.includes('--prompt');
 const report: ProjectReport['files'] = [];
 const root = args.find((a) => !a.startsWith('--')) ?? '.';
 const EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.vue', '.html', '.css', '.scss']);
-const SKIP = new Set(['node_modules', 'dist', 'build', '.git', '.next', 'coverage']);
+const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', '.git', '.next', '.nuxt', '.output', '.svelte-kit', '.angular', '.turbo', '.cache', '.vercel']);
+if (args.filter((a) => !a.startsWith('-')).length > 1) {
+  console.error('Give one folder or file to scan. Run with --help to see the options.');
+  process.exit(2);
+}
+if (!existsSync(root)) {
+  console.error(`Can't find "${root}". Run this in your project folder, or pass the folder to scan: npx @aurum-grid/migrate src`);
+  process.exit(2);
+}
 
 function* walk(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
     const p = join(dir, name);
-    const st = statSync(p);
+    const st = lstatSync(p); // don't follow symlinks: avoids loops and files outside the project
+    if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) yield* walk(p);
     else if (EXT.has(extname(name))) yield p;
   }
@@ -58,7 +72,15 @@ if (wantPrompt) {
   let dir = statSync(root).isDirectory() ? root : dirname(root);
   while (!existsSync(join(dir, 'package.json')) && dirname(dir) !== dir) dir = dirname(dir);
   const pkgPath = join(dir, 'package.json');
-  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {};
+  let pkg: Record<string, unknown> = {};
+  if (existsSync(pkgPath)) {
+    try {
+      pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    } catch {
+      console.error(`\n${relative(process.cwd(), pkgPath)} is not valid JSON, so the prompt can't list your packages. Fix it and run again.`);
+      process.exit(1);
+    }
+  }
   const pm = existsSync(join(dir, 'pnpm-lock.yaml')) ? 'pnpm' : existsSync(join(dir, 'yarn.lock')) ? 'yarn' : 'npm';
   const info = reportFromPackageJson(pkg);
   const usesEnterprise = info.usesEnterprise || report.some((f) => f.warnings.some((w) => /registerEnterprise/.test(w.message)));
