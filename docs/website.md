@@ -84,7 +84,7 @@ The two product videos — **Aurum Grid Community** and **Aurum Grid Enterprise*
 - Videos and chapters can be shared as links: `#/tour?v=enterprise&t=73` opens the Enterprise video at 1:13.
 - The video loads only when a visitor presses play (`preload="metadata"`).
 - Plays, chapter jumps, the halfway point and completion are recorded as analytics events. They are sent to your analytics endpoint only after a visitor consents.
-- To host a large video elsewhere (a CDN), set `VITE_COMMUNITY_VIDEO_URL` / `VITE_ENTERPRISE_VIDEO_URL`. You must also add that origin to `media-src` in the Content-Security-Policy in `netlify.toml`, or browsers will block the video.
+- To host a large video elsewhere (a CDN), set `VITE_PROMO_VIDEO_URL` / `VITE_COMMUNITY_VIDEO_URL` / `VITE_ENTERPRISE_VIDEO_URL`. You must also add that origin to `media-src` in the Content-Security-Policy in `netlify.toml`, or browsers will block the video.
 - Git is fine for a video of this size (GitHub warns above 50 MB per file and refuses files over 100 MB). For longer videos, use a CDN.
 
 ## Making changes later

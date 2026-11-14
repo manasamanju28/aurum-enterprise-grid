@@ -8,6 +8,7 @@ import { McpGuide } from '../mcp-guide';
 import { FrameworkTabs } from '../frameworks';
 import { ENTERPRISE_EXAMPLES } from '../editions';
 import { FEATURE_GUIDES } from '../feature-guides';
+import { FEATURE_CLIPS, clipUrl } from '../videos';
 import { useTheme } from '../theme';
 import { useToast } from '../toast';
 
@@ -652,6 +653,14 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
           <span>{g.summary}</span>
         </p>
         {g.editionNote && <p className="hint guide-note">{g.editionNote}</p>}
+        <div className={FEATURE_CLIPS.has(id) ? 'guide-layout has-clip' : 'guide-layout'}>
+        {FEATURE_CLIPS.has(id) && (
+          <figure className="guide-clip">
+            <video key={id} src={clipUrl(id).src} poster={clipUrl(id).poster} muted loop playsInline controls preload="none"
+              aria-label={`Short demo of ${label.toLowerCase()} (no sound)`} data-testid="feature-clip" />
+            <figcaption>Watch it in 10 seconds. No sound; the steps describe everything shown.</figcaption>
+          </figure>
+        )}
         <ol className="guide-steps">
           {g.steps.map((st, i) => (
             <li key={i} className="guide-step">
@@ -664,6 +673,7 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
             </li>
           ))}
         </ol>
+        </div>
         <div className="guide-try">
           <h3>Try it in the preview</h3>
           <ul>{g.tryIt.map((t, i) => <li key={i}>{t}</li>)}</ul>

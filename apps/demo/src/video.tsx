@@ -108,7 +108,7 @@ export function TourBanner({ video }: { video: SiteVideo }) {
     <aside className="tour-banner" aria-label="Product tour" data-testid="tour-banner">
       <a className="tour-banner-link" href={`#/tour?v=${video.id}`}>
         <img src={video.poster} alt="" width={96} height={54} loading="lazy" />
-        <span><strong>Watch the {minutes(video.duration)}-minute {video.title} tour</strong><span className="tour-banner-sub">See it in action, then try it live below.</span></span>
+        <span><strong>Watch the {minutes(video.duration)}-minute product tour</strong><span className="tour-banner-sub">See it in action, then try it live below.</span></span>
         <Icon name="play" className="ico tour-banner-play" />
       </a>
       <button type="button" className="btn btn-ghost tour-banner-close" aria-label="Hide the product tour banner" onClick={dismiss}><Icon name="x" /></button>

@@ -1,16 +1,18 @@
 import { test, expect } from '@playwright/test';
 
-test('product tour: header button opens the videos page; both edition videos are served and chapters jump', async ({ page }) => {
+test('product tour: header button opens the videos page; every video is served and chapters jump', async ({ page }) => {
   await page.goto('/#/trades');
   await page.getByTestId('watch-demo').click();
   await expect(page).toHaveURL(/#\/tour/);
   await expect(page.locator('h1')).toHaveText('Product tour');
 
-  for (const id of ['community', 'enterprise']) {
+  const POSTERS: Record<string, string> = { overview: 'aurum-grid-promo', community: 'aurum-grid-community-guide', enterprise: 'aurum-grid-enterprise-guide' };
+  const CHAPTERS: Record<string, number> = { overview: 5, community: 8, enterprise: 8 };
+  for (const id of ['overview', 'community', 'enterprise']) {
     await page.getByTestId(`video-tab-${id}`).click();
     await expect(page.getByTestId(`video-tab-${id}`)).toHaveAttribute('aria-selected', 'true');
     const video = page.getByTestId('tour-video');
-    await expect(video).toHaveAttribute('poster', new RegExp(`aurum-grid-${id}-poster\\.jpg$`));
+    await expect(video).toHaveAttribute('poster', new RegExp(`${POSTERS[id]}-poster\\.jpg$`));
     await expect(video).toHaveAttribute('preload', 'metadata');
     const src = await page.locator('[data-testid="tour-video"] source').getAttribute('src');
     const res = await page.request.get(src!, { headers: { Range: 'bytes=0-1023' } });
@@ -19,18 +21,18 @@ test('product tour: header button opens the videos page; both edition videos are
     const head = await res.body();
     expect(head.subarray(4, 8).toString()).toBe('ftyp');
     expect(head.includes(Buffer.from('moov'))).toBe(true); // faststart
-    await expect(page.getByTestId('tour-chapter')).toHaveCount(6);
+    await expect(page.getByTestId('tour-chapter')).toHaveCount(CHAPTERS[id]);
   }
 
   const video = page.getByTestId('tour-video');
   const chapters = page.getByTestId('tour-chapter');
   await chapters.filter({ hasText: 'Governance' }).click();
   await expect(chapters.filter({ hasText: 'Governance' })).toHaveAttribute('aria-current', 'true');
-  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(73);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(196);
   await video.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(74);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(197);
   expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1920, 1080]);
-  await expect(page.getByRole('heading', { name: /One million rows, server-side/ })).toBeVisible(); // text version
+  await expect(page.getByRole('heading', { name: /Server-side and live data/ })).toBeVisible(); // text version
 });
 
 test('product tour: a shared link opens the right video at the right time', async ({ page }) => {
@@ -40,12 +42,13 @@ test('product tour: a shared link opens the right video at the right time', asyn
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 ? Math.round(v.currentTime) : -1), { timeout: 15_000 }).toBe(73);
 });
 
-test('landing page banner links to the Enterprise video and can be dismissed for good', async ({ page }) => {
+test('landing page banner links to the 1-minute tour and can be dismissed for good', async ({ page }) => {
   await page.goto('/#/trades');
   await page.evaluate(() => localStorage.removeItem('aurum-demo.tour-banner.dismissed'));
   await page.reload();
   const banner = page.getByTestId('tour-banner');
-  await expect(banner).toContainText('2-minute Aurum Grid Enterprise tour');
+  await expect(banner).toContainText('1-minute product tour');
+  await expect(banner.locator('a')).toHaveAttribute('href', '#/tour?v=overview');
   await banner.getByRole('button', { name: 'Hide the product tour banner' }).click();
   await expect(banner).toHaveCount(0);
   await page.reload();

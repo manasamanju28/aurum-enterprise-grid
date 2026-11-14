@@ -63,3 +63,17 @@ for (const edition of ['enterprise', 'community']) {
     }
   });
 }
+
+test('every feature clip is served next to its guide', async ({ page }) => {
+  for (const id of ['fill', 'rtl', 'ss-tree', 'filtering']) {
+    await page.goto(`/#/features?f=${id}`);
+    const clip = page.getByTestId('feature-clip');
+    await expect(clip).toHaveAttribute('preload', 'none');
+    const src = await clip.getAttribute('src');
+    const res = await page.request.get(src!, { headers: { Range: 'bytes=0-511' } });
+    expect([200, 206], src!).toContain(res.status());
+    expect(res.headers()['content-type']).toMatch(/video\/mp4/);
+    const poster = await page.request.get((await clip.getAttribute('poster'))!);
+    expect(poster.status()).toBe(200);
+  }
+});

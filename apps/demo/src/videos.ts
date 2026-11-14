@@ -3,7 +3,7 @@
  *   1. Put the .mp4 (H.264 + AAC, "faststart") and a poster .jpg in apps/demo/public/media/
  *   2. Add an entry below. Chapters are optional; times are in seconds from the start.
  * Files in public/ are served from the site itself, so the Content-Security-Policy needs no change.
- * To host a large video elsewhere (a CDN), set VITE_COMMUNITY_VIDEO_URL / VITE_ENTERPRISE_VIDEO_URL and add that origin to
+ * To host a large video elsewhere (a CDN), set VITE_PROMO_VIDEO_URL / VITE_COMMUNITY_VIDEO_URL / VITE_ENTERPRISE_VIDEO_URL and add that origin to
  * `media-src` in netlify.toml.
  */
 import { safeHttpsUrl } from './site-config';
@@ -33,44 +33,70 @@ export interface SiteVideo {
 const base = import.meta.env.BASE_URL;
 const env = import.meta.env as Record<string, string | undefined>;
 
-export const COMMUNITY_VIDEO: SiteVideo = {
-  id: 'community',
-  title: 'Aurum Grid Community',
-  summary: 'The free, MIT-licensed grid in two minutes: speed, sorting, search, editing, getting started, migrating from AG Grid and accessibility.',
-  src: safeHttpsUrl(env.VITE_COMMUNITY_VIDEO_URL) ?? `${base}media/aurum-grid-community.mp4`,
-  poster: `${base}media/aurum-grid-community-poster.jpg`,
-  duration: 116.5,
+export const PROMO_VIDEO: SiteVideo = {
+  id: 'overview',
+  title: 'Aurum Grid in 60 seconds',
+  summary: 'What Aurum Grid does, in one minute: the free Community grid, the Enterprise features, switching from AG Grid and pricing.',
+  src: safeHttpsUrl(env.VITE_PROMO_VIDEO_URL) ?? `${base}media/aurum-grid-promo.mp4`,
+  poster: `${base}media/aurum-grid-promo-poster.jpg`,
+  duration: 60.4,
   recordedWith: '0.6',
   audio: 'music',
   chapters: [
-    { start: 0, title: 'Introduction', shows: ['Aurum Grid Community — a fast, accessible data grid, free and open source', 'MIT licence, on npm. No key, no watermark, free forever', 'React · Angular · Vue · web component · plain JavaScript'] },
-    { start: 15.5, title: 'Speed, live data, sorting and search', shows: ['100,000 rows with smooth scrolling', 'Real-time updates with flashing cells', 'Click a header to sort', 'Search every column as you type'] },
-    { start: 44.9, title: 'Editing', shows: ['Edit cells like a spreadsheet', 'Edit a whole row at once', 'Review changes before saving'] },
-    { start: 72.4, title: 'Getting started', shows: ['npm install @aurum-grid/core', 'The same options in React, Angular, Vue and the web component'] },
-    { start: 90.8, title: 'Migrating and accessibility', shows: ['npx @aurum-grid/migrate converts AG Grid code', 'Tested to WCAG 2.2 AA on every release'] },
-    { start: 105.5, title: 'Wrap-up', shows: ['Free and open source, MIT licence: npm install @aurum-grid/core', 'Need more? Aurum Grid Enterprise, 30-day free trial, same code'] },
+    { start: 0, title: 'Aurum Grid', shows: ['Aurum Grid — the data grid for serious apps', 'Free grid. Enterprise power. React · Angular · Vue · JavaScript'] },
+    { start: 7.3, title: 'Free in Community', shows: ['Filter as you type', 'Paste straight from Excel', 'Right-to-left, built in'] },
+    { start: 18.5, title: 'Enterprise', shows: ['Group and total in one drag', 'Excel-style fill handle', 'Server-side tree data', 'Live data on 50,000 rows', 'Charts that follow the grid', 'Ask in plain English'] },
+    { start: 43.0, title: 'Scale and switching', shows: ['1,000,000 rows on the server-side model', 'WCAG 2.2 AA · Right-to-left · Live data · 25+ runnable examples', 'Coming from AG Grid? Same options. One command: npx @aurum-grid/migrate --write --prompt'] },
+    { start: 51.6, title: 'Pricing', shows: ['Community: free, MIT licence', 'Enterprise: $200 per developer per year', '30-day free trial · unlimited end users · no sales call', 'npm install @aurum-grid/core'] },
+  ],
+};
+
+export const COMMUNITY_VIDEO: SiteVideo = {
+  id: 'community',
+  title: 'Community, step by step',
+  summary: 'How to use the free, MIT-licensed grid: install, your framework, the code playground, filtering, editing and pasting from Excel, layout, export, big lists, keyboard use and migrating from AG Grid.',
+  src: safeHttpsUrl(env.VITE_COMMUNITY_VIDEO_URL) ?? `${base}media/aurum-grid-community-guide.mp4`,
+  poster: `${base}media/aurum-grid-community-guide-poster.jpg`,
+  duration: 187.0,
+  recordedWith: '0.6',
+  audio: 'music',
+  chapters: [
+    { start: 0, title: 'Introduction', shows: ['How to use Aurum Grid Community — the free, MIT-licensed data grid, step by step'] },
+    { start: 11.1, title: 'Install and your framework', shows: ['Step 1: npm install @aurum-grid/core — no licence key, no watermark, no dependencies', 'Step 2: the same options in React, Angular, Vue, the web component and plain JavaScript'] },
+    { start: 30.9, title: 'The code playground', shows: ['Every feature has runnable code: edit it in the browser, press Run, then copy it into your app', 'Changing the formula recalculates the totals'] },
+    { start: 44.3, title: 'Filtering and editing', shows: ['Filter as you type in the boxes under the headers', 'Edit like a spreadsheet; validators explain what is wrong', 'Ctrl+Z undoes, Ctrl+Y redoes', 'Paste a block from Excel or Sheets; values are checked like typed edits'] },
+    { start: 83.8, title: 'Layout', shows: ['Pinned columns and column groups', 'Merge equal cells with spanRows', 'Right-to-left with enableRtl', 'Reorder rows by dragging, or with Alt+Shift+↑/↓'] },
+    { start: 131.8, title: 'Export, big lists and keyboard', shows: ['CSV, JSON and XML export are free', '50,000 rows loaded in blocks with the infinite row model', 'Everything works from the keyboard; tested to WCAG 2.2 AA'] },
+    { start: 160.9, title: 'Migrating from AG Grid', shows: ['Same option names; npx @aurum-grid/migrate converts the code', '--prompt writes the rest of the job for your AI coding assistant'] },
+    { start: 176.0, title: 'Wrap-up', shows: ['npm install @aurum-grid/core — free, MIT licence', 'Every feature has a live preview, steps and code'] },
   ],
 };
 
 export const ENTERPRISE_VIDEO: SiteVideo = {
   id: 'enterprise',
-  title: 'Aurum Grid Enterprise',
-  summary: 'Enterprise in two minutes: a million rows on the server-side row model, grouping, charts, AI, bulk update, four-eyes approvals and the audit trail.',
-  src: safeHttpsUrl(env.VITE_ENTERPRISE_VIDEO_URL) ?? `${base}media/aurum-grid-enterprise.mp4`,
-  poster: `${base}media/aurum-grid-enterprise-poster.jpg`,
-  duration: 120.8,
+  title: 'Enterprise, step by step',
+  summary: 'How to use every Enterprise feature: setup and licence, grouping, pivoting and charts, server-side tree data, transactions and pivoting, the viewport model, cell ranges, the fill handle, master/detail, AI, governance and pricing.',
+  src: safeHttpsUrl(env.VITE_ENTERPRISE_VIDEO_URL) ?? `${base}media/aurum-grid-enterprise-guide.mp4`,
+  poster: `${base}media/aurum-grid-enterprise-guide-poster.jpg`,
+  duration: 241.5,
   recordedWith: '0.6',
   audio: 'music',
   chapters: [
-    { start: 0, title: 'Introduction', shows: ['Aurum Grid Enterprise — everything in Community, plus what large teams need', 'Server-side rows, grouping and pivoting, Excel, bulk update, approvals, audit trail, charts, AI'] },
-    { start: 11.2, title: 'One million rows, server-side', shows: ['One million rows, loaded on demand', 'Only the opened group is fetched', 'Sort a 100,000-row group on the server', 'Regroup by any column', 'Sankey chart of where the value sits'] },
-    { start: 39.2, title: 'Grouping, charts and AI', shows: ['Group and total in one click', 'Select rows, right-click, chart', 'Type a sentence, get a chart'] },
-    { start: 73.0, title: 'Governance', shows: ['Bulk update of many rows at once', 'Four-eyes approval turns bulk changes into drafts', 'Sensitive data masked by role', 'Tamper-evident audit trail'] },
-    { start: 96.9, title: 'Trial and pricing', shows: ['30-day free trial: npm install @aurum-grid/enterprise, then registerEnterprise()', '$200 per developer per year; licence key by email'] },
-    { start: 109.4, title: 'Wrap-up', shows: ['Start your 30-day free trial: npm install @aurum-grid/enterprise', '$200 per developer per year'] },
+    { start: 0, title: 'Introduction', shows: ['How to use Aurum Grid Enterprise — everything in Community, plus what data-heavy teams need'] },
+    { start: 11.2, title: 'Set up', shows: ['Install, then registerEnterprise(); without a key it runs as a 30-day trial'] },
+    { start: 21.7, title: 'Group, pivot and chart', shows: ['Group and total by any column: drag a header into the bar', 'Pivot: regions across, desks down', 'Tick rows and the chart follows; or right-click → Chart'] },
+    { start: 67.3, title: 'Server-side and live data', shows: ['Server-side tree data: each folder loads when it is opened', 'Server-side transactions: live changes, no reload', 'Server-side pivoting: your server aggregates', 'Viewport row model: live prices on 50,000 rows'] },
+    { start: 126.0, title: 'Ranges, fill handle and details', shows: ['Select a range and see the totals', 'Drag the corner to continue a series; Alt copies; one Ctrl+Z undoes it', 'Master/detail: open a row to see its details'] },
+    { start: 167.4, title: 'AI', shows: ['Type what you want to see; built-in rules, nothing leaves the page', 'MCP server: let AI assistants read your data'] },
+    { start: 196.6, title: 'Governance', shows: ['Bulk update', 'Four-eyes approval', 'Masking by role', 'Tamper-evident audit trail'] },
+    { start: 222.6, title: 'Pricing and wrap-up', shows: ['$200 per developer per year; unlimited end users; licence key by email', 'Start your 30-day free trial: npm install @aurum-grid/enterprise'] },
   ],
 };
 
-export const VIDEOS: SiteVideo[] = [COMMUNITY_VIDEO, ENTERPRISE_VIDEO];
+export const VIDEOS: SiteVideo[] = [PROMO_VIDEO, COMMUNITY_VIDEO, ENTERPRISE_VIDEO];
+
+/** Short silent clip of a Features example (public/media/clips/<id>.mp4), shown next to its guide. */
+export const FEATURE_CLIPS = new Set(['filtering', 'editing', 'pinning', 'spanning', 'rtl', 'drag', 'infinite', 'a11y', 'grouping', 'pivot', 'ss-tree', 'ss-pivot', 'viewport', 'selection', 'fill', 'master', 'charts', 'ai-commands']);
+export const clipUrl = (id: string) => ({ src: `${base}media/clips/${id}.mp4`, poster: `${base}media/clips/${id}.jpg` });
 
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
