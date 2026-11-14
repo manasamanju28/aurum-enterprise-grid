@@ -1,6 +1,9 @@
 import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
 import { createGridChart, enableChartMenu } from '@aurum-grid/charts';
 import { makeTrades } from './data.js';
+
+registerEnterprise(); // set filters and row grouping are Enterprise features
 
 // Integrated charts, two ways:
 //  1. A chart that follows the ticked rows (below the grid).

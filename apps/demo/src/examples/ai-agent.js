@@ -1,6 +1,9 @@
 import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
 import { createAgent, createOpenAIChatAdapter, gridTools } from '@aurum-grid/ai';
 import { makeTrades } from './data.js';
+
+registerEnterprise(); // set filters and row grouping are Enterprise features
 
 // An AI agent that changes the grid by calling tools — with YOUR model.
 //

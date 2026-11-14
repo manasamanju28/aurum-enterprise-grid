@@ -1,5 +1,8 @@
 import { createGrid } from '@aurum-grid/core';
+import { registerEnterprise } from '@aurum-grid/enterprise';
 import { makeTrades } from './data.js';
+
+registerEnterprise(); // saved views are an Enterprise feature
 
 // Saved views capture columns, sort, filters and grouping (stored per gridKey).
 export default function example(container, { theme, log }) {

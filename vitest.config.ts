@@ -12,10 +12,13 @@ export default defineConfig({
       { find: /^@aurum-grid\/enterprise$/, replacement: src('enterprise/src/index.ts') },
       { find: /^@aurum-grid\/license$/, replacement: src('license/src/index.ts') },
       { find: /^@aurum-grid\/migrate$/, replacement: src('migrate/src/index.ts') },
+      { find: /^@aurum-grid\/charts$/, replacement: src('charts/src/index.ts') },
+      { find: /^@aurum-grid\/ai$/, replacement: src('ai/src/index.ts') },
+      { find: /^@aurum-grid\/mcp$/, replacement: src('mcp/src/index.ts') },
     ],
   },
   test: {
     environment: 'jsdom',
-    include: ['packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx'],
+    include: ['packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx', 'apps/demo/test/**/*.test.ts'],
   },
 });

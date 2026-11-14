@@ -7,6 +7,7 @@ import { makeTrades, rng, type Trade } from '../data';
 import { McpGuide } from '../mcp-guide';
 import { FrameworkTabs } from '../frameworks';
 import { ENTERPRISE_EXAMPLES } from '../editions';
+import { FEATURE_GUIDES } from '../feature-guides';
 import { useTheme } from '../theme';
 import { useToast } from '../toast';
 
@@ -624,6 +625,43 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
 ];
 const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
 
+/** "Add it to your app": numbered steps with code, plus what to try in the preview. */
+function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: string; onShowCode?: () => void }) {
+  const g = FEATURE_GUIDES[id];
+  if (!g) return null;
+  return (
+    <Panel
+      id="feature-guide"
+      title={`Add ${label.toLowerCase()} to your app`}
+      actions={onShowCode && <Btn onClick={onShowCode}>Open the full example code</Btn>}
+    >
+      <div className="guide">
+        <p className="guide-summary">
+          <span className={`edition-badge${g.edition === 'community' ? ' is-free' : ''}`}>{g.edition === 'community' ? 'Free · Community' : 'Enterprise'}</span>
+          <span>{g.summary}</span>
+        </p>
+        {g.editionNote && <p className="hint guide-note">{g.editionNote}</p>}
+        <ol className="guide-steps">
+          {g.steps.map((st, i) => (
+            <li key={i} className="guide-step">
+              <span className="guide-num" aria-hidden="true">{i + 1}</span>
+              <div className="guide-step-body">
+                <h3>{st.title}</h3>
+                <p>{st.body}</p>
+                {st.code && <CodeBlock code={st.code} label={`Step ${i + 1} code: ${st.title}`} />}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="guide-try">
+          <h3>Try it in the preview</h3>
+          <ul>{g.tryIt.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 const INSTALL = `# Community (free, MIT)
 npm install @aurum-grid/core
 
@@ -687,7 +725,12 @@ export default function FeaturesPage() {
             <button id="tab-code" role="tab" type="button" aria-selected={tab === 'code'} aria-controls="feature-panel" tabIndex={tab === 'code' ? 0 : -1} onClick={() => go(active, 'code')} data-testid="tab-code">Code</button>
           </div>
           <div id="feature-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} key={`${F.id}-${tab}`}>
-            {tab === 'preview' ? <F.C /> : (
+            {tab === 'preview' ? (
+              <div className="stack">
+                <F.C />
+                <FeatureGuidePanel id={F.id} label={F.label} onShowCode={() => go(active, 'code')} />
+              </div>
+            ) : (
               <div className="stack">
                 <Panel title={`${F.label} — JavaScript`}>
                   {source ? <Playground source={source} fileName={`${F.id}.js`} fallback={moduleOf(F.id)} /> : <p className="hint">No code sample for this feature yet.</p>}
