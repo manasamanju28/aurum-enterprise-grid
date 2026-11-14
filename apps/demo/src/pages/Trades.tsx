@@ -383,9 +383,9 @@ export default function TradesPage() {
               <>
                 <SearchField label="Search all columns" placeholder="Search all columns" value={search} onChange={(e) => setSearch(e.target.value)} width={230} data-testid="grid-search" />
                 <span className="vsep" aria-hidden="true" />
-                <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}><Icon name="filter" />Advanced filter</Btn>
+                {typeof api?.showAdvancedFilterBuilder === 'function' && <Btn onClick={(e) => api.showAdvancedFilterBuilder(e.currentTarget)}><Icon name="filter" />Advanced filter</Btn>}
                 <Menu label="Export" icon="download" testId="export-menu" entries={[
-                  { label: 'Excel workbook (.xlsx)', icon: 'download', onSelect: () => api?.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' }) },
+                  ...(typeof api?.exportDataAsExcel === 'function' ? [{ label: 'Excel workbook (.xlsx)', icon: 'download' as const, onSelect: () => api.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' }) }] : []),
                   { label: 'CSV file (.csv)', icon: 'download', onSelect: () => api?.exportDataAsCsv({ fileName: 'trades.csv' }) },
                 ]} />
                 <span className="btn-group">

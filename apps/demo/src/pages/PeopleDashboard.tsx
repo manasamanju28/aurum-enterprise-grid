@@ -210,7 +210,7 @@ export default function PeopleDashboardPage() {
               <span className="vsep" aria-hidden="true" />
               <Btn onClick={() => api?.expandAll()}>Expand all</Btn>
               <Btn onClick={() => api?.collapseAll()}>Collapse all</Btn>
-              <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'people.xlsx', sheetName: 'People' })}><Icon name="download" />Export Excel</Btn>
+              {typeof api?.exportDataAsExcel === 'function' && <Btn onClick={() => api.exportDataAsExcel({ fileName: 'people.xlsx', sheetName: 'People' })}><Icon name="download" />Export Excel</Btn>}
             </>
           }>
             <div className="grid-frame" style={{ height: 560 }}>

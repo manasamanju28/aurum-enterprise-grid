@@ -289,6 +289,13 @@ function SelectionExample() {
 }
 
 /* ---------------- filtering ---------------- */
+const FILTER_DEFAULTS: ColDef<Trade> = { sortable: true, resizable: true, floatingFilter: true };
+const FILTER_COLUMNS: AnyColDef<Trade>[] = [
+  { field: 'tradeId', width: 120 }, { field: 'desk', filter: 'text', width: 130 }, { field: 'instrument', width: 140 },
+  { field: 'quantity', type: 'numericColumn', filter: 'number', width: 130 }, { field: 'pnl', type: 'numericColumn', filter: 'number', width: 130 },
+  { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'text', width: 130 },
+];
+
 function FilteringExample() {
   const rows = useMemo(() => makeTrades(5000, 15), []);
   const [api, setApi] = useState<Grid<Trade> | null>(null);
@@ -297,21 +304,23 @@ function FilteringExample() {
   useEffect(() => {
     if (!api) return;
     return api.addEventListener('filterChanged', () => {
-      setExpr(api.getAdvancedFilterExpression());
+      setExpr(typeof api.getAdvancedFilterExpression === 'function' ? api.getAdvancedFilterExpression() : '');
       setCount(api.getFilteredSortedLeaves().length);
     });
   }, [api]);
   return (
     <Example title="Filtering" controls={
       <>
-        <Btn onClick={(e) => api?.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter</Btn>
-        <Btn onClick={() => { api?.setFilterModel(null); api?.setAdvancedFilterModel(null); }}>Clear all</Btn>
+        {typeof api?.showAdvancedFilterBuilder === 'function' && (
+          <Btn onClick={(e) => api.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+        )}
+        <Btn onClick={() => { api?.setFilterModel(null); api?.setAdvancedFilterModel?.(null); }}>Clear all</Btn>
       </>
-    } note="Floating filters accept text or comparisons like > 50000. Column menus offer text, number, date and set filters with AND/OR conditions.">
+    } note="Type in the boxes under the headers: text, or comparisons like > 50000 for numbers. Each column's filter menu combines two conditions with AND / OR. Text, number and date filters are free; the set filter and the advanced filter builder need Enterprise.">
       <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
       <div style={{ height: 380 }}>
-        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} defaultColDef={{ sortable: true, resizable: true }}
-          columnDefs={[{ field: 'tradeId', width: 120 }, { field: 'desk', filter: 'set', width: 130 }, { field: 'instrument', width: 140 }, { field: 'quantity', type: 'numericColumn', width: 130 }, { field: 'pnl', type: 'numericColumn', width: 130 }, { field: 'tradeDate', filter: 'date', width: 140 }, { field: 'status', filter: 'set', width: 130 }]} />
+        <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} defaultColDef={FILTER_DEFAULTS}
+          columnDefs={FILTER_COLUMNS} />
       </div>
     </Example>
   );
@@ -335,7 +344,9 @@ function ExportExample() {
       <>
         <Select label="Preview:" value={fmt} onChange={(e) => setFmt(e.target.value as 'csv')} options={[{ value: 'csv', label: 'CSV' }, { value: 'json', label: 'JSON' }, { value: 'xml', label: 'XML' }]} />
         <Btn onClick={() => api?.exportDataAsCsv({ fileName: 'trades.csv' })}>Download CSV</Btn>
-        <Btn onClick={() => api?.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel</Btn>
+        {typeof api?.exportDataAsExcel === 'function' && (
+          <Btn onClick={() => api.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+        )}
         <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ title: 'Trades' })}>Print / PDF</Btn>
       </>
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">

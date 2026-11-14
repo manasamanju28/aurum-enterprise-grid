@@ -11,6 +11,7 @@ registerEnterprise();
 export default function example(container, { theme, log }) {
   container.style.display = 'grid';
   container.style.gridTemplateRows = 'auto minmax(0, 1fr)';
+  container.style.gridTemplateColumns = 'minmax(0, 1fr)'; // keep the grid inside the container
   container.style.gap = '10px';
   const bar = document.createElement('div');
   bar.className = 'toolbar';

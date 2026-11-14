@@ -29,8 +29,27 @@ for (const id of FEATURES) {
     const v = r.violations.map((x) => `${x.id}: ${x.help} → ${x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
     expect(v, v.join('\n')).toEqual([]);
     expect(errors, errors.join('\n')).toEqual([]);
+    // nothing in the example may spill out of its panel (a grid wider than the page breaks phones)
+    const overflow = await page.evaluate(() => {
+      const panel = document.querySelector('#feature-panel')!.getBoundingClientRect();
+      return [...document.querySelectorAll('#feature-panel .agr-root')].map((el) => el.getBoundingClientRect()).filter((r) => r.right > panel.right + 1).length;
+    });
+    expect(overflow, 'grids wider than their panel').toBe(0);
   });
 }
+
+test('Community edition: Enterprise-only buttons are hidden instead of failing', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?edition=community#/trades');
+  await page.getByTestId('export-menu').click();
+  await expect(page.getByRole('menuitem', { name: /CSV/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Excel/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/?edition=community#/features?f=filtering');
+  await page.locator('#feature .agr-floating-input').nth(1).fill('FX');
+  await expect(page.locator('#feature [role="status"]').first()).not.toContainText('5,000 of');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
 
 for (const edition of ['enterprise', 'community']) {
   test(`every page loads without errors (${edition})`, async ({ page }) => {

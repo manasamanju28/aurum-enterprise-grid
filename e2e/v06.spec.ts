@@ -79,7 +79,7 @@ test('the Feedback tab never covers the navigation', async ({ page }) => {
 test('MCP guide: the real server answers sample requests and refuses unknown fields', async ({ page }) => {
   await page.goto('/#/features?f=mcp');
   await expect(page.getByRole('heading', { name: /MCP server: let AI assistants query your data/ })).toBeVisible();
-  await expect(page.getByText('"mcpServers"')).toBeVisible();
+  await expect(page.getByLabel('MCP client configuration').getByText('"mcpServers"')).toBeVisible();
   await page.getByRole('button', { name: 'Total P&L by desk' }).click();
   await expect(page.getByTestId('mcp-reply')).toContainText('total_pnl');
   await page.getByRole('button', { name: "A field that doesn't exist" }).click();
