@@ -1,19 +1,29 @@
-# Releasing Aurum Grid 0.6: Community and Enterprise
+# Releasing Aurum Grid 0.7
 
 A checklist for putting the two editions live: code on GitHub, packages on npm, the website, payments
 and licence keys. Do the steps in order; each one says how to check it worked.
 
 ## 1. Merge the release into GitHub
 
+Use **one** of the two patches:
+
+- Already merged 0.6.0 (`aurum-grid-0.6.0-complete.patch`)? Apply `aurum-grid-0.6.0-to-0.7.0.patch` (only the 0.7.0 changes).
+- Still on 0.5.2? Apply `aurum-grid-0.7.0-complete.patch` (0.6.0 and 0.7.0 together).
+
 ```bash
 git checkout main && git pull
-git checkout -b release-0.6.0
-git am -3 aurum-grid-0.6.0-complete.patch
+git checkout -b release-0.7.0
+git am -3 aurum-grid-0.6.0-to-0.7.0.patch      # or: git am -3 aurum-grid-0.7.0-complete.patch
 pnpm install && pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm e2e
-git push -u origin release-0.6.0
+git push -u origin release-0.7.0
 ```
 
+Both patches were rehearsed: the complete one on `c3b2237` (v0.5.2) and on `d46016b`, the incremental one on the 0.6.0 commit;
+each gives exactly the same files, and install, build, typecheck, lint and the 569 unit tests pass.
+
 Open a pull request, wait for the **CI** workflow to pass, and merge it.
+
+If you did steps 2–3 and 5–7 for 0.6.0, they are done: skip to step 4 (publish) and step 6 (website).
 
 ## 2. Replace the development signing key (once, before selling)
 
@@ -44,19 +54,22 @@ licence and run as a 30-day trial until a key is set.
 
 ```bash
 git checkout main && git pull
-git tag v0.6.0 && git push origin v0.6.0
+git tag v0.7.0 && git push origin v0.7.0
 ```
 
 The **Release to npm** workflow runs every check, then publishes all packages with npm provenance and
 attaches the tarballs to a GitHub release. Check:
 
 ```bash
-npm view @aurum-grid/core version license        # 0.6.0  MIT
-npm view @aurum-grid/enterprise version license  # 0.6.0  SEE LICENSE IN LICENSE.md
+npm view @aurum-grid/core version license        # 0.7.0  MIT
+npm view @aurum-grid/enterprise version license  # 0.7.0  SEE LICENSE IN LICENSE.md
 ```
 
 Then in an empty folder: `npm install @aurum-grid/core` and create a grid; no watermark, no console
 warning. Add `@aurum-grid/enterprise` and `registerEnterprise()`; grouping now works.
+
+Check the one-prompt migration in any AG Grid project: `npx @aurum-grid/migrate --prompt` prints what it
+would change and writes `AURUM_MIGRATION_PROMPT.md` next to `package.json`.
 
 | Edition | Packages |
 | --- | --- |
@@ -84,6 +97,9 @@ The site deploys from `main` through Netlify (`netlify.toml` has the settings).
    - **Get started** shows both tracks.
    - **Big data** loads 1,000,000 rows.
    - **Product tour** plays both videos.
+   - **Features** has the five new examples (Row numbers, wrapping & pinned rows; Custom components; Find, notes & toolbar; Subtotals & group layouts; Languages & theme objects), and **AG Grid compatibility** shows the updated table.
+
+   The built site is also in `aurum-grid-website-0.7.0.zip` if you host it somewhere other than Netlify (upload the files as they are; it is a static site).
 
 ## 7. Onboarding each Enterprise customer
 
@@ -100,10 +116,20 @@ before the key expires (after expiry their grids show the notice again).
 
 ## 8. Announce
 
-Post the two videos from the website release:
-- `aurum-grid-community.mp4` (with `aurum-grid-community-thumb.jpg`): the free edition.
-- `aurum-grid-enterprise.mp4` (with `aurum-grid-enterprise-thumb.jpg`): Enterprise.
+The videos from 0.6.0 still apply (they show features that are unchanged); the 0.7.0 features are shown
+as live examples on the Features page. Videos (the website already uses smaller web copies of them):
+- `aurum-grid-promo.mp4` (1:10, 16:9): YouTube, the website, LinkedIn and X headers.
+- `aurum-grid-promo-square.mp4` (1:10, 1:1): LinkedIn, Instagram and X feeds, which show square video bigger.
+- `aurum-grid-community-guide.mp4` (3:07): how to use the free edition, step by step.
+- `aurum-grid-enterprise-guide.mp4` (5:15): every Enterprise feature, including charts, AI and MCP, step by step.
 
-Suggested posts: npm and GitHub release notes (copy the 0.6.0 section of `CHANGELOG.md`), LinkedIn,
-X, Reddit r/javascript and r/reactjs (Community video), and Hacker News "Show HN" for the Community
-launch.
+The videos have music and no voice-over, so they work muted in feeds. The website lists every
+on-screen line as text under each video.
+
+Suggested posts:
+- npm and GitHub release notes: copy the 0.7.0 section of `CHANGELOG.md`.
+- LinkedIn and X: the square promo, with a link to the website.
+- YouTube: both step-by-step videos, with chapters (the times are in `apps/demo/src/videos.ts`).
+- Reddit r/javascript and r/reactjs, and Hacker News "Show HN": the Community guide. Lead with the
+  free MIT grid; don't lead with pricing.
+- Describe Aurum Grid by what it does. "Works with AG Grid options" is fine; avoid "better than AG Grid".
