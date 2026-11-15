@@ -32,3 +32,7 @@ export type { ComponentHandle } from './components.js';
 export { translate } from './locale.js';
 export { inferColumnDefs } from './auto-columns.js';
 export { groupKeyOf, dateIntervalKey, BLANK_GROUP_KEY } from './group-keys.js';
+export { LOCALE_EN } from './locale-en.js';
+export { LOCALE_DE } from './locales/de.js';
+export { LOCALE_FR } from './locales/fr.js';
+export { LOCALE_ES } from './locales/es.js';

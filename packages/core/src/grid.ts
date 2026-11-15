@@ -76,10 +76,6 @@ interface Editing<T> {
 
 type UndoEntry<T> = Array<{ node: RowNode<T>; colId: string; oldValue: unknown; newValue: unknown }>;
 
-const DEFAULT_TEXT = {
-  noRows: 'No rows to show',
-  loading: 'Loading…',
-};
 
 const raf: (cb: () => void) => number =
   typeof requestAnimationFrame === 'function' ? (cb) => requestAnimationFrame(cb) : (cb) => setTimeout(cb, 16) as unknown as number;
@@ -5014,14 +5010,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     }
     if (col.isNumeric && !col.isAutoGroup && !col.isRowNumber && !col.masked) {
       const mode = col.showValuesAs ?? 'value';
-      const opt = (m: ShowValuesAs, key: string, label: string): MenuItemDef => ({ name: t(key, label), checked: mode === m, action: () => this.setColumnShowValuesAs(col.colId, m) });
+      const opt = (m: ShowValuesAs, label: string): MenuItemDef => ({ name: label, checked: mode === m, action: () => this.setColumnShowValuesAs(col.colId, m) });
       items.push({
         name: t('showValuesAs', 'Show values as'), icon: 'chart',
         subMenu: [
-          opt('value', 'showValuesAsValue', 'Values'),
-          opt('percentOfGrandTotal', 'showValuesAsGrandTotal', '% of grand total'),
-          opt('percentOfParentTotal', 'showValuesAsParentTotal', '% of parent group total'),
-          opt('percentOfRowTotal', 'showValuesAsRowTotal', '% of row total'),
+          opt('value', t('showValuesAsValue', 'Values')),
+          opt('percentOfGrandTotal', t('showValuesAsGrandTotal', '% of grand total')),
+          opt('percentOfParentTotal', t('showValuesAsParentTotal', '% of parent group total')),
+          opt('percentOfRowTotal', t('showValuesAsRowTotal', '% of row total')),
         ],
       });
     }
@@ -5941,12 +5937,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     let msg: string | null = null;
     let kind = '';
     if (this.options.loading || this.overlayForced === 'loading') {
-      msg = this.options.overlayLoadingText ?? this.t('loadingOoo', DEFAULT_TEXT.loading);
+      msg = this.options.overlayLoadingText ?? this.t('loadingOoo', 'Loading…');
       kind = 'loading';
     } else if ((!this.infiniteModel && count === 0) || this.overlayForced === 'noRows') {
       msg = this.isAnyFilterPresent() && this.clientModel.leaves.length
         ? this.t('noMatchingRows', 'No rows match the current filters')
-        : this.options.overlayNoRowsText ?? this.t('noRowsToShow', DEFAULT_TEXT.noRows);
+        : this.options.overlayNoRowsText ?? this.t('noRowsToShow', 'No rows to show');
       kind = 'empty';
     } else if (this.infiniteModel && this.loadError && this.infiniteModel.getLoadedNodes().length === 0) {
       msg = this.t('loadFailed', "Couldn't load data: {0}", [this.loadError]);

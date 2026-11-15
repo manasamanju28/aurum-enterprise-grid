@@ -34,6 +34,8 @@ export function dynamicKeys() {
   for (const m of ui.matchAll(/\['([A-Za-z]+)', '([A-Za-z]+)', '([^']+)'\]/g)) pairs.push([`op_${m[2]}`, m[3]]);
   const ex = readFileSync(join(root, 'packages/enterprise/src/extras.ts'), 'utf8');
   for (const m of ex.matchAll(/\['([^']+)', '([A-Za-z]+)'\]/g)) pairs.push([`chart_${m[2]}`, m[1]]);
+  const fx = readFileSync(join(root, 'packages/core/src/formula.ts'), 'utf8');
+  for (const m of fx.matchAll(/\{ name: '([A-Z]+)', syntax: '[^']*', description: '([^']+)' \}/g)) pairs.push([`fn_${m[1]}`, m[2]]);
   const adv = readFileSync(join(root, 'packages/enterprise/src/advanced-filter.ts'), 'utf8');
   const block = /const OP_TEXT[^{]*\{([\s\S]*?)\};/.exec(adv)?.[1] ?? '';
   for (const m of block.matchAll(/([A-Za-z]+): '([^']+)'/g)) pairs.push([`advOp_${m[1]}`, m[2]]);

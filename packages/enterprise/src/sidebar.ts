@@ -37,7 +37,6 @@ declare module '@aurum-grid/core' {
   }
 }
 
-const LABELS: Record<ToolPanelId, string> = { columns: 'Columns', filters: 'Filters' };
 const AGGS: AggFuncName[] = ['sum', 'avg', 'min', 'max', 'count'];
 
 /** Tool panels for columns (visibility, grouping, values, pivot) and filters. */
@@ -142,7 +141,7 @@ export const SideBarModule: GridModule = {
     const render = () => {
       root.hidden = !visible;
       grid.eRoot.classList.toggle('agr-has-side-bar', visible);
-      const label = (p: ToolPanelId | ToolPanelDef) => (typeof p === 'string' ? grid.t(p === 'columns' ? 'columnsPanel' : 'filtersPanel', LABELS[p]) : p.labelDefault);
+      const label = (p: ToolPanelId | ToolPanelDef) => (typeof p === 'string' ? (p === 'columns' ? grid.t('columnsPanel', 'Columns') : grid.t('filtersPanel', 'Filters')) : p.labelDefault);
       strip.replaceChildren(
         ...panels.map((p) => {
           const id = idOf(p);
