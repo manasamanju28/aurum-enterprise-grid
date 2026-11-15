@@ -1,5 +1,7 @@
+import { ColumnGroup } from './column-group.js';
+import { callable, classString, compileExpression, isAgExpression, tooltipText } from './expressions.js';
 import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
-import { Column, clampWidth } from './column.js';
+import { Column, clampWidth, type ColumnOwner } from './column.js';
 import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
 import { EventService } from './events.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, ROW_NUMBER_COL_ID, aggregate, type RowModelHost } from './row-model.js';
@@ -82,7 +84,12 @@ const raf: (cb: () => void) => number =
 const caf: (id: number) => void =
   typeof cancelAnimationFrame === 'function' ? (id) => cancelAnimationFrame(id) : (id) => clearTimeout(id);
 
-export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
+export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T> {
+  /** Column groups from columnDefs, by groupId (they keep their open / closed state across rebuilds). */
+  private columnGroups = new Map<string, ColumnGroup<T>>();
+  /** The column whose menu is open, and the one being dragged. */
+  private menuColId: string | null = null;
+  private movingColId: string | null = null;
   readonly gridId = uid('agrid');
   /** Column ids whose mask has been lifted. */
   private unmasked = new Set<string>();
@@ -404,31 +411,101 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
    * Columns
    * ==================================================================== */
 
+  /** defaultColDef, then the column's types (gridOptions.columnTypes), then the colDef, as in AG Grid. */
+  private mergeColDef(def: ColDef<T>): ColDef<T> {
+    const types = def.type == null ? [] : Array.isArray(def.type) ? def.type : String(def.type).split(',').map((t) => t.trim());
+    let out: ColDef<T> = { ...this.options.defaultColDef };
+    for (const t of types) {
+      const custom = this.options.columnTypes?.[t];
+      if (custom) out = { ...out, ...custom };
+      else if (t !== 'numericColumn' && t !== 'rightAligned' && t !== 'dateColumn') console.warn(`Aurum Grid: column type '${t}' is not in gridOptions.columnTypes`);
+    }
+    return { ...out, ...def, type: def.type ?? out.type };
+  }
+
+  /* ---- ColumnOwner: what Column methods ask the grid ---- */
+  isColumnFilterAllowed(col: Column<T>): boolean {
+    return col.colDef.filter != null && col.colDef.filter !== false && !col.masked;
+  }
+  isColumnMenuVisible(col: Column<T>): boolean {
+    return this.menuColId === col.colId;
+  }
+  isColumnMoving(col: Column<T>): boolean {
+    return this.movingColId === col.colId;
+  }
+  displayedColumnsFor(): Column<T>[] {
+    return this.displayedCols;
+  }
+  colSpanFor(col: Column<T>, node: RowNode<T>): number {
+    return this.colSpanOf(col, node);
+  }
+  rowSpanFor(col: Column<T>, node: RowNode<T>): number {
+    const fn = col.colDef.rowSpan;
+    if (!fn) return 1;
+    try {
+      const n = Math.floor(Number(fn({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this } as never)));
+      return n > 1 ? n : 1;
+    } catch (err) {
+      console.error('Aurum Grid: rowSpan threw', err);
+      return 1;
+    }
+  }
+  displayNameFor(col: Column<T>, location?: string): string {
+    const g = col.colDef.headerValueGetter;
+    if (g != null) {
+      try {
+        return String(callable(g)!({ colDef: col.colDef, column: col, location: location ?? null, api: this, context: this.options.context } as never) ?? '');
+      } catch (err) {
+        console.error('Aurum Grid: headerValueGetter threw', err);
+      }
+    }
+    return col.headerName;
+  }
+  autoHeaderHeightFor(col: Column<T>): number {
+    const cell = this.eHeader?.querySelector<HTMLElement>(`[data-col-id="${cssEscape(col.colId)}"]`);
+    return cell ? cell.offsetHeight : this.headerRowHeight();
+  }
+
   private buildColumns(defs: AnyColDef<T>[]): void {
     const prevState = this.columns.length ? new Map(this.getColumnState().map((s) => [s.colId, s])) : null;
     this.columns = [];
     this.colById.clear();
     const used = new Set<string>();
-    const walk = (list: AnyColDef<T>[], path: Column<T>['groupPath']) => {
+    const prevGroups = this.columnGroups;
+    this.columnGroups = new Map();
+    const walk = (list: AnyColDef<T>[], path: Column<T>['groupPath'], parent: ColumnGroup<T> | null) => {
       list.forEach((def, i) => {
         if ('children' in def) {
           const g = def as ColGroupDef<T>;
-          walk(g.children, [...path, { groupId: g.groupId ?? `${g.headerName}_${i}`, headerName: g.headerName, headerClass: g.headerClass }]);
+          let gid = g.groupId ?? `${g.headerName ?? ''}_${i}`;
+          let k = 1;
+          while (this.columnGroups.has(gid)) gid = `${g.groupId ?? `${g.headerName ?? ''}_${i}`}_${k++}`;
+          const group = new ColumnGroup<T>(gid, g, path.length);
+          const prev = prevGroups.get(gid);
+          if (prev) group.expanded = prev.expanded;
+          group.parent = parent;
+          parent?.children.push(group);
+          this.columnGroups.set(gid, group);
+          walk(g.children, [...path, { groupId: gid, headerName: g.headerName ?? '', headerClass: Array.isArray(g.headerClass) ? g.headerClass.join(' ') : g.headerClass, group }], group);
           return;
         }
-        const merged: ColDef<T> = { ...this.options.defaultColDef, ...(def as ColDef<T>) };
+        const merged: ColDef<T> = this.mergeColDef(def as ColDef<T>);
         let id = merged.colId ?? merged.field ?? `col_${this.columns.length}`;
         let n = 1;
         while (used.has(id)) id = `${merged.colId ?? merged.field}_${n++}`;
         used.add(id);
         const col = new Column<T>(id, merged);
+        col.owner = this;
+        col.userColDef = def as ColDef<T>;
+        col.parent = parent;
+        parent?.children.push(col);
         col.masked = !!merged.mask && !this.unmasked.has(id);
         col.groupPath = path;
         this.columns.push(col);
         this.colById.set(id, col);
       });
     };
-    walk(defs, []);
+    walk(defs, [], null);
     // normalise group indexes
     this.getRowGroupColumns().forEach((c, i) => (c.rowGroupIndex = i));
     if (prevState) {
@@ -830,6 +907,19 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       const raw = getPath(node.data, def.field);
       if (this.isFormulaText(raw)) return this.evalCellFormula(raw as string, node, depth);
     }
+    // AG Grid expression strings ("data.price * data.qty", "getValue('a') + 1") run as expressions;
+    // other strings ("price * qty") are Aurum formulas over field names
+    const getValue = (field: string) => {
+      const other = this.colById.get(field);
+      return other && other !== col && depth < 8 ? this.valueOf(other, node, depth + 1) : getPath(node.data, field);
+    };
+    if (typeof def.valueGetter === 'string' && !def.formula && isAgExpression(def.valueGetter)) {
+      try {
+        return compileExpression(def.valueGetter)({ data: node.data, node, colDef: def, column: col, api: this, context: this.options.context, getValue });
+      } catch {
+        return '#ERR';
+      }
+    }
     const formula = def.formula ?? (typeof def.valueGetter === 'string' ? def.valueGetter : undefined);
     if (formula) {
       if (depth > 8) return null;
@@ -1156,7 +1246,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       const groupCol = node.field ? this.colById.get(node.field) : null;
       if (groupCol && groupCol !== col && groupCol.colDef.valueFormatter && !groupCol.colDef.groupInterval && node.allLeafChildren[0]) {
         try {
-          return groupCol.colDef.valueFormatter({
+          return callable(groupCol.colDef.valueFormatter)!({
             value: this.valueOf(groupCol, node.allLeafChildren[0]), data: node.allLeafChildren[0].data, node, colDef: groupCol.colDef, column: groupCol, api: this,
           });
         } catch {
@@ -1165,7 +1255,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       }
       return value == null ? '' : String(value);
     }
-    const fmt = col.colDef.valueFormatter;
+    const fmt = callable(col.colDef.valueFormatter);
     let text: string;
     if (fmt) {
       try {
@@ -1329,7 +1419,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     }
     if (sameValue(oldValue, newValue)) return false;
     let changes: Array<{ node: RowNode<T>; value: unknown }> | void;
-    const custom = col.colDef.groupRowValueSetter;
+    const custom = typeof col.colDef.groupRowValueSetter === 'function' ? col.colDef.groupRowValueSetter : null;
     if (custom) {
       try {
         changes = custom({ node: group, leaves, newValue, oldValue, colDef: col.colDef, aggFunc: col.aggFunc });
@@ -1645,7 +1735,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
         text = col.colDef.field && col.colDef.field in (serverTotals as object) ? this.formattedOf(col, totalNode) : '';
       } else if (fn && !col.masked && !totalNode) {
         const value = aggregate(fn, leaves.map((n) => this.valueOf(col, n)));
-        const fmt = col.colDef.valueFormatter;
+        const fmt = callable(col.colDef.valueFormatter);
         try {
           text = fmt ? fmt({ value, data: undefined as unknown as T, node: undefined as unknown as RowNode<T>, colDef: col.colDef, column: col, api: this }) : formatDefault(value);
         } catch {
@@ -2441,7 +2531,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       return { ok: true, value: raw };
     }
     if (col.colDef.valueParser && source !== 'undo' && source !== 'redo') {
-      value = col.colDef.valueParser({ ...base, newValue: raw });
+      value = callable(col.colDef.valueParser)!({ ...base, newValue: raw });
     } else if (typeof raw === 'string' && typeof oldValue === 'bigint') {
       // BigInt columns stay BigInt (no rounding past 2^53)
       const trimmed = raw.replace(/[,_\s]/g, '').replace(/n$/, '');
@@ -2471,7 +2561,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   private writeValue(node: RowNode<T>, col: Column<T>, value: unknown, oldValue: unknown): boolean {
     const def = col.colDef;
     if (def.valueSetter) {
-      return def.valueSetter({ data: node.data, node, colDef: def, column: col, api: this, oldValue, newValue: value });
+      return !!callable(def.valueSetter)!({ data: node.data, node, colDef: def, column: col, api: this, oldValue, newValue: value });
     }
     if (!def.field) return false;
     setPath(node.data as Record<string, unknown>, def.field, value);
@@ -2657,7 +2747,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       value, data: node.data, node, colDef: col.colDef, column: col, api: this, rowIndex,
       eventKey: key, cellStartedEdit: startedHere, eGridCell: cell, cellEditorParams: extra,
       formatValue: (v: unknown) => {
-        const fmt = col.colDef.valueFormatter;
+        const fmt = callable(col.colDef.valueFormatter);
         if (fmt) {
           try { return fmt({ value: v, data: node.data, node, colDef: col.colDef, column: col, api: this }); } catch { /* fall through */ }
         }
@@ -4728,13 +4818,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       const multi = this.getSortColumns().length > 1;
       const filtered = this.isColumnFilterActive(col.colId);
       const cell = h('div', {
-        class: `agr-header-cell ${this.pinClass(col)} ${col.isNumeric ? 'agr-header-right' : ''} ${col.colDef.headerClass ?? ''} ${filtered ? 'agr-header-filtered' : ''} ${col.colDef.wrapHeaderText ? 'agr-header-wrap' : ''} ${col.colDef.autoHeaderHeight ? 'agr-header-auto-height' : ''} ${col.isRowNumber ? 'agr-header-row-number' : ''} ${this.selectedColumns.has(col.colId) ? 'agr-header-col-selected' : ''}`,
+        class: `agr-header-cell ${this.pinClass(col)} ${col.isNumeric ? 'agr-header-right' : ''} ${classString(col.colDef.headerClass, { colDef: col.colDef, column: col, api: this })} ${filtered ? 'agr-header-filtered' : ''} ${col.colDef.wrapHeaderText ? 'agr-header-wrap' : ''} ${col.colDef.autoHeaderHeight ? 'agr-header-auto-height' : ''} ${col.isRowNumber ? 'agr-header-row-number' : ''} ${this.selectedColumns.has(col.colId) ? 'agr-header-col-selected' : ''}`,
         role: 'columnheader',
         id: this.cellDomId(-1, col.colId),
         'aria-colindex': String(i + 1),
         'aria-sort': col.sort === 'asc' ? 'ascending' : col.sort === 'desc' ? 'descending' : col.sortable ? 'none' : undefined,
         'data-col-id': col.colId,
-        title: col.colDef.headerTooltip,
+        title: tooltipText(col.colDef.headerTooltip, { value: col.headerName, data: undefined, node: null, colDef: col.colDef, column: col, location: 'header', api: this }, col.headerName),
         style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${ch}px`,
         draggable: !col.isAutoGroup && !col.isRowNumber && !col.colDef.suppressMovable && !col.colDef.lockPosition ? 'true' : undefined,
       });
@@ -4816,8 +4906,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
         e.dataTransfer?.setData('text/plain', col.headerName);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
         this.eRoot.classList.add('agr-col-dragging');
+        this.movingColId = col.colId;
+        col.fire('movingChanged');
       });
-      cell.addEventListener('dragend', () => this.eRoot.classList.remove('agr-col-dragging'));
+      cell.addEventListener('dragend', () => {
+        this.eRoot.classList.remove('agr-col-dragging');
+        this.movingColId = null;
+        col.fire('movingChanged');
+      });
       cell.addEventListener('dragover', (e) => {
         if (!e.dataTransfer?.types.includes('application/x-agr-col')) return;
         e.preventDefault();

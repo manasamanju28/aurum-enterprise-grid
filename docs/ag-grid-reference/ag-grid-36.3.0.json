@@ -1,0 +1,6558 @@
+{
+ "version": "36.3.0",
+ "source": "ag-grid-community@36.3.0 type definitions (dist/types/src)",
+ "GridOptions": [
+  {
+   "name": "toolbar",
+   "deprecated": false,
+   "initial": false,
+   "type": "Toolbar"
+  },
+  {
+   "name": "statusBar",
+   "deprecated": false,
+   "initial": false,
+   "type": "StatusBar"
+  },
+  {
+   "name": "sideBar",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | boolean | SideBarDef | string[]"
+  },
+  {
+   "name": "suppressContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "preventDefaultOnContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "allowContextMenuWithControlKey",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "columnMenu",
+   "deprecated": false,
+   "initial": true,
+   "type": "\"legacy\" | \"new\""
+  },
+  {
+   "name": "suppressMenuHide",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableBrowserTooltips",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "tooltipTrigger",
+   "deprecated": false,
+   "initial": true,
+   "type": "\"hover\" | \"focus\""
+  },
+  {
+   "name": "tooltipShowDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "tooltipSwitchShowDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "tooltipHideDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "tooltipMouseTrack",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "tooltipShowMode",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"standard\" | \"whenTruncated\""
+  },
+  {
+   "name": "tooltipInteraction",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "popupParent",
+   "deprecated": false,
+   "initial": false,
+   "type": "HTMLElement"
+  },
+  {
+   "name": "copyHeadersToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "copyGroupHeadersToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "clipboardDelimiter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "suppressCopyRowsToClipboard",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressCopySingleCellRanges",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressLastEmptyLineOnPaste",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressClipboardPaste",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressClipboardApi",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressCutToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "columnDefs",
+   "deprecated": false,
+   "initial": false,
+   "type": "(ColDef<TData, any> | ColGroupDef<TData>)[]"
+  },
+  {
+   "name": "defaultColDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColDef<TData, any>"
+  },
+  {
+   "name": "defaultColGroupDef",
+   "deprecated": false,
+   "initial": true,
+   "type": "Partial<ColGroupDef<TData>>"
+  },
+  {
+   "name": "columnTypes",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColTypeDefs<TData>"
+  },
+  {
+   "name": "dataTypeDefinitions",
+   "deprecated": false,
+   "initial": false,
+   "type": "DataTypeDefinitions<TData>"
+  },
+  {
+   "name": "calculatedColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "CalculatedColumnsGridOption<TData>"
+  },
+  {
+   "name": "columnHeaderEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColumnHeaderEditOptions"
+  },
+  {
+   "name": "maintainColumnOrder",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableStrictPivotColumnOrder",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressFieldDotNotation",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "groupHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "floatingFiltersHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "pivotHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "pivotGroupHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "hidePaddedHeaderRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "allowDragFromColumnsToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMovableColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressColumnMoveAnimation",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMoveWhenColumnDragging",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressDragLeaveHidesColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressGroupChangesColumnVisibility",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"suppressHideOnGroup\" | \"suppressShowOnUngroup\""
+  },
+  {
+   "name": "suppressMakeColumnVisibleAfterUnGroup",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressRowGroupHidesColumns",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "colResizeDefault",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"shift\""
+  },
+  {
+   "name": "suppressAutoSize",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "autoSizePadding",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "skipHeaderOnAutoSize",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "autoSizeStrategy",
+   "deprecated": false,
+   "initial": true,
+   "type": "AutoSizeStrategy<TData>"
+  },
+  {
+   "name": "animateColumnResizing",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "components",
+   "deprecated": false,
+   "initial": true,
+   "type": "Components"
+  },
+  {
+   "name": "editType",
+   "deprecated": false,
+   "initial": false,
+   "type": "EditStrategyType"
+  },
+  {
+   "name": "suppressStartEditOnTab",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "getFullRowEditValidationErrors",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetFullRowEditValidationErrors"
+  },
+  {
+   "name": "invalidEditValueMode",
+   "deprecated": false,
+   "initial": false,
+   "type": "EditValidationCommitType"
+  },
+  {
+   "name": "singleClickEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressClickEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "readOnlyEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "stopEditingWhenCellsLoseFocus",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enterNavigatesVertically",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enterNavigatesVerticallyAfterEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableCellEditingOnBackspace",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "undoRedoCellEditing",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "undoRedoCellEditingLimit",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "defaultCsvExportParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "CsvExportParams"
+  },
+  {
+   "name": "suppressCsvExport",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "defaultExcelExportParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "ExcelExportParams"
+  },
+  {
+   "name": "suppressExcelExport",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "defaultPdfExportParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "PdfExportParams"
+  },
+  {
+   "name": "suppressPdfExport",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "excelStyles",
+   "deprecated": false,
+   "initial": true,
+   "type": "ExcelStyle[]"
+  },
+  {
+   "name": "findSearchValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "findOptions",
+   "deprecated": false,
+   "initial": false,
+   "type": "FindOptions"
+  },
+  {
+   "name": "quickFilterText",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "cacheQuickFilter",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "includeHiddenColumnsInQuickFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "quickFilterParser",
+   "deprecated": false,
+   "initial": false,
+   "type": "QuickFilterParser"
+  },
+  {
+   "name": "quickFilterMatcher",
+   "deprecated": false,
+   "initial": false,
+   "type": "QuickFilterMatcher"
+  },
+  {
+   "name": "applyQuickFilterBeforePivotOrAgg",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "excludeChildrenWhenTreeDataFiltering",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableAdvancedFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "alwaysPassFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "AlwaysPassFilter<TData>"
+  },
+  {
+   "name": "includeHiddenColumnsInAdvancedFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "advancedFilterParent",
+   "deprecated": false,
+   "initial": false,
+   "type": "HTMLElement"
+  },
+  {
+   "name": "advancedFilterBuilderParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "IAdvancedFilterBuilderParams"
+  },
+  {
+   "name": "advancedFilterParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "IAdvancedFilterParams"
+  },
+  {
+   "name": "suppressAdvancedFilterEval",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressSetFilterByDefault",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enableFilterHandlers",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "filterHandlers",
+   "deprecated": false,
+   "initial": true,
+   "type": "FilterHandlers<TData>"
+  },
+  {
+   "name": "enableCharts",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "includeHiddenColumnsInCharts",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "chartThemes",
+   "deprecated": false,
+   "initial": true,
+   "type": "string[]"
+  },
+  {
+   "name": "customChartThemes",
+   "deprecated": false,
+   "initial": true,
+   "type": "CustomChartThemes"
+  },
+  {
+   "name": "chartThemeOverrides",
+   "deprecated": false,
+   "initial": true,
+   "type": "AgChartThemeOverrides"
+  },
+  {
+   "name": "chartToolPanelsDef",
+   "deprecated": false,
+   "initial": true,
+   "type": "ChartToolPanelsDef"
+  },
+  {
+   "name": "chartMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(DefaultChartMenuItem | MenuItemDef<TData, any>)[] | GetChartMenuItems<TData, any>"
+  },
+  {
+   "name": "loadingCellRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadingCellRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadingCellRendererSelector",
+   "deprecated": false,
+   "initial": true,
+   "type": "LoadingCellRendererSelectorFunc<TData, any, any>"
+  },
+  {
+   "name": "localeText",
+   "deprecated": false,
+   "initial": true,
+   "type": "LocaleText"
+  },
+  {
+   "name": "masterDetail",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "keepDetailRows",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "keepDetailRowsCount",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "detailCellRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "detailCellRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "detailRowHeight",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "detailRowAutoHeight",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "context",
+   "deprecated": false,
+   "initial": true,
+   "type": "any"
+  },
+  {
+   "name": "alignedGrids",
+   "deprecated": false,
+   "initial": false,
+   "type": "AlignedGrid[] | (() => AlignedGrid[])"
+  },
+  {
+   "name": "tabIndex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "suppressInputClearButton",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableInputAutoComplete",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowBuffer",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "valueCache",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "valueCacheNeverExpires",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enableCellExpressions",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressTouch",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressFocusAfterRefresh",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressBrowserResizeObserver",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressPropertyNamesCheck",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressChangeDetection",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "debug",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "loading",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "loadingRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | LoadingRowsOptions"
+  },
+  {
+   "name": "overlayLoadingTemplate",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "loadingOverlayComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadingOverlayComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "suppressLoadingOverlay",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "overlayNoRowsTemplate",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "noRowsOverlayComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "noRowsOverlayComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "suppressNoRowsOverlay",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressOverlays",
+   "deprecated": false,
+   "initial": false,
+   "type": "OverlayType[]"
+  },
+  {
+   "name": "overlayComponent",
+   "deprecated": false,
+   "initial": true,
+   "type": "any"
+  },
+  {
+   "name": "overlayComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "overlayComponentSelector",
+   "deprecated": false,
+   "initial": true,
+   "type": "OverlaySelectorFunc<TData>"
+  },
+  {
+   "name": "activeOverlay",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "activeOverlayParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "processFileInput",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: ProcessFileInputParams<TData, any>) => void"
+  },
+  {
+   "name": "pagination",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "paginationPageSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "paginationPageSizeSelector",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | number[]"
+  },
+  {
+   "name": "paginationAutoPageSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "paginateChildRows",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressPaginationPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "paginationPanels",
+   "deprecated": false,
+   "initial": false,
+   "type": "PaginationPanel[]"
+  },
+  {
+   "name": "pivotMode",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "pivotPanelShow",
+   "deprecated": false,
+   "initial": true,
+   "type": "\"always\" | \"onlyWhenPivoting\" | \"never\""
+  },
+  {
+   "name": "pivotMaxGeneratedColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "pivotDefaultExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "pivotColumnGroupTotals",
+   "deprecated": false,
+   "initial": false,
+   "type": "PivotColumnGroupTotals"
+  },
+  {
+   "name": "pivotRowTotals",
+   "deprecated": false,
+   "initial": false,
+   "type": "PivotRowTotals"
+  },
+  {
+   "name": "pivotSuppressAutoColumn",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressExpandablePivotGroups",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "functionsReadOnly",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "aggFuncs",
+   "deprecated": false,
+   "initial": true,
+   "type": "IAggFuncs<TData>"
+  },
+  {
+   "name": "formulaDataSource",
+   "deprecated": false,
+   "initial": true,
+   "type": "FormulaDataSource"
+  },
+  {
+   "name": "notesDataSource",
+   "deprecated": false,
+   "initial": false,
+   "type": "NotesDataSource<any> | FullWidthNotesDataSource<any>"
+  },
+  {
+   "name": "noteTrigger",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"hover\" | \"click\""
+  },
+  {
+   "name": "noteShowDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "noteHideDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "formulaFuncs",
+   "deprecated": false,
+   "initial": true,
+   "type": "FormulaFuncs"
+  },
+  {
+   "name": "suppressAggFuncInHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "alwaysAggregateAtRootLevel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "aggregateOnlyChangedColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressAggFilteredOnly",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "removePivotHeaderRowWhenSingleValueColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "animateRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "cellFlashDuration",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "cellFadeDuration",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "allowShowChangeAfterFilter",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "domLayout",
+   "deprecated": false,
+   "initial": false,
+   "type": "DomLayoutType"
+  },
+  {
+   "name": "ensureDomOrder",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enableCellSpan",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enableRtl",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressColumnVirtualisation",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMaxRenderedRowRestriction",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressRowVirtualisation",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDragManaged",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "refreshAfterGroupEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDragInsertDelay",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "suppressRowDrag",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMoveWhenRowDragging",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDragEntireRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDragMultiRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDragText",
+   "deprecated": false,
+   "initial": true,
+   "type": "RowDragTextFunc"
+  },
+  {
+   "name": "dragAndDropImageComponent",
+   "deprecated": false,
+   "initial": true,
+   "type": "any"
+  },
+  {
+   "name": "dragAndDropImageComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "fullWidthCellRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "fullWidthCellRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "embedFullWidthRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupDisplayType",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowGroupingDisplayType"
+  },
+  {
+   "name": "groupDefaultExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "masterDefaultExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "autoGroupColumnDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "AutoGroupColumnDef<TData, any>"
+  },
+  {
+   "name": "groupMaintainOrder",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupSelectsChildren",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupLockGroupColumns",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "groupAggFiltering",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | IsRowFilterable<TData, any>"
+  },
+  {
+   "name": "groupTotalRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"top\" | \"bottom\" | UseGroupTotalRow<TData, any>"
+  },
+  {
+   "name": "grandTotalRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"top\" | \"bottom\" | \"pinnedTop\" | \"pinnedBottom\""
+  },
+  {
+   "name": "alwaysShowGrandTotalRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressStickyTotalRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"grand\" | \"group\""
+  },
+  {
+   "name": "groupSuppressBlankHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupSelectsFiltered",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "showOpenedGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupHideParentOfSingleChild",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"leafGroupsOnly\""
+  },
+  {
+   "name": "groupRemoveSingleChildren",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupRemoveLowestSingleChildren",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupHideOpenParents",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupHideColumnsUntilExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "groupAllowUnbalanced",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowGroupPanelShow",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"always\" | \"never\" | \"onlyWhenGrouping\""
+  },
+  {
+   "name": "groupRowRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "groupRowRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "treeData",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "treeDataChildrenField",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "treeDataParentIdField",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "rowGroupPanelSuppressSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "pivotPanelSuppressSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressGroupRowsSticky",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "stickyRowsMaxViewportRatio",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "groupHierarchyConfig",
+   "deprecated": false,
+   "initial": false,
+   "type": "GroupHierarchyConfig"
+  },
+  {
+   "name": "pinnedTopRowData",
+   "deprecated": false,
+   "initial": false,
+   "type": "any[]"
+  },
+  {
+   "name": "pinnedBottomRowData",
+   "deprecated": false,
+   "initial": false,
+   "type": "any[]"
+  },
+  {
+   "name": "enableRowPinning",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"top\" | \"bottom\""
+  },
+  {
+   "name": "isRowPinnable",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsRowPinnable<TData>"
+  },
+  {
+   "name": "isRowPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsRowPinned<TData>"
+  },
+  {
+   "name": "rowModelType",
+   "deprecated": false,
+   "initial": true,
+   "type": "RowModelType"
+  },
+  {
+   "name": "rowData",
+   "deprecated": false,
+   "initial": false,
+   "type": "TData[]"
+  },
+  {
+   "name": "asyncTransactionWaitMillis",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "suppressModelUpdateAfterUpdateTransaction",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "datasource",
+   "deprecated": false,
+   "initial": false,
+   "type": "IDatasource"
+  },
+  {
+   "name": "cacheOverflowSize",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "infiniteInitialRowCount",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "serverSideInitialRowCount",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "suppressServerSideFullWidthLoadingRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "cacheBlockSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "maxBlocksInCache",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "maxConcurrentDatasourceRequests",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "blockLoadDebounceMillis",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "purgeClosedRowNodes",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "serverSideDatasource",
+   "deprecated": false,
+   "initial": false,
+   "type": "IServerSideDatasource<any>"
+  },
+  {
+   "name": "serverSideSortAllLevels",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "serverSideEnableClientSideSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "serverSideOnlyRefreshFilteredGroups",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "serverSidePivotResultFieldSeparator",
+   "deprecated": false,
+   "initial": true,
+   "type": "string"
+  },
+  {
+   "name": "viewportDatasource",
+   "deprecated": false,
+   "initial": false,
+   "type": "IViewportDatasource"
+  },
+  {
+   "name": "viewportRowModelPageSize",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "viewportRowModelBufferSize",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "alwaysShowHorizontalScroll",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "alwaysShowVerticalScroll",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "debounceVerticalScrollbar",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressHorizontalScroll",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressScrollOnNewData",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressScrollWhenPopupsAreOpen",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressAnimationFrame",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMiddleClickScrolls",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressPreventDefaultOnMouseWheel",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "scrollbarWidth",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "rowSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowSelectionOptions<TData, any, any> | \"single\" | \"multiple\""
+  },
+  {
+   "name": "cellSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | CellSelectionOptions<TData, any>"
+  },
+  {
+   "name": "rowMultiSelectWithClick",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressRowDeselection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressRowClickSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressCellFocus",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressHeaderFocus",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "selectionColumnDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "SelectionColumnDef"
+  },
+  {
+   "name": "rowNumbers",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | RowNumbersOptions"
+  },
+  {
+   "name": "suppressMultiRangeSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableCellTextSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableRangeSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableRangeHandle",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableFillHandle",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "fillHandleDirection",
+   "deprecated": true,
+   "initial": false,
+   "type": "\"x\" | \"y\" | \"xy\""
+  },
+  {
+   "name": "suppressClearOnFillReduction",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "sortingOrder",
+   "deprecated": true,
+   "initial": false,
+   "type": "SortDirection[]"
+  },
+  {
+   "name": "accentedSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "unSortIcon",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressMultiSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "alwaysMultiSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "multiSortKey",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"ctrl\""
+  },
+  {
+   "name": "suppressMaintainUnsortedOrder",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "icons",
+   "deprecated": false,
+   "initial": true,
+   "type": "Icons"
+  },
+  {
+   "name": "rowHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "rowStyle",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowStyle"
+  },
+  {
+   "name": "rowClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | string[]"
+  },
+  {
+   "name": "rowClassRules",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowClassRules<TData, any>"
+  },
+  {
+   "name": "suppressRowHoverHighlight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressRowTransform",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressContentVisibilityAuto",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "enableContentVisibilityAuto",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "contentVisibilityAutoDelay",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "columnHoverHighlight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "gridId",
+   "deprecated": false,
+   "initial": true,
+   "type": "string"
+  },
+  {
+   "name": "deltaSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "treeDataDisplayType",
+   "deprecated": false,
+   "initial": false,
+   "type": "TreeDataDisplayType"
+  },
+  {
+   "name": "enableGroupEdit",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "initialState",
+   "deprecated": false,
+   "initial": true,
+   "type": "GridState"
+  },
+  {
+   "name": "reactiveCustomComponents",
+   "deprecated": true,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "renderingMode",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"legacy\" | \"default\""
+  },
+  {
+   "name": "theme",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadThemeGoogleFonts",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "themeCssLayer",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "styleNonce",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "themeStyleContainer",
+   "deprecated": false,
+   "initial": true,
+   "type": "HTMLElement | (() => void | HTMLElement)"
+  },
+  {
+   "name": "getContextMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetContextMenuItems<TData, any>"
+  },
+  {
+   "name": "getMainMenuItems",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetMainMenuItems<TData, any>"
+  },
+  {
+   "name": "getColumnMenuItems",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetColumnMenuItems<TData, any>"
+  },
+  {
+   "name": "getColumnDropZoneMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetColumnDropZoneMenuItems<TData, any>"
+  },
+  {
+   "name": "postProcessPopup",
+   "deprecated": false,
+   "initial": false,
+   "type": "PostProcessPopup<TData>"
+  },
+  {
+   "name": "processUnpinnedColumns",
+   "deprecated": false,
+   "initial": true,
+   "type": "ProcessUnpinnedColumns<TData>"
+  },
+  {
+   "name": "processCellForClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessCellForClipboard<TData>"
+  },
+  {
+   "name": "processHeaderForClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessHeaderForClipboard<TData>"
+  },
+  {
+   "name": "processGroupHeaderForClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessGroupHeaderForClipboard<TData>"
+  },
+  {
+   "name": "processCellFromClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessCellFromClipboard<TData>"
+  },
+  {
+   "name": "sendToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "SendToClipboard<TData>"
+  },
+  {
+   "name": "processDataFromClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessDataFromClipboard<TData>"
+  },
+  {
+   "name": "isExternalFilterPresent",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsExternalFilterPresent<TData>"
+  },
+  {
+   "name": "doesExternalFilterPass",
+   "deprecated": false,
+   "initial": false,
+   "type": "DoesExternalFilterPass<TData>"
+  },
+  {
+   "name": "getChartToolbarItems",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetChartToolbarItems<TData, any>"
+  },
+  {
+   "name": "createChartContainer",
+   "deprecated": false,
+   "initial": true,
+   "type": "CreateChartContainer<TData, any>"
+  },
+  {
+   "name": "focusGridInnerElement",
+   "deprecated": false,
+   "initial": false,
+   "type": "FocusGridInnerElement<TData>"
+  },
+  {
+   "name": "navigateToNextHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "NavigateToNextHeader<TData>"
+  },
+  {
+   "name": "tabToNextHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "TabToNextHeader<TData>"
+  },
+  {
+   "name": "navigateToNextCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "NavigateToNextCell<TData>"
+  },
+  {
+   "name": "tabToNextCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "TabToNextCell<TData>"
+  },
+  {
+   "name": "tabToNextGridContainer",
+   "deprecated": false,
+   "initial": false,
+   "type": "TabToNextGridContainer<TData>"
+  },
+  {
+   "name": "getLocaleText",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetLocaleText<TData>"
+  },
+  {
+   "name": "getDocument",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetDocument"
+  },
+  {
+   "name": "paginationNumberFormatter",
+   "deprecated": false,
+   "initial": true,
+   "type": "PaginationNumberFormatter<TData>"
+  },
+  {
+   "name": "getGroupRowAgg",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetGroupRowAgg<TData>"
+  },
+  {
+   "name": "isGroupOpenByDefault",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsGroupOpenByDefault<TData>"
+  },
+  {
+   "name": "isMasterOpenByDefault",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsMasterOpenByDefault<TData>"
+  },
+  {
+   "name": "ssrmExpandAllAffectsAllRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "initialGroupOrderComparator",
+   "deprecated": false,
+   "initial": false,
+   "type": "InitialGroupOrderComparator<TData>"
+  },
+  {
+   "name": "processPivotResultColDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessPivotResultColDef<TData, any>"
+  },
+  {
+   "name": "processPivotResultColGroupDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessPivotResultColGroupDef<TData>"
+  },
+  {
+   "name": "getDataPath",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetDataPath<TData>"
+  },
+  {
+   "name": "getChildCount",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetChildCount"
+  },
+  {
+   "name": "getServerSideGroupLevelParams",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetServerSideGroupLevelParams<TData>"
+  },
+  {
+   "name": "isServerSideGroupOpenByDefault",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsServerSideGroupOpenByDefault<TData>"
+  },
+  {
+   "name": "isApplyServerSideTransaction",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsApplyServerSideTransaction<TData, any>"
+  },
+  {
+   "name": "isServerSideGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsServerSideGroup"
+  },
+  {
+   "name": "getServerSideGroupKey",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetServerSideGroupKey"
+  },
+  {
+   "name": "getBusinessKeyForNode",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetBusinessKeyForNode<TData>"
+  },
+  {
+   "name": "getRowId",
+   "deprecated": false,
+   "initial": true,
+   "type": "GetRowIdFunc<TData, any>"
+  },
+  {
+   "name": "resetRowDataOnUpdate",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "autoGenerateColumnDefs",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | AutoGenerateColumnDefsOptions"
+  },
+  {
+   "name": "processAutoGeneratedColumnDefs",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessAutoGeneratedColumnDefs<TData, any>"
+  },
+  {
+   "name": "processRowPostCreate",
+   "deprecated": false,
+   "initial": false,
+   "type": "ProcessRowPostCreate<TData>"
+  },
+  {
+   "name": "isRowSelectable",
+   "deprecated": true,
+   "initial": false,
+   "type": "IsRowSelectable<TData>"
+  },
+  {
+   "name": "isRowMaster",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsRowMaster<TData>"
+  },
+  {
+   "name": "fillOperation",
+   "deprecated": true,
+   "initial": false,
+   "type": "FillOperation<TData>"
+  },
+  {
+   "name": "postSortRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "PostSortRows<TData>"
+  },
+  {
+   "name": "getRowStyle",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetRowStyle<TData, any>"
+  },
+  {
+   "name": "getRowClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetRowClass<TData, any>"
+  },
+  {
+   "name": "getRowHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetRowHeight<TData>"
+  },
+  {
+   "name": "isFullWidthRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsFullWidthRow<TData>"
+  },
+  {
+   "name": "onToolPanelVisibleChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ToolPanelVisibleChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onToolPanelSizeChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ToolPanelSizeChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnMenuVisibleChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnMenuVisibleChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onContextMenuVisibleChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ContextMenuVisibleChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCutStart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CutStartEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCutEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CutEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPasteStart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PasteStartEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPasteEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PasteEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCalculatedColumnCreated",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CalculatedColumnCreatedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCalculatedColumnChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CalculatedColumnChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCalculatedColumnExpressionChanged",
+   "deprecated": true,
+   "initial": false,
+   "type": "(event: CalculatedColumnExpressionChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCalculatedColumnRemoved",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CalculatedColumnRemovedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCalculatedColumnValidationStateChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CalculatedColumnValidationStateChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnVisibleEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnPinnedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnHeaderNameChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnHeaderNameChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnResized",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnResizedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnMoved",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnMovedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnValueChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnValueChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnPivotModeChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnPivotModeChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnPivotChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnPivotChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnGroupOpened",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnGroupOpenedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onNewColumnsLoaded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: NewColumnsLoadedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onGridColumnsChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: GridColumnsChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onDisplayedColumnsChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: DisplayedColumnsChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onVirtualColumnsChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: VirtualColumnsChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnEverythingChanged",
+   "deprecated": true,
+   "initial": false,
+   "type": "(event: ColumnEverythingChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnsReset",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnsResetEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnHeaderMouseOver",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnHeaderMouseOverEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnHeaderMouseLeave",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnHeaderMouseLeaveEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnHeaderClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnHeaderClickedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnHeaderContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnHeaderContextMenuEvent<TData, any>) => void"
+  },
+  {
+   "name": "onComponentStateChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ComponentStateChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellValueChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellValueChangedEvent<TData, any, any, any>) => void"
+  },
+  {
+   "name": "onCellEditRequest",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellEditRequestEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onRowValueChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowValueChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellEditingStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellEditingStartedEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onCellEditingStopped",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellEditingStoppedEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onRowEditingStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowEditingStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowEditingStopped",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowEditingStoppedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBulkEditingStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BulkEditingStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBulkEditingStopped",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BulkEditingStoppedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBatchEditingStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BatchEditingStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBatchEditingStopped",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BatchEditingStoppedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onUndoStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: UndoStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onUndoEnded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: UndoEndedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRedoStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RedoStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRedoEnded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RedoEndedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellSelectionDeleteStart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellSelectionDeleteStartEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellSelectionDeleteEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellSelectionDeleteEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRangeDeleteStart",
+   "deprecated": true,
+   "initial": false,
+   "type": "(event: RangeDeleteStartEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRangeDeleteEnd",
+   "deprecated": true,
+   "initial": false,
+   "type": "(event: RangeDeleteEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFillStart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FillStartEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFillEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FillEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFilterOpened",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FilterOpenedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFilterChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FilterChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFilterModified",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FilterModifiedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFilterUiChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FilterUiChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFloatingFilterUiChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FloatingFilterUiChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onAdvancedFilterBuilderVisibleChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: AdvancedFilterBuilderVisibleChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFindChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FindChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onChartCreated",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ChartCreatedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onChartRangeSelectionChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ChartRangeSelectionChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onChartOptionsChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ChartOptionsChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onChartDestroyed",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ChartDestroyedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellKeyDown",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellKeyDownEvent<TData, any, any> | FullWidthCellKeyDownEvent<TData, any>) => void"
+  },
+  {
+   "name": "onGridReady",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: GridReadyEvent<TData, any>) => void"
+  },
+  {
+   "name": "onGridPreDestroyed",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: GridPreDestroyedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onFirstDataRendered",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: FirstDataRenderedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onGridSizeChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: GridSizeChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onModelUpdated",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ModelUpdatedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onVirtualRowRemoved",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: VirtualRowRemovedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onViewportChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ViewportChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBodyScroll",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BodyScrollEvent<TData, any>) => void"
+  },
+  {
+   "name": "onBodyScrollEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: BodyScrollEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onDragStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: DragStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onDragStopped",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: DragStoppedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onDragCancelled",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: DragCancelledEvent<TData, any>) => void"
+  },
+  {
+   "name": "onStateUpdated",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: StateUpdatedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onIssueRaised",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: IssueRaisedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPaginationChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PaginationChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDragEnter",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDragEnterEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDragMove",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDragMoveEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDragLeave",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDragLeaveEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDragEnd",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDragEndEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDragCancel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDragCancelEvent<TData, any>) => void"
+  },
+  {
+   "name": "isRowValidDropPosition",
+   "deprecated": false,
+   "initial": false,
+   "type": "IsRowValidDropPositionCallback<TData>"
+  },
+  {
+   "name": "onRowResizeStarted",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowResizeStartedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowResizeEnded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowResizeEndedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onColumnRowGroupChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ColumnRowGroupChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowGroupOpened",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowGroupOpenedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onExpandOrCollapseAll",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: ExpandOrCollapseAllEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPivotMaxColumnsExceeded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PivotMaxColumnsExceededEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPinnedRowDataChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PinnedRowDataChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onPinnedRowsChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: PinnedRowsChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDataUpdated",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDataUpdatedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onAsyncTransactionsFlushed",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: AsyncTransactionsFlushedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onStoreRefreshed",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: StoreRefreshedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onHeaderFocused",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: HeaderFocusedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellClickedEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onCellDoubleClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellDoubleClickedEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onCellFocused",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellFocusedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellMouseOver",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellMouseOverEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onCellMouseOut",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellMouseOutEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onCellMouseDown",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellMouseDownEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onRowClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowClickedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowDoubleClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowDoubleClickedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onRowSelected",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: RowSelectedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onSelectionChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: SelectionChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellContextMenuEvent<TData, any, any>) => void"
+  },
+  {
+   "name": "onRangeSelectionChanged",
+   "deprecated": true,
+   "initial": false,
+   "type": "(event: RangeSelectionChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onCellSelectionChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellSelectionChangedEvent<TData, any>) => void"
+  },
+  {
+   "name": "onTooltipShow",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event?: TooltipShowEvent<TData, any>) => void"
+  },
+  {
+   "name": "onTooltipHide",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event?: TooltipHideEvent<TData, any>) => void"
+  },
+  {
+   "name": "onSortChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: SortChangedEvent<TData, any>) => void"
+  }
+ ],
+ "ColDef": [
+  {
+   "name": "colId",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "field",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColDefField<TData, TValue>"
+  },
+  {
+   "name": "type",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | string[]"
+  },
+  {
+   "name": "cellDataType",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | boolean"
+  },
+  {
+   "name": "allowFormula",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "calculatedExpression",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "calculatedColumnReadOnly",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "valueGetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | ValueGetterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "valueFormatter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | ValueFormatterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "refData",
+   "deprecated": false,
+   "initial": false,
+   "type": "RefData"
+  },
+  {
+   "name": "keyCreator",
+   "deprecated": false,
+   "initial": false,
+   "type": "KeyCreatorFunc<TData, TValue, any>"
+  },
+  {
+   "name": "equals",
+   "deprecated": false,
+   "initial": false,
+   "type": "EqualsFunc<TValue>"
+  },
+  {
+   "name": "tooltip",
+   "deprecated": false,
+   "initial": false,
+   "type": "TooltipDefinition<TData, TValue>"
+  },
+  {
+   "name": "tooltipField",
+   "deprecated": true,
+   "initial": false,
+   "type": "ColDefField<TData, any>"
+  },
+  {
+   "name": "tooltipValueGetter",
+   "deprecated": true,
+   "initial": false,
+   "type": "TooltipValueGetterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "tooltipComponentSelector",
+   "deprecated": false,
+   "initial": false,
+   "type": "TooltipComponentSelectorFunc<TData, TValue, any>"
+  },
+  {
+   "name": "checkboxSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean | CheckboxSelectionCallback<TData, TValue, any>"
+  },
+  {
+   "name": "showDisabledCheckboxes",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "icons",
+   "deprecated": false,
+   "initial": true,
+   "type": "Icons"
+  },
+  {
+   "name": "suppressNavigable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | SuppressNavigableCallback<TData, TValue, any>"
+  },
+  {
+   "name": "suppressNoteActions",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | SuppressNoteActionsCallback<TData, TValue, any>"
+  },
+  {
+   "name": "suppressKeyboardEvent",
+   "deprecated": false,
+   "initial": false,
+   "type": "SuppressKeyboardEventFunc<TData, TValue, any>"
+  },
+  {
+   "name": "suppressPaste",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | SuppressPasteCallback<TData, TValue, any>"
+  },
+  {
+   "name": "suppressFillHandle",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "hide",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "initialHide",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "lockVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "lockPosition",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"left\" | \"right\""
+  },
+  {
+   "name": "suppressMovable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "useValueFormatterForExport",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "editable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | EditableCallback<TData, TValue, any>"
+  },
+  {
+   "name": "groupRowEditable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | GroupRowEditableCallback<TData, TValue>"
+  },
+  {
+   "name": "groupRowValueSetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | GroupRowValueSetterFunc<TData, TValue> | GroupRowValueSetterOptions<TData, TValue, any>"
+  },
+  {
+   "name": "valueSetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | ValueSetterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "valueParser",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | ValueParserFunc<TData, TValue, any>"
+  },
+  {
+   "name": "cellEditor",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "cellEditorParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "cellEditorSelector",
+   "deprecated": false,
+   "initial": false,
+   "type": "CellEditorSelectorFunc<TData, TValue, any>"
+  },
+  {
+   "name": "singleClickEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "cellEditorPopup",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "cellEditorPopupPosition",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"over\" | \"under\""
+  },
+  {
+   "name": "useValueParserForImport",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "onCellValueChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: NewValueParams<TData, TValue, any>) => void"
+  },
+  {
+   "name": "onCellClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellClickedEvent<TData, TValue, any>) => void"
+  },
+  {
+   "name": "onCellDoubleClicked",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellDoubleClickedEvent<TData, TValue, any>) => void"
+  },
+  {
+   "name": "onCellContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: CellContextMenuEvent<TData, TValue, any>) => void"
+  },
+  {
+   "name": "getQuickFilterText",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetQuickFilterText<TData, TValue, any>"
+  },
+  {
+   "name": "filterValueGetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | ValueGetterFunc<TData, any, any>"
+  },
+  {
+   "name": "floatingFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressFloatingFilterButton",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "dateComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "dateComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "getFindText",
+   "deprecated": false,
+   "initial": false,
+   "type": "GetFindTextFunc<TData, TValue, any>"
+  },
+  {
+   "name": "headerComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "headerComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "menuTabs",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColumnMenuTab[]"
+  },
+  {
+   "name": "columnChooserParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColumnChooserParams"
+  },
+  {
+   "name": "suppressHeaderMenuButton",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressHeaderFilterButton",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "mainMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(DefaultMenuItem | MenuItemDef<TData, any>)[] | GetMainMenuItems<TData>"
+  },
+  {
+   "name": "columnMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(MenuItemDef<TData, any> | DefaultColumnMenuItem)[] | GetColumnMenuItems<TData>"
+  },
+  {
+   "name": "contextMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(DefaultMenuItem | MenuItemDef<TData, any>)[] | GetContextMenuItems<TData>"
+  },
+  {
+   "name": "headerCheckboxSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean | HeaderCheckboxSelectionCallback<TData, TValue, any>"
+  },
+  {
+   "name": "headerCheckboxSelectionFilteredOnly",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerCheckboxSelectionCurrentPageOnly",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "chartDataType",
+   "deprecated": false,
+   "initial": false,
+   "type": "\"category\" | \"series\" | \"time\" | \"excluded\""
+  },
+  {
+   "name": "pinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | \"left\" | \"right\""
+  },
+  {
+   "name": "initialPinned",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean | \"left\" | \"right\""
+  },
+  {
+   "name": "lockPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "pivot",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "initialPivot",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "pivotIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialPivotIndex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "pivotComparator",
+   "deprecated": false,
+   "initial": true,
+   "type": "PivotComparatorFunc"
+  },
+  {
+   "name": "pivotSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "SortDirection"
+  },
+  {
+   "name": "initialPivotSort",
+   "deprecated": false,
+   "initial": true,
+   "type": "SortDirection"
+  },
+  {
+   "name": "enablePivot",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "cellStyle",
+   "deprecated": false,
+   "initial": false,
+   "type": "CellStyle | CellStyleFunc<TData, TValue, any>"
+  },
+  {
+   "name": "cellClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | string[] | CellClassFunc<TData, TValue, any>"
+  },
+  {
+   "name": "cellClassRules",
+   "deprecated": false,
+   "initial": false,
+   "type": "CellClassRules<TData, TValue, any>"
+  },
+  {
+   "name": "cellRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "cellRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "cellRendererSelector",
+   "deprecated": false,
+   "initial": false,
+   "type": "CellRendererSelectorFunc<TData, TValue, any>"
+  },
+  {
+   "name": "loadingCellRenderer",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadingCellRendererParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "loadingCellRendererSelector",
+   "deprecated": false,
+   "initial": false,
+   "type": "ILoadingCellRendererSelectorFunc<TData, TValue, any>"
+  },
+  {
+   "name": "autoHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "wrapText",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableCellChangeFlash",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowDrag",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | RowDragCallback<TData, TValue, any>"
+  },
+  {
+   "name": "rowDragText",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowDragTextFunc"
+  },
+  {
+   "name": "dndSource",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | DndSourceCallback<TData, TValue, any>"
+  },
+  {
+   "name": "dndSourceOnRowDrag",
+   "deprecated": false,
+   "initial": false,
+   "type": "DndSourceOnRowDragFunc<TData, any>"
+  },
+  {
+   "name": "rowGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "initialRowGroup",
+   "deprecated": false,
+   "initial": true,
+   "type": "boolean"
+  },
+  {
+   "name": "rowGroupIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialRowGroupIndex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "enableRowGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "enableValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "aggFunc",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | IAggFunc<TData, TValue, any>"
+  },
+  {
+   "name": "initialAggFunc",
+   "deprecated": false,
+   "initial": true,
+   "type": "string | IAggFunc<TData, TValue, any>"
+  },
+  {
+   "name": "valueIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialValueIndex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "defaultAggFunc",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "allowedAggFuncs",
+   "deprecated": false,
+   "initial": false,
+   "type": "string[]"
+  },
+  {
+   "name": "showValuesAs",
+   "deprecated": false,
+   "initial": false,
+   "type": "ShowValuesAsType | ShowValuesAs"
+  },
+  {
+   "name": "initialShowValuesAs",
+   "deprecated": false,
+   "initial": true,
+   "type": "ShowValuesAsType | ShowValuesAs"
+  },
+  {
+   "name": "showValuesAsDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "ShowValuesAsDef<TData, TValue>"
+  },
+  {
+   "name": "enableShowValuesAs",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowGroupingHierarchy",
+   "deprecated": true,
+   "initial": false,
+   "type": "(string | ColDef<TData, TValue>)[]"
+  },
+  {
+   "name": "groupHierarchy",
+   "deprecated": false,
+   "initial": false,
+   "type": "(string | ColDef<TData, TValue>)[]"
+  },
+  {
+   "name": "showRowGroup",
+   "deprecated": false,
+   "initial": true,
+   "type": "string | boolean"
+  },
+  {
+   "name": "sortable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "sort",
+   "deprecated": false,
+   "initial": false,
+   "type": "SortDirection | SortDef"
+  },
+  {
+   "name": "initialSort",
+   "deprecated": false,
+   "initial": true,
+   "type": "SortDirection | SortDef"
+  },
+  {
+   "name": "sortIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialSortIndex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "sortingOrder",
+   "deprecated": false,
+   "initial": false,
+   "type": "(SortDirection | SortDef)[]"
+  },
+  {
+   "name": "comparator",
+   "deprecated": false,
+   "initial": false,
+   "type": "SortComparatorFn<TData, TValue> | Partial<Record<SortType, SortComparatorFn<TData, TValue>>>"
+  },
+  {
+   "name": "unSortIcon",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "colSpan",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColSpanFunc<TData, TValue, any>"
+  },
+  {
+   "name": "rowSpan",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowSpanFunc<TData, TValue, any>"
+  },
+  {
+   "name": "spanRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean | SpanRowsFunc<TData, TValue, any>"
+  },
+  {
+   "name": "width",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialWidth",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "minWidth",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "maxWidth",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "flex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "initialFlex",
+   "deprecated": false,
+   "initial": true,
+   "type": "number"
+  },
+  {
+   "name": "resizable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressSizeToFit",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressAutoSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "pivotValueColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "Column<any>"
+  },
+  {
+   "name": "pivotTotalColumnIds",
+   "deprecated": false,
+   "initial": false,
+   "type": "string[]"
+  },
+  {
+   "name": "suppressSpanHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerName",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "headerNameEditable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerValueGetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | HeaderValueGetterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "headerTooltip",
+   "deprecated": false,
+   "initial": false,
+   "type": "TooltipDefinition<TData, TValue>"
+  },
+  {
+   "name": "headerTooltipValueGetter",
+   "deprecated": true,
+   "initial": false,
+   "type": "HeaderTooltipValueGetterFunc<TData, TValue, any>"
+  },
+  {
+   "name": "headerStyle",
+   "deprecated": false,
+   "initial": false,
+   "type": "HeaderStyle | HeaderStyleFunc<TData, TValue, any>"
+  },
+  {
+   "name": "headerClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "HeaderClass<TData, TValue, any>"
+  },
+  {
+   "name": "suppressHeaderKeyboardEvent",
+   "deprecated": false,
+   "initial": false,
+   "type": "SuppressHeaderKeyboardEventFunc<TData, TValue, any>"
+  },
+  {
+   "name": "columnGroupShow",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColumnGroupShowType"
+  },
+  {
+   "name": "toolPanelClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "ToolPanelClass<TData, TValue, any>"
+  },
+  {
+   "name": "suppressColumnsToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressFiltersToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "tooltipComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "tooltipComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "pivotKeys",
+   "deprecated": false,
+   "initial": false,
+   "type": "string[]"
+  },
+  {
+   "name": "cellAriaRole",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "context",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "wrapHeaderText",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "autoHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressHeaderContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "filter",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "filterParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "floatingFilterComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "floatingFilterComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  }
+ ],
+ "ColGroupDef": [
+  {
+   "name": "children",
+   "deprecated": false,
+   "initial": false,
+   "type": "(ColGroupDef<TData> | ColDef<TData, any>)[]"
+  },
+  {
+   "name": "groupId",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "openByDefault",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "marryChildren",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressStickyLabel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerGroupComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "headerGroupComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "mainMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(DefaultMenuItem | MenuItemDef<TData, any>)[] | GetMainMenuItems<TData>"
+  },
+  {
+   "name": "columnMenuItems",
+   "deprecated": false,
+   "initial": false,
+   "type": "(DefaultColumnMenuItem | MenuItemDef<TData, any>)[] | GetColumnMenuItems<TData>"
+  },
+  {
+   "name": "headerName",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "headerNameEditable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "headerValueGetter",
+   "deprecated": false,
+   "initial": false,
+   "type": "string | HeaderValueGetterFunc<TData, any, any>"
+  },
+  {
+   "name": "headerTooltip",
+   "deprecated": false,
+   "initial": false,
+   "type": "TooltipDefinition<TData, any>"
+  },
+  {
+   "name": "headerTooltipValueGetter",
+   "deprecated": true,
+   "initial": false,
+   "type": "HeaderTooltipValueGetterFunc<TData, any, any>"
+  },
+  {
+   "name": "headerStyle",
+   "deprecated": false,
+   "initial": false,
+   "type": "HeaderStyle | HeaderStyleFunc<TData, any, any>"
+  },
+  {
+   "name": "headerClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "HeaderClass<TData, any, any>"
+  },
+  {
+   "name": "suppressHeaderKeyboardEvent",
+   "deprecated": false,
+   "initial": false,
+   "type": "SuppressHeaderKeyboardEventFunc<TData, any, any>"
+  },
+  {
+   "name": "columnGroupShow",
+   "deprecated": false,
+   "initial": false,
+   "type": "ColumnGroupShowType"
+  },
+  {
+   "name": "toolPanelClass",
+   "deprecated": false,
+   "initial": false,
+   "type": "ToolPanelClass<TData, any, any>"
+  },
+  {
+   "name": "suppressColumnsToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressFiltersToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "tooltipComponent",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "tooltipComponentParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "pivotKeys",
+   "deprecated": false,
+   "initial": false,
+   "type": "string[]"
+  },
+  {
+   "name": "cellAriaRole",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "context",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "wrapHeaderText",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "autoHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "suppressHeaderContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  }
+ ],
+ "GridApi": [
+  {
+   "name": "dispatchEvent",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event: AgEvent) => void"
+  },
+  {
+   "name": "getGridId",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string"
+  },
+  {
+   "name": "destroy",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "isDestroyed",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getGridOption",
+   "deprecated": false,
+   "initial": false,
+   "type": "<Key extends keyof GridOptions<TData>>(key: Key) => GridOptions<TData>[Key]"
+  },
+  {
+   "name": "setGridOption",
+   "deprecated": false,
+   "initial": false,
+   "type": "<Key extends ManagedGridOptionKey>(key: Key, value: GridOptions<TData>[Key]) => void"
+  },
+  {
+   "name": "updateGridOptions",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TDataUpdate extends TData>(options: ManagedGridOptions<TDataUpdate>) => void"
+  },
+  {
+   "name": "isModuleRegistered",
+   "deprecated": false,
+   "initial": false,
+   "type": "(moduleName: AgModuleName) => boolean"
+  },
+  {
+   "name": "getGridElement",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Element"
+  },
+  {
+   "name": "getState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => GridState"
+  },
+  {
+   "name": "setState",
+   "deprecated": false,
+   "initial": false,
+   "type": "(state: GridState, propertiesToIgnore?: GridStateKey[]) => void"
+  },
+  {
+   "name": "setNodesSelected",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: { nodes: IRowNode<TData>[]; newValue: boolean; source?: SelectionEventSourceType; }) => void"
+  },
+  {
+   "name": "selectAll",
+   "deprecated": false,
+   "initial": false,
+   "type": "(mode?: SelectAllMode, source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "deselectAll",
+   "deprecated": false,
+   "initial": false,
+   "type": "(mode?: SelectAllMode, source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "selectAllFiltered",
+   "deprecated": true,
+   "initial": false,
+   "type": "(source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "deselectAllFiltered",
+   "deprecated": true,
+   "initial": false,
+   "type": "(source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "selectAllOnCurrentPage",
+   "deprecated": true,
+   "initial": false,
+   "type": "(source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "deselectAllOnCurrentPage",
+   "deprecated": true,
+   "initial": false,
+   "type": "(source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "getSelectedNodes",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => IRowNode<TData>[]"
+  },
+  {
+   "name": "getSelectedRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => TData[]"
+  },
+  {
+   "name": "redrawRows",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: RedrawRowsParams<TData>) => void"
+  },
+  {
+   "name": "setRowNodeExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<TData>, expanded: boolean, expandParents?: boolean, forceSync?: boolean) => void"
+  },
+  {
+   "name": "getRowNode",
+   "deprecated": false,
+   "initial": false,
+   "type": "(id: string) => IRowNode<TData>"
+  },
+  {
+   "name": "addRenderedRowListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "(eventName: \"virtualRowRemoved\", rowIndex: number, callback: (...args: any[]) => any) => void"
+  },
+  {
+   "name": "getRenderedNodes",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => IRowNode<TData>[]"
+  },
+  {
+   "name": "forEachNode",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (rowNode: IRowNode<TData>, index: number) => void, includeFooterNodes?: boolean) => void"
+  },
+  {
+   "name": "getFirstDisplayedRowIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getLastDisplayedRowIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getDisplayedRowAtIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "(index: number) => IRowNode<TData>"
+  },
+  {
+   "name": "getDisplayedRowCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getVerticalPixelRange",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => { top: number; bottom: number; }"
+  },
+  {
+   "name": "getHorizontalPixelRange",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => { left: number; right: number; }"
+  },
+  {
+   "name": "ensureColumnVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(key: string | Column<any>, position?: \"auto\" | \"start\" | \"middle\" | \"end\") => void"
+  },
+  {
+   "name": "ensureIndexVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(index: number, position?: \"top\" | \"bottom\" | \"middle\") => void"
+  },
+  {
+   "name": "ensureNodeVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(nodeSelector: TData | IRowNode<TData> | ((row: IRowNode<TData>) => boolean), position?: \"top\" | \"bottom\" | \"middle\") => void"
+  },
+  {
+   "name": "getFocusedCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => CellPosition"
+  },
+  {
+   "name": "clearFocusedCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "setFocusedCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowIndex: number, colKey: string | Column<any>, rowPinned?: RowPinnedType) => void"
+  },
+  {
+   "name": "setFocusedHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKey: string | Column<any> | ColumnGroup<any>, floatingFilter?: boolean) => void"
+  },
+  {
+   "name": "tabToNextCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event?: KeyboardEvent) => boolean"
+  },
+  {
+   "name": "tabToPreviousCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "(event?: KeyboardEvent) => boolean"
+  },
+  {
+   "name": "addEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TEventType extends AgPublicEventType>(eventType: TEventType, listener: AgEventListener<TData, any, TEventType>) => void"
+  },
+  {
+   "name": "removeEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TEventType extends AgPublicEventType>(eventType: TEventType, listener: AgEventListener<TData, any, TEventType>) => void"
+  },
+  {
+   "name": "addGlobalListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TEventType extends AgPublicEventType>(listener: AgGlobalEventListener<TData, any, TEventType>) => void"
+  },
+  {
+   "name": "removeGlobalListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TEventType extends AgPublicEventType>(listener: AgGlobalEventListener<TData, any, TEventType>) => void"
+  },
+  {
+   "name": "expireValueCache",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getCellValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ <TValue = any>(params: { rowNode: IRowNode<TData>; colKey: string | Column<TValue>; useFormatter: true; }): string; <TValue = any>(params: GetCellValueParams<"
+  },
+  {
+   "name": "showColumnMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKey: string | Column<any>) => void"
+  },
+  {
+   "name": "hidePopupMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "onSortChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "showLoadingOverlay",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "showNoRowsOverlay",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "hideOverlay",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getPinnedTopRowCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getPinnedBottomRowCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getPinnedTopRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TPinnedData = any>(index: number) => IRowNode<TPinnedData>"
+  },
+  {
+   "name": "getPinnedBottomRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TPinnedData = any>(index: number) => IRowNode<TPinnedData>"
+  },
+  {
+   "name": "forEachPinnedRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TPinnedData = any>(floating: NonNullable<RowPinnedType>, callback: (rowNode: IRowNode<TPinnedData>) => void) => void"
+  },
+  {
+   "name": "setGridAriaProperty",
+   "deprecated": false,
+   "initial": false,
+   "type": "(property: string, value: string) => void"
+  },
+  {
+   "name": "refreshCells",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: RefreshCellsParams<TData>) => void"
+  },
+  {
+   "name": "refreshHeader",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "isAnimationFrameQueueEmpty",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "flushAllAnimationFrames",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getSizesForCurrentTheme",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => { rowHeight: number; headerHeight: number; }"
+  },
+  {
+   "name": "getCellRendererInstances",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: GetCellRendererInstancesParams<TData>) => ICellRenderer<TData>[]"
+  },
+  {
+   "name": "flashCells",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: FlashCellsParams<TData>) => void"
+  },
+  {
+   "name": "addRowDropZone",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: RowDropZoneParams) => void"
+  },
+  {
+   "name": "removeRowDropZone",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: RowDropZoneParams) => void"
+  },
+  {
+   "name": "getRowDropZoneParams",
+   "deprecated": false,
+   "initial": false,
+   "type": "(events?: RowDropZoneEvents) => RowDropZoneParams"
+  },
+  {
+   "name": "getRowDropPositionIndicator",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => RowDropPositionIndicator<TData>"
+  },
+  {
+   "name": "setRowDropPositionIndicator",
+   "deprecated": false,
+   "initial": false,
+   "type": "(highlight: SetRowDropPositionIndicatorParams<TData>) => void"
+  },
+  {
+   "name": "sizeColumnsToFit",
+   "deprecated": false,
+   "initial": false,
+   "type": "(paramsOrGridWidth?: number | ISizeColumnsToFitParams) => void"
+  },
+  {
+   "name": "autoSizeColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ (keys: ColKey[], skipHeader?: boolean): void; (params: ISizeColumnsToContentParams): void; }"
+  },
+  {
+   "name": "autoSizeAllColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ (skipHeader?: boolean): void; (params: ISizeAllColumnsToContentParams): void; }"
+  },
+  {
+   "name": "setColumnWidths",
+   "deprecated": false,
+   "initial": false,
+   "type": "(columnWidths: { key: ColKey; newWidth: number; }[], finished?: boolean, source?: ColumnEventType) => void"
+  },
+  {
+   "name": "moveColumnByIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "(fromIndex: number, toIndex: number) => void"
+  },
+  {
+   "name": "moveColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(columnsToMoveKeys: ColKey[], toIndex: number) => void"
+  },
+  {
+   "name": "isColumnHovered",
+   "deprecated": false,
+   "initial": false,
+   "type": "(column: Column<any>) => boolean"
+  },
+  {
+   "name": "getColumnDefs",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => (ColDef<TData, any> | ColGroupDef<TData>)[]"
+  },
+  {
+   "name": "getColumnDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(key: string | Column<TValue>) => ColDef<TData, TValue>"
+  },
+  {
+   "name": "getDisplayNameForColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "(column: Column<any>, location: HeaderLocation) => string"
+  },
+  {
+   "name": "getColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(key: ColKey<TData, TValue>) => Column<TValue>"
+  },
+  {
+   "name": "getColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "applyColumnState",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: ApplyColumnStateParams) => boolean"
+  },
+  {
+   "name": "getColumnState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColumnState[]"
+  },
+  {
+   "name": "resetColumnState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "isPinning",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPinningLeft",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPinningRight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getDisplayedColAfter",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(col: Column<any>) => Column<TValue>"
+  },
+  {
+   "name": "getDisplayedColBefore",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(col: Column<any>) => Column<TValue>"
+  },
+  {
+   "name": "setColumnsVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(keys: (string | Column<any>)[], visible: boolean) => void"
+  },
+  {
+   "name": "setColumnsPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "(keys: ColKey[], pinned: ColumnPinnedType) => void"
+  },
+  {
+   "name": "getAllGridColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getDisplayedLeftColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getDisplayedCenterColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getDisplayedRightColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getAllDisplayedColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getAllDisplayedVirtualColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "setColumnGroupOpened",
+   "deprecated": false,
+   "initial": false,
+   "type": "(group: string | ProvidedColumnGroup, newValue: boolean) => void"
+  },
+  {
+   "name": "getColumnGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "(name: string, instanceId?: number) => ColumnGroup<any>"
+  },
+  {
+   "name": "getProvidedColumnGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "(name: string) => ProvidedColumnGroup"
+  },
+  {
+   "name": "getDisplayNameForColumnGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "(columnGroup: ColumnGroup<any>, location: HeaderLocation) => string"
+  },
+  {
+   "name": "getColumnGroupState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => { groupId: string; open: boolean; }[]"
+  },
+  {
+   "name": "setColumnGroupState",
+   "deprecated": false,
+   "initial": false,
+   "type": "(stateItems: { groupId: string; open: boolean; }[]) => void"
+  },
+  {
+   "name": "resetColumnGroupState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getLeftDisplayedColumnGroups",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => (Column<any> | ColumnGroup<any>)[]"
+  },
+  {
+   "name": "getCenterDisplayedColumnGroups",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => (Column<any> | ColumnGroup<any>)[]"
+  },
+  {
+   "name": "getRightDisplayedColumnGroups",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => (Column<any> | ColumnGroup<any>)[]"
+  },
+  {
+   "name": "getAllDisplayedColumnGroups",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => (Column<any> | ColumnGroup<any>)[]"
+  },
+  {
+   "name": "getCellEditorInstances",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: GetCellEditorInstancesParams<TData>) => ICellEditor<any>[]"
+  },
+  {
+   "name": "getEditingCells",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => EditingCellPosition[]"
+  },
+  {
+   "name": "getEditRowValues",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<TData>) => Record<string, any>"
+  },
+  {
+   "name": "stopEditing",
+   "deprecated": false,
+   "initial": false,
+   "type": "(cancel?: boolean) => void"
+  },
+  {
+   "name": "startEditingCell",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: StartEditingCellParams) => void"
+  },
+  {
+   "name": "isEditing",
+   "deprecated": false,
+   "initial": false,
+   "type": "(cellPosition: CellPosition) => boolean"
+  },
+  {
+   "name": "validateEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ICellEditorValidationError[]"
+  },
+  {
+   "name": "getEditValidationErrors",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ICellEditorValidationError[]"
+  },
+  {
+   "name": "undoCellEditing",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "redoCellEditing",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getCurrentUndoSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getCurrentRedoSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "isAnyFilterPresent",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "onFilterChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "(source?: FilterChangedEventSourceType) => void"
+  },
+  {
+   "name": "isColumnFilterPresent",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getColumnFilterInstance",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TFilter = IFilter>(key: string | Column<any>) => Promise<TFilter>"
+  },
+  {
+   "name": "getColumnFilterHandler",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TFilterHandler>(key: string | Column<any>) => TFilterHandler"
+  },
+  {
+   "name": "destroyFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "(key: string | Column<any>) => void"
+  },
+  {
+   "name": "setFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(model: FilterModel) => void"
+  },
+  {
+   "name": "getFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => FilterModel"
+  },
+  {
+   "name": "getColumnFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TModel>(column: string | Column<any>, useUnapplied?: boolean) => TModel"
+  },
+  {
+   "name": "setColumnFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TModel>(column: string | Column<any>, model: TModel) => Promise<void>"
+  },
+  {
+   "name": "showColumnFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKey: string | Column<any>) => void"
+  },
+  {
+   "name": "hideColumnFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "doFilterAction",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: FilterActionParams) => void"
+  },
+  {
+   "name": "isQuickFilterPresent",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getQuickFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string"
+  },
+  {
+   "name": "resetQuickFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "findNext",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "findPrevious",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "findGetTotalMatches",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "findGoTo",
+   "deprecated": false,
+   "initial": false,
+   "type": "(match: number, force?: boolean) => void"
+  },
+  {
+   "name": "findClearActive",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "findGetActiveMatch",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => FindMatch<TData, any>"
+  },
+  {
+   "name": "findGetNumMatches",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: FindCellParams<TData, any>) => number"
+  },
+  {
+   "name": "findGetParts",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: FindCellValueParams<TData, any>) => FindPart[]"
+  },
+  {
+   "name": "findRefresh",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getNote",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: GetNoteParams) => Note<any>"
+  },
+  {
+   "name": "setNote",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: SetNoteParams) => void"
+  },
+  {
+   "name": "refreshNotes",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: RefreshNotesParams) => void"
+  },
+  {
+   "name": "paginationIsLastPageFound",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "paginationGetPageSize",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "paginationGetCurrentPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "paginationGetTotalPages",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "paginationGetRowCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "paginationGoToNextPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "paginationGoToPreviousPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "paginationGoToFirstPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "paginationGoToLastPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "paginationGoToPage",
+   "deprecated": false,
+   "initial": false,
+   "type": "(page: number) => void"
+  },
+  {
+   "name": "resetRowHeights",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "onRowHeightChanged",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "expandAll",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "collapseAll",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "resetRowGroupExpansion",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "setRowCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowCount: number, maxRowFound?: boolean) => void"
+  },
+  {
+   "name": "getCacheBlockState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => any"
+  },
+  {
+   "name": "isLastRowIndexKnown",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "onGroupExpandedOrCollapsed",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "refreshClientSideRowModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(step?: ClientSideRowModelStep) => void"
+  },
+  {
+   "name": "forEachLeafNode",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (rowNode: IRowNode<TData>) => void) => void"
+  },
+  {
+   "name": "forEachNodeAfterFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (rowNode: IRowNode<TData>, index: number) => void) => void"
+  },
+  {
+   "name": "forEachNodeAfterFilterAndSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (rowNode: IRowNode<TData>, index: number) => void) => void"
+  },
+  {
+   "name": "applyTransaction",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowDataTransaction: RowDataTransaction<TData>) => RowNodeTransaction<TData>"
+  },
+  {
+   "name": "applyTransactionAsync",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowDataTransaction: RowDataTransaction<TData>, callback?: (res: RowNodeTransaction<TData>) => void) => void"
+  },
+  {
+   "name": "flushAsyncTransactions",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getBestCostNodeSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => IRowNode<TData>[]"
+  },
+  {
+   "name": "isRowDataEmpty",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSideBarVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "setSideBarVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "(show: boolean) => void"
+  },
+  {
+   "name": "setSideBarPosition",
+   "deprecated": false,
+   "initial": false,
+   "type": "(position: \"left\" | \"right\") => void"
+  },
+  {
+   "name": "openToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(key: string, parent?: HTMLElement) => void"
+  },
+  {
+   "name": "closeToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getOpenedToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string"
+  },
+  {
+   "name": "refreshToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "isToolPanelShowing",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getToolPanelInstance",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ (id: \"columns\"): IColumnToolPanel; (id: \"filters\"): IFiltersToolPanel; (id: \"filters-new\"): INewFiltersToolPanel; <TToolPanel = IToolPanel<...>>(id: string): "
+  },
+  {
+   "name": "getSideBar",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => SideBarDef"
+  },
+  {
+   "name": "getToolbarItemInstance",
+   "deprecated": false,
+   "initial": false,
+   "type": "<T = IToolbarItem<TData, any>>(key: string) => T"
+  },
+  {
+   "name": "getStatusPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TStatusPanel = IStatusPanel<TData, any>>(key: string) => TStatusPanel"
+  },
+  {
+   "name": "refreshInfiniteCache",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "purgeInfiniteCache",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getInfiniteRowCount",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getDataAsCsv",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: CsvExportParams) => string"
+  },
+  {
+   "name": "exportDataAsCsv",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: CsvExportParams) => void"
+  },
+  {
+   "name": "setRowGroupColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "moveRowGroupColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "(fromIndex: number, toIndex: number) => void"
+  },
+  {
+   "name": "removeRowGroupColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "addRowGroupColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "getRowGroupColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "addAggFuncs",
+   "deprecated": false,
+   "initial": false,
+   "type": "(aggFuncs: { [key: string]: IAggFunc<TData>; }) => void"
+  },
+  {
+   "name": "clearAggFuncs",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "setColumnAggFunc",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(key: ColKey<TData, TValue>, aggFunc: ColAggFunc<TData, TValue>) => void"
+  },
+  {
+   "name": "isPivotMode",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getPivotResultColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TValue = any>(pivotKeys: string[], valueColKey: ColKey<TData, TValue>) => Column<TValue>"
+  },
+  {
+   "name": "setValueColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "getValueColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "removeValueColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "addValueColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "setPivotColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "removePivotColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "addPivotColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKeys: ColKey[]) => void"
+  },
+  {
+   "name": "getPivotColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "setPivotResultColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colDefs: (ColDef<any, any> | ColGroupDef<any>)[]) => void"
+  },
+  {
+   "name": "getPivotResultColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => Column<any>[]"
+  },
+  {
+   "name": "getCellRanges",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => CellRange[]"
+  },
+  {
+   "name": "addCellRange",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: CellRangeParams) => void"
+  },
+  {
+   "name": "clearRangeSelection",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "clearCellSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getServerSideSelectionState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => IServerSideSelectionState | IServerSideGroupSelectionState"
+  },
+  {
+   "name": "setServerSideSelectionState",
+   "deprecated": false,
+   "initial": false,
+   "type": "(state: IServerSideSelectionState | IServerSideGroupSelectionState) => void"
+  },
+  {
+   "name": "applyServerSideTransaction",
+   "deprecated": false,
+   "initial": false,
+   "type": "(transaction: ServerSideTransaction<any>) => ServerSideTransactionResult<TData>"
+  },
+  {
+   "name": "applyServerSideTransactionAsync",
+   "deprecated": false,
+   "initial": false,
+   "type": "(transaction: ServerSideTransaction<any>, callback?: (res: ServerSideTransactionResult<TData>) => void) => void"
+  },
+  {
+   "name": "applyServerSideRowData",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: { successParams: LoadSuccessParams<TData>; route?: string[]; startRow?: number; }) => void"
+  },
+  {
+   "name": "retryServerSideLoads",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "flushServerSideAsyncTransactions",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "refreshServerSide",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: RefreshServerSideParams) => void"
+  },
+  {
+   "name": "getServerSideGroupLevelState",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ServerSideGroupLevelState[]"
+  },
+  {
+   "name": "showContextMenu",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: IContextMenuParams) => void"
+  },
+  {
+   "name": "showColumnChooser",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: ColumnChooserParams) => void"
+  },
+  {
+   "name": "hideColumnChooser",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "addDetailGridInfo",
+   "deprecated": false,
+   "initial": false,
+   "type": "(id: string, gridInfo: DetailGridInfo) => void"
+  },
+  {
+   "name": "removeDetailGridInfo",
+   "deprecated": false,
+   "initial": false,
+   "type": "(id: string) => void"
+  },
+  {
+   "name": "getDetailGridInfo",
+   "deprecated": false,
+   "initial": false,
+   "type": "(id: string) => DetailGridInfo"
+  },
+  {
+   "name": "forEachDetailGridInfo",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (gridInfo: DetailGridInfo, index: number) => void) => void"
+  },
+  {
+   "name": "refreshFormulas",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode?: string | IRowNode<TData>) => boolean"
+  },
+  {
+   "name": "openCalculatedColumnDialog",
+   "deprecated": false,
+   "initial": false,
+   "type": "(column: ColKey<TData>) => void"
+  },
+  {
+   "name": "openAddCalculatedColumnDialog",
+   "deprecated": false,
+   "initial": false,
+   "type": "(sourceColumn?: ColKey<TData>) => void"
+  },
+  {
+   "name": "refreshCalculatedColumns",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: RefreshCalculatedColumnsParams) => void"
+  },
+  {
+   "name": "getDataAsExcel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: ExcelExportParams) => string | Blob"
+  },
+  {
+   "name": "exportDataAsExcel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: ExcelExportParams) => void"
+  },
+  {
+   "name": "getSheetDataForExcel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: ExcelExportParams) => string"
+  },
+  {
+   "name": "getMultipleSheetsAsExcel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: ExcelExportMultipleSheetParams) => Blob"
+  },
+  {
+   "name": "exportMultipleSheetsAsExcel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: ExcelExportMultipleSheetParams) => void"
+  },
+  {
+   "name": "getDataAsPdf",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: PdfExportParams) => Blob"
+  },
+  {
+   "name": "exportDataAsPdf",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: PdfExportParams) => void"
+  },
+  {
+   "name": "copyToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: IClipboardCopyParams) => void"
+  },
+  {
+   "name": "cutToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: IClipboardCopyParams) => void"
+  },
+  {
+   "name": "copySelectedRowsToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: IClipboardCopyRowsParams) => void"
+  },
+  {
+   "name": "copySelectedRangeToClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: IClipboardCopyParams) => void"
+  },
+  {
+   "name": "copySelectedRangeDown",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "pasteFromClipboard",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "getChartModels",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ChartModel[]"
+  },
+  {
+   "name": "getChartRef",
+   "deprecated": false,
+   "initial": false,
+   "type": "(chartId: string) => ChartRef"
+  },
+  {
+   "name": "getChartImageDataURL",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: GetChartImageDataUrlParams) => string"
+  },
+  {
+   "name": "downloadChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: ChartDownloadParams) => void"
+  },
+  {
+   "name": "openChartToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: OpenChartToolPanelParams) => void"
+  },
+  {
+   "name": "closeChartToolPanel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: CloseChartToolPanelParams) => void"
+  },
+  {
+   "name": "createRangeChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: CreateRangeChartParams) => ChartRef"
+  },
+  {
+   "name": "createPivotChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: CreatePivotChartParams) => ChartRef"
+  },
+  {
+   "name": "createCrossFilterChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: CreateCrossFilterChartParams) => ChartRef"
+  },
+  {
+   "name": "updateChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params: UpdateChartParams) => void"
+  },
+  {
+   "name": "restoreChart",
+   "deprecated": false,
+   "initial": false,
+   "type": "(chartModel: ChartModel, chartContainer?: HTMLElement) => ChartRef"
+  },
+  {
+   "name": "getAdvancedFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => AdvancedFilterModel"
+  },
+  {
+   "name": "setAdvancedFilterModel",
+   "deprecated": false,
+   "initial": false,
+   "type": "(advancedFilterModel: AdvancedFilterModel) => void"
+  },
+  {
+   "name": "showAdvancedFilterBuilder",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "hideAdvancedFilterBuilder",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "startBatchEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "commitBatchEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "cancelBatchEdit",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "isBatchEditing",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getStructuredSchema",
+   "deprecated": false,
+   "initial": false,
+   "type": "(params?: StructuredSchemaParams) => any"
+  }
+ ],
+ "IRowNode": [
+  {
+   "name": "primaryRow",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>"
+  },
+  {
+   "name": "setSelected",
+   "deprecated": false,
+   "initial": false,
+   "type": "(newValue: boolean, clearSelection?: boolean, source?: SelectionEventSourceType) => void"
+  },
+  {
+   "name": "isSelected",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isRowPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isExpandable",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "setExpanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "(expanded: boolean, sourceEvent?: KeyboardEvent | MouseEvent, forceSync?: boolean) => void"
+  },
+  {
+   "name": "isFullWidthCell",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isHovered",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "addEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<T extends RowNodeEventType>(eventType: T, userListener: AgRowNodeEventListener<T, any>) => void"
+  },
+  {
+   "name": "removeEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<T extends RowNodeEventType>(eventType: T, userListener: AgRowNodeEventListener<T, any>) => void"
+  },
+  {
+   "name": "resetQuickFilterAggregateText",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => void"
+  },
+  {
+   "name": "depthFirstSearch",
+   "deprecated": false,
+   "initial": false,
+   "type": "(callback: (rowNode: IRowNode<TData>) => void) => void"
+  },
+  {
+   "name": "setRowHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowHeight: number, estimated?: boolean) => void"
+  },
+  {
+   "name": "setData",
+   "deprecated": false,
+   "initial": false,
+   "type": "(data: TData) => void"
+  },
+  {
+   "name": "updateData",
+   "deprecated": false,
+   "initial": false,
+   "type": "(data: TData) => void"
+  },
+  {
+   "name": "setDataValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKey: string | Column<any>, newValue: any, eventSource?: string) => boolean"
+  },
+  {
+   "name": "getDataValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ <TValue = any>(colKey: ColKey<TData, TValue>, from: \"value\" | \"data-raw\" | \"edit\" | \"batch\"): TValue; <TValue = any>(colKey: ColKey<TData, TValue>, from?: \"da"
+  },
+  {
+   "name": "getRoute",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string[]"
+  },
+  {
+   "name": "getAggregatedChildren",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colKey: ColKey<TData>, recursive?: boolean) => IRowNode<TData>[]"
+  },
+  {
+   "name": "destroyed",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "id",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "data",
+   "deprecated": false,
+   "initial": false,
+   "type": "TData"
+  },
+  {
+   "name": "displayed",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "RowPinnedType"
+  },
+  {
+   "name": "selectable",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "rowHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "rowTop",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "group",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "firstChild",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "lastChild",
+   "deprecated": true,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "childIndex",
+   "deprecated": true,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "level",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "uiLevel",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "parent",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>"
+  },
+  {
+   "name": "stub",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "failedLoad",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "sourceRowIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "rowIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "quickFilterAggregateText",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "master",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "detail",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "field",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "key",
+   "deprecated": false,
+   "initial": false,
+   "type": "string"
+  },
+  {
+   "name": "groupData",
+   "deprecated": false,
+   "initial": false,
+   "type": "{ [key: string]: any; }"
+  },
+  {
+   "name": "aggData",
+   "deprecated": false,
+   "initial": false,
+   "type": "any"
+  },
+  {
+   "name": "rowGroupColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "Column<any>"
+  },
+  {
+   "name": "rowGroupIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "expanded",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "leafGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "allLeafChildren",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>[]"
+  },
+  {
+   "name": "allChildrenCount",
+   "deprecated": false,
+   "initial": false,
+   "type": "number"
+  },
+  {
+   "name": "childrenAfterGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>[]"
+  },
+  {
+   "name": "childrenAfterSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>[]"
+  },
+  {
+   "name": "childrenAfterFilter",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>[]"
+  },
+  {
+   "name": "footer",
+   "deprecated": false,
+   "initial": false,
+   "type": "boolean"
+  },
+  {
+   "name": "sibling",
+   "deprecated": false,
+   "initial": false,
+   "type": "IRowNode<TData>"
+  }
+ ],
+ "Column": [
+  {
+   "name": "getUserProvidedColDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColDef<any, TValue>"
+  },
+  {
+   "name": "isRowGroupDisplayed",
+   "deprecated": false,
+   "initial": false,
+   "type": "(colId: string) => boolean"
+  },
+  {
+   "name": "isPrimary",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isFilterAllowed",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isFieldContainsDots",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isTooltipEnabled",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isTooltipFieldContainsDots",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "addEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<T extends ColumnEventName>(eventType: T, userListener: (params: ColumnEvent<T, any, any>) => void) => void"
+  },
+  {
+   "name": "removeEventListener",
+   "deprecated": false,
+   "initial": false,
+   "type": "<T extends ColumnEventName>(eventType: T, userListener: (params: ColumnEvent<T, any, any>) => void) => void"
+  },
+  {
+   "name": "isSuppressNavigable",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isCellEditable",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isSuppressFillHandle",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAutoHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAutoHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isRowDrag",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isDndSource",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isCellCheckboxSelection",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isSuppressPaste",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => boolean"
+  },
+  {
+   "name": "isMenuVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getSort",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => SortDirection"
+  },
+  {
+   "name": "getSortDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => SortDef"
+  },
+  {
+   "name": "isSortable",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSortAscending",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSortDescending",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSortNone",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSorting",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getSortIndex",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getAggFunc",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColAggFunc"
+  },
+  {
+   "name": "getShowValuesAs",
+   "deprecated": false,
+   "initial": false,
+   "type": "<TOut extends ShowValuesAsResult = any>() => ShowValuesAsResolved<any, TValue, TOut, any>"
+  },
+  {
+   "name": "getShowValuesAsDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ShowValuesAsDefResolved<any, TValue>"
+  },
+  {
+   "name": "getRight",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "isFilterActive",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isHovered",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isFirstRightPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isLastLeftPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPinnedLeft",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPinnedRight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isSpanHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getColumnGroupPaddingInfo",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => { numberOfParents: number; isSpanningTotal: boolean; }"
+  },
+  {
+   "name": "getColDef",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColDef<any, TValue>"
+  },
+  {
+   "name": "getColId",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string"
+  },
+  {
+   "name": "getDisplayName",
+   "deprecated": false,
+   "initial": false,
+   "type": "(location?: HeaderLocation) => string"
+  },
+  {
+   "name": "getAutoHeaderHeight",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getColSpan",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => number"
+  },
+  {
+   "name": "getRowSpan",
+   "deprecated": false,
+   "initial": false,
+   "type": "(rowNode: IRowNode<any>) => number"
+  },
+  {
+   "name": "isGreaterThanMax",
+   "deprecated": true,
+   "initial": false,
+   "type": "(width: number) => boolean"
+  },
+  {
+   "name": "getMaxWidth",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getFlex",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "isRowGroupActive",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isPivotActive",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAnyFunctionActive",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAnyFunctionAllowed",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isValueActive",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAllowPivot",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAllowValue",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAllowRowGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isAllowFormula",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isColumn",
+   "deprecated": false,
+   "initial": false,
+   "type": "true"
+  },
+  {
+   "name": "getUniqueId",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => HeaderColumnId"
+  },
+  {
+   "name": "getActualWidth",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getMinWidth",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getLeft",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => number"
+  },
+  {
+   "name": "getDefinition",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => AbstractColDef<any, TValue>"
+  },
+  {
+   "name": "getColumnGroupShow",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColumnGroupShowType"
+  },
+  {
+   "name": "getParent",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColumnGroup<any>"
+  },
+  {
+   "name": "isResizable",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isEmptyGroup",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "isMoving",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getPinned",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ColumnPinnedType"
+  },
+  {
+   "name": "isVisible",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => boolean"
+  },
+  {
+   "name": "getInstanceId",
+   "deprecated": true,
+   "initial": false,
+   "type": "() => ColumnInstanceId"
+  },
+  {
+   "name": "getOriginalParent",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => ProvidedColumnGroup"
+  },
+  {
+   "name": "getId",
+   "deprecated": false,
+   "initial": false,
+   "type": "() => string"
+  }
+ ],
+ "events": [
+  "columnEverythingChanged",
+  "newColumnsLoaded",
+  "columnPivotModeChanged",
+  "pivotMaxColumnsExceeded",
+  "columnRowGroupChanged",
+  "expandOrCollapseAll",
+  "columnPivotChanged",
+  "gridColumnsChanged",
+  "columnValueChanged",
+  "columnMoved",
+  "columnVisible",
+  "columnPinned",
+  "columnHeaderNameChanged",
+  "columnGroupOpened",
+  "columnResized",
+  "displayedColumnsChanged",
+  "virtualColumnsChanged",
+  "columnHeaderMouseOver",
+  "columnHeaderMouseLeave",
+  "columnHeaderClicked",
+  "columnHeaderContextMenu",
+  "asyncTransactionsFlushed",
+  "rowGroupOpened",
+  "rowDataUpdated",
+  "pinnedRowDataChanged",
+  "pinnedRowsChanged",
+  "rangeSelectionChanged",
+  "cellSelectionChanged",
+  "chartCreated",
+  "chartRangeSelectionChanged",
+  "chartOptionsChanged",
+  "chartDestroyed",
+  "toolPanelVisibleChanged",
+  "toolPanelSizeChanged",
+  "modelUpdated",
+  "cutStart",
+  "cutEnd",
+  "pasteStart",
+  "pasteEnd",
+  "calculatedColumnCreated",
+  "calculatedColumnChanged",
+  "calculatedColumnExpressionChanged",
+  "calculatedColumnRemoved",
+  "calculatedColumnValidationStateChanged",
+  "fillStart",
+  "fillEnd",
+  "cellSelectionDeleteStart",
+  "cellSelectionDeleteEnd",
+  "rangeDeleteStart",
+  "rangeDeleteEnd",
+  "undoStarted",
+  "undoEnded",
+  "redoStarted",
+  "redoEnded",
+  "cellClicked",
+  "cellDoubleClicked",
+  "cellMouseDown",
+  "cellContextMenu",
+  "cellValueChanged",
+  "cellEditRequest",
+  "rowValueChanged",
+  "headerFocused",
+  "cellFocused",
+  "rowSelected",
+  "selectionChanged",
+  "tooltipShow",
+  "tooltipHide",
+  "cellKeyDown",
+  "cellMouseOver",
+  "cellMouseOut",
+  "filterChanged",
+  "filterModified",
+  "filterUiChanged",
+  "filterOpened",
+  "floatingFilterUiChanged",
+  "advancedFilterBuilderVisibleChanged",
+  "sortChanged",
+  "virtualRowRemoved",
+  "rowClicked",
+  "rowDoubleClicked",
+  "gridReady",
+  "gridPreDestroyed",
+  "gridSizeChanged",
+  "viewportChanged",
+  "firstDataRendered",
+  "dragStarted",
+  "dragStopped",
+  "dragCancelled",
+  "rowEditingStarted",
+  "rowEditingStopped",
+  "cellEditingStarted",
+  "cellEditingStopped",
+  "bodyScroll",
+  "bodyScrollEnd",
+  "paginationChanged",
+  "componentStateChanged",
+  "storeRefreshed",
+  "stateUpdated",
+  "columnMenuVisibleChanged",
+  "contextMenuVisibleChanged",
+  "rowDragEnter",
+  "rowDragMove",
+  "rowDragLeave",
+  "rowDragEnd",
+  "rowDragCancel",
+  "findChanged",
+  "rowResizeStarted",
+  "rowResizeEnded",
+  "columnsReset",
+  "bulkEditingStarted",
+  "bulkEditingStopped",
+  "batchEditingStarted",
+  "batchEditingStopped",
+  "issueRaised"
+ ]
+}

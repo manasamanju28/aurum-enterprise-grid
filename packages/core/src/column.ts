@@ -1,10 +1,31 @@
 import type { AggFunc, ColDef, PinnedSide, SortDirection } from './types.js';
+import type { RowNode } from './row-node.js';
+import type { ColumnGroup } from './column-group.js';
 
-export interface HeaderGroupInfo {
+export interface HeaderGroupInfo<T = any> {
   groupId: string;
   headerName: string;
   headerClass?: string;
+  /** The group object (columnGroupShow, open / closed state). */
+  group?: ColumnGroup<T>;
 }
+
+/** What a column needs from its grid (the Grid implements this). */
+export interface ColumnOwner<T = any> {
+  isCellEditable(col: Column<T>, node: RowNode<T>): boolean;
+  isColumnFilterActive(colId: string): boolean;
+  isColumnFilterAllowed(col: Column<T>): boolean;
+  isColumnMenuVisible(col: Column<T>): boolean;
+  isColumnMoving(col: Column<T>): boolean;
+  displayedColumnsFor(): Column<T>[];
+  colSpanFor(col: Column<T>, node: RowNode<T>): number;
+  rowSpanFor(col: Column<T>, node: RowNode<T>): number;
+  displayNameFor(col: Column<T>, location?: string): string;
+  autoHeaderHeightFor(col: Column<T>): number;
+}
+
+/** Events a column fires (column.addEventListener), as in AG Grid. */
+export type ColumnEventName = 'widthChanged' | 'leftChanged' | 'visibleChanged' | 'sortChanged' | 'filterActiveChanged' | 'filterChanged' | 'pinnedChanged' | 'firstRightPinnedChanged' | 'lastLeftPinnedChanged' | 'columnRowGroupChanged' | 'columnPivotChanged' | 'columnValueChanged' | 'menuVisibleChanged' | 'movingChanged' | 'displayedChanged' | 'colDefChanged';
 
 export class Column<T = any> {
   readonly colId: string;
@@ -22,8 +43,17 @@ export class Column<T = any> {
   /** x offset within its pinned section */
   left = 0;
   /** chain of column groups (outermost first) */
-  groupPath: HeaderGroupInfo[] = [];
+  groupPath: HeaderGroupInfo<T>[] = [];
   isAutoGroup = false;
+  /** The grid this column belongs to (set by the grid). */
+  owner: ColumnOwner<T> | null = null;
+  /** The innermost column group this column is in (null at the top level). */
+  parent: ColumnGroup<T> | null = null;
+  /** The colDef as the user wrote it, before defaultColDef was merged in. */
+  userColDef: ColDef<T> = {};
+  /** Value columns (aggregation) — set by the column state and the tools panel. */
+  valueActive = false;
+  private listeners = new Map<string, Set<(e: { type: string; column: Column<T>; source?: string }) => void>>();
   /** The row-number column (gridOptions.rowNumbers). */
   isRowNumber = false;
   /** groupDisplayType 'multipleColumns': the grouped column this auto column shows, and its level. */
@@ -39,17 +69,235 @@ export class Column<T = any> {
     this.actualWidth = clampWidth(colDef.width ?? 160, colDef);
     this.visible = !colDef.hide;
     this.pinned = colDef.pinned === true ? 'left' : colDef.pinned || null;
-    this.sort = colDef.sort ?? null;
+    const sd = colDef.sort ?? colDef.initialSort;
+    this.sort = sd == null ? null : typeof sd === 'object' ? sd.direction : sd;
+    if (sd && typeof sd === 'object' && sd.type === 'absolute') this.sortType = 'absolute';
     this.sortIndex = colDef.sortIndex ?? null;
     this.rowGroupActive = !!colDef.rowGroup || colDef.rowGroupIndex != null;
     this.rowGroupIndex = colDef.rowGroupIndex ?? null;
     this.pivotActive = !!colDef.pivot;
-    this.aggFunc = colDef.aggFunc ?? null;
+    this.aggFunc = colDef.aggFunc ?? colDef.initialAggFunc ?? null;
+    this.valueActive = !!this.aggFunc;
     this.showValuesAs = colDef.showValuesAs && colDef.showValuesAs !== 'value' ? colDef.showValuesAs : null;
   }
 
   getColId(): string {
     return this.colId;
+  }
+  getId(): string {
+    return this.colId;
+  }
+  getUniqueId(): string {
+    return this.colId;
+  }
+  readonly isColumn = true;
+  getUserProvidedColDef(): ColDef<T> {
+    return this.userColDef;
+  }
+  getDefinition(): ColDef<T> {
+    return this.colDef;
+  }
+  isPrimary(): boolean {
+    return !this.isAutoGroup && !this.isRowNumber && !this.colDef.pivotValueColumn;
+  }
+  /** groupDisplayType 'multipleColumns' / showRowGroup: does this column show the groups of colId? */
+  isRowGroupDisplayed(colId: string): boolean {
+    const s = this.colDef.showRowGroup ?? this.showRowGroup;
+    return s === true ? this.isAutoGroup : s === colId || (this.isAutoGroup && !this.showRowGroup && !!colId);
+  }
+  isFilterAllowed(): boolean {
+    return this.owner ? this.owner.isColumnFilterAllowed(this) : !!this.colDef.filter;
+  }
+  isTooltipEnabled(): boolean {
+    const d = this.colDef;
+    return !!(d.tooltipField || d.tooltipValueGetter || d.tooltipComponent || d.tooltip);
+  }
+  isSuppressNavigable(rowNode: RowNode<T>): boolean {
+    const s = this.colDef.suppressNavigable;
+    return typeof s === 'function' ? !!s({ node: rowNode, data: rowNode.data, column: this, colDef: this.colDef } as never) : !!s;
+  }
+  isCellEditable(rowNode: RowNode<T>): boolean {
+    return this.owner ? this.owner.isCellEditable(this, rowNode) : !!this.colDef.editable;
+  }
+  isSuppressFillHandle(): boolean {
+    return !!this.colDef.suppressFillHandle;
+  }
+  isAutoHeight(): boolean {
+    return !!this.colDef.autoHeight;
+  }
+  isAutoHeaderHeight(): boolean {
+    return !!this.colDef.autoHeaderHeight;
+  }
+  isRowDrag(rowNode: RowNode<T>): boolean {
+    const r = this.colDef.rowDrag;
+    return typeof r === 'function' ? !!r({ node: rowNode, data: rowNode.data, column: this, colDef: this.colDef } as never) : !!r;
+  }
+  isDndSource(rowNode: RowNode<T>): boolean {
+    const r = this.colDef.dndSource;
+    return typeof r === 'function' ? !!r({ node: rowNode, data: rowNode.data, column: this, colDef: this.colDef } as never) : !!r;
+  }
+  isCellCheckboxSelection(rowNode: RowNode<T>): boolean {
+    const c = this.colDef.checkboxSelection;
+    return typeof c === 'function' ? !!c({ node: rowNode, data: rowNode.data, column: this, colDef: this.colDef } as never) : !!c;
+  }
+  isSuppressPaste(rowNode: RowNode<T>): boolean {
+    const s = this.colDef.suppressPaste;
+    return typeof s === 'function' ? !!s({ node: rowNode, data: rowNode.data, column: this, colDef: this.colDef } as never) : !!s;
+  }
+  isMenuVisible(): boolean {
+    return this.owner ? this.owner.isColumnMenuVisible(this) : false;
+  }
+  getSortDef(): { direction: SortDirection; type: 'default' | 'absolute' } | null {
+    return this.sort ? { direction: this.sort, type: this.colDef.sortAbsolute || this.sortType === 'absolute' ? 'absolute' : 'default' } : null;
+  }
+  /** 'absolute' when sorted by absolute value (sort: { direction, type: 'absolute' }). */
+  sortType: 'default' | 'absolute' = 'default';
+  isSortable(): boolean {
+    return this.sortable;
+  }
+  getSortIndex(): number | null {
+    return this.sortIndex;
+  }
+  getAggFunc(): AggFunc | null {
+    return this.aggFunc;
+  }
+  getShowValuesAs(): string | null {
+    return this.showValuesAs;
+  }
+  getShowValuesAsDef(): { type: string } | null {
+    return this.showValuesAs ? { type: this.showValuesAs } : null;
+  }
+  isFilterActive(): boolean {
+    return this.owner ? this.owner.isColumnFilterActive(this.colId) : false;
+  }
+  private displayedSection(): Column<T>[] {
+    return (this.owner?.displayedColumnsFor() ?? []).filter((c) => c.pinned === this.pinned);
+  }
+  isFirstRightPinned(): boolean {
+    return this.pinned === 'right' && this.displayedSection()[0] === this;
+  }
+  isLastLeftPinned(): boolean {
+    const s = this.displayedSection();
+    return this.pinned === 'left' && s[s.length - 1] === this;
+  }
+  isPinned(): boolean {
+    return !!this.pinned;
+  }
+  isPinnedLeft(): boolean {
+    return this.pinned === 'left';
+  }
+  isPinnedRight(): boolean {
+    return this.pinned === 'right';
+  }
+  getPinned(): PinnedSide {
+    return this.pinned;
+  }
+  isSpanHeaderHeight(): boolean {
+    return !this.colDef.suppressSpanHeaderHeight;
+  }
+  getColumnGroupPaddingInfo(): { numberOfParents: number; isSpanningTotal: boolean } {
+    let n = 0;
+    for (let g = this.parent; g; g = g.parent) n++;
+    return { numberOfParents: n, isSpanningTotal: false };
+  }
+  getDisplayName(location?: string): string {
+    return this.owner ? this.owner.displayNameFor(this, location) : this.headerName;
+  }
+  getAutoHeaderHeight(): number | null {
+    return this.owner && this.colDef.autoHeaderHeight ? this.owner.autoHeaderHeightFor(this) : null;
+  }
+  getColSpan(rowNode: RowNode<T>): number {
+    return this.owner ? this.owner.colSpanFor(this, rowNode) : 1;
+  }
+  getRowSpan(rowNode: RowNode<T>): number {
+    return this.owner ? this.owner.rowSpanFor(this, rowNode) : 1;
+  }
+  getMinWidth(): number {
+    return this.colDef.minWidth ?? 48;
+  }
+  getMaxWidth(): number {
+    return this.colDef.maxWidth ?? 2000;
+  }
+  getFlex(): number | null {
+    return this.flex;
+  }
+  getLeft(): number {
+    return this.left;
+  }
+  isRowGroupActive(): boolean {
+    return this.rowGroupActive;
+  }
+  isPivotActive(): boolean {
+    return this.pivotActive;
+  }
+  isValueActive(): boolean {
+    return this.valueActive || !!this.aggFunc;
+  }
+  isAllowPivot(): boolean {
+    return !!this.colDef.enablePivot;
+  }
+  isAllowValue(): boolean {
+    return !!this.colDef.enableValue;
+  }
+  isAllowRowGroup(): boolean {
+    return !!this.colDef.enableRowGroup;
+  }
+  isAllowFormula(): boolean {
+    return !!this.colDef.allowFormula;
+  }
+  getColumnGroupShow(): 'open' | 'closed' | undefined {
+    return this.colDef.columnGroupShow;
+  }
+  getParent(): ColumnGroup<T> | null {
+    return this.parent;
+  }
+  getOriginalParent(): ColumnGroup<T> | null {
+    return this.parent;
+  }
+  isResizable(): boolean {
+    return this.resizable;
+  }
+  isEmptyGroup(): boolean {
+    return false;
+  }
+  isMoving(): boolean {
+    return this.owner ? this.owner.isColumnMoving(this) : false;
+  }
+  /** Shown for the open / closed state of every group it is in (columnGroupShow). */
+  isShownByGroups(): boolean {
+    let child: Column<T> | ColumnGroup<T> = this;
+    for (let g = this.parent; g; g = g.parent) {
+      const show = child === this ? this.colDef.columnGroupShow : (child as ColumnGroup<T>).colGroupDef.columnGroupShow;
+      if (show === 'open' && !g.expanded) return false;
+      if (show === 'closed' && g.expanded && g.isExpandable()) return false;
+      child = g;
+    }
+    return true;
+  }
+  addEventListener(type: ColumnEventName, fn: (e: { type: string; column: Column<T>; source?: string }) => void): void {
+    let set = this.listeners.get(type);
+    if (!set) this.listeners.set(type, (set = new Set()));
+    set.add(fn);
+  }
+  removeEventListener(type: ColumnEventName, fn: (e: { type: string; column: Column<T>; source?: string }) => void): void {
+    this.listeners.get(type)?.delete(fn);
+  }
+  /** @internal the grid fires column events through this. */
+  fire(type: ColumnEventName, source = 'api'): void {
+    const set = this.listeners.get(type);
+    if (!set?.size) return;
+    for (const fn of [...set]) {
+      try {
+        fn({ type, column: this, source });
+      } catch (err) {
+        console.error('Aurum Grid: column listener threw', err);
+      }
+    }
+  }
+  /** @internal */
+  hasListeners(): boolean {
+    for (const s of this.listeners.values()) if (s.size) return true;
+    return false;
   }
   getColDef(): ColDef<T> {
     return this.colDef;
@@ -68,7 +316,8 @@ export class Column<T = any> {
   }
   get isNumeric(): boolean {
     const t = this.colDef.type;
-    return t === 'numericColumn' || t === 'rightAligned' || this.colDef.filter === 'number' || this.colDef.cellEditor === 'number';
+    const ts = Array.isArray(t) ? t : t ? [t] : [];
+    return ts.includes('numericColumn') || ts.includes('rightAligned') || this.colDef.filter === 'number' || this.colDef.cellEditor === 'number';
   }
   /** True while the column's `mask` is in force (set by the grid). */
   masked = false;

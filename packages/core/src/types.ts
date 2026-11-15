@@ -131,7 +131,8 @@ export interface ColDef<T = any> {
   colId?: string;
   field?: string;
   headerName?: string;
-  headerTooltip?: string;
+  /** Header tooltip: text, true (the header name) or a function. */
+  headerTooltip?: TooltipDefinition<T>;
   width?: number;
   /** Keep this column's width when the grid stretches columns to fit (autoSizeStrategy). */
   suppressSizeToFit?: boolean;
@@ -140,10 +141,12 @@ export interface ColDef<T = any> {
   flex?: number;
   hide?: boolean;
   pinned?: PinnedSide | boolean;
-  lockPosition?: boolean;
+  /** Keep the column in place; 'left' / 'right' keep it at that edge. */
+  lockPosition?: boolean | 'left' | 'right';
   resizable?: boolean;
   sortable?: boolean;
-  sort?: SortDirection;
+  /** 'asc' / 'desc', or { direction, type: 'absolute' } to sort by absolute value. */
+  sort?: SortDirection | SortDef;
   sortIndex?: number;
   comparator?: (a: unknown, b: unknown, nodeA: RowNode<T>, nodeB: RowNode<T>, isDescending: boolean) => number;
   /** A built-in filter ('text', 'number', 'date', 'set', 'boolean', 'multi'), or your own filter component (IFilter). */
@@ -165,9 +168,12 @@ export interface ColDef<T = any> {
   /** Return an error message to reject an edit, or null to accept. */
   validator?: (value: unknown, params: ValueSetterParams<T>) => string | null;
   valueGetter?: string | ((params: ValueGetterParams<T>) => unknown);
-  valueFormatter?: (params: ValueFormatterParams<T>) => string;
-  valueSetter?: (params: ValueSetterParams<T>) => boolean;
-  valueParser?: (params: ValueParserParams<T>) => unknown;
+  /** A function, or an expression string such as "'£' + x" (x = the value). */
+  valueFormatter?: ((params: ValueFormatterParams<T>) => string) | string;
+  /** A function, or an expression string such as "data.qty = Number(newValue)". */
+  valueSetter?: ((params: ValueSetterParams<T>) => boolean) | string;
+  /** A function, or an expression string such as "Number(newValue)". */
+  valueParser?: ((params: ValueParserParams<T>) => unknown) | string;
   cellRenderer?: CellRenderer<T>;
   cellRendererParams?: Record<string, unknown>;
   /** In a column group: show this column only when the group is 'open' or only when it is 'closed'. */
@@ -181,8 +187,9 @@ export interface ColDef<T = any> {
   cellClass?: string | string[] | ((params: CellClassParams<T>) => string | string[] | undefined);
   cellClassRules?: Record<string, (params: CellClassParams<T>) => boolean>;
   cellStyle?: Partial<CSSStyleDeclaration> | ((params: CellClassParams<T>) => Partial<CSSStyleDeclaration> | undefined);
-  headerClass?: string;
-  type?: 'numericColumn' | 'rightAligned' | 'dateColumn' | string;
+  headerClass?: string | string[] | ((params: { colDef: ColDef<T>; column: Column<T> | null; api: GridApi<T> }) => string | string[] | undefined);
+  /** One or more column types: built-in ('numericColumn', 'rightAligned', 'dateColumn') or from gridOptions.columnTypes. */
+  type?: 'numericColumn' | 'rightAligned' | 'dateColumn' | string | string[];
   aggFunc?: AggFunc;
   enableValue?: boolean;
   rowGroup?: boolean;
@@ -195,9 +202,9 @@ export interface ColDef<T = any> {
    */
   spanRows?: boolean | ((params: { valueA: unknown; valueB: unknown; nodeA: import('./row-node.js').RowNode<T>; nodeB: import('./row-node.js').RowNode<T>; column: unknown; colDef: unknown }) => boolean);
   enablePivot?: boolean;
-  checkboxSelection?: boolean;
+  checkboxSelection?: boolean | ((params: CellClassParams<T>) => boolean);
   headerCheckboxSelection?: boolean;
-  rowDrag?: boolean;
+  rowDrag?: boolean | ((params: CellClassParams<T>) => boolean);
   suppressMovable?: boolean;
   suppressMenu?: boolean;
   /**
@@ -217,11 +224,143 @@ export interface ColDef<T = any> {
   /** Edit the aggregated value on group rows: the change is spread over the rows in the group. */
   groupRowEditable?: boolean | ((params: { node: RowNode<T>; colDef: ColDef<T> }) => boolean);
   /** How an edit on a group row is spread over its rows (default: proportional for sum, the same value for the others). */
-  groupRowValueSetter?: (params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void;
+  groupRowValueSetter?: boolean | ((params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void);
   /** Show the value as a percentage: of the grand total, of its parent group, or of its row (pivot). */
   showValuesAs?: ShowValuesAs;
   /** Set on columns made with the calculated-column editor (they can be edited and removed there). */
   calculated?: boolean;
+
+  /* ---- AG Grid 36 column properties ---- */
+  /** The data type: 'text' | 'number' | 'boolean' | 'date' | 'dateString' | 'object' | your own (dataTypeDefinitions); true infers it; false turns it off. */
+  cellDataType?: string | boolean;
+  /** Cells in this column may hold formulas ("=…"). */
+  allowFormula?: boolean;
+  /** A calculated column's expression (calculatedColumns), e.g. "price * qty". */
+  calculatedExpression?: string;
+  calculatedColumnReadOnly?: boolean;
+  /** The key used to group, set-filter and pivot complex values. */
+  keyCreator?: (params: { value: unknown; data: T | undefined; node: RowNode<T> | null; colDef: ColDef<T>; column: Column<T>; api: GridApi<T> }) => string;
+  /** How two values are compared for changes (cell flash, undo). */
+  equals?: (a: unknown, b: unknown) => boolean;
+  /** Cell tooltip: text, true (the value) or a function. */
+  tooltip?: TooltipDefinition<T>;
+  tooltipComponentSelector?: (params: TooltipComponentParams<T>) => { component: GridComponent<TooltipComponentParams<T>>; params?: Record<string, unknown> } | undefined;
+  /** Icons for this column, by name (e.g. sortAscending: '<svg…>' or an element factory). */
+  icons?: Record<string, string | (() => string | HTMLElement)>;
+  /** Keyboard navigation skips this cell. */
+  suppressNavigable?: boolean | ((params: CellClassParams<T>) => boolean);
+  /** No note actions for these cells. */
+  suppressNoteActions?: boolean | ((params: CellClassParams<T>) => boolean);
+  /** Return true to let the browser handle a key in this column instead of the grid. */
+  suppressKeyboardEvent?: (params: { event: KeyboardEvent; editing: boolean; node: RowNode<T>; data: T | undefined; column: Column<T>; colDef: ColDef<T>; api: GridApi<T> }) => boolean;
+  suppressPaste?: boolean | ((params: CellClassParams<T>) => boolean);
+  suppressFillHandle?: boolean;
+  initialHide?: boolean;
+  /** Users can't hide or show the column (menus, tool panel). */
+  lockVisible?: boolean;
+  /** Exports use the valueFormatter (default true). */
+  useValueFormatterForExport?: boolean;
+  /** Edit with one click in this column. */
+  singleClickEdit?: boolean;
+  /** Imported / pasted text goes through the valueParser (default true). */
+  useValueParserForImport?: boolean;
+  onCellValueChanged?: (event: GridEvent<T>) => void;
+  onCellClicked?: (event: GridEvent<T>) => void;
+  onCellDoubleClicked?: (event: GridEvent<T>) => void;
+  onCellContextMenu?: (event: GridEvent<T>) => void;
+  /** The text the quick filter searches in this column. */
+  getQuickFilterText?: (params: { value: unknown; node: RowNode<T>; data: T | undefined; column: Column<T>; colDef: ColDef<T>; api: GridApi<T> }) => string;
+  /** The value the column filter tests (instead of the cell value). */
+  filterValueGetter?: string | ((params: { data: T | undefined; node: RowNode<T>; colDef: ColDef<T>; column: Column<T>; api: GridApi<T>; getValue: (field: string) => unknown }) => unknown);
+  suppressFloatingFilterButton?: boolean;
+  /** Your own date picker for date filters. */
+  dateComponent?: GridComponent<Record<string, unknown>>;
+  dateComponentParams?: Record<string, unknown>;
+  /** The text Find searches in this column. */
+  getFindText?: (params: { value: unknown; node: RowNode<T>; data: T | undefined; column: Column<T>; colDef: ColDef<T>; api: GridApi<T> }) => string | null;
+  /** Legacy tabbed column menu: which tabs to show. */
+  menuTabs?: Array<'filterMenuTab' | 'generalMenuTab' | 'columnsMenuTab'>;
+  columnChooserParams?: { suppressColumnFilter?: boolean; suppressColumnSelectAll?: boolean; suppressColumnExpandAll?: boolean; suppressSyncLayoutWithGrid?: boolean };
+  /** No menu button in this header. */
+  suppressHeaderMenuButton?: boolean;
+  /** Column menu items: names of built-in items and your own, or a function. */
+  mainMenuItems?: Array<string | MenuItemDef> | ((params: { column: Column<T>; defaultItems: string[]; api: GridApi<T> }) => Array<string | MenuItemDef>);
+  columnMenuItems?: Array<string | MenuItemDef> | ((params: { column: Column<T>; defaultItems: string[]; api: GridApi<T> }) => Array<string | MenuItemDef>);
+  contextMenuItems?: Array<string | MenuItemDef> | ((params: GetContextMenuItemsParams<T>) => Array<string | MenuItemDef>);
+  /** How integrated charts use the column. */
+  chartDataType?: 'category' | 'series' | 'time' | 'excluded';
+  initialPinned?: boolean | 'left' | 'right';
+  /** Users can't change the pinning. */
+  lockPinned?: boolean;
+  initialPivot?: boolean;
+  pivotIndex?: number | null;
+  initialPivotIndex?: number;
+  pivotComparator?: (a: string, b: string) => number;
+  pivotSort?: SortDirection;
+  initialPivotSort?: SortDirection;
+  /** What a row still loading (infinite / server-side) shows in this column. */
+  loadingCellRenderer?: GridComponent<Record<string, unknown>>;
+  loadingCellRendererParams?: Record<string, unknown>;
+  loadingCellRendererSelector?: (params: { node: RowNode<T> }) => { component: GridComponent<Record<string, unknown>>; params?: Record<string, unknown> } | undefined;
+  /** Flash cells in this column when their value changes. */
+  enableCellChangeFlash?: boolean;
+  /** The text shown while dragging a row by this column's handle. */
+  rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
+  /** Drag rows out of the grid by this cell (HTML drag and drop). */
+  dndSource?: boolean | ((params: CellClassParams<T>) => boolean);
+  dndSourceOnRowDrag?: (params: { rowNode: RowNode<T>; dragEvent: DragEvent }) => void;
+  initialRowGroup?: boolean;
+  initialRowGroupIndex?: number;
+  initialAggFunc?: AggFunc;
+  valueIndex?: number | null;
+  initialValueIndex?: number;
+  /** The aggregation used when the column becomes a value column (default 'sum'). */
+  defaultAggFunc?: string;
+  /** The aggregations users may pick for this column. */
+  allowedAggFuncs?: string[];
+  initialShowValuesAs?: ShowValuesAs;
+  showValuesAsDef?: { type: ShowValuesAs } & Record<string, unknown>;
+  /** Users can choose Show Values As for this column (column menu). */
+  enableShowValuesAs?: boolean;
+  /** Group by parts of a date column: ['year', 'month'] (or your own column definitions). */
+  groupHierarchy?: Array<string | ColDef<T>>;
+  initialSort?: SortDirection | SortDef;
+  initialSortIndex?: number;
+  /** The order clicking the header steps through, e.g. ['desc', 'asc', null]. */
+  sortingOrder?: Array<SortDirection | SortDef>;
+  /** Show the "not sorted" icon on sortable columns. */
+  unSortIcon?: boolean;
+  /** How many rows this cell spans (AG Grid rowSpan). */
+  rowSpan?: (params: CellClassParams<T>) => number;
+  initialWidth?: number;
+  initialFlex?: number;
+  /** Auto-size leaves this column alone. */
+  suppressAutoSize?: boolean;
+  /** Pivot result columns: the value column they show. */
+  pivotValueColumn?: Column<T> | null;
+  pivotTotalColumnIds?: string[];
+  /** Don't stretch this header up through empty group rows. */
+  suppressSpanHeaderHeight?: boolean;
+  /** Users can rename the column from its header (editableHeader is the same). */
+  headerNameEditable?: boolean;
+  /** The header text from a function or expression. */
+  headerValueGetter?: string | ((params: { colDef: ColDef<T>; column: Column<T> | null; location: string | null; api: GridApi<T> }) => string);
+  headerStyle?: Partial<CSSStyleDeclaration> | ((params: { colDef: ColDef<T>; column: Column<T> | null; api: GridApi<T> }) => Partial<CSSStyleDeclaration> | undefined);
+  /** Return true to let the browser handle a key on this header. */
+  suppressHeaderKeyboardEvent?: (params: { event: KeyboardEvent; column: Column<T>; colDef: ColDef<T>; api: GridApi<T> }) => boolean;
+  toolPanelClass?: string | string[] | ((params: { colDef: ColDef<T>; column: Column<T> | null; api: GridApi<T> }) => string | string[] | undefined);
+  /** Hide from the columns tool panel. */
+  suppressColumnsToolPanel?: boolean;
+  /** Hide from the filters tool panel. */
+  suppressFiltersToolPanel?: boolean;
+  pivotKeys?: string[];
+  /** ARIA role of the cells (default 'gridcell'). */
+  cellAriaRole?: string;
+  /** Anything you want to keep with the column. */
+  context?: unknown;
+  /** No context menu on this header. */
+  suppressHeaderContextMenu?: boolean;
+
   /** Pick a renderer per row, e.g. a sparkline for some rows (return undefined for the default). */
   cellRendererSelector?: (params: CellRendererParams<T>) => { component: CellRenderer<T>; params?: Record<string, unknown> } | undefined;
   /** Wrap long text onto several lines instead of cutting it off with "…". */
@@ -249,9 +388,35 @@ export interface ColDef<T = any> {
 
 export interface ColGroupDef<T = any> {
   groupId?: string;
-  headerName: string;
+  headerName?: string;
   children: Array<ColDef<T> | ColGroupDef<T>>;
-  headerClass?: string;
+  headerClass?: string | string[];
+  /** Show this group only when its parent group is 'open' or 'closed'. */
+  columnGroupShow?: 'open' | 'closed';
+  /** Don't keep the group's label in view while scrolling sideways. */
+  suppressStickyLabel?: boolean;
+  /** Your own group header component. */
+  headerGroupComponent?: GridComponent<HeaderGroupComponentParams<T>>;
+  headerGroupComponentParams?: Record<string, unknown>;
+  mainMenuItems?: Array<string | MenuItemDef> | ((params: { columnGroup: unknown; defaultItems: string[]; api: GridApi<T> }) => Array<string | MenuItemDef>);
+  columnMenuItems?: Array<string | MenuItemDef> | ((params: { columnGroup: unknown; defaultItems: string[]; api: GridApi<T> }) => Array<string | MenuItemDef>);
+  headerNameEditable?: boolean;
+  headerValueGetter?: string | ((params: { colDef: ColGroupDef<T>; columnGroup: unknown; location: string | null; api: GridApi<T> }) => string);
+  headerTooltip?: TooltipDefinition<T>;
+  headerStyle?: Partial<CSSStyleDeclaration> | ((params: { colDef: ColGroupDef<T>; api: GridApi<T> }) => Partial<CSSStyleDeclaration> | undefined);
+  suppressHeaderKeyboardEvent?: (params: { event: KeyboardEvent; api: GridApi<T> }) => boolean;
+  toolPanelClass?: string | string[] | ((params: { colDef: ColGroupDef<T>; api: GridApi<T> }) => string | string[] | undefined);
+  suppressColumnsToolPanel?: boolean;
+  suppressFiltersToolPanel?: boolean;
+  tooltipComponent?: GridComponent<TooltipComponentParams<T>>;
+  tooltipComponentParams?: Record<string, unknown>;
+  pivotKeys?: string[];
+  cellAriaRole?: string;
+  context?: unknown;
+  wrapHeaderText?: boolean;
+  autoHeaderHeight?: boolean;
+  suppressHeaderContextMenu?: boolean;
+
   /** Open by default when children use columnGroupShow. */
   openByDefault?: boolean;
   /** Keep the children together: they can't be moved out of the group. */
@@ -608,6 +773,12 @@ export type GridEventListener<T = any> = (event: GridEvent<T>) => void;
 export interface GridOptions<T = any> {
   columnDefs?: AnyColDef<T>[];
   defaultColDef?: ColDef<T>;
+  /** Reusable column settings by name; a colDef picks them with `type: 'name'` or `type: ['a', 'b']`. */
+  columnTypes?: Record<string, ColDef<T>>;
+  /** Default settings for column groups. */
+  defaultColGroupDef?: Partial<ColGroupDef<T>>;
+  /** Anything you want callbacks to see (params.context). */
+  context?: unknown;
   rowData?: T[] | null;
   getRowId?: (params: { data: T; parentKeys?: string[]; level?: number }) => string;
   rowModelType?: 'clientSide' | 'infinite' | 'serverSide' | 'viewport';
@@ -986,4 +1157,23 @@ export interface QuickAccessItem<T = any> {
   shortcut?: string;
   action(api: import('./api.js').GridApi<T>): void;
   disabled?(api: import('./api.js').GridApi<T>): boolean;
+}
+
+/** Sort direction with a type: 'absolute' sorts by magnitude (-50 next to 50). */
+export interface SortDef {
+  direction: SortDirection;
+  type?: 'default' | 'absolute';
+}
+
+/** A tooltip: fixed text, true (use the value or header name), or a function returning the text. */
+export type TooltipDefinition<T = any> = boolean | string | ((params: { value: unknown; data: T | undefined; node: RowNode<T> | null; colDef: ColDef<T> | null; column: Column<T> | null; location: string; api: GridApi<T> }) => string | null | undefined);
+
+export interface HeaderGroupComponentParams<T = any> {
+  displayName: string;
+  columnGroup: import('./column-group.js').ColumnGroup<T>;
+  /** Open or close the group (columnGroupShow). */
+  setExpanded(expanded: boolean): void;
+  setTooltip(value: string): void;
+  api: GridApi<T>;
+  [key: string]: unknown;
 }
