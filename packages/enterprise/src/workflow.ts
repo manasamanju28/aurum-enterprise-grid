@@ -260,10 +260,10 @@ export function createCellComments<T>(grid: Grid<T>, opts: CellCommentsOptions):
       if (text) add(rowId, colId, text, kind);
     };
     const out = [
-      { name: 'Add comment…', icon: 'edit', action: ask('comment') },
-      { name: 'Flag data issue…', icon: 'filter', action: ask('issue') },
+      { name: grid.t('addComment', 'Add comment…'), icon: 'edit', action: ask('comment') },
+      { name: grid.t('flagDataIssue', 'Flag data issue…'), icon: 'filter', action: ask('issue') },
     ];
-    if (n && opts.onShow) out.push({ name: `View comments (${n})…`, icon: 'history', action: async () => opts.onShow?.(items.filter((c) => c.rowId === rowId && c.colId === colId), { rowId, colId }) });
+    if (n && opts.onShow) out.push({ name: grid.t('viewComments', 'View comments ({0})…', [n]), icon: 'history', action: async () => opts.onShow?.(items.filter((c) => c.rowId === rowId && c.colId === colId), { rowId, colId }) });
     return out;
   };
   grid.hooks.cellClass.add(cellClass);

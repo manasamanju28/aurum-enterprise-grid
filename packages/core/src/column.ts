@@ -26,6 +26,11 @@ export class Column<T = any> {
   isAutoGroup = false;
   /** The row-number column (gridOptions.rowNumbers). */
   isRowNumber = false;
+  /** groupDisplayType 'multipleColumns': the grouped column this auto column shows, and its level. */
+  showRowGroup: string | null = null;
+  groupLevel = 0;
+  /** Show the value as a percentage (colDef.showValuesAs, or chosen in the column menu). */
+  showValuesAs: import('./types.js').ShowValuesAs | null = null;
 
   constructor(colId: string, colDef: ColDef<T>) {
     this.colId = colId;
@@ -40,6 +45,7 @@ export class Column<T = any> {
     this.rowGroupIndex = colDef.rowGroupIndex ?? null;
     this.pivotActive = !!colDef.pivot;
     this.aggFunc = colDef.aggFunc ?? null;
+    this.showValuesAs = colDef.showValuesAs && colDef.showValuesAs !== 'value' ? colDef.showValuesAs : null;
   }
 
   getColId(): string {

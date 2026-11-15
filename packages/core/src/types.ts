@@ -211,7 +211,15 @@ export interface ColDef<T = any> {
   suppressHeaderFilterButton?: boolean;
   /** Spreadsheet-style formula evaluated per row, e.g. "=quantity*price". */
   formula?: string;
-  showRowGroup?: boolean;
+  showRowGroup?: boolean | string;
+  /** Group (and pivot) a date column by 'year', 'quarter', 'month', 'week', 'day' or 'hour', or by your own key function. */
+  groupInterval?: GroupInterval | ((value: unknown) => string | null);
+  /** Edit the aggregated value on group rows: the change is spread over the rows in the group. */
+  groupRowEditable?: boolean | ((params: { node: RowNode<T>; colDef: ColDef<T> }) => boolean);
+  /** How an edit on a group row is spread over its rows (default: proportional for sum, the same value for the others). */
+  groupRowValueSetter?: (params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void;
+  /** Show the value as a percentage: of the grand total, of its parent group, or of its row (pivot). */
+  showValuesAs?: ShowValuesAs;
   /** Pick a renderer per row, e.g. a sparkline for some rows (return undefined for the default). */
   cellRendererSelector?: (params: CellRendererParams<T>) => { component: CellRenderer<T>; params?: Record<string, unknown> } | undefined;
   /** Wrap long text onto several lines instead of cutting it off with "…". */
@@ -323,6 +331,8 @@ export interface ColumnState {
   rowGroupIndex?: number | null;
   flex?: number | null;
   aggFunc?: AggFuncName | null;
+  /** Show Values As (percent of total, parent or row); absent shows the values. */
+  showValuesAs?: ShowValuesAs | null;
 }
 
 export interface ApplyColumnStateParams {
@@ -416,6 +426,11 @@ export interface LoadSuccessParams<T = any> {
    * and the grid builds the column groups from them.
    */
   pivotResultFields?: string[];
+  /**
+   * Top level only: the aggregated values for the grand total row (grandTotalRow), keyed by field, e.g.
+   * `{ amount: 12345, qty: 678 }`. The server computes them over every row that matches the filters.
+   */
+  grandTotalData?: Partial<T> | Record<string, unknown>;
 }
 
 /** AG Grid `ServerSideTransaction`: changes the server has already made, applied to the loaded rows. */
@@ -453,6 +468,8 @@ export interface IServerSideDatasource<T = any> {
 
 export interface MenuItemDef {
   name: string;
+  /** A stable id for code that looks items up (the name is translated). */
+  key?: string;
   action?: () => void;
   disabled?: boolean;
   checked?: boolean;
@@ -672,7 +689,19 @@ export interface GridOptions<T = any> {
   getDataPath?: (data: T) => string[];
   groupDefaultExpanded?: number;
   autoGroupColumnDef?: ColDef<T>;
-  groupDisplayType?: 'singleColumn';
+  /**
+   * How group rows are shown: 'singleColumn' (one "Group" column, the default), 'multipleColumns' (one
+   * column per grouped field) or 'groupRows' (each group is a full-width row).
+   */
+  groupDisplayType?: 'singleColumn' | 'multipleColumns' | 'groupRows';
+  /** Subtotal row under each open group ('bottom'), or totals on the group row itself ('top', the default). */
+  groupTotalRow?: 'top' | 'bottom' | ((params: { node: RowNode<T> }) => 'top' | 'bottom' | undefined);
+  /** @deprecated use groupTotalRow: 'bottom'. */
+  groupIncludeFooter?: boolean;
+  /** With groupDisplayType 'multipleColumns': hide an open group's own row and show its name on its first child. */
+  groupHideOpenParents?: boolean;
+  /** With row grouping: dragging rows (rowDrag) onto another group moves them there by changing the grouped values. */
+  rowDragRegroup?: boolean;
   rowGroupPanelShow?: 'always' | 'never';
   suppressAggFuncInHeader?: boolean;
   /** @deprecated use grandTotalRow: 'bottom'. Kept working for compatibility. */
@@ -910,3 +939,6 @@ export interface FullWidthCellRendererParams<T = any> {
   api: import('./api.js').GridApi<T>;
   [key: string]: unknown;
 }
+
+export type GroupInterval = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour';
+export type ShowValuesAs = 'value' | 'percentOfGrandTotal' | 'percentOfParentTotal' | 'percentOfRowTotal';

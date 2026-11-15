@@ -27,3 +27,4 @@ export { createComponent } from './components.js';
 export type { ComponentHandle } from './components.js';
 export { translate } from './locale.js';
 export { inferColumnDefs } from './auto-columns.js';
+export { groupKeyOf, dateIntervalKey, BLANK_GROUP_KEY } from './group-keys.js';

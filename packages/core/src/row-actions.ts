@@ -19,7 +19,7 @@ export interface RowActionsOptions<T> {
  */
 export function rowActionsRenderer<T>(opts: RowActionsOptions<T> = {}) {
   return (p: { node: RowNode<T>; data?: T; api: GridApi<T> }): HTMLElement => {
-    const wrap = h('div', { class: 'agr-row-actions', role: 'group', 'aria-label': 'Row actions' });
+    const wrap = h('div', { class: 'agr-row-actions', role: 'group', 'aria-label': p.api.t('rowActions', 'Row actions') });
     if (!p.data || p.node.group) return wrap;
     const api = p.api;
     const editing = api.isRowEditing(p.node);
@@ -41,13 +41,13 @@ export function rowActionsRenderer<T>(opts: RowActionsOptions<T> = {}) {
     };
     if (opts.edit !== false) {
       if (editing) {
-        wrap.append(btn('check', 'Save row', 'agr-row-action-save', () => api.saveRowEdit()), btn('close', 'Cancel editing', '', () => api.cancelRowEdit()));
+        wrap.append(btn('check', api.t('saveRow', 'Save row'), 'agr-row-action-save', () => api.saveRowEdit()), btn('close', api.t('cancelEditing', 'Cancel editing'), '', () => api.cancelRowEdit()));
       } else {
-        wrap.append(btn('edit', 'Edit row', '', () => api.startEditingRow(rowIndex())));
+        wrap.append(btn('edit', api.t('editRow', 'Edit row'), '', () => api.startEditingRow(rowIndex())));
       }
     }
     if (opts.delete && !editing) {
-      wrap.append(btn('trash', 'Delete row', 'agr-row-action-danger', async () => {
+      wrap.append(btn('trash', api.t('deleteRow', 'Delete row'), 'agr-row-action-danger', async () => {
         const data = p.data as T;
         if (opts.confirmDelete && !(await opts.confirmDelete(data, p.node))) return;
         api.applyTransaction({ remove: [data] });

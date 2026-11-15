@@ -235,6 +235,13 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
   }
 
   /** Block states of every store, keyed by the store's route (`''` for the top level). */
+  /** Grand total values from the server (top-level success({ grandTotalData })). */
+  private grandTotal: Record<string, unknown> | null = null;
+
+  getGrandTotalData(): Record<string, unknown> | null {
+    return this.grandTotal;
+  }
+
   getCacheState(): Array<{ route: string[]; rowCount: number; lastRowKnown: boolean; blocks: Record<number, string> }> {
     return [...this.stores.values()].map((s) => {
       const blocks: Record<number, string> = {};
@@ -341,10 +348,11 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
         request,
         parentNode: store.parentNode,
         api: this.host.api,
-        success: ({ rowData, rowCount, pivotResultFields }) => {
+        success: ({ rowData, rowCount, pivotResultFields, grandTotalData }) => {
           if (settled) return;
           done();
           if (stale()) return;
+          if (store.level === 0 && grandTotalData) this.grandTotal = grandTotalData as Record<string, unknown>;
           if (pivot && pivotResultFields) this.setPivotFields(pivotResultFields);
           const nodes = rowData.map((data, i) => this.makeNode(store, rowGroupCols, data, startRow + i));
           store.blocks.set(b, { state: 'loaded', nodes });

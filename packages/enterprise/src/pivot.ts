@@ -1,4 +1,4 @@
-import { aggregate, type AggFuncName, type ColDef, type GridModule, type Grid } from '@aurum-grid/core';
+import { aggregate, groupKeyOf, type AggFuncName, type ColDef, type Column, type GridModule, type Grid } from '@aurum-grid/core';
 
 export interface PivotValue {
   colId: string;
@@ -27,13 +27,18 @@ type Getter = (row: any, colId: string) => unknown;
 const SEP = ' | ';
 
 /** Pure pivot computation (unit-tested). */
-export function computePivot(rows: any[], config: PivotConfig, get: Getter = (r, k) => r?.[k], headerOf: (colId: string) => string = (c) => c): PivotResult {
+export function computePivot(
+  rows: any[], config: PivotConfig, get: Getter = (r, k) => r?.[k], headerOf: (colId: string) => string = (c) => c,
+  /** The bucket of a value (e.g. a date column's groupInterval: '2024-03'); default: the value itself. */
+  keyOf?: (colId: string, value: unknown) => unknown,
+): PivotResult {
   const pivotKeySet = new Set<string>();
   const buckets = new Map<string, { dims: unknown[]; cells: Map<string, unknown[][]> }>();
+  const key = (k: string, row: unknown) => (keyOf ? keyOf(k, get(row, k)) : get(row, k));
   for (const row of rows) {
-    const dims = config.rows.map((k) => get(row, k));
+    const dims = config.rows.map((k) => key(k, row));
     const rk = dims.map((d) => String(d ?? '(Blanks)')).join('\u0001');
-    const pk = config.columns.length ? config.columns.map((k) => String(get(row, k) ?? '(Blanks)')).join(SEP) : '';
+    const pk = config.columns.length ? config.columns.map((k) => String(key(k, row) ?? '(Blanks)')).join(SEP) : '';
     pivotKeySet.add(pk);
     let b = buckets.get(rk);
     if (!b) buckets.set(rk, (b = { dims, cells: new Map() }));
@@ -100,12 +105,17 @@ export const PivotModule: GridModule = {
   name: 'PivotModule',
   install(grid: Grid<any>) {
     const st: PivotState = { active: false, config: null, saved: null };
-    let meta: { headers: Record<string, string>; fields: Record<string, string> } = { headers: {}, fields: {} };
+    let meta: { headers: Record<string, string>; fields: Record<string, string>; cols: Record<string, Column> } = { headers: {}, fields: {}, cols: {} };
     const apply = () => {
       if (!st.config || !st.saved) return;
       const source = st.saved.rowData as any[];
       const getter: Getter = (row, colId) => row?.[meta.fields[colId] ?? colId];
-      const res = computePivot(source, st.config, getter, (id) => meta.headers[id] ?? id);
+      // date columns with a groupInterval pivot by year / quarter / month… instead of by exact date
+      const keyOf = (colId: string, v: unknown) => {
+        const col = meta.cols[colId];
+        return col?.colDef.groupInterval ? groupKeyOf(col, v) : v;
+      };
+      const res = computePivot(source, st.config, getter, (id) => meta.headers[id] ?? id, keyOf);
       grid.setColumnDefs(res.columnDefs as any);
       grid.setRowData(res.rowData);
       grid.eRoot.classList.add('agr-pivot-mode');
@@ -126,9 +136,10 @@ export const PivotModule: GridModule = {
             const pivots = grid.getColumns().filter((c) => c.pivotActive).map((c) => c.colId);
             st.config = { rows: groups, columns: pivots, values };
           }
-          meta = { headers: {}, fields: {} };
+          meta = { headers: {}, fields: {}, cols: {} };
           for (const c of grid.getColumns()) {
             meta.headers[c.colId] = c.headerName;
+            meta.cols[c.colId] = c;
             if (c.colDef.field) meta.fields[c.colId] = c.colDef.field;
           }
           st.saved = { columnDefs: grid.getColumnDefs(), rowData: grid.getRowData(), columnState: grid.getColumnState() };

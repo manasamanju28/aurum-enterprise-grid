@@ -73,6 +73,7 @@ export class RichSelectEditor<T = any> implements ICellEditor<T> {
   private selected = new Set<unknown>();
   private value: unknown;
   private params!: ICellEditorParams<T>;
+  private tr: (k: string, d: string, v?: Array<string | number>) => string = (_k, d) => d;
   private readonly id = `agr-rs-${++seq}`;
 
   constructor(private readonly multi = false) {}
@@ -85,16 +86,18 @@ export class RichSelectEditor<T = any> implements ICellEditor<T> {
     this.options = editorOptions({ ...p, values: fallback ?? p.values }, refData);
     this.value = params.value;
     if (this.multi) for (const v of Array.isArray(params.value) ? params.value : params.value == null || params.value === '' ? [] : [params.value]) this.selected.add(v);
-    const label = `Edit ${params.column.headerName}`;
+    const tr = (k: string, d: string, v?: Array<string | number>) => (params.api as unknown as { t?: (k: string, d: string, v?: Array<string | number>) => string }).t?.(k, d, v) ?? d.replace(/\{(\d+)\}/g, (m, i) => String(v?.[Number(i)] ?? m));
+    this.tr = tr;
+    const label = tr('editColumn', 'Edit {0}', [params.column.headerName]);
     this.search = h('input', {
       class: 'agr-input agr-rs-search', type: 'text', role: 'combobox', autocomplete: 'off',
-      'aria-label': `${label} — type to search`, 'aria-expanded': 'true', 'aria-controls': `${this.id}-list`, 'aria-autocomplete': 'list',
+      'aria-label': tr('typeToSearch', '{0} — type to search', [label]), 'aria-expanded': 'true', 'aria-controls': `${this.id}-list`, 'aria-autocomplete': 'list',
     });
     if (params.eventKey && params.eventKey.length === 1) this.search.value = params.eventKey;
     this.list = h('div', { class: 'agr-rs-list', id: `${this.id}-list`, role: 'listbox', 'aria-label': label, 'aria-multiselectable': this.multi ? 'true' : undefined });
     const kids: Node[] = [this.search, this.list];
     if (this.multi) {
-      const done = h('button', { type: 'button', class: 'agr-btn agr-btn-primary agr-rs-done', text: 'Done' });
+      const done = h('button', { type: 'button', class: 'agr-btn agr-btn-primary agr-rs-done', text: this.tr('done', 'Done') });
       done.addEventListener('click', () => params.stopEditing(false));
       kids.push(h('div', { class: 'agr-rs-foot' }, [h('span', { class: 'agr-muted agr-rs-count', 'aria-live': 'polite' }), done]));
     }
@@ -145,7 +148,7 @@ export class RichSelectEditor<T = any> implements ICellEditor<T> {
 
   private render(): void {
     if (!this.shown.length) {
-      this.list.replaceChildren(h('div', { class: 'agr-muted agr-rs-empty', role: 'presentation', text: 'No matches' }));
+      this.list.replaceChildren(h('div', { class: 'agr-muted agr-rs-empty', role: 'presentation', text: this.tr('noMatches', 'No matches') }));
       this.search.removeAttribute('aria-activedescendant');
       return;
     }

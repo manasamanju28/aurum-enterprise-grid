@@ -86,16 +86,16 @@ export const AdvancedFilterModule: GridModule = {
         const preview = h('code', { class: 'agr-adv-preview' });
         const render = () => {
           wrap.replaceChildren();
-          const joinSel = h('select', { class: 'agr-input', 'aria-label': 'Match' });
-          for (const [v, t] of [['AND', 'all conditions (AND)'], ['OR', 'any condition (OR)']]) joinSel.append(h('option', { value: v, text: t, selected: draft.op === v }));
+          const joinSel = h('select', { class: 'agr-input', 'aria-label': grid.t('match', 'Match') });
+          for (const [v, t] of [['AND', grid.t('allConditions', 'all conditions (AND)')], ['OR', grid.t('anyCondition', 'any condition (OR)')]]) joinSel.append(h('option', { value: v, text: t, selected: draft.op === v }));
           joinSel.addEventListener('change', () => {
             draft.op = joinSel.value as 'AND' | 'OR';
             updatePreview();
           });
-          wrap.append(h('label', { class: 'agr-inline-field' }, [h('span', { text: 'Match:' }), joinSel]));
+          wrap.append(h('label', { class: 'agr-inline-field' }, [h('span', { text: grid.t('matchLabel', 'Match:') }), joinSel]));
           draft.conditions.forEach((c, i) => {
             if (c.type === 'join') {
-              const del = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': `Remove condition group ${i + 1}`, title: 'Remove' }, [icon('close', 13)]);
+              const del = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': grid.t('removeConditionGroup', 'Remove condition group {0}', [i + 1]), title: grid.t('remove', 'Remove') }, [icon('close', 13)]);
               del.addEventListener('click', () => {
                 draft.conditions.splice(i, 1);
                 render();
@@ -107,15 +107,15 @@ export const AdvancedFilterModule: GridModule = {
               return;
             }
             const cond = c;
-            const colSel = h('select', { class: 'agr-input', 'aria-label': `Condition ${i + 1} column` });
+            const colSel = h('select', { class: 'agr-input', 'aria-label': grid.t('conditionColumn', 'Condition {0} column', [i + 1]) });
             for (const col of cols) colSel.append(h('option', { value: col.colId, text: col.headerName, selected: col.colId === cond.colId }));
             const ops = isNum(cond.colId) ? NUM_OPS : TEXT_OPS;
-            const opSel = h('select', { class: 'agr-input', 'aria-label': `Condition ${i + 1} operator` });
-            for (const o of ops) opSel.append(h('option', { value: o, text: OP_TEXT[o], selected: o === cond.op }));
-            const val = h('input', { class: 'agr-input', 'aria-label': `Condition ${i + 1} value`, type: isNum(cond.colId) ? 'number' : 'text', placeholder: 'Value' });
+            const opSel = h('select', { class: 'agr-input', 'aria-label': grid.t('conditionOperator', 'Condition {0} operator', [i + 1]) });
+            for (const o of ops) opSel.append(h('option', { value: o, text: grid.t(`advOp_${o}`, OP_TEXT[o]), selected: o === cond.op }));
+            const val = h('input', { class: 'agr-input', 'aria-label': grid.t('conditionValue', 'Condition {0} value', [i + 1]), type: isNum(cond.colId) ? 'number' : 'text', placeholder: grid.t('value', 'Value') });
             val.value = cond.value == null ? '' : String(cond.value);
             val.hidden = cond.op === 'blank' || cond.op === 'notBlank';
-            const del = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': `Remove condition ${i + 1}`, title: 'Remove' }, [icon('close', 13)]);
+            const del = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': grid.t('removeCondition', 'Remove condition {0}', [i + 1]), title: grid.t('remove', 'Remove') }, [icon('close', 13)]);
             colSel.addEventListener('change', () => {
               cond.colId = colSel.value;
               cond.op = isNum(cond.colId) ? 'greaterThan' : 'contains';
@@ -136,31 +136,31 @@ export const AdvancedFilterModule: GridModule = {
             });
             wrap.append(h('div', { class: 'agr-adv-row' }, [colSel, opSel, val, del]));
           });
-          const add = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: '+ Add condition' });
+          const add = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: grid.t('addCondition', '+ Add condition') });
           add.addEventListener('click', () => {
             const first = cols[0]?.colId ?? '';
             draft.conditions.push({ type: 'condition', colId: first, op: isNum(first) ? 'greaterThan' : 'contains', value: '' });
             render();
           });
-          const apply = h('button', { type: 'button', class: 'agr-btn', text: 'Apply' });
+          const apply = h('button', { type: 'button', class: 'agr-btn', text: grid.t('apply', 'Apply') });
           apply.addEventListener('click', () => {
             const valid = draft.conditions.filter((c) => c.type === 'join' || c.op === 'blank' || c.op === 'notBlank' || (c.value !== '' && c.value != null));
             api.setAdvancedFilterModel(valid.length ? { ...draft, conditions: valid } : null);
             grid.popups.close();
           });
-          const clear = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: 'Clear' });
+          const clear = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: grid.t('clear', 'Clear') });
           clear.addEventListener('click', () => {
             api.setAdvancedFilterModel(null);
             grid.popups.close();
           });
-          wrap.append(add, h('div', { class: 'agr-adv-label', text: 'Expression' }), preview, h('div', { class: 'agr-adv-actions' }, [clear, apply]));
+          wrap.append(add, h('div', { class: 'agr-adv-label', text: grid.t('expression', 'Expression') }), preview, h('div', { class: 'agr-adv-actions' }, [clear, apply]));
           updatePreview();
         };
         const updatePreview = () => {
           preview.textContent = describeAdvancedFilter(draft, (id) => grid.getColumn(id)?.headerName ?? id) || '(no conditions)';
         };
         render();
-        grid.popups.show(anchor, h('div', {}, [h('div', { class: 'agr-popup-title', text: 'Advanced filter' }), wrap]), { label: 'Advanced filter builder' });
+        grid.popups.show(anchor, h('div', {}, [h('div', { class: 'agr-popup-title', text: grid.t('advancedFilter', 'Advanced filter') }), wrap]), { label: grid.t('advancedFilterBuilder', 'Advanced filter builder') });
       },
     };
     Object.assign(grid, api);

@@ -2,6 +2,9 @@ import type { Grid } from './grid.js';
 import type { RowNode } from './row-node.js';
 import { h, icon } from './utils.js';
 
+/** Internal marker: the drop would leave the row where it is. */
+const CURRENT = '\u0000current';
+
 interface DragSession<T> {
   nodes: RowNode<T>[];
   fromIndex: number;
@@ -42,10 +45,11 @@ export class RowDragController<T> {
   blockedReason(): string | null {
     const g = this.grid;
     if (!g.options.rowDragManaged) return null;
-    if (g.isInfinite()) return 'Reordering is not available with server-loaded rows';
-    if (g.getSortColumns().length) return 'Clear sorting to reorder rows';
-    if (g.isAnyFilterPresent()) return 'Clear filters to reorder rows';
-    if (g.getRowGroupColumns().length || g.options.treeData) return 'Remove grouping to reorder rows';
+    if (g.isInfinite()) return g.t('reorderNotAvailable', 'Reordering is not available with server-loaded rows');
+    if (g.getSortColumns().length) return g.t('reorderClearSort', 'Clear sorting to reorder rows');
+    if (g.isAnyFilterPresent()) return g.t('reorderClearFilters', 'Clear filters to reorder rows');
+    if (g.options.treeData) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
+    if (g.getRowGroupColumns().length && !g.options.rowDragRegroup) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     return null;
   }
 
@@ -54,8 +58,8 @@ export class RowDragController<T> {
       class: 'agr-row-drag-handle',
       role: 'button',
       tabindex: '-1',
-      'aria-label': 'Drag to reorder row (keyboard: Alt+Shift+Up or Down)',
-      title: 'Drag to reorder · Alt+Shift+↑/↓',
+      'aria-label': this.grid.t('dragToReorderAria', 'Drag to reorder row (keyboard: Alt+Shift+Up or Down)'),
+      title: this.grid.t('dragToReorderTitle', 'Drag to reorder · Alt+Shift+↑/↓'),
     }, [icon('grip', 14)]);
     btn.addEventListener('pointerdown', (e) => this.onPointerDown(e, node, btn));
     return btn;
@@ -129,7 +133,7 @@ export class RowDragController<T> {
     g.eBody.append(s.indicator);
     for (const n of s.nodes) g.refreshRowCells(n);
     g.dispatch('rowDragEnter', { node: lead, rowIndex: s.fromIndex, event: e });
-    g.announce(`Picked up ${title}. Move the pointer to choose a position, release to drop, Escape to cancel.`);
+    g.announce(g.t('pickedUp', 'Picked up {0}. Move the pointer to choose a position, release to drop, Escape to cancel.', [title]));
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -168,7 +172,7 @@ export class RowDragController<T> {
     const reason = this.blockedReason();
     const sameSpot = s.nodes.length === 1 && (insertion === s.fromIndex || insertion === s.fromIndex + 1);
     s.valid = !reason && !sameSpot;
-    s.reason = reason ?? (sameSpot ? 'Current position' : '');
+    s.reason = reason ?? (sameSpot ? CURRENT : '');
     const ind = s.indicator!;
     ind.style.top = `${g.rowTop(insertion) - 2}px`;
     ind.classList.toggle('agr-drop-invalid', !!reason);
@@ -177,15 +181,15 @@ export class RowDragController<T> {
     const firstCol = g.getAllDisplayedColumns().find((c) => !c.colDef.checkboxSelection || c.colDef.field);
     const targetName = target && firstCol ? g.getCellFormatted(target, firstCol.colId) : '';
     const text = reason
-      ? `Can't drop here — ${reason}`
+      ? g.t('cantDropHere', "Can't drop here — {0}", [reason])
       : sameSpot
-        ? 'Current position'
+        ? g.t('currentPosition', 'Current position')
         : insertion >= count
-          ? 'Drop at the end'
-          : `Drop before ${targetName || `row ${insertion + 1}`}`;
+          ? g.t('dropAtEnd', 'Drop at the end')
+          : g.t('dropBefore', 'Drop before {0}', [targetName || g.t('rowN', 'row {0}', [insertion + 1])]);
     (ind.firstElementChild as HTMLElement).textContent = text;
     if (s.ghostStatus) {
-      s.ghostStatus.replaceChildren(reason ? icon('block', 12) : icon('check', 12), h('span', { text: reason ? `Can't drop — ${reason}` : sameSpot ? 'Current position' : `Move to position ${Math.min(insertion, count) + (insertion > s.fromIndex ? 0 : 1)}` }));
+      s.ghostStatus.replaceChildren(reason ? icon('block', 12) : icon('check', 12), h('span', { text: reason ? g.t('cantDrop', "Can't drop — {0}", [reason]) : sameSpot ? g.t('currentPosition', 'Current position') : g.t('moveToPosition', 'Move to position {0}', [Math.min(insertion, count) + (insertion > s.fromIndex ? 0 : 1)]) }));
     }
     s.ghost?.classList.toggle('agr-ghost-invalid', !!reason);
     g.eRoot.classList.toggle('agr-drop-not-allowed', !!reason);
@@ -232,7 +236,7 @@ export class RowDragController<T> {
     for (const n of s.nodes) g.refreshRowCells(n);
     if (cancel || s.insertion == null) {
       g.dispatch('rowDragCancel', { node: s.nodes[0] });
-      g.announce('Move cancelled');
+      g.announce(g.t('moveCancelled', 'Move cancelled'));
       return;
     }
     if (!g.options.rowDragManaged) {
@@ -240,15 +244,60 @@ export class RowDragController<T> {
       return;
     }
     if (!s.valid) {
-      g.announce(s.reason && s.reason !== 'Current position' ? `Can't move row: ${s.reason}` : 'Row not moved');
+      g.announce(s.reason && s.reason !== CURRENT ? g.t('cantMoveRow', "Can't move row: {0}", [s.reason]) : g.t('rowNotMoved', 'Row not moved'));
       return;
     }
     this.moveNodes(s.nodes, s.insertion, s.fromIndex);
   }
 
+  /**
+   * rowDragRegroup: rows dropped among another group's rows move into that group — the grouped columns
+   * take that group's values (one undo step). Groups made with a groupInterval can't be targeted.
+   */
+  private regroup(nodes: RowNode<T>[], insertion: number): boolean {
+    const g = this.grid;
+    const count = g.getDisplayedRowCount();
+    // the row just above the drop point decides the group (a group row means "into this group")
+    const above = g.getDisplayedRowAtIndex(Math.max(0, Math.min(insertion, count) - 1));
+    const below = g.getDisplayedRowAtIndex(Math.min(insertion, count - 1));
+    const target = above && insertion > 0 ? above : below;
+    if (!target) return false;
+    const group: RowNode<T> | null = target.group && target.data === undefined ? (target.footer ? target.sibling : target) : target.parent;
+    if (!group) return false;
+    const path: Array<{ colId: string; key: string | null }> = [];
+    for (let n: RowNode<T> | null = group; n && n.group; n = n.parent) path.unshift({ colId: n.field ?? '', key: n.key });
+    const cols = g.getRowGroupColumns();
+    if (cols.some((c) => c.colDef.groupInterval)) {
+      g.announce(g.t('cantRegroupInterval', "Can't move rows into groups made from date ranges"));
+      return true;
+    }
+    const changes: Array<{ node: RowNode<T>; colId: string; value: unknown }> = [];
+    for (const node of nodes) {
+      for (const { colId, key } of path) {
+        const col = g.getColumn(colId);
+        if (!col) continue;
+        const current = g.getCellValue(node, colId);
+        const asKey = current == null || current === '' ? '(Blanks)' : current instanceof Date ? null : String(current);
+        if (asKey === key) continue;
+        const value = key === '(Blanks)' ? null : typeof current === 'number' ? Number(key) : key;
+        changes.push({ node, colId, value });
+      }
+    }
+    if (!changes.length) {
+      g.announce(g.t('rowNotMoved', 'Row not moved'));
+      return true;
+    }
+    const res = g.setCellValues(changes, 'rowDrag', { ignoreEditable: true });
+    g.refreshModel();
+    g.dispatch('rowDragEnd', { node: nodes[0], nodes, overIndex: insertion, overNode: group } as never, g.options.onRowDragEnd);
+    g.announce(g.t('movedToGroup', 'Moved to {0}', [path.map((p) => p.key).join(' › ')]) + (res.rejected ? g.t('fillRejected', ', {0} not editable or invalid', [res.rejected]) : ''));
+    return true;
+  }
+
   /** Move nodes so they land before displayed row `insertion`. */
   moveNodes(nodes: RowNode<T>[], insertion: number, fromIndex: number): void {
     const g = this.grid;
+    if (g.getRowGroupColumns().length && g.options.rowDragRegroup && this.regroup(nodes, insertion)) return;
     const pageOffset = g.options.pagination ? g.paginationGetCurrentPage() * g.paginationGetPageSize() : 0;
     const target = pageOffset + insertion;
     const before = nodes.filter((n) => n.sourceIndex < target).length;
@@ -260,7 +309,7 @@ export class RowDragController<T> {
     const focus = g.getFocusedCell();
     if (focus) g.setFocusedCell(newIndex, focus.colId);
     g.dispatch('rowDragEnd', { node: nodes[0], nodes, overIndex: insertion, fromIndex, toIndex: newIndex } as never, g.options.onRowDragEnd);
-    g.announce(`Moved to position ${newIndex + 1}`);
+    g.announce(g.t('movedToPosition', 'Moved to position {0}', [newIndex + 1]));
   }
 
   /** Keyboard reordering. Returns true if the key was handled. */
@@ -273,7 +322,7 @@ export class RowDragController<T> {
     e.preventDefault();
     const reason = this.blockedReason();
     if (reason) {
-      g.announce(`Can't move row: ${reason}`);
+      g.announce(g.t('cantMoveRow', "Can't move row: {0}", [reason]));
       return true;
     }
     const node = g.getDisplayedRowAtIndex(f.rowIndex);
@@ -281,7 +330,7 @@ export class RowDragController<T> {
     const count = g.getDisplayedRowCount();
     const up = e.key === 'ArrowUp';
     if ((up && f.rowIndex === 0) || (!up && f.rowIndex >= count - 1)) {
-      g.announce(up ? 'Already at the top' : 'Already at the bottom');
+      g.announce(up ? g.t('alreadyAtTop', 'Already at the top') : g.t('alreadyAtBottom', 'Already at the bottom'));
       return true;
     }
     this.moveNodes([node], up ? f.rowIndex - 1 : f.rowIndex + 2, f.rowIndex);

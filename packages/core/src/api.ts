@@ -233,6 +233,8 @@ export interface GridApi<T = any> {
   /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
   getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
   isColumnFilterActive(colId: string): boolean;
+  /** Show a column's values as a percentage of the grand total, parent group or row ('value' shows the values). */
+  setColumnShowValuesAs(colId: string, mode: import('./types.js').ShowValuesAs | null): void;
   // column selection (gridOptions.columnSelection)
   setColumnsSelected(colIds: string[], selected: boolean, clearOthers?: boolean): void;
   getSelectedColumns(): Column<T>[];

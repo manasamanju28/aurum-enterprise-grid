@@ -381,7 +381,7 @@ export const ExcelExportModule: GridModule = {
       exportDataAsExcel(p: ExcelExportParams = {}) {
         const bytes = build(p);
         downloadBlob(p.fileName ?? 'aurum-grid-export.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-        grid.announce('Excel export ready');
+        grid.announce(grid.t('excelExportReady', 'Excel export ready'));
         return bytes;
       },
       async importExcel(file: Blob | ArrayBuffer, p: { mode?: 'replace' | 'append' } = {}) {

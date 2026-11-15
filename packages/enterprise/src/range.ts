@@ -175,7 +175,7 @@ export const RangeSelectionModule: GridModule = {
         anchor = { row: dir === 'up' ? to : b.r0, col: dir === 'left' ? to : b.c0 };
         end = { row: dir === 'down' ? to : b.r1, col: dir === 'right' ? to : b.c1 };
         changed();
-        grid.announce(`Filled ${applied} cell${applied === 1 ? '' : 's'}${rejected ? `, ${rejected} not editable or invalid` : ''}`);
+        grid.announce((applied === 1 ? grid.t('filledOneCell', 'Filled 1 cell') : grid.t('filledCells', 'Filled {0} cells', [applied])) + (rejected ? grid.t('fillRejected', ', {0} not editable or invalid', [rejected]) : ''));
         grid.dispatch('fillEnd' as never, { applied, rejected, direction: dir } as never);
         return applied;
       },
@@ -343,9 +343,9 @@ export const RangeSelectionModule: GridModule = {
     const status = () => {
       const a = api.getRangeAggregates();
       if (!a) return [];
-      const items = [{ label: 'Count', value: a.count.toLocaleString() }];
+      const items = [{ label: grid.t('count', 'Count'), value: a.count.toLocaleString() }];
       if (a.numericCount) {
-        items.push({ label: 'Sum', value: fmt(a.sum) }, { label: 'Avg', value: fmt(a.avg) }, { label: 'Min', value: fmt(a.min) }, { label: 'Max', value: fmt(a.max) });
+        items.push({ label: grid.t('sum', 'Sum'), value: fmt(a.sum) }, { label: grid.t('avg', 'Avg'), value: fmt(a.avg) }, { label: grid.t('min', 'Min'), value: fmt(a.min) }, { label: grid.t('max', 'Max'), value: fmt(a.max) });
       }
       return items;
     };
@@ -392,7 +392,7 @@ export const RangeSelectionModule: GridModule = {
       }
       const { applied, rejected } = grid.setCellValues(changes, 'paste');
       const notDone = rejected + skipped;
-      grid.announce(`Pasted ${applied} cell${applied === 1 ? '' : 's'}${notDone ? `; ${notDone} could not be changed` : ''}`);
+      grid.announce((applied === 1 ? grid.t('pastedOneCell', 'Pasted 1 cell') : grid.t('pastedCells', 'Pasted {0} cells', [applied])) + (notDone ? grid.t('notChanged', '; {0} could not be changed', [notDone]) : ''));
       return applied;
     };
     grid.hooks.paste.add(paste);

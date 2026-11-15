@@ -80,6 +80,9 @@ export class ClientRowModel<T = any> {
   private quickCache = new WeakMap<RowNode<T>, string>();
   private idCounter = 0;
   filteredLeafCount = 0;
+  /** groupHideOpenParents: row id → the hidden open groups whose names that row shows. */
+  openParentStarts = new Map<string, RowNode<T>[]>();
+  private footerCache = new Map<string, RowNode<T>>();
 
   constructor(readonly host: RowModelHost<T>) {}
 
@@ -218,6 +221,7 @@ export class ClientRowModel<T = any> {
     }
     this.sortTree(this.root);
     this.flat = [];
+    this.openParentStarts.clear();
     this.flatten(this.root.childrenAfterFilter, this.flat);
   }
 
@@ -320,10 +324,63 @@ export class ClientRowModel<T = any> {
     return this.host.getValue(col, n);
   }
 
+  /** Where a group's subtotal goes: 'bottom' adds a footer row under its children. */
+  private totalRowFor(n: RowNode<T>): 'top' | 'bottom' | undefined {
+    const o = this.host.options;
+    if (o.treeData) return undefined;
+    const opt = o.groupTotalRow ?? (o.groupIncludeFooter ? 'bottom' : undefined);
+    if (typeof opt === 'function') {
+      try {
+        return opt({ node: n });
+      } catch {
+        return undefined;
+      }
+    }
+    return opt;
+  }
+
+  private footerOf(n: RowNode<T>): RowNode<T> {
+    let f = this.footerCache.get(n.id);
+    if (!f) {
+      f = new RowNode<T>(`footer_${n.id}`);
+      f.footer = true;
+      f.group = true;
+      f.leafGroup = true;
+      this.footerCache.set(n.id, f);
+    }
+    f.key = n.key;
+    f.field = n.field;
+    f.level = n.level;
+    f.parent = n.parent;
+    f.aggData = n.aggData;
+    f.sibling = n;
+    f.allLeafChildren = n.allLeafChildren;
+    f.serverChildCount = n.serverChildCount;
+    return f;
+  }
+
   private flatten(list: RowNode<T>[], out: RowNode<T>[]): void {
+    const o = this.host.options;
+    const hideOpen = !!o.groupHideOpenParents && o.groupDisplayType === 'multipleColumns' && !o.treeData;
     for (const n of list) {
+      if (hideOpen && n.group && n.expanded && n.data === undefined && n.childrenAfterFilter.length) {
+        // the open group's row is hidden; its first visible descendant shows its name instead
+        const start = out.length;
+        this.flatten(n.childrenAfterFilter, out);
+        const first = out[start];
+        if (first) {
+          const list2 = this.openParentStarts.get(first.id) ?? [];
+          list2.push(n);
+          this.openParentStarts.set(first.id, list2);
+        }
+        if (this.totalRowFor(n) === 'bottom') out.push(this.footerOf(n));
+        continue;
+      }
       out.push(n);
-      if (n.group && n.expanded) this.flatten(n.childrenAfterFilter, out);
+      if (n.group && n.expanded) {
+        this.flatten(n.childrenAfterFilter, out);
+        if (n.data === undefined && !n.leafGroup && this.totalRowFor(n) === 'bottom') out.push(this.footerOf(n));
+      }
       if (n.master && n.expanded && this.masterDetailOn()) {
         let d = this.detailCache.get(n.id);
         if (!d) {

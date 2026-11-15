@@ -47,6 +47,8 @@ export interface ServerSideModel<T = any> extends LazyRowModel<T> {
   applyTransaction(tx: ServerSideTransaction<T>): ServerSideTransactionResult<T>;
   /** Pivot mode or pivot columns changed. */
   resetPivot(): void;
+  /** The grand total values the server sent with the top level (LoadSuccessParams.grandTotalData). */
+  getGrandTotalData?(): Record<string, unknown> | null;
 }
 
 export type ServerSideModelFactory = <T>(host: ServerSideHost<T>) => ServerSideModel<T>;

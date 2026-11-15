@@ -35,10 +35,10 @@ export const ContextMenuModule: GridModule = {
     const provider = (params: { defaultItems: MenuItemDef[] }): MenuItemDef[] => {
       const g = grid as any;
       // Excel and PDF join the core "Export" submenu so related actions stay together.
-      const exportMenu = params.defaultItems.find((i) => i.name === 'Export' && i.subMenu);
+      const exportMenu = params.defaultItems.find((i) => (i.key === 'export' || i.name === 'Export') && i.subMenu);
       if (exportMenu?.subMenu) {
-        if (typeof g.exportDataAsExcel === 'function') exportMenu.subMenu.splice(1, 0, { name: 'Excel (.xlsx)', action: () => g.exportDataAsExcel() });
-        if (typeof g.exportDataAsPdf === 'function') exportMenu.subMenu.push({ name: '', separator: true }, { name: 'Print / Save as PDF', action: () => g.exportDataAsPdf() });
+        if (typeof g.exportDataAsExcel === 'function') exportMenu.subMenu.splice(1, 0, { name: grid.t('excelXlsx', 'Excel (.xlsx)'), action: () => g.exportDataAsExcel() });
+        if (typeof g.exportDataAsPdf === 'function') exportMenu.subMenu.push({ name: '', separator: true }, { name: grid.t('printPdf', 'Print / Save as PDF'), action: () => g.exportDataAsPdf() });
       }
       const items: MenuItemDef[] = [];
       if (grid.options.onChartRequest) {
@@ -46,34 +46,34 @@ export const ContextMenuModule: GridModule = {
         const selected = grid.getSelectedNodes().length;
         const source: 'range' | 'selection' | 'rows' = ranged ? 'range' : selected ? 'selection' : 'rows';
         const req = (chartType?: string) => () => grid.options.onChartRequest!({ api: grid, source, chartType });
-        const sub = (pairs: Array<[string, string]>): MenuItemDef[] => pairs.map(([name, t]) => ({ name, action: req(t) }));
+        const sub = (pairs: Array<[string, string]>): MenuItemDef[] => pairs.map(([name, t]) => ({ name: grid.t(`chart_${t}`, name), action: req(t) }));
         items.push({
-          name: ranged ? 'Chart range' : selected ? `Chart ${selected} selected row${selected === 1 ? '' : 's'}` : 'Chart rows in view', icon: 'chart',
+          name: ranged ? grid.t('chartRange', 'Chart range') : selected ? (selected === 1 ? grid.t('chartOneSelectedRow', 'Chart 1 selected row') : grid.t('chartSelectedRows', 'Chart {0} selected rows', [selected])) : grid.t('chartRowsInView', 'Chart rows in view'), icon: 'chart',
           subMenu: [
-            { name: 'Open integrated chart…', icon: 'chart', action: req() },
+            { name: grid.t('openIntegratedChart', 'Open integrated chart…'), icon: 'chart', action: req() },
             { name: '', separator: true },
-            { name: 'Column', subMenu: sub([['Grouped', 'column'], ['Stacked', 'stackedColumn'], ['100% stacked', 'normalizedColumn']]) },
-            { name: 'Bar', subMenu: sub([['Grouped', 'bar'], ['Stacked', 'stackedBar'], ['100% stacked', 'normalizedBar']]) },
-            { name: 'Pie', subMenu: sub([['Pie', 'pie'], ['Donut', 'donut'], ['Nightingale rose', 'nightingale']]) },
-            { name: 'Line', action: req('line') },
-            { name: 'Area', subMenu: sub([['Area', 'area'], ['Stacked', 'stackedArea'], ['100% stacked', 'normalizedArea']]) },
-            { name: 'X Y (scatter)', subMenu: sub([['Scatter', 'scatter'], ['Bubble', 'bubble']]) },
-            { name: 'Polar', subMenu: sub([['Radar line', 'radar'], ['Radar area', 'radarArea'], ['Radial bar', 'radialBar']]) },
-            { name: 'Statistical', subMenu: sub([['Histogram', 'histogram'], ['Box plot', 'boxPlot'], ['Range bar', 'rangeBar']]) },
-            { name: 'Hierarchical', subMenu: sub([['Treemap', 'treemap'], ['Sunburst', 'sunburst']]) },
-            { name: 'Specialized', subMenu: sub([['Heatmap', 'heatmap'], ['Waterfall', 'waterfall'], ['Gauge', 'gauge']]) },
-            { name: 'Funnel', subMenu: sub([['Funnel', 'funnel'], ['Pyramid', 'pyramid']]) },
-            { name: 'Combination', action: req('combo') },
+            { name: grid.t('chartGroup_column', 'Column'), subMenu: sub([['Grouped', 'column'], ['Stacked', 'stackedColumn'], ['100% stacked', 'normalizedColumn']]) },
+            { name: grid.t('chartGroup_bar', 'Bar'), subMenu: sub([['Grouped', 'bar'], ['Stacked', 'stackedBar'], ['100% stacked', 'normalizedBar']]) },
+            { name: grid.t('chartGroup_pie', 'Pie'), subMenu: sub([['Pie', 'pie'], ['Donut', 'donut'], ['Nightingale rose', 'nightingale']]) },
+            { name: grid.t('chart_line', 'Line'), action: req('line') },
+            { name: grid.t('chartGroup_area', 'Area'), subMenu: sub([['Area', 'area'], ['Stacked', 'stackedArea'], ['100% stacked', 'normalizedArea']]) },
+            { name: grid.t('chartGroup_xy', 'X Y (scatter)'), subMenu: sub([['Scatter', 'scatter'], ['Bubble', 'bubble']]) },
+            { name: grid.t('chartGroup_polar', 'Polar'), subMenu: sub([['Radar line', 'radar'], ['Radar area', 'radarArea'], ['Radial bar', 'radialBar']]) },
+            { name: grid.t('chartGroup_statistical', 'Statistical'), subMenu: sub([['Histogram', 'histogram'], ['Box plot', 'boxPlot'], ['Range bar', 'rangeBar']]) },
+            { name: grid.t('chartGroup_hierarchical', 'Hierarchical'), subMenu: sub([['Treemap', 'treemap'], ['Sunburst', 'sunburst']]) },
+            { name: grid.t('chartGroup_specialized', 'Specialized'), subMenu: sub([['Heatmap', 'heatmap'], ['Waterfall', 'waterfall'], ['Gauge', 'gauge']]) },
+            { name: grid.t('chartGroup_funnel', 'Funnel'), subMenu: sub([['Funnel', 'funnel'], ['Pyramid', 'pyramid']]) },
+            { name: grid.t('chart_combo', 'Combination'), action: req('combo') },
           ],
         });
       }
       const view: MenuItemDef[] = [];
       if (grid.getRowGroupColumns().length || grid.options.treeData) {
-        view.push({ name: 'Expand all', icon: 'expand', action: () => grid.expandAll() }, { name: 'Collapse all', icon: 'collapse', action: () => grid.collapseAll() });
+        view.push({ name: grid.t('expandAll', 'Expand all'), icon: 'expand', action: () => grid.expandAll() }, { name: grid.t('collapseAll', 'Collapse all'), icon: 'collapse', action: () => grid.collapseAll() });
       }
-      view.push({ name: 'Autosize all columns', action: () => grid.autoSizeAllColumns() }, { name: 'Size columns to fit', action: () => grid.sizeColumnsToFit() });
-      items.push({ name: 'View', icon: 'columns', subMenu: view });
-      if (grid.getCurrentUndoSize()) items.push({ name: 'Undo edit', icon: 'undo', shortcut: 'Ctrl+Z', action: () => grid.undoCellEditing() });
+      view.push({ name: grid.t('autosizeAllColumns', 'Autosize all columns'), action: () => grid.autoSizeAllColumns() }, { name: grid.t('sizeColumnsToFit', 'Size columns to fit'), action: () => grid.sizeColumnsToFit() });
+      items.push({ name: grid.t('view', 'View'), icon: 'columns', subMenu: view });
+      if (grid.getCurrentUndoSize()) items.push({ name: grid.t('undoEdit', 'Undo edit'), icon: 'undo', shortcut: 'Ctrl+Z', action: () => grid.undoCellEditing() });
       return items.length ? [{ name: '', separator: true }, ...items] : [];
     };
     grid.hooks.contextMenuItems.add(provider);
@@ -177,7 +177,7 @@ export const SavedViewsModule: GridModule = {
         state.focusedCell = null;
         const view: SavedView = { name: clean, savedAt: new Date().toISOString(), state };
         write([...read().filter((v) => v.name !== clean), view]);
-        grid.announce(`Saved view "${clean}"`);
+        grid.announce(grid.t('savedView', 'Saved view "{0}"', [clean]));
         return view;
       },
       listViews: () => read(),
@@ -185,7 +185,7 @@ export const SavedViewsModule: GridModule = {
         const v = read().find((x) => x.name === name);
         if (!v) return false;
         grid.setState(v.state);
-        grid.announce(`Applied view "${name}"`);
+        grid.announce(grid.t('appliedView', 'Applied view "{0}"', [name]));
         return true;
       },
       deleteView(name: string) {
@@ -205,7 +205,7 @@ export const SavedViewsModule: GridModule = {
         const view: SavedView = { name: clean, savedAt: new Date().toISOString(), state: parsed.state };
         write([...read().filter((v) => v.name !== clean), view]);
         if (opts.apply) grid.setState(view.state);
-        grid.announce(`Imported view "${clean}"`);
+        grid.announce(grid.t('importedView', 'Imported view "{0}"', [clean]));
         return view;
       },
     };
