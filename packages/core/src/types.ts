@@ -220,6 +220,8 @@ export interface ColDef<T = any> {
   groupRowValueSetter?: (params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void;
   /** Show the value as a percentage: of the grand total, of its parent group, or of its row (pivot). */
   showValuesAs?: ShowValuesAs;
+  /** Set on columns made with the calculated-column editor (they can be edited and removed there). */
+  calculated?: boolean;
   /** Pick a renderer per row, e.g. a sparkline for some rows (return undefined for the default). */
   cellRendererSelector?: (params: CellRendererParams<T>) => { component: CellRenderer<T>; params?: Record<string, unknown> } | undefined;
   /** Wrap long text onto several lines instead of cutting it off with "…". */
@@ -351,7 +353,22 @@ export interface GridState {
   expandedGroupIds: string[];
   focusedCell?: { rowIndex: number; colId: string } | null;
   viewMode?: string;
+  /** Rows the user pinned (enableRowPinning). */
+  pinnedRows?: { top: string[]; bottom: string[] };
+  /** Cell notes (cellNotes). */
+  cellNotes?: CellNote[];
+  /** Columns selected with columnSelection. */
+  selectedColumnIds?: string[];
   extra?: Record<string, unknown>;
+}
+
+/** A note attached to one cell (gridOptions.cellNotes). */
+export interface CellNote {
+  rowId: string;
+  colId: string;
+  text: string;
+  author?: string;
+  updatedAt: number;
 }
 
 export interface CellPosition {
@@ -657,6 +674,22 @@ export interface GridOptions<T = any> {
   getRowHeight?: (params: { node: RowNode<T>; data: T | undefined }) => number | undefined;
   /** With no columnDefs, columns are built from the rowData keys and value types (set false to turn this off). */
   autoGenerateColumnDefs?: boolean;
+  /**
+   * Cell formulas: a cell whose value starts with "=" is worked out, e.g. "=price*qty" (same row) or
+   * "=SUM(D1:D20)" (A1 references: columns in definition order, rows in rowData order). Typing "=" in a cell
+   * opens the formula editor.
+   */
+  cellFormulas?: boolean;
+  /** Let users add their own columns from a formula (column menu → Add calculated column…). */
+  enableCalculatedColumns?: boolean;
+  /** Find: highlight every cell containing this text; api.findNext() / findPrevious() move between them. */
+  findSearchValue?: string;
+  /** Show a find bar (also opened with Ctrl/Cmd+F inside the grid; F3 / Shift+F3 move between matches). */
+  findBar?: boolean;
+  /** A toolbar of one-click actions above the grid: true for the defaults, or choose the items (yours included). */
+  quickAccessToolbar?: boolean | { items: Array<QuickAccessBuiltIn | QuickAccessItem<T>> };
+  /** Cell notes: users add a note to any cell from the context menu; a corner mark shows it, hover reads it. */
+  cellNotes?: boolean | { readOnly?: boolean; author?: string };
   /** Let users select whole columns (Ctrl+Space, Alt+click on a header, or the column menu); Ctrl+C copies them. */
   columnSelection?: boolean;
   /** Show a row-number column at the start edge (1, 2, 3…). Pass an object to configure it. */
@@ -756,7 +789,8 @@ export interface GridOptions<T = any> {
   getContextMenuItems?: (params: GetContextMenuItemsParams<T>) => MenuItemDef[];
   suppressContextMenu?: boolean;
 
-  theme?: string | Partial<ThemeTokens>;
+  /** A built-in theme name, theme tokens, or a theme object (themeLight.withParams({ accentColor: '#e11d48' })). */
+  theme?: string | Partial<ThemeTokens> | import('./themes.js').GridTheme;
   /** Show a compact status bar (rows / filtered / selected). Enterprise adds aggregations. */
   /** true for the built-in panels, or { statusPanels: [...] } to choose and order them (yours included). */
   statusBar?: boolean | { statusPanels: StatusPanelDef[] };
@@ -942,3 +976,14 @@ export interface FullWidthCellRendererParams<T = any> {
 
 export type GroupInterval = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour';
 export type ShowValuesAs = 'value' | 'percentOfGrandTotal' | 'percentOfParentTotal' | 'percentOfRowTotal';
+
+export type QuickAccessBuiltIn = 'undo' | 'redo' | 'copy' | 'find' | 'clearFilters' | 'clearSort' | 'autosize' | 'exportCsv' | 'calculatedColumn' | 'density';
+export interface QuickAccessItem<T = any> {
+  key: string;
+  label: string;
+  /** A built-in icon name (e.g. 'download', 'filter', 'chart'); without one the label is shown. */
+  icon?: string;
+  shortcut?: string;
+  action(api: import('./api.js').GridApi<T>): void;
+  disabled?(api: import('./api.js').GridApi<T>): boolean;
+}

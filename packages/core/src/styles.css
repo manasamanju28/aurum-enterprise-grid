@@ -521,3 +521,36 @@
 .agr-status-panels { display: flex; justify-content: space-between; gap: 12px; }
 .agr-status-panels > div { display: flex; gap: 14px; align-items: center; }
 .agr-tooltip-custom { padding: 0; }
+.agr-formula-assist { position: absolute; z-index: 30; min-width: 220px; max-width: 360px; background: var(--agr-popup-bg, var(--agr-bg)); color: var(--agr-fg); border: 1px solid var(--agr-border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); font-size: 12px; padding: 6px 0; }
+.agr-formula-head { display: flex; gap: 10px; padding: 0 10px 4px; align-items: baseline; }
+.agr-formula-address { font-weight: 700; font-variant-numeric: tabular-nums; }
+.agr-formula-result { opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agr-formula-suggestions { border-top: 1px solid var(--agr-border); padding-top: 4px; }
+.agr-formula-item { display: flex; gap: 8px; padding: 3px 10px; cursor: pointer; align-items: baseline; }
+.agr-formula-item:hover, .agr-formula-item.is-first { background: var(--agr-row-hover-bg); }
+.agr-formula-item code { font-weight: 600; }
+.agr-calc-editor { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; width: 320px; max-width: 90vw; }
+.agr-calc-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.agr-calc-formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.agr-calc-status { margin: 0; font-size: 12px; min-height: 1.2em; }
+.agr-calc-status.is-error { color: var(--agr-danger, #c0392b); }
+.agr-calc-status.is-warning { color: var(--agr-warning, #b7791f); }
+.agr-calc-help { margin: 0; font-size: 11px; }
+
+/* ---------- find, quick access toolbar, notes ---------- */
+.agr-find-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--agr-border); background: var(--agr-header-bg); color: var(--agr-header-fg); }
+.agr-find-bar[hidden] { display: none; }
+.agr-find-input { flex: 0 1 260px; min-width: 120px; }
+.agr-find-count { font-size: 12px; min-width: 64px; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.agr-find-match { background: color-mix(in srgb, #f5c542 55%, transparent); color: inherit; border-radius: 2px; }
+.agr-cell-find-active { box-shadow: inset 0 0 0 2px #e0a800; }
+.agr-cell-find-active .agr-find-match { background: #f5c542; color: #1a1a1a; }
+.agr-qat { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--agr-border); background: var(--agr-header-bg); }
+.agr-qat-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--agr-header-fg); cursor: pointer; font: inherit; font-size: 12px; }
+.agr-qat-btn:hover:not([disabled]) { background: var(--agr-row-hover-bg); }
+.agr-qat-btn:focus-visible { outline: 2px solid var(--agr-focus); outline-offset: 1px; }
+.agr-qat-btn[disabled] { opacity: 0.4; cursor: default; }
+.agr-cell-has-note::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent #e0a800 transparent transparent; pointer-events: none; }
+.agr-rtl .agr-cell-has-note::after { right: auto; left: 0; border-width: 8px 8px 0 0; border-color: #e0a800 transparent transparent transparent; }
+.agr-note-editor { display: flex; flex-direction: column; gap: 8px; width: 280px; max-width: 90vw; }
+.agr-note-text { resize: vertical; min-height: 72px; font: inherit; }

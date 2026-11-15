@@ -80,9 +80,10 @@ export const THEMES: Record<string, ThemeTokens> = {
 
 export const THEME_NAMES = Object.keys(THEMES);
 
-export function resolveTheme(theme: string | Partial<ThemeTokens> | undefined): ThemeTokens {
+export function resolveTheme(theme: string | Partial<ThemeTokens> | GridTheme | undefined): ThemeTokens {
   if (!theme) return THEMES.aurum;
   if (typeof theme === 'string') return THEMES[theme] ?? THEMES.aurum;
+  if (isGridTheme(theme)) return { ...theme.tokens };
   const base = THEMES[theme.name ?? ''] ?? (theme.scheme === 'light' ? THEMES.ivory : THEMES.aurum);
   return { ...base, ...theme } as ThemeTokens;
 }
@@ -159,3 +160,115 @@ export function auditThemeContrast(t: ThemeTokens): ContrastIssue[] {
   }
   return out;
 }
+
+/* ---------------- Theming API: theme objects with withParams() ---------------- */
+
+/**
+ * Parameter names accepted by withParams(): our own token names, plus the names AG Grid's theming API
+ * uses for the same things (accentColor, backgroundColor, headerBackgroundColor, spacing…) so themes
+ * move across with little change.
+ */
+export interface ThemeParams extends Partial<Omit<ThemeTokens, 'name' | 'label'>> {
+  accentColor?: string;
+  backgroundColor?: string;
+  foregroundColor?: string;
+  textColor?: string;
+  borderColor?: string;
+  headerBackgroundColor?: string;
+  headerTextColor?: string;
+  oddRowBackgroundColor?: string;
+  rowHoverColor?: string;
+  selectedRowBackgroundColor?: string;
+  rangeSelectionBackgroundColor?: string;
+  fontFamily?: string | string[];
+  fontSize?: number;
+  rowHeight?: number;
+  headerHeight?: number;
+  wrapperBorderRadius?: number;
+  borderRadius?: number;
+  /** Row height and header height follow from the spacing (in px), as in AG Grid. */
+  spacing?: number;
+  /** Rows taller or shorter than the spacing would give (px). */
+  rowVerticalPaddingScale?: number;
+}
+
+export interface GridTheme {
+  readonly kind: 'aurum-theme';
+  readonly name: string;
+  readonly tokens: ThemeTokens;
+  /** A new theme with these parameters changed (the original is untouched). */
+  withParams(params: ThemeParams, name?: string): GridTheme;
+  /** Same theme for a light or dark colour scheme: picks the matching built-in base colours. */
+  withScheme(scheme: 'light' | 'dark'): GridTheme;
+}
+
+export function isGridTheme(v: unknown): v is GridTheme {
+  return !!v && typeof v === 'object' && (v as GridTheme).kind === 'aurum-theme';
+}
+
+/** Turn withParams() parameters (ours or AG Grid style) into theme tokens. */
+export function themeParamsToTokens(p: ThemeParams, base: ThemeTokens): Partial<ThemeTokens> {
+  const out: Partial<ThemeTokens> = {};
+  for (const k of Object.keys(base) as Array<keyof ThemeTokens>) {
+    if (k in p && (p as Record<string, unknown>)[k] != null && k !== 'name' && k !== 'label') (out as Record<string, unknown>)[k] = (p as Record<string, unknown>)[k];
+  }
+  const set = <K extends keyof ThemeTokens>(k: K, v: ThemeTokens[K] | undefined) => {
+    if (v != null && (v as unknown) !== '') out[k] = v;
+  };
+  set('accent', p.accentColor);
+  set('focus', p.accentColor);
+  set('bg', p.backgroundColor);
+  set('rowBg', p.backgroundColor);
+  set('popupBg', p.backgroundColor);
+  set('inputBg', p.backgroundColor);
+  set('fg', p.foregroundColor ?? p.textColor);
+  set('border', p.borderColor);
+  set('headerBg', p.headerBackgroundColor);
+  set('headerFg', p.headerTextColor);
+  set('rowAltBg', p.oddRowBackgroundColor);
+  set('rowHoverBg', p.rowHoverColor);
+  set('selectedBg', p.selectedRowBackgroundColor);
+  set('rangeBg', p.rangeSelectionBackgroundColor);
+  if (p.fontFamily != null) set('font', Array.isArray(p.fontFamily) ? p.fontFamily.map((f) => (/\s/.test(f) && !/^["']/.test(f) ? `"${f}"` : f)).join(', ') : p.fontFamily);
+  set('radius', p.wrapperBorderRadius ?? p.borderRadius);
+  if (p.spacing != null && p.rowHeight == null) set('rowHeight', Math.round(p.spacing * 4.25 * (p.rowVerticalPaddingScale ?? 1)));
+  if (p.spacing != null && p.headerHeight == null) set('headerHeight', Math.round(p.spacing * 5));
+  return out;
+}
+
+/** Make a theme object from a built-in theme name, tokens, or another theme. */
+export function createTheme(base: string | ThemeTokens | GridTheme = 'light', name?: string): GridTheme {
+  const tokens: ThemeTokens = isGridTheme(base) ? { ...base.tokens } : typeof base === 'string' ? { ...(THEMES[base] ?? THEMES.light) } : { ...base };
+  if (name) tokens.name = name;
+  const theme: GridTheme = {
+    kind: 'aurum-theme',
+    name: tokens.name,
+    tokens: Object.freeze(tokens) as ThemeTokens,
+    withParams(params: ThemeParams, newName?: string) {
+      const next = { ...tokens, ...themeParamsToTokens(params, tokens) };
+      next.name = newName ?? `${tokens.name}-custom`;
+      next.label = newName ?? tokens.label;
+      return createTheme(next);
+    },
+    withScheme(scheme: 'light' | 'dark') {
+      if (tokens.scheme === scheme) return theme;
+      const other = scheme === 'dark' ? THEMES.dark : THEMES.light;
+      // keep the fonts, sizes and accent; take the other scheme's surfaces and text colours
+      return createTheme({ ...other, accent: tokens.accent, font: tokens.font, fontSize: tokens.fontSize, rowHeight: tokens.rowHeight, headerHeight: tokens.headerHeight, radius: tokens.radius, name: `${tokens.name}-${scheme}`, label: tokens.label });
+    },
+  };
+  return theme;
+}
+
+export const themeAurum = createTheme('aurum');
+export const themeIvory = createTheme('ivory');
+export const themeLight = createTheme('light');
+export const themeDark = createTheme('dark');
+export const themeMaterial = createTheme('material');
+export const themeFluent = createTheme('fluent');
+export const themeBootstrap = createTheme('bootstrap');
+export const themeHighContrast = createTheme('high-contrast');
+/** For code moving from AG Grid: our nearest built-in looks (not pixel copies of AG Grid's themes). */
+export const themeQuartz = createTheme('light', 'quartz');
+export const themeAlpine = createTheme('light', 'alpine');
+export const themeBalham = createTheme(THEMES.light, 'balham').withParams({ rowHeight: 28, headerHeight: 32, fontSize: 12 }, 'balham');

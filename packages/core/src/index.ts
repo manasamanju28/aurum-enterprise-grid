@@ -9,11 +9,15 @@ export { InfiniteRowModel } from './infinite.js';
 export type { LazyRowModel, ServerSideHost, ServerSideModel, ServerSideModelFactory, ServerSideCacheState, ViewportHost, ViewportModelFactory } from './lazy.js';
 export { ModuleRegistry, hasEnterpriseFeature, ENTERPRISE_FEATURES } from './modules.js';
 export type { GridModule, EnterpriseFeature } from './modules.js';
-export { THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast } from './themes.js';
-export type { ContrastIssue } from './themes.js';
+export {
+  THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast,
+  createTheme, isGridTheme, themeParamsToTokens, themeAurum, themeIvory, themeLight, themeDark, themeMaterial, themeFluent,
+  themeBootstrap, themeHighContrast, themeQuartz, themeAlpine, themeBalham,
+} from './themes.js';
+export type { ContrastIssue, GridTheme, ThemeParams } from './themes.js';
 export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor, dayKey, NAMED_DATE_RANGES, dateRangesFor, filterUsesText } from './filters.js';
 export type { NamedRangeDef, FilterContext } from './filters.js';
-export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS } from './formula.js';
+export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS, FORMULA_FUNCTIONS, columnLetter, parseA1, isFormulaError } from './formula.js';
 export { toCsv, toTsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';

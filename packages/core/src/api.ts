@@ -187,7 +187,7 @@ export interface GridApi<T = any> {
   flushServerSideTransactions(): void;
 
   // theme, state, views, audit
-  setTheme(theme: string | Partial<ThemeTokens>): void;
+  setTheme(theme: string | Partial<ThemeTokens> | import('./themes.js').GridTheme): void;
   getTheme(): ThemeTokens;
   getState(): GridState;
   setState(state: Partial<GridState>): void;
@@ -241,6 +241,31 @@ export interface GridApi<T = any> {
   clearColumnSelection(): void;
   /** Rename a column in place (colDef.editableHeader). */
   startHeaderEdit(col: Column<T>): void;
+  // find (findSearchValue / findBar)
+  findNext(): void;
+  findPrevious(): void;
+  findGoTo(n: number): void;
+  findClearActive(): void;
+  findGetTotalMatches(): number;
+  findGetActiveMatch(): { node: RowNode<T>; column: Column<T>; rowIndex: number; numInMatch: number } | null;
+  openFindBar(focus?: boolean): void;
+  closeFindBar(): void;
+
+  // cell notes (cellNotes)
+  setCellNote(rowNodeOrId: RowNode<T> | string, colId: string, text: string | null): void;
+  getCellNote(rowId: string, colId: string): import('./types.js').CellNote | null;
+  getCellNotes(): import('./types.js').CellNote[];
+  showCellNoteEditor(node: RowNode<T>, colId: string, anchor?: HTMLElement | { x: number; y: number }): void;
+
+  // formulas and calculated columns
+  isFormulaCell(node: RowNode<T>, colId: string): boolean;
+  getCellFormula(node: RowNode<T>, colId: string): string | null;
+  getCellAddress(node: RowNode<T>, colId: string): string | null;
+  addCalculatedColumn(def: { headerName: string; formula: string; colId?: string; type?: string }): string;
+  updateCalculatedColumn(colId: string, patch: { headerName?: string; formula?: string }): boolean;
+  removeCalculatedColumn(colId: string): boolean;
+  showCalculatedColumnEditor(colId?: string, anchor?: HTMLElement): void;
+
   /** A built-in string in the user's language (localeText / getLocaleText). */
   t(key: string, defaultValue: string, vars?: Array<string | number>): string;
 }

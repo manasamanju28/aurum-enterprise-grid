@@ -1,8 +1,8 @@
 /**
- * Safe spreadsheet-style formula evaluation for calculated columns.
- * Supports numbers, field references (incl. dotted paths), + - * / % ^,
- * parentheses, comparisons (> < >= <= = <>), and the functions
- * ROUND, ABS, MIN, MAX, SQRT, IF. No `eval`, no property access beyond data fields.
+ * Safe spreadsheet-style formula evaluation for calculated columns and cell formulas.
+ * Supports numbers, strings, field references (incl. dotted paths), A1 cell references and ranges
+ * (A1:B10, resolved by the grid), + - * / % ^ &, parentheses, comparisons (> < >= <= = <>), and the
+ * functions listed in FORMULA_FUNCTIONS. No `eval`, no property access beyond data fields.
  */
 
 type Tok = { t: 'num'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string } | { t: 'str'; v: string };
@@ -47,7 +47,7 @@ function tokenize(src: string): Tok[] {
       i += 2;
       continue;
     }
-    if ('+-*/%^()<>=,'.includes(c)) {
+    if ('+-*/%^()<>=,:&'.includes(c)) {
       out.push({ t: 'op', v: c });
       i++;
       continue;
@@ -63,9 +63,31 @@ type Node =
   | { k: 'ref'; v: string }
   | { k: 'un'; op: string; a: Node }
   | { k: 'bin'; op: string; a: Node; b: Node }
-  | { k: 'call'; fn: string; args: Node[] };
+  | { k: 'call'; fn: string; args: Node[] }
+  | { k: 'range'; a: string; b: string };
 
-const FUNCS = new Set(['ROUND', 'ABS', 'MIN', 'MAX', 'SQRT', 'IF']);
+/** Every function a formula can call (the formula editor lists these). */
+export const FORMULA_FUNCTIONS: Array<{ name: string; syntax: string; description: string }> = [
+  { name: 'SUM', syntax: 'SUM(A1:A10, …)', description: 'Adds numbers' },
+  { name: 'AVERAGE', syntax: 'AVERAGE(A1:A10, …)', description: 'Average of numbers' },
+  { name: 'AVG', syntax: 'AVG(A1:A10, …)', description: 'Same as AVERAGE' },
+  { name: 'COUNT', syntax: 'COUNT(A1:A10, …)', description: 'How many numbers' },
+  { name: 'MIN', syntax: 'MIN(a, b, …)', description: 'Smallest number' },
+  { name: 'MAX', syntax: 'MAX(a, b, …)', description: 'Largest number' },
+  { name: 'ROUND', syntax: 'ROUND(x, digits)', description: 'Round to a number of decimals' },
+  { name: 'ABS', syntax: 'ABS(x)', description: 'Absolute value' },
+  { name: 'SQRT', syntax: 'SQRT(x)', description: 'Square root' },
+  { name: 'IF', syntax: 'IF(test, then, else)', description: 'Choose a value' },
+  { name: 'AND', syntax: 'AND(a, b, …)', description: 'True if all are true' },
+  { name: 'OR', syntax: 'OR(a, b, …)', description: 'True if any is true' },
+  { name: 'NOT', syntax: 'NOT(x)', description: 'Opposite of x' },
+  { name: 'CONCAT', syntax: 'CONCAT(a, b, …)', description: 'Join text' },
+  { name: 'LEN', syntax: 'LEN(text)', description: 'Length of text' },
+  { name: 'UPPER', syntax: 'UPPER(text)', description: 'Text in capitals' },
+  { name: 'LOWER', syntax: 'LOWER(text)', description: 'Text in lower case' },
+  { name: 'IFERROR', syntax: 'IFERROR(x, fallback)', description: 'fallback when x is an error' },
+];
+const FUNCS = new Set(FORMULA_FUNCTIONS.map((f) => f.name));
 /** Limits that keep a hostile formula from exhausting the call stack or memory. */
 export const FORMULA_LIMITS = { maxLength: 4000, maxDepth: 64, cacheSize: 500 };
 
@@ -93,7 +115,7 @@ function parse(tokens: Tok[]): Node {
   };
   const add = (): Node => {
     let a = mul();
-    while (isOp('+') || isOp('-')) {
+    while (isOp('+') || isOp('-') || isOp('&')) {
       const op = (tokens[p++] as { v: string }).v;
       a = { k: 'bin', op, a, b: mul() };
     }
@@ -157,6 +179,13 @@ function parse(tokens: Tok[]): Node {
       if (t.v === '__proto__' || t.v.includes('__proto__') || t.v.includes('constructor') || t.v.includes('prototype')) {
         throw new FormulaError('Forbidden identifier');
       }
+      if (isOp(':')) {
+        // a range such as A1:B10
+        p++;
+        const end = tokens[p++];
+        if (!end || end.t !== 'id') throw new FormulaError('Expected a cell after ":"');
+        return { k: 'range', a: t.v, b: end.v };
+      }
       return { k: 'ref', v: t.v };
     }
     throw new FormulaError(`Unexpected token`);
@@ -166,7 +195,12 @@ function parse(tokens: Tok[]): Node {
   return root;
 }
 
-export type FormulaFn = (resolve: (ref: string) => unknown) => unknown;
+export type FormulaFn = (resolve: (ref: string) => unknown, resolveRange?: (from: string, to: string) => unknown[]) => unknown;
+
+/** A formula result that is an error, e.g. "#REF!" or "#DIV/0!" (shown as is in the cell). */
+export function isFormulaError(v: unknown): v is string {
+  return typeof v === 'string' && /^#[A-Z/0-9]+[!?]?$/.test(v);
+}
 
 const cache = new Map<string, FormulaFn>();
 
@@ -176,24 +210,35 @@ export function compileFormula(formula: string): FormulaFn {
   if (hit) return hit;
   if (src.length > FORMULA_LIMITS.maxLength) throw new FormulaError(`Formula is too long (limit ${FORMULA_LIMITS.maxLength} characters)`);
   const ast = parse(tokenize(src));
-  const num = (v: unknown) => (typeof v === 'number' ? v : Number(v));
-  const ev = (n: Node, r: (ref: string) => unknown): unknown => {
+  const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'bigint' ? Number(v) : v == null || v === '' ? 0 : Number(v));
+  const flat = (vals: unknown[]): unknown[] => vals.flatMap((v) => (Array.isArray(v) ? flat(v) : [v]));
+  const nums = (vals: unknown[]): number[] => flat(vals).filter((v) => v != null && v !== '' && typeof v !== 'boolean' && !Number.isNaN(Number(v))).map(num);
+  type R = { r: (ref: string) => unknown; rr?: (a: string, b: string) => unknown[] };
+  const ev = (n: Node, ctx: R): unknown => {
     switch (n.k) {
       case 'num':
       case 'str':
         return n.v;
       case 'ref':
-        return r(n.v);
-      case 'un':
-        return -num(ev(n.a, r));
+        return ctx.r(n.v);
+      case 'range':
+        if (!ctx.rr) throw new FormulaError('Ranges are only allowed in cell formulas');
+        return ctx.rr(n.a, n.b);
+      case 'un': {
+        const a = ev(n.a, ctx);
+        return isFormulaError(a) ? a : -num(a);
+      }
       case 'bin': {
-        const a = ev(n.a, r);
-        const b = ev(n.b, r);
+        const a = ev(n.a, ctx);
+        const b = ev(n.b, ctx);
+        if (n.op === '&') return `${a ?? ''}${b ?? ''}`;
+        if (isFormulaError(a)) return a;
+        if (isFormulaError(b)) return b;
         switch (n.op) {
           case '+': return num(a) + num(b);
           case '-': return num(a) - num(b);
           case '*': return num(a) * num(b);
-          case '/': return num(b) === 0 ? null : num(a) / num(b);
+          case '/': return num(b) === 0 ? (ctx.rr ? '#DIV/0!' : null) : num(a) / num(b);
           case '%': return num(a) % num(b);
           case '^': return num(a) ** num(b);
           case '>': return num(a) > num(b);
@@ -206,16 +251,45 @@ export function compileFormula(formula: string): FormulaFn {
         return null;
       }
       case 'call': {
-        const args = n.args.map((x) => ev(x, r));
+        if (n.fn === 'IFERROR') {
+          let v: unknown;
+          try {
+            v = ev(n.args[0], ctx);
+          } catch {
+            v = '#ERROR!';
+          }
+          return isFormulaError(v) || (typeof v === 'number' && !Number.isFinite(v)) ? ev(n.args[1], ctx) : v;
+        }
+        const args = n.args.map((x) => ev(x, ctx));
         switch (n.fn) {
+          case 'SUM': return nums(args).reduce((x, y) => x + y, 0);
+          case 'AVERAGE':
+          case 'AVG': {
+            const list = nums(args);
+            return list.length ? list.reduce((x, y) => x + y, 0) / list.length : (ctx.rr ? '#DIV/0!' : null);
+          }
+          case 'COUNT': return nums(args).length;
+          case 'AND': return flat(args).every(Boolean);
+          case 'OR': return flat(args).some(Boolean);
+          case 'NOT': return !args[0];
+          case 'CONCAT': return flat(args).map((v) => (v == null ? '' : String(v))).join('');
+          case 'LEN': return String(args[0] ?? '').length;
+          case 'UPPER': return String(args[0] ?? '').toUpperCase();
+          case 'LOWER': return String(args[0] ?? '').toLowerCase();
           case 'ROUND': {
             const d = args[1] == null ? 0 : num(args[1]);
             const f = 10 ** d;
             return Math.round(num(args[0]) * f) / f;
           }
           case 'ABS': return Math.abs(num(args[0]));
-          case 'MIN': return Math.min(...args.map(num));
-          case 'MAX': return Math.max(...args.map(num));
+          case 'MIN': {
+            const list = nums(args);
+            return list.length ? Math.min(...list) : 0;
+          }
+          case 'MAX': {
+            const list = nums(args);
+            return list.length ? Math.max(...list) : 0;
+          }
           case 'SQRT': return Math.sqrt(num(args[0]));
           case 'IF': return args[0] ? args[1] : args[2];
         }
@@ -223,12 +297,28 @@ export function compileFormula(formula: string): FormulaFn {
       }
     }
   };
-  const fn: FormulaFn = (resolve) => ev(ast, resolve);
+  const fn: FormulaFn = (resolve, resolveRange) => ev(ast, { r: resolve, rr: resolveRange });
   if (cache.size >= FORMULA_LIMITS.cacheSize) cache.clear();
   cache.set(src, fn);
   return fn;
 }
 
-export function evaluateFormula(formula: string, resolve: (ref: string) => unknown): unknown {
-  return compileFormula(formula)(resolve);
+export function evaluateFormula(formula: string, resolve: (ref: string) => unknown, resolveRange?: (from: string, to: string) => unknown[]): unknown {
+  return compileFormula(formula)(resolve, resolveRange);
+}
+
+/** Column letters as in a spreadsheet: 0 → A, 25 → Z, 26 → AA. */
+export function columnLetter(index: number): string {
+  let s = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/** "B12" → { col: 1, row: 12 }, or null when it isn't an A1 reference. */
+export function parseA1(ref: string): { col: number; row: number } | null {
+  const m = /^([A-Z]{1,3})([1-9][0-9]*)$/.exec(ref);
+  if (!m) return null;
+  let col = 0;
+  for (const ch of m[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
+  return { col: col - 1, row: Number(m[2]) };
 }
