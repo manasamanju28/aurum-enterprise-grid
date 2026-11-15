@@ -56,5 +56,14 @@ export function groupKeyOf(col: Column, v: unknown): string {
     return k == null || k === '' ? BLANK_GROUP_KEY : String(k);
   }
   if (v == null || v === '') return BLANK_GROUP_KEY;
+  // colDef.keyCreator: the key of complex values (objects) for grouping, pivoting and the set filter
+  if (col.colDef.keyCreator) {
+    try {
+      const k = col.colDef.keyCreator({ value: v, data: undefined, node: null, colDef: col.colDef, column: col, api: undefined as never });
+      return k == null || k === '' ? BLANK_GROUP_KEY : String(k);
+    } catch (err) {
+      console.error('Aurum Grid: keyCreator threw', err);
+    }
+  }
   return String(v instanceof Date ? localIsoDate(v) : v);
 }

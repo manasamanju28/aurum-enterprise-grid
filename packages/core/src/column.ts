@@ -20,7 +20,7 @@ export interface ColumnOwner<T = any> {
   displayedColumnsFor(): Column<T>[];
   colSpanFor(col: Column<T>, node: RowNode<T>): number;
   rowSpanFor(col: Column<T>, node: RowNode<T>): number;
-  displayNameFor(col: Column<T>, location?: string): string;
+  displayNameFor(col: Column<T>, location?: string | null): string;
   autoHeaderHeightFor(col: Column<T>): number;
 }
 
@@ -51,6 +51,10 @@ export class Column<T = any> {
   parent: ColumnGroup<T> | null = null;
   /** The colDef as the user wrote it, before defaultColDef was merged in. */
   userColDef: ColDef<T> = {};
+  /** Order among the pivot columns and the value columns, and the pivot key sort. */
+  pivotIndex: number | null = null;
+  valueIndex: number | null = null;
+  pivotSort: SortDirection = null;
   /** Value columns (aggregation) — set by the column state and the tools panel. */
   valueActive = false;
   private listeners = new Map<string, Set<(e: { type: string; column: Column<T>; source?: string }) => void>>();
@@ -65,20 +69,31 @@ export class Column<T = any> {
   constructor(colId: string, colDef: ColDef<T>) {
     this.colId = colId;
     this.colDef = colDef;
-    this.flex = colDef.flex ?? null;
-    this.actualWidth = clampWidth(colDef.width ?? 160, colDef);
-    this.visible = !colDef.hide;
-    this.pinned = colDef.pinned === true ? 'left' : colDef.pinned || null;
+    // initial* properties apply only when the column is first made (AG Grid)
+    this.flex = colDef.flex ?? colDef.initialFlex ?? null;
+    this.actualWidth = clampWidth(colDef.width ?? colDef.initialWidth ?? 160, colDef);
+    this.visible = !(colDef.hide ?? colDef.initialHide);
+    const pin = colDef.pinned !== undefined ? colDef.pinned : colDef.initialPinned;
+    this.pinned = pin === true ? 'left' : pin || null;
     const sd = colDef.sort ?? colDef.initialSort;
     this.sort = sd == null ? null : typeof sd === 'object' ? sd.direction : sd;
     if (sd && typeof sd === 'object' && sd.type === 'absolute') this.sortType = 'absolute';
-    this.sortIndex = colDef.sortIndex ?? null;
-    this.rowGroupActive = !!colDef.rowGroup || colDef.rowGroupIndex != null;
-    this.rowGroupIndex = colDef.rowGroupIndex ?? null;
-    this.pivotActive = !!colDef.pivot;
+    this.sortIndex = colDef.sortIndex ?? colDef.initialSortIndex ?? null;
+    const rg = colDef.rowGroup ?? colDef.initialRowGroup;
+    const rgi = colDef.rowGroupIndex !== undefined ? colDef.rowGroupIndex : colDef.initialRowGroupIndex;
+    this.rowGroupActive = !!rg || rgi != null;
+    this.rowGroupIndex = rgi ?? null;
+    const pv = colDef.pivot ?? colDef.initialPivot;
+    const pvi = colDef.pivotIndex !== undefined ? colDef.pivotIndex : colDef.initialPivotIndex;
+    this.pivotActive = !!pv || pvi != null;
+    this.pivotIndex = pvi ?? null;
+    this.pivotSort = colDef.pivotSort ?? colDef.initialPivotSort ?? null;
+    const vi = colDef.valueIndex !== undefined ? colDef.valueIndex : colDef.initialValueIndex;
+    this.valueIndex = vi ?? null;
     this.aggFunc = colDef.aggFunc ?? colDef.initialAggFunc ?? null;
     this.valueActive = !!this.aggFunc;
-    this.showValuesAs = colDef.showValuesAs && colDef.showValuesAs !== 'value' ? colDef.showValuesAs : null;
+    const sva = colDef.showValuesAs ?? colDef.initialShowValuesAs;
+    this.showValuesAs = sva && sva !== 'value' ? sva : null;
   }
 
   getColId(): string {
@@ -265,12 +280,11 @@ export class Column<T = any> {
   }
   /** Shown for the open / closed state of every group it is in (columnGroupShow). */
   isShownByGroups(): boolean {
-    let child: Column<T> | ColumnGroup<T> = this;
+    let show = this.colDef.columnGroupShow;
     for (let g = this.parent; g; g = g.parent) {
-      const show = child === this ? this.colDef.columnGroupShow : (child as ColumnGroup<T>).colGroupDef.columnGroupShow;
       if (show === 'open' && !g.expanded) return false;
       if (show === 'closed' && g.expanded && g.isExpandable()) return false;
-      child = g;
+      show = g.colGroupDef.columnGroupShow;
     }
     return true;
   }
@@ -311,7 +325,13 @@ export class Column<T = any> {
   getSort(): SortDirection {
     return this.sort;
   }
+  /** The header text: headerValueGetter when set, else headerName, else the field humanised. */
   get headerName(): string {
+    if (this.colDef.headerValueGetter != null && this.owner) return this.owner.displayNameFor(this, null);
+    return this.baseHeaderName;
+  }
+  /** headerName, else the field humanised (ignores headerValueGetter). */
+  get baseHeaderName(): string {
     return this.colDef.headerName ?? humanize(this.colDef.field ?? this.colId);
   }
   get isNumeric(): boolean {

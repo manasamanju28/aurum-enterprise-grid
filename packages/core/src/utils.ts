@@ -229,3 +229,37 @@ export function prefersReducedMotion(): boolean {
     return false;
   }
 }
+
+const ICON_TAGS = new Set(['svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'title', 'span', 'i', 'b', 'img', 'use', 'defs', 'symbol']);
+/**
+ * An icon given as markup (gridOptions.icons / colDef.icons, AG Grid style) turned into elements
+ * with only harmless tags and attributes: no scripts, event handlers or javascript: URLs.
+ */
+export function iconFromMarkup(markup: string): HTMLElement {
+  const host = document.createElement('span');
+  const doc = new DOMParser().parseFromString(`<body>${markup}</body>`, 'text/html');
+  const copy = (src: Node, into: Node) => {
+    for (const n of Array.from(src.childNodes)) {
+      if (n.nodeType === 3) {
+        into.appendChild(document.createTextNode(n.textContent ?? ''));
+      } else if (n.nodeType === 1) {
+        const el = n as Element;
+        const tag = el.tagName.toLowerCase();
+        if (!ICON_TAGS.has(tag)) continue;
+        const out = el.namespaceURI === 'http://www.w3.org/2000/svg' || tag === 'svg' || into instanceof SVGElement
+          ? document.createElementNS('http://www.w3.org/2000/svg', tag)
+          : document.createElement(tag);
+        for (const a of Array.from(el.attributes)) {
+          const name = a.name.toLowerCase();
+          if (name.startsWith('on') || name === 'style') continue;
+          if ((name === 'href' || name === 'xlink:href' || name === 'src') && !isSafeUrl(a.value)) continue;
+          out.setAttribute(a.name, a.value);
+        }
+        into.appendChild(out);
+        copy(el, out);
+      }
+    }
+  };
+  copy(doc.body, host);
+  return host;
+}

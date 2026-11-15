@@ -11,7 +11,8 @@ export function compileExpression(expr: string): (p: Record<string, unknown>) =>
   let fn = cache.get(expr);
   if (fn) return fn;
   const body = /\breturn\b/.test(expr) ? expr : `return (${expr});`;
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+  // AG Grid expression strings are code by design (as in AG Grid); avoid them under a strict CSP
+  // eslint-disable-next-line no-new-func
   const raw = new Function(...VARS, body) as (...args: unknown[]) => unknown;
   fn = (p) => raw(...VARS.map((v) => (v === 'x' ? p.value : v === 'ctx' ? p.context : p[v])));
   cache.set(expr, fn);

@@ -16,6 +16,10 @@ export interface RowModelHost<T = any> {
   getColumn(colId: string): Column<T> | undefined;
   getValue(col: Column<T>, node: RowNode<T>): unknown;
   getFormatted(col: Column<T>, node: RowNode<T>): string;
+  /** The value a column filter tests: colDef.filterValueGetter, keyCreator (set filter), else the value. */
+  getFilterValue?(col: Column<T>, node: RowNode<T>, filterType?: string): unknown;
+  /** The text the quick filter searches in a cell (colDef.getQuickFilterText, else the formatted value). */
+  getQuickFilterText?(col: Column<T>, node: RowNode<T>): string;
   isExpanded(node: RowNode<T>): boolean;
   /** Extra filters contributed by modules (e.g. Advanced Filter). */
   getFilterHooks(): Array<(node: RowNode<T>) => boolean>;
@@ -248,14 +252,14 @@ export class ClientRowModel<T = any> {
     const cols = this.host.getAllColumns().filter((c) => c.visible);
     return (node) => {
       for (const [col, m, ctx, usesText] of colFilters) {
-        const v = this.host.getValue(col, node);
+        const v = this.host.getFilterValue ? this.host.getFilterValue(col, node, m.filterType) : this.host.getValue(col, node);
         const display = usesText ? this.host.getFormatted(col, node) : undefined;
         if (!evaluateColumnFilter(m, v, display, ctx)) return false;
       }
       if (quickTerms.length) {
         let text = this.quickCache.get(node);
         if (text === undefined) {
-          text = cols.map((c) => this.host.getFormatted(c, node)).join('\u0001').toLowerCase();
+          text = cols.map((c) => (this.host.getQuickFilterText ? this.host.getQuickFilterText(c, node) : this.host.getFormatted(c, node))).join('\u0001').toLowerCase();
           this.quickCache.set(node, text);
         }
         for (const t of quickTerms) if (!text.includes(t)) return false;
@@ -293,14 +297,19 @@ export class ClientRowModel<T = any> {
           return a.group && b.group && !this.host.options.treeData ? 0 : a.sourceIndex - b.sourceIndex;
         });
       }
-      const keyed = list.map((n) => ({ n, k: sortCols.map((c) => (c.colDef.sortAbsolute ? absValue(this.sortValue(c, n)) : this.sortValue(c, n))) }));
+      const keyed = list.map((n) => ({ n, k: sortCols.map((c) => (c.colDef.sortAbsolute || c.sortType === 'absolute' ? absValue(this.sortValue(c, n)) : this.sortValue(c, n))) }));
+      const accented = !!this.host.options.accentedSort;
       keyed.sort((a, b) => {
         for (let i = 0; i < sortCols.length; i++) {
           const col = sortCols[i];
           const desc = col.sort === 'desc';
-          const cmp = col.colDef.comparator && !a.n.group
-            ? col.colDef.comparator(a.k[i], b.k[i], a.n, b.n, desc)
-            : defaultCompare(a.k[i], b.k[i]);
+          // colDef.comparator: one function, or one per sort type ({ default, absolute })
+          const cdef = col.colDef.comparator;
+          const fn = typeof cdef === 'function' ? cdef : cdef ? cdef[col.sortType === 'absolute' ? 'absolute' : 'default'] : undefined;
+          const cmp = fn && !a.n.group
+            ? fn(a.k[i], b.k[i], a.n, b.n, desc)
+            : accented && typeof a.k[i] === 'string' && typeof b.k[i] === 'string' ? (a.k[i] as string).localeCompare(b.k[i] as string)
+              : defaultCompare(a.k[i], b.k[i]);
           if (cmp !== 0) return desc ? -cmp : cmp;
         }
         return a.n.sourceIndex - b.n.sourceIndex;

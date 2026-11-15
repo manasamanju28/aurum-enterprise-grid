@@ -1,5 +1,6 @@
 import type { RowNode } from './row-node.js';
 import type { Column } from './column.js';
+import type { ColumnGroup } from './column-group.js';
 import type {
   ServerSideTransaction,
   ServerSideTransactionResult,
@@ -201,7 +202,7 @@ export interface GridApi<T = any> {
 
   /** Used by modules: computed formatted value for a cell. */
   getCellFormatted(node: RowNode<T>, colId: string): string;
-  getCellValue(node: RowNode<T>, colId: string): unknown;
+  getCellValue(params: RowNode<T> | { rowNode: RowNode<T>; colKey: string | Column<T>; useFormatter?: boolean; from?: 'edit' | 'data' | 'batch' }, colId?: string): unknown;
   /** Write several cells as one undo step (paste, fill, scripts). Goes through parsers, validators and editable rules; with batchEditing the values wait for approval. */
   setCellValues(changes: Array<{ node: RowNode<T>; colId: string; value: unknown }>, source?: string): { applied: number; rejected: number; unchanged: number };
   /** Copy what Ctrl/Cmd+C would copy: the cell range, the selected rows or the focused cell. */
@@ -268,4 +269,19 @@ export interface GridApi<T = any> {
 
   /** A built-in string in the user's language (localeText / getLocaleText). */
   t(key: string, defaultValue: string, vars?: Array<string | number>): string;
+
+  // column groups
+  setColumnGroupOpened(group: ColumnGroup<T> | string, newValue: boolean): void;
+  getColumnGroup(name: string, instanceId?: number): ColumnGroup<T> | null;
+  getProvidedColumnGroup(name: string): ColumnGroup<T> | null;
+  getDisplayNameForColumnGroup(columnGroup: ColumnGroup<T>, location: string | null): string;
+  getColumnGroupState(): Array<{ groupId: string; open: boolean }>;
+  setColumnGroupState(stateItems: Array<{ groupId: string; open: boolean | undefined }>): void;
+  resetColumnGroupState(): void;
+  getLeftDisplayedColumnGroups(): Array<Column<T> | ColumnGroup<T>>;
+  getCenterDisplayedColumnGroups(): Array<Column<T> | ColumnGroup<T>>;
+  getRightDisplayedColumnGroups(): Array<Column<T> | ColumnGroup<T>>;
+  getAllDisplayedColumnGroups(): Array<Column<T> | ColumnGroup<T>>;
+  getColumnFilterModel(colId: string): import('./types.js').ColumnFilterModel | undefined;
+  getCacheBlockState(): unknown;
 }

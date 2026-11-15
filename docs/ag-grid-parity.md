@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 116 | 0 | 0 | 332 |
-| Column properties (ColDef) | 150 | 64 | 0 | 0 | 86 |
-| Column group properties (ColGroupDef) | 28 | 6 | 0 | 0 | 22 |
-| Grid API | 265 | 111 | 0 | 0 | 154 |
+| Grid options | 448 | 154 | 0 | 0 | 294 |
+| Column properties (ColDef) | 150 | 110 | 0 | 0 | 40 |
+| Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
+| Grid API | 265 | 108 | 0 | 0 | 157 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 39 | 0 | 0 | 75 |
+| Events | 114 | 51 | 0 | 0 | 63 |
 
 ## Grid options
 
@@ -25,14 +25,14 @@ Every public option, column property, API method, row-node member, column method
 | `allowContextMenuWithControlKey` | ✗ missing |  |
 | `columnMenu` | ✗ missing |  |
 | `suppressMenuHide` | ✗ missing |  |
-| `enableBrowserTooltips` | ✗ missing |  |
-| `tooltipTrigger` | ✗ missing |  |
+| `enableBrowserTooltips` | ✓ |  |
+| `tooltipTrigger` | ✓ |  |
 | `tooltipShowDelay` | ✓ |  |
-| `tooltipSwitchShowDelay` | ✗ missing |  |
+| `tooltipSwitchShowDelay` | ✓ |  |
 | `tooltipHideDelay` | ✓ |  |
-| `tooltipMouseTrack` | ✗ missing |  |
+| `tooltipMouseTrack` | ✓ |  |
 | `tooltipShowMode` | ✓ |  |
-| `tooltipInteraction` | ✗ missing |  |
+| `tooltipInteraction` | ✓ |  |
 | `popupParent` | ✗ missing |  |
 | `copyHeadersToClipboard` | ✗ missing |  |
 | `copyGroupHeadersToClipboard` | ✗ missing |  |
@@ -49,7 +49,7 @@ Every public option, column property, API method, row-node member, column method
 | `columnTypes` | ✓ |  |
 | `dataTypeDefinitions` | ✗ missing |  |
 | `calculatedColumns` | ✗ missing |  |
-| `columnHeaderEdit` | ✗ missing |  |
+| `columnHeaderEdit` | ✓ |  |
 | `maintainColumnOrder` | ✗ missing |  |
 | `enableStrictPivotColumnOrder` | ✗ missing |  |
 | `suppressFieldDotNotation` | ✗ missing |  |
@@ -300,14 +300,14 @@ Every public option, column property, API method, row-node member, column method
 | `enableFillHandle` (deprecated) | ✓ |  |
 | `fillHandleDirection` (deprecated) | ✗ missing |  |
 | `suppressClearOnFillReduction` (deprecated) | ✗ missing |  |
-| `sortingOrder` (deprecated) | ✗ missing |  |
-| `accentedSort` | ✗ missing |  |
-| `unSortIcon` (deprecated) | ✗ missing |  |
+| `sortingOrder` (deprecated) | ✓ |  |
+| `accentedSort` | ✓ |  |
+| `unSortIcon` (deprecated) | ✓ |  |
 | `suppressMultiSort` | ✗ missing |  |
 | `alwaysMultiSort` | ✗ missing |  |
 | `multiSortKey` | ✗ missing |  |
 | `suppressMaintainUnsortedOrder` | ✗ missing |  |
-| `icons` | ✗ missing |  |
+| `icons` | ✓ |  |
 | `rowHeight` | ✓ |  |
 | `rowStyle` | ✗ missing |  |
 | `rowClass` | ✗ missing |  |
@@ -396,33 +396,33 @@ Every public option, column property, API method, row-node member, column method
 | `onCalculatedColumnExpressionChanged` (deprecated) | ✗ missing |  |
 | `onCalculatedColumnRemoved` | ✗ missing |  |
 | `onCalculatedColumnValidationStateChanged` | ✗ missing |  |
-| `onColumnVisible` | ✗ missing |  |
-| `onColumnPinned` | ✗ missing |  |
-| `onColumnHeaderNameChanged` | ✗ missing |  |
+| `onColumnVisible` | ✓ |  |
+| `onColumnPinned` | ✓ |  |
+| `onColumnHeaderNameChanged` | ✓ |  |
 | `onColumnResized` | ✓ |  |
 | `onColumnMoved` | ✓ |  |
-| `onColumnValueChanged` | ✗ missing |  |
+| `onColumnValueChanged` | ✓ |  |
 | `onColumnPivotModeChanged` | ✗ missing |  |
 | `onColumnPivotChanged` | ✗ missing |  |
-| `onColumnGroupOpened` | ✗ missing |  |
+| `onColumnGroupOpened` | ✓ |  |
 | `onNewColumnsLoaded` | ✗ missing |  |
 | `onGridColumnsChanged` | ✗ missing |  |
-| `onDisplayedColumnsChanged` | ✗ missing |  |
+| `onDisplayedColumnsChanged` | ✓ |  |
 | `onVirtualColumnsChanged` | ✗ missing |  |
 | `onColumnEverythingChanged` (deprecated) | ✗ missing |  |
 | `onColumnsReset` | ✗ missing |  |
-| `onColumnHeaderMouseOver` | ✗ missing |  |
-| `onColumnHeaderMouseLeave` | ✗ missing |  |
-| `onColumnHeaderClicked` | ✗ missing |  |
-| `onColumnHeaderContextMenu` | ✗ missing |  |
+| `onColumnHeaderMouseOver` | ✓ |  |
+| `onColumnHeaderMouseLeave` | ✓ |  |
+| `onColumnHeaderClicked` | ✓ |  |
+| `onColumnHeaderContextMenu` | ✓ |  |
 | `onComponentStateChanged` | ✗ missing |  |
 | `onCellValueChanged` | ✓ |  |
 | `onCellEditRequest` | ✗ missing |  |
-| `onRowValueChanged` | ✗ missing |  |
+| `onRowValueChanged` | ✓ |  |
 | `onCellEditingStarted` | ✓ |  |
 | `onCellEditingStopped` | ✓ |  |
-| `onRowEditingStarted` | ✗ missing |  |
-| `onRowEditingStopped` | ✗ missing |  |
+| `onRowEditingStarted` | ✓ |  |
+| `onRowEditingStopped` | ✓ |  |
 | `onBulkEditingStarted` | ✗ missing |  |
 | `onBulkEditingStopped` | ✗ missing |  |
 | `onBatchEditingStarted` | ✗ missing |  |
@@ -443,20 +443,20 @@ Every public option, column property, API method, row-node member, column method
 | `onFilterUiChanged` | ✗ missing |  |
 | `onFloatingFilterUiChanged` | ✗ missing |  |
 | `onAdvancedFilterBuilderVisibleChanged` | ✗ missing |  |
-| `onFindChanged` | ✗ missing |  |
+| `onFindChanged` | ✓ |  |
 | `onChartCreated` | ✗ missing |  |
 | `onChartRangeSelectionChanged` | ✗ missing |  |
 | `onChartOptionsChanged` | ✗ missing |  |
 | `onChartDestroyed` | ✗ missing |  |
-| `onCellKeyDown` | ✗ missing |  |
+| `onCellKeyDown` | ✓ |  |
 | `onGridReady` | ✓ |  |
-| `onGridPreDestroyed` | ✗ missing |  |
+| `onGridPreDestroyed` | ✓ |  |
 | `onFirstDataRendered` | ✗ missing |  |
 | `onGridSizeChanged` | ✗ missing |  |
 | `onModelUpdated` | ✓ |  |
 | `onVirtualRowRemoved` | ✗ missing |  |
-| `onViewportChanged` | ✗ missing |  |
-| `onBodyScroll` | ✗ missing |  |
+| `onViewportChanged` | ✓ |  |
+| `onBodyScroll` | ✓ |  |
 | `onBodyScrollEnd` | ✗ missing |  |
 | `onDragStarted` | ✗ missing |  |
 | `onDragStopped` | ✗ missing |  |
@@ -464,19 +464,19 @@ Every public option, column property, API method, row-node member, column method
 | `onStateUpdated` | ✓ |  |
 | `onIssueRaised` | ✗ missing |  |
 | `onPaginationChanged` | ✓ |  |
-| `onRowDragEnter` | ✗ missing |  |
-| `onRowDragMove` | ✗ missing |  |
+| `onRowDragEnter` | ✓ |  |
+| `onRowDragMove` | ✓ |  |
 | `onRowDragLeave` | ✗ missing |  |
 | `onRowDragEnd` | ✓ |  |
-| `onRowDragCancel` | ✗ missing |  |
+| `onRowDragCancel` | ✓ |  |
 | `isRowValidDropPosition` | ✗ missing |  |
 | `onRowResizeStarted` | ✗ missing |  |
 | `onRowResizeEnded` | ✗ missing |  |
-| `onColumnRowGroupChanged` | ✗ missing |  |
+| `onColumnRowGroupChanged` | ✓ |  |
 | `onRowGroupOpened` | ✓ |  |
 | `onExpandOrCollapseAll` | ✗ missing |  |
 | `onPivotMaxColumnsExceeded` | ✗ missing |  |
-| `onPinnedRowDataChanged` | ✗ missing |  |
+| `onPinnedRowDataChanged` | ✓ |  |
 | `onPinnedRowsChanged` | ✗ missing |  |
 | `onRowDataUpdated` | ✓ |  |
 | `onAsyncTransactionsFlushed` | ✗ missing |  |
@@ -485,18 +485,18 @@ Every public option, column property, API method, row-node member, column method
 | `onCellClicked` | ✓ |  |
 | `onCellDoubleClicked` | ✓ |  |
 | `onCellFocused` | ✓ |  |
-| `onCellMouseOver` | ✗ missing |  |
-| `onCellMouseOut` | ✗ missing |  |
-| `onCellMouseDown` | ✗ missing |  |
+| `onCellMouseOver` | ✓ |  |
+| `onCellMouseOut` | ✓ |  |
+| `onCellMouseDown` | ✓ |  |
 | `onRowClicked` | ✓ |  |
-| `onRowDoubleClicked` | ✗ missing |  |
+| `onRowDoubleClicked` | ✓ |  |
 | `onRowSelected` | ✓ |  |
 | `onSelectionChanged` | ✓ |  |
-| `onCellContextMenu` | ✗ missing |  |
-| `onRangeSelectionChanged` (deprecated) | ✗ missing |  |
+| `onCellContextMenu` | ✓ |  |
+| `onRangeSelectionChanged` (deprecated) | ✓ |  |
 | `onCellSelectionChanged` | ✗ missing |  |
-| `onTooltipShow` | ✗ missing |  |
-| `onTooltipHide` | ✗ missing |  |
+| `onTooltipShow` | ✓ |  |
+| `onTooltipHide` | ✓ |  |
 | `onSortChanged` | ✓ |  |
 
 ## Column properties (ColDef)
@@ -510,29 +510,29 @@ Every public option, column property, API method, row-node member, column method
 | `allowFormula` | ✗ not working yet | Typed, not working yet |
 | `calculatedExpression` | ✗ not working yet | Typed, not working yet |
 | `calculatedColumnReadOnly` | ✗ not working yet | Typed, not working yet |
-| `valueGetter` | ✗ not working yet | Typed, not working yet: expression string form |
+| `valueGetter` | ✓ |  |
 | `valueFormatter` | ✓ |  |
 | `refData` | ✓ |  |
-| `keyCreator` | ✗ not working yet | Typed, not working yet |
-| `equals` | ✗ not working yet | Typed, not working yet |
-| `tooltip` | ✗ not working yet | Typed, not working yet |
+| `keyCreator` | ✓ |  |
+| `equals` | ✓ |  |
+| `tooltip` | ✓ |  |
 | `tooltipField` (deprecated) | ✓ |  |
 | `tooltipValueGetter` (deprecated) | ✓ |  |
-| `tooltipComponentSelector` | ✗ not working yet | Typed, not working yet |
-| `checkboxSelection` (deprecated) | ✗ not working yet | Typed, not working yet: callback form |
+| `tooltipComponentSelector` | ✓ |  |
+| `checkboxSelection` (deprecated) | ✓ |  |
 | `showDisabledCheckboxes` (deprecated) | ✗ missing |  |
-| `icons` | ✗ not working yet | Typed, not working yet |
+| `icons` | ✓ |  |
 | `suppressNavigable` | ✗ not working yet | Typed, not working yet |
 | `suppressNoteActions` | ✗ not working yet | Typed, not working yet |
-| `suppressKeyboardEvent` | ✗ not working yet | Typed, not working yet |
-| `suppressPaste` | ✗ not working yet | Typed, not working yet |
-| `suppressFillHandle` | ✗ not working yet | Typed, not working yet |
+| `suppressKeyboardEvent` | ✓ |  |
+| `suppressPaste` | ✓ |  |
+| `suppressFillHandle` | ✓ |  |
 | `hide` | ✓ |  |
-| `initialHide` | ✗ not working yet | Typed, not working yet |
+| `initialHide` | ✓ |  |
 | `lockVisible` | ✗ not working yet | Typed, not working yet |
 | `lockPosition` | ✗ not working yet | Typed, not working yet: 'left' / 'right' |
 | `suppressMovable` | ✓ |  |
-| `useValueFormatterForExport` | ✗ not working yet | Typed, not working yet |
+| `useValueFormatterForExport` | ✓ |  |
 | `editable` | ✓ |  |
 | `groupRowEditable` | ✓ |  |
 | `groupRowValueSetter` | ✗ not working yet | Typed, not working yet: boolean form |
@@ -541,26 +541,26 @@ Every public option, column property, API method, row-node member, column method
 | `cellEditor` | ✓ |  |
 | `cellEditorParams` | ✓ |  |
 | `cellEditorSelector` | ✓ |  |
-| `singleClickEdit` | ✗ not working yet | Typed, not working yet |
+| `singleClickEdit` | ✓ |  |
 | `cellEditorPopup` | ✓ |  |
 | `cellEditorPopupPosition` | ✓ |  |
-| `useValueParserForImport` | ✗ not working yet | Typed, not working yet |
-| `onCellValueChanged` | ✗ not working yet | Typed, not working yet |
-| `onCellClicked` | ✗ not working yet | Typed, not working yet |
-| `onCellDoubleClicked` | ✗ not working yet | Typed, not working yet |
-| `onCellContextMenu` | ✗ not working yet | Typed, not working yet |
-| `getQuickFilterText` | ✗ not working yet | Typed, not working yet |
-| `filterValueGetter` | ✗ not working yet | Typed, not working yet |
+| `useValueParserForImport` | ✓ |  |
+| `onCellValueChanged` | ✓ |  |
+| `onCellClicked` | ✓ |  |
+| `onCellDoubleClicked` | ✓ |  |
+| `onCellContextMenu` | ✓ |  |
+| `getQuickFilterText` | ✓ |  |
+| `filterValueGetter` | ✓ |  |
 | `floatingFilter` | ✓ |  |
 | `suppressFloatingFilterButton` | ✗ not working yet | Typed, not working yet |
 | `dateComponent` | ✗ not working yet | Typed, not working yet |
 | `dateComponentParams` | ✗ not working yet | Typed, not working yet |
-| `getFindText` | ✗ not working yet | Typed, not working yet |
+| `getFindText` | ✓ |  |
 | `headerComponent` | ✓ |  |
 | `headerComponentParams` | ✓ |  |
 | `menuTabs` | ✗ not working yet | Typed, not working yet |
 | `columnChooserParams` | ✗ not working yet | Typed, not working yet |
-| `suppressHeaderMenuButton` | ✗ not working yet | Typed, not working yet |
+| `suppressHeaderMenuButton` | ✓ |  |
 | `suppressHeaderFilterButton` | ✓ |  |
 | `mainMenuItems` | ✗ not working yet | Typed, not working yet |
 | `columnMenuItems` | ✗ not working yet | Typed, not working yet |
@@ -570,15 +570,15 @@ Every public option, column property, API method, row-node member, column method
 | `headerCheckboxSelectionCurrentPageOnly` (deprecated) | ✗ missing |  |
 | `chartDataType` | ✗ not working yet | Typed, not working yet |
 | `pinned` | ✓ |  |
-| `initialPinned` | ✗ not working yet | Typed, not working yet |
+| `initialPinned` | ✓ |  |
 | `lockPinned` | ✗ not working yet | Typed, not working yet |
 | `pivot` | ✓ |  |
-| `initialPivot` | ✗ not working yet | Typed, not working yet |
-| `pivotIndex` | ✗ not working yet | Typed, not working yet |
-| `initialPivotIndex` | ✗ not working yet | Typed, not working yet |
+| `initialPivot` | ✓ |  |
+| `pivotIndex` | ✓ |  |
+| `initialPivotIndex` | ✓ |  |
 | `pivotComparator` | ✗ not working yet | Typed, not working yet |
 | `pivotSort` | ✗ not working yet | Typed, not working yet |
-| `initialPivotSort` | ✗ not working yet | Typed, not working yet |
+| `initialPivotSort` | ✓ |  |
 | `enablePivot` | ✓ |  |
 | `cellStyle` | ✓ |  |
 | `cellClass` | ✓ |  |
@@ -591,25 +591,25 @@ Every public option, column property, API method, row-node member, column method
 | `loadingCellRendererSelector` | ✗ not working yet | Typed, not working yet |
 | `autoHeight` | ✓ |  |
 | `wrapText` | ✓ |  |
-| `enableCellChangeFlash` | ✗ not working yet | Typed, not working yet |
-| `rowDrag` | ✗ not working yet | Typed, not working yet: callback form |
+| `enableCellChangeFlash` | ✓ |  |
+| `rowDrag` | ✓ |  |
 | `rowDragText` | ✗ not working yet | Typed, not working yet |
 | `dndSource` | ✗ not working yet | Typed, not working yet |
 | `dndSourceOnRowDrag` | ✗ not working yet | Typed, not working yet |
 | `rowGroup` | ✓ |  |
-| `initialRowGroup` | ✗ not working yet | Typed, not working yet |
+| `initialRowGroup` | ✓ |  |
 | `rowGroupIndex` | ✓ |  |
-| `initialRowGroupIndex` | ✗ not working yet | Typed, not working yet |
+| `initialRowGroupIndex` | ✓ |  |
 | `enableRowGroup` | ✓ |  |
 | `enableValue` | ✓ |  |
 | `aggFunc` | ✓ |  |
 | `initialAggFunc` | ✓ |  |
-| `valueIndex` | ✗ not working yet | Typed, not working yet |
-| `initialValueIndex` | ✗ not working yet | Typed, not working yet |
+| `valueIndex` | ✓ |  |
+| `initialValueIndex` | ✓ |  |
 | `defaultAggFunc` | ✗ not working yet | Typed, not working yet |
 | `allowedAggFuncs` | ✗ not working yet | Typed, not working yet |
 | `showValuesAs` | ✓ |  |
-| `initialShowValuesAs` | ✗ not working yet | Typed, not working yet |
+| `initialShowValuesAs` | ✓ |  |
 | `showValuesAsDef` | ✗ not working yet | Typed, not working yet |
 | `enableShowValuesAs` | ✗ not working yet | Typed, not working yet |
 | `rowGroupingHierarchy` (deprecated) | ✗ missing |  |
@@ -619,33 +619,33 @@ Every public option, column property, API method, row-node member, column method
 | `sort` | ✓ |  |
 | `initialSort` | ✓ |  |
 | `sortIndex` | ✓ |  |
-| `initialSortIndex` | ✗ not working yet | Typed, not working yet |
-| `sortingOrder` | ✗ not working yet | Typed, not working yet |
-| `comparator` | ✗ not working yet | Typed, not working yet: per-sort-type record form |
-| `unSortIcon` | ✗ not working yet | Typed, not working yet |
+| `initialSortIndex` | ✓ |  |
+| `sortingOrder` | ✓ |  |
+| `comparator` | ✓ |  |
+| `unSortIcon` | ✓ |  |
 | `colSpan` | ✓ |  |
 | `rowSpan` | ✗ not working yet | Typed, not working yet |
 | `spanRows` | ✓ |  |
 | `width` | ✓ |  |
-| `initialWidth` | ✗ not working yet | Typed, not working yet |
+| `initialWidth` | ✓ |  |
 | `minWidth` | ✓ |  |
 | `maxWidth` | ✓ |  |
 | `flex` | ✓ |  |
-| `initialFlex` | ✗ not working yet | Typed, not working yet |
+| `initialFlex` | ✓ |  |
 | `resizable` | ✓ |  |
 | `suppressSizeToFit` | ✓ |  |
 | `suppressAutoSize` | ✗ not working yet | Typed, not working yet |
 | `pivotValueColumn` | ✗ not working yet | Typed, not working yet |
 | `pivotTotalColumnIds` | ✗ not working yet | Typed, not working yet |
-| `suppressSpanHeaderHeight` | ✗ not working yet | Typed, not working yet |
+| `suppressSpanHeaderHeight` | ✓ |  |
 | `headerName` | ✓ |  |
-| `headerNameEditable` | ✗ not working yet | Typed, not working yet |
-| `headerValueGetter` | ✗ not working yet | Typed, not working yet |
+| `headerNameEditable` | ✓ |  |
+| `headerValueGetter` | ✓ |  |
 | `headerTooltip` | ✓ |  |
 | `headerTooltipValueGetter` (deprecated) | ✗ missing |  |
-| `headerStyle` | ✗ not working yet | Typed, not working yet |
+| `headerStyle` | ✓ |  |
 | `headerClass` | ✓ |  |
-| `suppressHeaderKeyboardEvent` | ✗ not working yet | Typed, not working yet |
+| `suppressHeaderKeyboardEvent` | ✓ |  |
 | `columnGroupShow` | ✓ |  |
 | `toolPanelClass` | ✗ not working yet | Typed, not working yet |
 | `suppressColumnsToolPanel` | ✗ not working yet | Typed, not working yet |
@@ -653,11 +653,11 @@ Every public option, column property, API method, row-node member, column method
 | `tooltipComponent` | ✓ |  |
 | `tooltipComponentParams` | ✓ |  |
 | `pivotKeys` | ✗ not working yet | Typed, not working yet |
-| `cellAriaRole` | ✗ not working yet | Typed, not working yet |
+| `cellAriaRole` | ✓ |  |
 | `context` | ✓ |  |
 | `wrapHeaderText` | ✓ |  |
 | `autoHeaderHeight` | ✓ |  |
-| `suppressHeaderContextMenu` | ✗ not working yet | Typed, not working yet |
+| `suppressHeaderContextMenu` | ✓ |  |
 | `filter` | ✓ |  |
 | `filterParams` | ✓ |  |
 | `floatingFilterComponent` | ✓ |  |
@@ -671,31 +671,31 @@ Every public option, column property, API method, row-node member, column method
 | `groupId` | ✓ |  |
 | `openByDefault` | ✓ |  |
 | `marryChildren` | ✓ |  |
-| `suppressStickyLabel` | ✗ not working yet | Typed, not working yet |
-| `headerGroupComponent` | ✗ not working yet | Typed, not working yet |
-| `headerGroupComponentParams` | ✗ not working yet | Typed, not working yet |
+| `suppressStickyLabel` | ✓ |  |
+| `headerGroupComponent` | ✓ |  |
+| `headerGroupComponentParams` | ✓ |  |
 | `mainMenuItems` | ✗ not working yet | Typed, not working yet |
 | `columnMenuItems` | ✗ not working yet | Typed, not working yet |
 | `headerName` | ✓ |  |
 | `headerNameEditable` | ✗ not working yet | Typed, not working yet |
-| `headerValueGetter` | ✗ not working yet | Typed, not working yet |
-| `headerTooltip` | ✗ not working yet | Typed, not working yet |
+| `headerValueGetter` | ✓ |  |
+| `headerTooltip` | ✓ |  |
 | `headerTooltipValueGetter` (deprecated) | ✗ missing |  |
-| `headerStyle` | ✗ not working yet | Typed, not working yet |
+| `headerStyle` | ✓ |  |
 | `headerClass` | ✓ |  |
-| `suppressHeaderKeyboardEvent` | ✗ not working yet | Typed, not working yet |
-| `columnGroupShow` | ✗ not working yet | Typed, not working yet |
+| `suppressHeaderKeyboardEvent` | ✓ |  |
+| `columnGroupShow` | ✓ |  |
 | `toolPanelClass` | ✗ not working yet | Typed, not working yet |
 | `suppressColumnsToolPanel` | ✗ not working yet | Typed, not working yet |
 | `suppressFiltersToolPanel` | ✗ not working yet | Typed, not working yet |
 | `tooltipComponent` | ✗ not working yet | Typed, not working yet |
 | `tooltipComponentParams` | ✗ not working yet | Typed, not working yet |
 | `pivotKeys` | ✗ not working yet | Typed, not working yet |
-| `cellAriaRole` | ✗ not working yet | Typed, not working yet |
-| `context` | ✗ not working yet | Typed, not working yet |
-| `wrapHeaderText` | ✗ not working yet | Typed, not working yet |
+| `cellAriaRole` | ✓ |  |
+| `context` | ✓ |  |
+| `wrapHeaderText` | ✓ |  |
 | `autoHeaderHeight` | ✗ not working yet | Typed, not working yet |
-| `suppressHeaderContextMenu` | ✗ not working yet | Typed, not working yet |
+| `suppressHeaderContextMenu` | ✓ |  |
 
 ## Grid API
 
@@ -800,17 +800,17 @@ Every public option, column property, API method, row-node member, column method
 | `getDisplayedRightColumns` | ✗ missing |  |
 | `getAllDisplayedColumns` | ✓ |  |
 | `getAllDisplayedVirtualColumns` | ✗ missing |  |
-| `setColumnGroupOpened` | ✗ missing |  |
-| `getColumnGroup` | ✗ missing |  |
-| `getProvidedColumnGroup` | ✗ missing |  |
-| `getDisplayNameForColumnGroup` | ✗ missing |  |
-| `getColumnGroupState` | ✗ missing |  |
-| `setColumnGroupState` | ✗ missing |  |
-| `resetColumnGroupState` | ✗ missing |  |
-| `getLeftDisplayedColumnGroups` | ✗ missing |  |
-| `getCenterDisplayedColumnGroups` | ✗ missing |  |
-| `getRightDisplayedColumnGroups` | ✗ missing |  |
-| `getAllDisplayedColumnGroups` | ✗ missing |  |
+| `setColumnGroupOpened` | ✓ |  |
+| `getColumnGroup` | ✓ |  |
+| `getProvidedColumnGroup` | ✓ |  |
+| `getDisplayNameForColumnGroup` | ✓ |  |
+| `getColumnGroupState` | ✓ |  |
+| `setColumnGroupState` | ✓ |  |
+| `resetColumnGroupState` | ✓ |  |
+| `getLeftDisplayedColumnGroups` | ✓ |  |
+| `getCenterDisplayedColumnGroups` | ✓ |  |
+| `getRightDisplayedColumnGroups` | ✓ |  |
+| `getAllDisplayedColumnGroups` | ✓ |  |
 | `getCellEditorInstances` | ✗ missing |  |
 | `getEditingCells` | ✓ |  |
 | `getEditRowValues` | ✗ missing |  |
@@ -880,14 +880,14 @@ Every public option, column property, API method, row-node member, column method
 | `getBestCostNodeSelection` | ✗ missing |  |
 | `isRowDataEmpty` | ✗ missing |  |
 | `isSideBarVisible` | ✗ missing |  |
-| `setSideBarVisible` | ✓ |  |
+| `setSideBarVisible` | ✗ missing |  |
 | `setSideBarPosition` | ✗ missing |  |
-| `openToolPanel` | ✓ |  |
-| `closeToolPanel` | ✓ |  |
-| `getOpenedToolPanel` | ✓ |  |
+| `openToolPanel` | ✗ missing |  |
+| `closeToolPanel` | ✗ missing |  |
+| `getOpenedToolPanel` | ✗ missing |  |
 | `refreshToolPanel` | ✗ missing |  |
 | `isToolPanelShowing` | ✗ missing |  |
-| `getToolPanelInstance` | ✓ |  |
+| `getToolPanelInstance` | ✗ missing |  |
 | `getSideBar` | ✗ missing |  |
 | `getToolbarItemInstance` | ✗ missing |  |
 | `getStatusPanel` | ✗ missing |  |
@@ -904,7 +904,7 @@ Every public option, column property, API method, row-node member, column method
 | `addAggFuncs` | ✗ missing |  |
 | `clearAggFuncs` | ✗ missing |  |
 | `setColumnAggFunc` | ✗ missing |  |
-| `isPivotMode` | ✓ |  |
+| `isPivotMode` | ✗ missing |  |
 | `getPivotResultColumn` | ✗ missing |  |
 | `setValueColumns` | ✗ missing |  |
 | `getValueColumns` | ✗ missing |  |
@@ -916,9 +916,9 @@ Every public option, column property, API method, row-node member, column method
 | `getPivotColumns` | ✗ missing |  |
 | `setPivotResultColumns` | ✗ missing |  |
 | `getPivotResultColumns` | ✗ missing |  |
-| `getCellRanges` | ✓ |  |
-| `addCellRange` | ✓ |  |
-| `clearRangeSelection` (deprecated) | ✓ |  |
+| `getCellRanges` | ✗ missing |  |
+| `addCellRange` | ✗ missing |  |
+| `clearRangeSelection` (deprecated) | ✗ missing |  |
 | `clearCellSelection` | ✗ missing |  |
 | `getServerSideSelectionState` | ✗ missing |  |
 | `setServerSideSelectionState` | ✗ missing |  |
@@ -940,13 +940,13 @@ Every public option, column property, API method, row-node member, column method
 | `openCalculatedColumnDialog` | ✗ missing |  |
 | `openAddCalculatedColumnDialog` | ✗ missing |  |
 | `refreshCalculatedColumns` | ✗ missing |  |
-| `getDataAsExcel` | ✓ |  |
-| `exportDataAsExcel` | ✓ |  |
+| `getDataAsExcel` | ✗ missing |  |
+| `exportDataAsExcel` | ✗ missing |  |
 | `getSheetDataForExcel` | ✗ missing |  |
 | `getMultipleSheetsAsExcel` | ✗ missing |  |
 | `exportMultipleSheetsAsExcel` | ✗ missing |  |
 | `getDataAsPdf` | ✗ missing |  |
-| `exportDataAsPdf` | ✓ |  |
+| `exportDataAsPdf` | ✗ missing |  |
 | `copyToClipboard` | ✓ |  |
 | `cutToClipboard` | ✗ missing |  |
 | `copySelectedRowsToClipboard` | ✓ |  |
@@ -964,9 +964,9 @@ Every public option, column property, API method, row-node member, column method
 | `createCrossFilterChart` | ✗ missing |  |
 | `updateChart` | ✗ missing |  |
 | `restoreChart` | ✗ missing |  |
-| `getAdvancedFilterModel` | ✓ |  |
-| `setAdvancedFilterModel` | ✓ |  |
-| `showAdvancedFilterBuilder` | ✓ |  |
+| `getAdvancedFilterModel` | ✗ missing |  |
+| `setAdvancedFilterModel` | ✗ missing |  |
+| `showAdvancedFilterBuilder` | ✗ missing |  |
 | `hideAdvancedFilterBuilder` | ✗ missing |  |
 | `startBatchEdit` | ✗ missing |  |
 | `commitBatchEdit` | ✗ missing |  |
@@ -1131,14 +1131,14 @@ Every public option, column property, API method, row-node member, column method
 | `columnVisible` | ✓ |  |
 | `columnPinned` | ✓ |  |
 | `columnHeaderNameChanged` | ✓ |  |
-| `columnGroupOpened` | ✗ missing |  |
+| `columnGroupOpened` | ✓ |  |
 | `columnResized` | ✓ |  |
 | `displayedColumnsChanged` | ✓ |  |
 | `virtualColumnsChanged` | ✗ missing |  |
-| `columnHeaderMouseOver` | ✗ missing |  |
-| `columnHeaderMouseLeave` | ✗ missing |  |
-| `columnHeaderClicked` | ✗ missing |  |
-| `columnHeaderContextMenu` | ✗ missing |  |
+| `columnHeaderMouseOver` | ✓ |  |
+| `columnHeaderMouseLeave` | ✓ |  |
+| `columnHeaderClicked` | ✓ |  |
+| `columnHeaderContextMenu` | ✓ |  |
 | `asyncTransactionsFlushed` | ✗ missing |  |
 | `rowGroupOpened` | ✓ |  |
 | `rowDataUpdated` | ✓ |  |
@@ -1174,7 +1174,7 @@ Every public option, column property, API method, row-node member, column method
 | `redoEnded` | ✗ missing |  |
 | `cellClicked` | ✓ |  |
 | `cellDoubleClicked` | ✓ |  |
-| `cellMouseDown` | ✗ missing |  |
+| `cellMouseDown` | ✓ |  |
 | `cellContextMenu` | ✓ |  |
 | `cellValueChanged` | ✓ |  |
 | `cellEditRequest` | ✗ missing |  |
@@ -1183,11 +1183,11 @@ Every public option, column property, API method, row-node member, column method
 | `cellFocused` | ✓ |  |
 | `rowSelected` | ✓ |  |
 | `selectionChanged` | ✓ |  |
-| `tooltipShow` | ✗ missing |  |
-| `tooltipHide` | ✗ missing |  |
-| `cellKeyDown` | ✗ missing |  |
-| `cellMouseOver` | ✗ missing |  |
-| `cellMouseOut` | ✗ missing |  |
+| `tooltipShow` | ✓ |  |
+| `tooltipHide` | ✓ |  |
+| `cellKeyDown` | ✓ |  |
+| `cellMouseOver` | ✓ |  |
+| `cellMouseOut` | ✓ |  |
 | `filterChanged` | ✓ |  |
 | `filterModified` | ✗ missing |  |
 | `filterUiChanged` | ✗ missing |  |
@@ -1197,7 +1197,7 @@ Every public option, column property, API method, row-node member, column method
 | `sortChanged` | ✓ |  |
 | `virtualRowRemoved` | ✗ missing |  |
 | `rowClicked` | ✓ |  |
-| `rowDoubleClicked` | ✗ missing |  |
+| `rowDoubleClicked` | ✓ |  |
 | `gridReady` | ✓ |  |
 | `gridPreDestroyed` | ✓ |  |
 | `gridSizeChanged` | ✗ missing |  |

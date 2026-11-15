@@ -70,8 +70,9 @@ export class ColumnGroup<T = any> {
   }
   /** True if some children show only when open and others only when closed (or always). */
   isExpandable(): boolean {
-    const shows = this.getLeafColumns().map((c) => c.colDef.columnGroupShow);
-    return shows.some((s) => s === 'open') || (shows.some((s) => s === 'closed') && shows.some((s) => s !== 'closed'));
+    // as AG Grid: something shows when open, something shows when closed, and something changes
+    const shows = this.children.map((c) => (c instanceof ColumnGroup ? c.colGroupDef.columnGroupShow : c.colDef.columnGroupShow));
+    return shows.some((s) => s !== 'closed') && shows.some((s) => s !== 'open') && shows.some((s) => s === 'open' || s === 'closed');
   }
   getLeafColumns(): Column<T>[] {
     const out: Column<T>[] = [];

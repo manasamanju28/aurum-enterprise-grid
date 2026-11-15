@@ -148,7 +148,8 @@ export interface ColDef<T = any> {
   /** 'asc' / 'desc', or { direction, type: 'absolute' } to sort by absolute value. */
   sort?: SortDirection | SortDef;
   sortIndex?: number;
-  comparator?: (a: unknown, b: unknown, nodeA: RowNode<T>, nodeB: RowNode<T>, isDescending: boolean) => number;
+  /** Sort comparator: one function, or one per sort type ({ default, absolute }). */
+  comparator?: SortComparatorFn<T> | Partial<Record<'default' | 'absolute', SortComparatorFn<T>>>;
   /** A built-in filter ('text', 'number', 'date', 'set', 'boolean', 'multi'), or your own filter component (IFilter). */
   filter?: FilterKind | boolean | GridComponent<FilterComponentParams<T>>;
   filterParams?: FilterParams<T>;
@@ -500,6 +501,14 @@ export interface ColumnState {
   aggFunc?: AggFuncName | null;
   /** Show Values As (percent of total, parent or row); absent shows the values. */
   showValuesAs?: ShowValuesAs | null;
+  /** 'absolute' when sorted by absolute value. */
+  sortType?: 'default' | 'absolute' | null;
+  valueIndex?: number | null;
+  pivot?: boolean | null;
+  pivotIndex?: number | null;
+  pivotSort?: SortDirection;
+  /** A header name the user typed (header rename). */
+  headerName?: string | null;
 }
 
 export interface ApplyColumnStateParams {
@@ -749,7 +758,19 @@ export type GridEventType =
   | 'findChanged'
   | 'cellNoteChanged'
   | 'columnSelectionChanged'
-  | 'columnValueChanged';
+  | 'columnValueChanged'
+  | 'columnGroupOpened'
+  | 'columnHeaderMouseOver'
+  | 'columnHeaderMouseLeave'
+  | 'columnHeaderClicked'
+  | 'columnHeaderContextMenu'
+  | 'cellKeyDown'
+  | 'tooltipShow'
+  | 'tooltipHide'
+  | 'cellMouseOver'
+  | 'cellMouseOut'
+  | 'cellMouseDown'
+  | 'rowDoubleClicked';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -770,7 +791,30 @@ export interface GridEvent<T = any> {
 
 export type GridEventListener<T = any> = (event: GridEvent<T>) => void;
 
-export interface GridOptions<T = any> {
+/** gridOptions.on<Event> for every grid event (onCellClicked, onColumnGroupOpened, …), as in AG Grid. */
+export type GridEventCallbacks<T = any> = { [K in GridEventType as `on${Capitalize<K>}`]?: (event: GridEvent<T>) => void };
+
+export interface GridOptions<T = any> extends GridEventCallbacks<T> {
+  /** Sort accented characters by locale (localeCompare): slower, but é sorts next to e. */
+  accentedSort?: boolean;
+  /** Use the browser's own tooltips (title attribute) instead of the grid's. */
+  enableBrowserTooltips?: boolean;
+  /** 'hover' shows tooltips on mouse hover only, 'focus' on keyboard focus only (default both). */
+  tooltipTrigger?: 'hover' | 'focus';
+  /** Delay (ms) before the next tooltip when moving straight from one to another (default 200). */
+  tooltipSwitchShowDelay?: number;
+  /** The tooltip follows the mouse. */
+  tooltipMouseTrack?: boolean;
+  /** The tooltip stays open while the pointer is over it, so you can click or select in it. */
+  tooltipInteraction?: boolean;
+  /** The steps a header click goes through, e.g. ['desc', 'asc', null] (colDef.sortingOrder overrides). */
+  sortingOrder?: Array<SortDirection | SortDef>;
+  /** Show the "not sorted" icon on every sortable column. */
+  unSortIcon?: boolean;
+  /** Icons by AG Grid name (sortAscending, menu, filter, …): markup, or a function returning an element. */
+  icons?: Record<string, string | (() => string | HTMLElement)>;
+  /** The header name editor (colDef.headerNameEditable): applyMode 'live' (default) or 'deferred' (Apply / Cancel). */
+  columnHeaderEdit?: { applyMode?: 'live' | 'deferred'; suppressColumnHighlighting?: boolean };
   columnDefs?: AnyColDef<T>[];
   defaultColDef?: ColDef<T>;
   /** Reusable column settings by name; a colDef picks them with `type: 'name'` or `type: ['a', 'b']`. */
@@ -1158,6 +1202,8 @@ export interface QuickAccessItem<T = any> {
   action(api: import('./api.js').GridApi<T>): void;
   disabled?(api: import('./api.js').GridApi<T>): boolean;
 }
+
+export type SortComparatorFn<T = any> = (a: unknown, b: unknown, nodeA: RowNode<T>, nodeB: RowNode<T>, isDescending: boolean) => number;
 
 /** Sort direction with a type: 'absolute' sorts by magnitude (-50 next to 50). */
 export interface SortDef {

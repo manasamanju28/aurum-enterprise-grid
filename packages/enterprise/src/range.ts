@@ -317,7 +317,8 @@ export const RangeSelectionModule: GridModule = {
       const out: string[] = [];
       const b = fillSource();
       if (!b) return out;
-      if (rowIndex === b.r1 && c === b.c1 && !filling) out.push('agr-fill-corner');
+      // colDef.suppressFillHandle: no handle on that column's corner cell
+      if (rowIndex === b.r1 && c === b.c1 && !filling && !grid.getAllDisplayedColumns()[c]?.colDef.suppressFillHandle) out.push('agr-fill-corner');
       if (fillTo) {
         const t = fillTo;
         const inRows = t.dir === 'down' ? rowIndex > b.r1 && rowIndex <= t.to : t.dir === 'up' ? rowIndex < b.r0 && rowIndex >= t.to : rowIndex >= b.r0 && rowIndex <= b.r1;
