@@ -1,10 +1,25 @@
-import { h, icon, buildFilterPanel, filterKindFor, type Grid, type GridModule, type AggFuncName } from '@aurum-grid/core';
+import { h, icon, buildFilterPanel, filterKindFor, createComponent, type ComponentHandle, type Grid, type GridApi, type GridComponent, type GridModule, type AggFuncName } from '@aurum-grid/core';
 
 export type ToolPanelId = 'columns' | 'filters';
 
+/** Your own tool panel (AG Grid style: a component with getGui()). */
+export interface ToolPanelDef {
+  id: string;
+  labelDefault: string;
+  /** A built-in icon name, e.g. 'chart', 'history', 'sparkle'. */
+  iconKey?: string;
+  toolPanel: GridComponent<ToolPanelParams>;
+  toolPanelParams?: Record<string, unknown>;
+}
+
+export interface ToolPanelParams {
+  api: GridApi<any>;
+  [key: string]: unknown;
+}
+
 export interface SideBarDef {
-  toolPanels?: ToolPanelId[];
-  defaultToolPanel?: ToolPanelId | null;
+  toolPanels?: Array<ToolPanelId | ToolPanelDef>;
+  defaultToolPanel?: string | null;
   position?: 'right' | 'left';
 }
 
@@ -13,9 +28,11 @@ declare module '@aurum-grid/core' {
     sideBar?: boolean | SideBarDef;
   }
   interface Grid<T> {
-    openToolPanel(id: ToolPanelId): void;
+    openToolPanel(id: ToolPanelId | string): void;
     closeToolPanel(): void;
-    getOpenedToolPanel(): ToolPanelId | null;
+    getOpenedToolPanel(): string | null;
+    /** Your tool panel's component instance (e.g. to call its methods), once it has been opened. */
+    getToolPanelInstance(id: string): unknown;
     setSideBarVisible(visible: boolean): void;
   }
 }
@@ -30,7 +47,9 @@ export const SideBarModule: GridModule = {
     const opt = grid.options.sideBar;
     const def: SideBarDef = opt === true ? {} : opt || {};
     const panels = def.toolPanels ?? ['columns', 'filters'];
-    let open: ToolPanelId | null = def.defaultToolPanel ?? null;
+    const idOf = (p: ToolPanelId | ToolPanelDef) => (typeof p === 'string' ? p : p.id);
+    const customs = new Map<string, ComponentHandle>();
+    let open: string | null = def.defaultToolPanel ?? null;
     let visible = !!opt;
     const strip = h('div', { class: 'agr-side-tabs', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': grid.t('toolPanels', 'Tool panels') });
     const body = h('div', { class: 'agr-side-panel', role: 'tabpanel' });
@@ -123,12 +142,15 @@ export const SideBarModule: GridModule = {
     const render = () => {
       root.hidden = !visible;
       grid.eRoot.classList.toggle('agr-has-side-bar', visible);
+      const label = (p: ToolPanelId | ToolPanelDef) => (typeof p === 'string' ? grid.t(p === 'columns' ? 'columnsPanel' : 'filtersPanel', LABELS[p]) : p.labelDefault);
       strip.replaceChildren(
-        ...panels.map((id) => {
+        ...panels.map((p) => {
+          const id = idOf(p);
+          const iconName = typeof p === 'string' ? (p === 'columns' ? 'columns' : 'filter') : p.iconKey ?? 'table';
           const b = h('button', {
             type: 'button', role: 'tab', class: 'agr-side-tab', 'aria-selected': String(open === id), 'aria-controls': `${grid.gridId}-panel`,
-            title: LABELS[id],
-          }, [icon(id === 'columns' ? 'columns' : 'filter', 15), h('span', { class: 'agr-side-tab-label', text: LABELS[id] })]);
+            title: label(p), 'data-panel': id,
+          }, [icon(iconName, 15), h('span', { class: 'agr-side-tab-label', text: label(p) })]);
           b.addEventListener('click', () => {
             open = open === id ? null : id;
             render();
@@ -138,12 +160,25 @@ export const SideBarModule: GridModule = {
       );
       body.id = `${grid.gridId}-panel`;
       body.hidden = !open;
-      if (open) {
-        body.replaceChildren(h('div', { class: 'agr-side-title', text: LABELS[open] }), open === 'columns' ? columnsPanel() : filtersPanel());
+      const current = panels.find((p) => idOf(p) === open);
+      if (open && current) {
+        if (typeof current === 'string') {
+          body.replaceChildren(h('div', { class: 'agr-side-title', text: label(current) }), current === 'columns' ? columnsPanel() : filtersPanel());
+        } else {
+          // your panel is created once and kept, so its state survives closing and opening
+          let comp = customs.get(current.id);
+          const params = { ...current.toolPanelParams, api: grid as GridApi<any> };
+          if (!comp) {
+            comp = createComponent(current.toolPanel, params, 'tool panel');
+            customs.set(current.id, comp);
+          } else comp.refresh(params);
+          body.replaceChildren(h('div', { class: 'agr-side-title', text: current.labelDefault }), comp.element);
+        }
       }
     };
     const api = {
-      openToolPanel(id: ToolPanelId) {
+      getToolPanelInstance: (id: string) => customs.get(id)?.instance ?? null,
+      openToolPanel(id: ToolPanelId | string) {
         open = id;
         visible = true;
         render();
@@ -169,6 +204,8 @@ export const SideBarModule: GridModule = {
     }));
     return () => {
       offs.forEach((f) => f());
+      for (const c of customs.values()) c.destroy();
+      customs.clear();
       root.remove();
       for (const k of Object.keys(api)) delete (grid as any)[k];
     };

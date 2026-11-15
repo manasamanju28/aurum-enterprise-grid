@@ -2,7 +2,10 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor, type ICellEditorParams } from '@aurum-grid/core';
+import {
+  createGrid, type CellRendererParams, type FilterComponentParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor,
+  type ICellEditorParams, type IFilter, type RowNode,
+} from '@aurum-grid/core';
 
 /* ------------------------------------------------------------------ *
  * React cell renderers rendered through portals (keeps React context).
@@ -47,6 +50,86 @@ class PortalRegistry {
 }
 
 const registries = new WeakMap<object, PortalRegistry>();
+/** The registry of the <AurumGrid> being created right now (its header renders before createGrid returns). */
+let creatingRegistry: PortalRegistry | null = null;
+const registryFor = (api: unknown): PortalRegistry | null => (api ? registries.get(api as object) : undefined) ?? creatingRegistry;
+
+/**
+ * Wrap a React component for any other grid component: headerComponent, floatingFilterComponent,
+ * tooltipComponent, loading/noRows overlays, status panels, side-bar tool panels, fullWidthCellRenderer.
+ * The component receives the grid's params as props (including `api`).
+ *   headerComponent: reactComponent(MyHeader)
+ */
+export function reactComponent<P extends { api?: unknown } = any>(Comp: ComponentType<P>) {
+  return (params: P): FrameworkRendererResult | HTMLElement => {
+    const reg = registryFor(params.api);
+    const el = document.createElement('div');
+    el.className = 'agr-react-component';
+    if (!reg) return el; // not inside <AurumGrid>: nothing to render into
+    const id = reg.add(el, Comp as ComponentType<any>, params as unknown as Record<string, unknown>);
+    return { element: el, destroy: () => reg.remove(id), update: (p) => reg.update(id, p as unknown as Record<string, unknown>) };
+  };
+}
+
+/** Props a React filter receives (the same model as AG Grid's React filters with hooks). */
+export interface CustomFilterProps<T = any, M = any> extends FilterComponentParams<T> {
+  /** The current filter model, or null when the filter is off. */
+  model: M | null;
+  /** Set a new model (null turns the filter off); the grid filters again. */
+  onModelChange: (model: M | null) => void;
+}
+
+/**
+ * Wrap a React component as a column filter. You describe the filter with `doesFilterPass`; the component
+ * only edits the model:
+ *   filter: reactFilter(YearFilter, { doesFilterPass: ({ model, value }) => value >= model.from })
+ */
+export function reactFilter<T = any, M = any>(
+  Comp: ComponentType<CustomFilterProps<T, M>>,
+  logic: { doesFilterPass: (p: { model: M; node: RowNode<T>; data: T | undefined; value: unknown }) => boolean; isModelActive?: (model: M) => boolean },
+): new () => IFilter<T> {
+  return class ReactFilter implements IFilter<T> {
+    private el = document.createElement('div');
+    private params!: FilterComponentParams<T>;
+    private model: M | null = null;
+    private id = 0;
+    private reg: PortalRegistry | null = null;
+    init(params: FilterComponentParams<T>): void {
+      this.params = params;
+      this.el.className = 'agr-react-filter';
+      this.reg = registryFor(params.api);
+      if (this.reg) this.id = this.reg.add(this.el, Comp as ComponentType<any>, this.props());
+    }
+    private props(): Record<string, unknown> {
+      return { ...this.params, model: this.model, onModelChange: (m: M | null) => this.change(m) };
+    }
+    private change(m: M | null): void {
+      this.model = m;
+      if (this.reg) this.reg.update(this.id, this.props());
+      this.params.filterChangedCallback();
+    }
+    getGui(): HTMLElement {
+      return this.el;
+    }
+    isFilterActive(): boolean {
+      return this.model != null && (logic.isModelActive ? logic.isModelActive(this.model) : true);
+    }
+    doesFilterPass({ node, data }: { node: RowNode<T>; data: T | undefined }): boolean {
+      if (this.model == null) return true;
+      return logic.doesFilterPass({ model: this.model, node, data, value: this.params.getValue(node) });
+    }
+    getModel(): unknown {
+      return this.isFilterActive() ? this.model : null;
+    }
+    setModel(model: unknown): void {
+      this.model = (model ?? null) as M | null;
+      if (this.reg) this.reg.update(this.id, this.props());
+    }
+    destroy(): void {
+      if (this.reg) this.reg.remove(this.id);
+    }
+  };
+}
 
 /**
  * Wrap a React component for use as `colDef.cellRenderer`:
@@ -54,7 +137,7 @@ const registries = new WeakMap<object, PortalRegistry>();
  */
 export function reactCellRenderer<P extends CellRendererParams = CellRendererParams>(Comp: ComponentType<P>) {
   return (params: CellRendererParams): FrameworkRendererResult | string => {
-    const reg = registries.get(params.api);
+    const reg = registryFor(params.api);
     if (!reg) return params.valueFormatted;
     const el = document.createElement('span');
     el.className = 'agr-react-cell';
@@ -150,9 +233,15 @@ function AurumGridInner<T>(props: AurumGridProps<T>, ref: React.ForwardedRef<Aur
     // Fire onGridReady only once the initial rows are loaded (AG Grid semantics).
     const userReady = options.onGridReady;
     options.onGridReady = undefined;
-    const g = createGridDeferred(host.current, options, (api) => {
-      registries.set(api, registry.current!);
-    });
+    creatingRegistry = registry.current;
+    let g: Grid<T>;
+    try {
+      g = createGridDeferred(host.current, options, (api) => {
+        registries.set(api, registry.current!);
+      });
+    } finally {
+      creatingRegistry = null;
+    }
     g.options.onGridReady = userReady;
     userReady?.({ type: 'gridReady', api: g });
     gridRef.current = g;

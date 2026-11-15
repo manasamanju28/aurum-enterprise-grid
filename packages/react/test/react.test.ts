@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement, act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AurumGrid, useAurumGrid, reactCellRenderer, reactCellEditor, type AurumGridRef, type CustomCellEditorProps } from '../src/index';
+import { AurumGrid, useAurumGrid, reactCellRenderer, reactCellEditor, reactComponent, reactFilter, type AurumGridRef, type CustomCellEditorProps, type CustomFilterProps } from '../src/index';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -143,5 +143,37 @@ describe('React adapter', () => {
     expect(api.getColumnState().find((c: any) => c.colId === 'q').sort).toBe('desc');
     api.stopEditing(true);
     await act(async () => root.unmount());
+  });
+
+  it('reactComponent works for headers, overlays and status panels; reactFilter filters rows', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const ref = { current: null as AurumGridRef | null };
+    const Header = (p: { displayName: string; progressSort: () => void }) => createElement('button', { className: 'rh', onClick: () => p.progressSort() }, `${p.displayName}*`);
+    const Panel = (p: { api: any }) => createElement('span', { className: 'rp' }, `rows=${p.api.getDisplayedRowCount()}`);
+    function MinFilter(p: CustomFilterProps<any, number>) {
+      return createElement('input', { className: 'rf', value: p.model ?? '', onChange: (e: any) => p.onModelChange(e.target.value === '' ? null : Number(e.target.value)) });
+    }
+    await act(async () => root.render(createElement(AurumGrid as any, {
+      ref, height: 300, rowData: [{ n: 1 }, { n: 5 }, { n: 9 }],
+      columnDefs: [{ field: 'n', headerComponent: reactComponent(Header as any), filter: reactFilter(MinFilter, { doesFilterPass: ({ model, value }) => Number(value) >= model }) }],
+      statusBar: { statusPanels: [{ statusPanel: reactComponent(Panel as any) }] },
+    })));
+    await act(async () => {});
+    const api = ref.current!.api!;
+    expect(host.querySelector('.rh')!.textContent).toBe('N*');
+    expect(host.querySelector('.rp')!.textContent).toBe('rows=3');
+    await act(async () => (host.querySelector('.rh') as HTMLElement).click());
+    expect(api.getSortModel()).toEqual([{ colId: 'n', sort: 'asc' }]);
+    await act(async () => api.setFilterModel({ n: 5 } as any));
+    expect(api.getDisplayedRowCount()).toBe(2);
+    expect(api.getFilterModel()).toEqual({ n: 5 });
+    await act(async () => api.openFilterPopup('n'));
+    await act(async () => {});
+    const input = document.querySelector<HTMLInputElement>('.agr-filter-custom input.rf')!;
+    expect(input.value).toBe('5');
+    await act(async () => root.unmount());
+    document.querySelectorAll('.agr-popup').forEach((p) => p.remove());
   });
 });

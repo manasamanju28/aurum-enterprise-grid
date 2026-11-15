@@ -3,7 +3,7 @@ import {
   OnChanges, OnDestroy, Output, PLATFORM_ID, SimpleChanges, inject,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { createGrid, type ColDef, type AnyColDef, type Grid, type GridOptions, type ThemeTokens } from '@aurum-grid/core';
+import { createGrid, type ColDef, type AnyColDef, type Grid, type GridOptions } from '@aurum-grid/core';
 import { registerAngularHost, unregisterAngularHost, withAngularHost } from './bridge';
 
 /** Grid events re-emitted as Angular outputs. Anything else: use `(gridReady)` and `api.addEventListener`. */
@@ -44,7 +44,7 @@ export class AurumGridAngular<T = any> implements AfterViewInit, OnChanges, OnDe
   @Input() defaultColDef?: ColDef<T>;
   @Input() rowSelection?: GridOptions<T>['rowSelection'];
   @Input() getRowId?: GridOptions<T>['getRowId'];
-  @Input() theme?: string | ThemeTokens;
+  @Input() theme?: GridOptions<T>['theme'];
   @Input() ariaLabel?: string;
   @Input() pagination?: boolean;
   @Input() paginationPageSize?: number;

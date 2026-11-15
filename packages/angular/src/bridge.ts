@@ -1,5 +1,5 @@
 import { ApplicationRef, EnvironmentInjector, EventEmitter, NgZone, createComponent, type ComponentRef, type Type } from '@angular/core';
-import type { CellRendererParams, FrameworkRendererResult, ICellEditor, ICellEditorParams } from '@aurum-grid/core';
+import type { CellRendererParams, FilterComponentParams, FrameworkRendererResult, ICellEditor, ICellEditorParams, IFilter, RowNode } from '@aurum-grid/core';
 
 interface AngularHost {
   appRef: ApplicationRef;
@@ -128,5 +128,91 @@ export function angularCellEditor<T = any, C extends { params?: ICellEditorParam
         unmount(host, ref);
       },
     };
+  };
+}
+
+/**
+ * Use an Angular component for any other grid component: headerComponent, floatingFilterComponent,
+ * tooltipComponent, loading/noRows overlays, status panels, side-bar tool panels, fullWidthCellRenderer.
+ * The component must declare a `params` input.
+ */
+export function angularComponent<C extends { params?: any }>(Comp: Type<C>) {
+  return (params: { api?: unknown }): FrameworkRendererResult => {
+    const host = hostFor(params.api as object, 'angularComponent');
+    const el = document.createElement('div');
+    el.className = 'agr-angular-component';
+    const ref = mount(host, Comp, el, (r) => r.setInput('params', params));
+    return {
+      element: el,
+      update: (p) => host.zone.run(() => {
+        ref.setInput('params', p);
+        ref.changeDetectorRef.detectChanges();
+      }),
+      destroy: () => unmount(host, ref),
+    };
+  };
+}
+
+/**
+ * Use an Angular component as a column filter. Inputs: `params` and `model`; emit `modelChange` (an
+ * EventEmitter output) with the new model, or null to turn the filter off. `doesFilterPass` decides
+ * which rows stay.
+ */
+export function angularFilter<T = any, M = any, C extends { params?: FilterComponentParams<T>; model?: M | null; modelChange?: EventEmitter<M | null> } = any>(
+  Comp: Type<C>,
+  logic: { doesFilterPass: (p: { model: M; node: RowNode<T>; data: T | undefined; value: unknown }) => boolean; isModelActive?: (model: M) => boolean },
+): new () => IFilter<T> {
+  return class AngularFilter implements IFilter<T> {
+    el = document.createElement('div');
+    params!: FilterComponentParams<T>;
+    model: M | null = null;
+    ref: ComponentRef<C> | null = null;
+    host: AngularHost | null = null;
+    sub: { unsubscribe(): void } | null = null;
+    init(params: FilterComponentParams<T>): void {
+      this.params = params;
+      this.el.className = 'agr-angular-filter';
+      const host = hostFor(params.api as object, 'angularFilter');
+      this.host = host;
+      this.ref = mount(host, Comp, this.el, (r) => {
+        r.setInput('params', params);
+        r.setInput('model', null);
+      });
+      const out = this.ref.instance.modelChange;
+      if (out) this.sub = out.subscribe((m: M | null) => {
+        this.model = m ?? null;
+        this.push();
+        this.params.filterChangedCallback();
+      });
+    }
+    push(): void {
+      const ref = this.ref;
+      if (!ref || !this.host) return;
+      this.host.zone.run(() => {
+        ref.setInput('model', this.model);
+        ref.changeDetectorRef.detectChanges();
+      });
+    }
+    getGui(): HTMLElement {
+      return this.el;
+    }
+    isFilterActive(): boolean {
+      return this.model != null && (logic.isModelActive ? logic.isModelActive(this.model) : true);
+    }
+    doesFilterPass({ node, data }: { node: RowNode<T>; data: T | undefined }): boolean {
+      if (this.model == null) return true;
+      return logic.doesFilterPass({ model: this.model, node, data, value: this.params.getValue(node) });
+    }
+    getModel(): unknown {
+      return this.isFilterActive() ? this.model : null;
+    }
+    setModel(model: unknown): void {
+      this.model = (model ?? null) as M | null;
+      this.push();
+    }
+    destroy(): void {
+      this.sub?.unsubscribe();
+      if (this.ref && this.host) unmount(this.host, this.ref);
+    }
   };
 }

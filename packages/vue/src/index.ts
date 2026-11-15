@@ -2,7 +2,10 @@ import {
   defineComponent, getCurrentInstance, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, render,
   type AppContext, type Component, type PropType, type VNode,
 } from 'vue';
-import { createGrid, type CellRendererParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor, type ICellEditorParams } from '@aurum-grid/core';
+import {
+  createGrid, type CellRendererParams, type FilterComponentParams, type FrameworkRendererResult, type Grid, type GridOptions, type ICellEditor,
+  type ICellEditorParams, type IFilter, type RowNode,
+} from '@aurum-grid/core';
 
 /** The Vue app each grid lives in, so cell components can use provide/inject, plugins (router, i18n, Pinia) and global components. */
 const contexts = new WeakMap<object, AppContext>();
@@ -97,5 +100,73 @@ export function vueCellEditor(comp: Component, opts: { popup?: boolean; popupPos
       afterGuiAttached: () => el.querySelector<HTMLElement>('[autofocus], input, select, textarea, button')?.focus(),
       destroy: () => render(null, el),
     };
+  };
+}
+
+/**
+ * Use a Vue component for any other grid component: headerComponent, floatingFilterComponent,
+ * tooltipComponent, loading/noRows overlays, status panels, side-bar tool panels, fullWidthCellRenderer.
+ * The component receives `params`.
+ */
+export function vueComponent(comp: Component) {
+  return (params: { api?: unknown }): FrameworkRendererResult => {
+    const el = document.createElement('div');
+    el.className = 'agr-vue-component';
+    mount(h(comp, { params }), el, params.api);
+    return {
+      element: el,
+      update: (p) => mount(h(comp, { params: p }), el, params.api),
+      destroy: () => render(null, el),
+    };
+  };
+}
+
+/**
+ * Use a Vue component as a column filter. The component receives `params` and `model`, and emits
+ * `update:model` (so `v-model:model` works); `doesFilterPass` decides which rows stay.
+ */
+export function vueFilter<T = any, M = any>(
+  comp: Component,
+  logic: { doesFilterPass: (p: { model: M; node: RowNode<T>; data: T | undefined; value: unknown }) => boolean; isModelActive?: (model: M) => boolean },
+): new () => IFilter<T> {
+  return class VueFilter implements IFilter<T> {
+    private el = document.createElement('div');
+    private params!: FilterComponentParams<T>;
+    private model: M | null = null;
+    init(params: FilterComponentParams<T>): void {
+      this.params = params;
+      this.el.className = 'agr-vue-filter';
+      this.draw();
+    }
+    private draw(): void {
+      mount(h(comp, {
+        params: this.params, model: this.model,
+        'onUpdate:model': (m: M | null) => {
+          this.model = m ?? null;
+          this.draw();
+          this.params.filterChangedCallback();
+        },
+      }), this.el, this.params.api);
+    }
+    getGui(): HTMLElement {
+      return this.el;
+    }
+    isFilterActive(): boolean {
+      return this.model != null && (logic.isModelActive ? logic.isModelActive(this.model) : true);
+    }
+    doesFilterPass({ node, data }: { node: RowNode<T>; data: T | undefined }): boolean {
+      if (this.model == null) return true;
+      return logic.doesFilterPass({ model: this.model, node, data, value: this.params.getValue(node) });
+    }
+    getModel(): unknown {
+      return this.isFilterActive() ? this.model : null;
+    }
+    setModel(model: unknown): void {
+      this.model = (model ?? null) as M | null;
+      this.draw();
+    }
+    destroy(): void {
+      render(null, this.el);
+    }
   };
 }

@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Injectable, Input, Output, inject } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
-import { AurumGridAngular, angularCellRenderer, angularCellEditor } from '../dist/fesm2022/aurum-grid-angular.mjs';
+import { AurumGridAngular, angularCellRenderer, angularCellEditor, angularComponent, angularFilter } from '../dist/fesm2022/aurum-grid-angular.mjs';
 import type { Grid, CellRendererParams, ICellEditorParams } from '@aurum-grid/core';
 
 interface Row { id: string; desk: string; pnl: number; note?: string }
@@ -42,6 +42,19 @@ class NoteEditor {
   @Output() valueChange = new EventEmitter<unknown>();
 }
 
+@Component({ standalone: true, template: `<span class="ng-head">{{ params.displayName }} ({{ fmt.money(1) }})</span>` })
+class DeskHeader {
+  @Input() params!: { displayName: string };
+  fmt = inject(Formatter);
+}
+
+@Component({ standalone: true, template: `<input class="ng-min" [value]="model ?? ''" (input)="modelChange.emit($any($event.target).value === '' ? null : +$any($event.target).value)">` })
+class MinFilter {
+  @Input() params: unknown;
+  @Input() model: number | null = null;
+  @Output() modelChange = new EventEmitter<number | null>();
+}
+
 @Component({
   standalone: true,
   imports: [AurumGridAngular],
@@ -61,8 +74,8 @@ class Host {
   rowId = ({ data }: { data: Row }) => data.id;
   cols = [
     { field: 'id', checkboxSelection: true },
-    { field: 'desk' },
-    { field: 'pnl', cellRenderer: angularCellRenderer(MoneyCell) },
+    { field: 'desk', headerComponent: angularComponent(DeskHeader) },
+    { field: 'pnl', cellRenderer: angularCellRenderer(MoneyCell), filter: angularFilter(MinFilter, { doesFilterPass: ({ model, value }: { model: number; value: unknown }) => Number(value) >= model }) },
     { field: 'note', editable: true, cellEditor: angularCellEditor(NoteEditor, { popup: true }) },
   ];
 }
@@ -160,6 +173,22 @@ describe('<aurum-grid-angular> (built package)', () => {
     f.destroy();
     fixture = null;
     expect(document.querySelectorAll('.agr-root').length).toBe(0);
+  });
+
+  it('angularComponent renders headers with DI; angularFilter filters rows and shows its model', async () => {
+    const f = await mount();
+    await tick();
+    expect(root().querySelector('.ng-head')?.textContent).toBe('Desk (£1)');
+    const api = f.componentInstance.api!;
+    api.setFilterModel({ pnl: 30 } as never);
+    expect(api.getDisplayedRowCount()).toBe(1);
+    api.openFilterPopup('pnl');
+    await tick();
+    const input = document.querySelector<HTMLInputElement>('.agr-filter-custom .ng-min')!;
+    expect(input.value).toBe('30');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    expect(api.getDisplayedRowCount()).toBe(3);
   });
 
   it('cell components used without <aurum-grid-angular> fail with a clear message', () => {

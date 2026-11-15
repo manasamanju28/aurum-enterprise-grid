@@ -66,4 +66,27 @@ describe('Vue adapter', () => {
     expect(host.querySelector('.money')!.textContent).toBe('£5');
     app.unmount();
   });
+
+  it('vueComponent for headers and vueFilter for column filters', async () => {
+    const { vueComponent, vueFilter } = await import('../src/index');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const Header = defineComponent({ props: ['params'], setup: (p: any) => () => h('b', { class: 'vh' }, `${p.params.displayName}!`) });
+    const MinFilter = defineComponent({ props: ['params', 'model'], emits: ['update:model'], setup: (p: any) => () => h('input', { class: 'vf', value: p.model ?? '' }) });
+    let api: any;
+    const app = createApp({ render: () => h(AurumGrid, {
+      options: { rowData: [{ n: 1 }, { n: 5 }, { n: 9 }], columnDefs: [{ field: 'n', headerComponent: vueComponent(Header), filter: vueFilter(MinFilter, { doesFilterPass: ({ model, value }: any) => Number(value) >= model }) }] },
+      height: 300, onGridReady: (a: any) => (api = a),
+    }) });
+    app.mount(host);
+    await nextTick();
+    expect(host.querySelector('.vh')!.textContent).toBe('N!');
+    api.setFilterModel({ n: 6 });
+    expect(api.getDisplayedRowCount()).toBe(1);
+    api.openFilterPopup('n');
+    await nextTick();
+    expect(document.querySelector<HTMLInputElement>('.agr-filter-custom input.vf')!.value).toBe('6');
+    app.unmount();
+    document.querySelectorAll('.agr-popup').forEach((p) => p.remove());
+  });
 });
