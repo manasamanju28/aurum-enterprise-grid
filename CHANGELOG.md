@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.0 — 2026-11-15
+
+Every feature on our AG Grid gap list, built into the existing grid. Everything that was there before still works the same way; the unit, timezone and browser suites all pass.
+
+### Added — layout
+- **Row numbers** (`rowNumbers`): a column at the start edge (right in RTL) numbering rows across pages; never exported or copied. `rowNumbers: { enableRowResizer: true }` lets users drag a row's bottom edge to change its height (double-click resets it).
+- **Row heights:** `node.setRowHeight(px)`, `onRowHeightChanged()`, `resetRowHeights()`, and the `rowHeightChanged` event.
+- **`wrapText` / `autoHeight`:** long text wraps and the row grows to fit (heights are measured, and rows below move).
+- **`wrapHeaderText` / `autoHeaderHeight`:** header labels wrap and the header row grows.
+- **`colSpan`:** a cell can cover the cells to its right (never past its pinned section).
+- **Full-width rows:** `isFullWidthRow` + `fullWidthCellRenderer`.
+- **Pinned rows:** `pinnedTopRowData`, `pinnedBottomRowData`, `getPinnedTopRow()`…; `enableRowPinning` adds *Pin row to top / bottom* and *Unpin row* to the context menu (`isRowPinnable` to limit it). Pinned rows are kept in grid state.
+- **Automatic columns:** with no `columnDefs`, columns, number / date / boolean filters and alignment are inferred from the data (`autoGenerateColumnDefs: false` turns it off).
+
+### Added — components and text
+- **Custom components, AG Grid style** (a class with `init` / `getGui` / `refresh` / `destroy`, or a function): `headerComponent`, custom filters (`IFilter`), `floatingFilterComponent`, `tooltipComponent`, `loadingOverlayComponent`, `noRowsOverlayComponent`, `statusBar.statusPanels` (built-in panel names or your own), side-bar tool panels, and `cellRendererSelector`. `cellRendererParams` now reach the renderer.
+- **React, Vue and Angular:** `reactComponent` / `reactFilter`, `vueComponent` / `vueFilter`, `angularComponent` / `angularFilter`.
+- **Localisation:** every built-in string goes through `localeText` / `getLocaleText`; `LOCALE_EN` lists the keys (generated from the source, checked by a test), with `LOCALE_DE`, `LOCALE_FR` and `LOCALE_ES`.
+- **Theme objects:** `createTheme()`, `themeLight.withParams({ accentColor, headerBackgroundColor, spacing… })`, `withScheme('dark')`; `themeQuartz` / `themeAlpine` / `themeBalham` as our nearest looks for code moving from AG Grid.
+
+### Added — filtering, sorting, selection
+- **Multi filter** (`filter: 'multi'`): rules and a value list together; a row must pass every part that is set.
+- **Date ranges** in the date filter (Today, Last 7 days, This quarter, Year to date…), worked out each time the filter runs; `filterParams.dateRanges` chooses them or adds your own.
+- **Absolute sort** (`colDef.sortAbsolute`), **BigInt** values (sorted, aggregated, edited and exported exactly) and **column selection** (`columnSelection`: Ctrl+Space, Alt+click a header, Ctrl+C copies the columns).
+
+### Added — grouping (Enterprise)
+- **Subtotals** (`groupTotalRow: 'bottom'`), **one column per group level** (`groupDisplayType: 'multipleColumns'`), **group rows** (`'groupRows'`) and **`groupHideOpenParents`**.
+- **Date grouping and pivoting** by year, quarter, month, ISO week, day or hour (`colDef.groupInterval`).
+- **Aggregation editing** (`groupRowEditable`): a new total is spread over the group's rows (in proportion for sums), as one undo step; `groupRowValueSetter` for your own rule.
+- **Dragging rows between groups** (`rowDragRegroup`) changes the grouped values.
+- **Show Values As:** % of grand total, % of parent group, % of row total (column menu or `colDef.showValuesAs`).
+- **Server-side grand total row:** return `grandTotalData` with the top-level rows.
+
+### Added — newer features
+- **Find:** `findSearchValue`, `findNext()` / `findPrevious()` / `findGoTo()` / `findGetTotalMatches()` / `findGetActiveMatch()`, and an optional find bar (`findBar`, Ctrl+F, F3).
+- **Quick access toolbar** (`quickAccessToolbar`): undo, redo, find, clear filters / sort, autosize, export and your own actions.
+- **Cell notes** (`cellNotes`): add from the context menu, a corner mark shows them, hover reads them; kept in grid state and the audit log.
+- **Column header rename** (`colDef.editableHeader`).
+- **Calculated columns** (`enableCalculatedColumns`): add, edit and remove formula columns from the column menu, with a live preview.
+- **Cell formulas** (`cellFormulas`): `=price*qty`, `=SUM(D1:D20)`, `IFERROR`, `CONCAT`…; spreadsheet errors (`#REF!`, `#DIV/0!`, `#CYCLE!`, `#NAME?`); a formula editor shows the cell address, the result as you type and suggestions.
+
+### Fixed
+- `openFilterPopup()` failed where `CSS.escape` is missing (some test environments and older browsers).
+- `setState({ filterModel })` now restores custom filter components too.
+
+### Not in this release
+- Sorting in a web worker (see `docs/roadmap.md` for why), editing inside pinned rows, theme parts.
+
 ## 0.6.0 — 2026-11-10
 
 A UX review of the whole product, Angular support, and a lower price.

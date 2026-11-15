@@ -102,9 +102,12 @@ function PivotExample() {
 }
 
 /* ---------------- formulas ---------------- */
-interface Product { sku: string; name: string; quantity: number; price: number; discount: number }
+interface Product { sku: string; name: string; quantity: number; price: number; discount: number; check?: string }
 function FormulaExample() {
-  const rows = useMemo<Product[]>(() => ['Widget', 'Gadget', 'Sprocket', 'Flange', 'Gizmo', 'Bracket'].map((n, i) => ({ sku: `SKU-${100 + i}`, name: n, quantity: 5 + i * 7, price: 9.5 + i * 3.25, discount: (i % 3) * 0.05 })), []);
+  const rows = useMemo<Product[]>(() => ['Widget', 'Gadget', 'Sprocket', 'Flange', 'Gizmo', 'Bracket'].map((n, i) => ({
+    sku: `SKU-${100 + i}`, name: n, quantity: 5 + i * 7, price: 9.5 + i * 3.25, discount: (i % 3) * 0.05,
+    check: i === 0 ? '=SUM(C1:C5)' : i === 1 ? '=IF(price > 12, "premium", "standard")' : '',
+  })), []);
   const [formula, setFormula] = useState('=ROUND(quantity*price*(1-discount), 2)');
   const [applied, setApplied] = useState(formula);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +117,7 @@ function FormulaExample() {
     { field: 'price', type: 'numericColumn', editable: true, width: 100 },
     { field: 'discount', type: 'numericColumn', editable: true, width: 100, validator: (v) => (typeof v === 'number' && v >= 0 && v < 1 ? null : 'Between 0 and 0.99') },
     { colId: 'total', headerName: 'Calculated', formula: applied, type: 'numericColumn', width: 140, cellClass: 'num-pos' },
+    { field: 'check', headerName: 'Notes (cell formulas)', editable: true, width: 190 },
   ], [applied]);
   const apply = () => {
     try {
@@ -125,13 +129,13 @@ function FormulaExample() {
     }
   };
   return (
-    <Example title="Calculated columns" note="Formulas reference fields by name and support + − × ÷ ^, comparisons, ROUND, ABS, MIN, MAX, SQRT and IF. They are parsed, never eval'd. Edit quantity, price or discount to see the result update.">
+    <Example title="Formulas & calculated columns" note={<>Column formulas reference fields by name. In the <b>Notes</b> column, type <kbd>=</kbd> to start a cell formula: <code>=SUM(C1:C5)</code> adds quantities (A1 references: columns in order, rows in data order); the editor suggests functions and shows the result as you type. Open any column menu → <b>Add calculated column…</b> to make your own. Formulas are parsed, never eval'd.</>}>
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ marginBottom: 10 }}>
         <Field label="Formula:">{(id) => <input id={id} className="control" style={{ width: 'min(380px, calc(100vw - 150px))' }} value={formula} onChange={(e) => setFormula(e.target.value)} spellCheck={false} aria-invalid={!!error} />}</Field>
         <Btn type="submit" variant="primary">Apply formula</Btn>
         {error && <span className="fail" role="alert">{error}</span>}
       </form>
-      <div style={{ height: 260 }}><GridView<Product> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} getRowId={({ data }) => data.sku} enableCellChangeFlash /></div>
+      <div style={{ height: 300 }}><GridView<Product> autoSizeStrategy={FIT} height="100%" rowData={rows} columnDefs={cols} getRowId={({ data }) => data.sku} enableCellChangeFlash cellFormulas enableCalculatedColumns /></div>
     </Example>
   );
 }
@@ -608,6 +612,46 @@ function ImportExample() {
   return <ImportStudio />;
 }
 
+function LayoutExample() {
+  return (
+    <Example title="Row numbers, wrapping & pinned rows" note={<>A target row is pinned on top and the total underneath; right-click any row to pin it too. Drag the bottom edge of a row number to make a row taller (double-click to reset). Long notes wrap and their rows grow; section headings span the whole row.</>}>
+      <RunExample id="layout" height={460} />
+    </Example>
+  );
+}
+
+function ComponentsExample() {
+  return (
+    <Example title="Custom components" note={<>The P&L header, its "between" filter, the trade tooltip and the right-hand status panel are your own components, written the AG Grid way. In React, Vue and Angular wrap them with <code>reactComponent</code> / <code>reactFilter</code> and their Vue and Angular twins.</>}>
+      <RunExample id="components" height={440} />
+    </Example>
+  );
+}
+
+function FindNotesExample() {
+  return (
+    <Example title="Find, notes & toolbar" note={<>The find bar is already searching for “Rossi”: press <kbd>Enter</kbd> or <kbd>F3</kbd> for the next match. Right-click a cell to add a note (the one on T-100003's P&L has a corner mark). Double-click a header to rename it; <kbd>Ctrl</kbd>+<kbd>Space</kbd> selects a column.</>}>
+      <RunExample id="find-notes" height={460} />
+    </Example>
+  );
+}
+
+function GroupTotalsExample() {
+  return (
+    <Example title="Subtotals & group layouts" note={<>One group column per level, months worked out from the trade date, a subtotal under every open group and a grand total at the bottom. Double-click a group's P&L to change the total (it is spread over the trades); drag a trade by its handle into another month.</>}>
+      <RunExample id="group-totals" height={480} />
+    </Example>
+  );
+}
+
+function LanguagesExample() {
+  return (
+    <Example title="Languages & theme objects" note={<>Pick a language, then open a column menu, a filter, the status bar or the pager. <b>Brand theme</b> switches to <code>themeLight.withParams({'{'} accentColor, headerBackgroundColor, spacing {'}'})</code>.</>}>
+      <RunExample id="languages" height={460} />
+    </Example>
+  );
+}
+
 const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
   { id: 'ai-commands', label: 'Ask the grid (AI)', C: AiCommandsExample, group: 'AI & integrations' },
   { id: 'ai-agent', label: 'AI agent with your own model', C: AiAgentExample, group: 'AI & integrations' },
@@ -622,16 +666,21 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
   { id: 'pivot', label: 'Pivoting', C: PivotExample, group: 'Analysis' },
   { id: 'ss-pivot', label: 'Server-side pivoting', C: ServerPivotExample, group: 'Analysis' },
   { id: 'charts', label: 'Integrated charts', C: ChartsExample, group: 'Analysis' },
-  { id: 'formulas', label: 'Calculated columns', C: FormulaExample, group: 'Analysis' },
+  { id: 'formulas', label: 'Formulas & calculated columns', C: FormulaExample, group: 'Analysis' },
+  { id: 'group-totals', label: 'Subtotals & group layouts', C: GroupTotalsExample, group: 'Analysis' },
   { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
   { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
   { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },
   { id: 'editing', label: 'Editing & undo', C: EditingExample, group: 'Interaction' },
   { id: 'fill', label: 'Fill handle', C: FillHandleExample, group: 'Interaction' },
   { id: 'drag', label: 'Row dragging', C: RowDragExample, group: 'Interaction' },
+  { id: 'find-notes', label: 'Find, notes & toolbar', C: FindNotesExample, group: 'Interaction' },
+  { id: 'components', label: 'Custom components', C: ComponentsExample, group: 'Interaction' },
   { id: 'master', label: 'Master / detail', C: MasterDetailExample, group: 'Layout' },
   { id: 'pinning', label: 'Pinning & column groups', C: PinningExample, group: 'Layout' },
   { id: 'spanning', label: 'Row spanning', C: SpanningExample, group: 'Layout' },
+  { id: 'layout', label: 'Row numbers, wrapping & pinned rows', C: LayoutExample, group: 'Layout' },
+  { id: 'languages', label: 'Languages & theme objects', C: LanguagesExample, group: 'Layout' },
   { id: 'rtl', label: 'Right-to-left', C: RtlExample, group: 'Layout' },
   { id: 'a11y', label: 'Keyboard & accessibility', C: AccessibilityExample, group: 'Layout' },
 ];

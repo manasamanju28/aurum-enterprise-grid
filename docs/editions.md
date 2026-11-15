@@ -19,7 +19,12 @@ features large teams and regulated businesses need, for **USD 200 per developer 
 | Themes, keyboard navigation, WCAG 2.2 AA tested, strict CSP | ✓ | ✓ |
 | React, Angular (20–22), Vue, web component, vanilla JS | ✓ | ✓ |
 | AG Grid migration codemod and one-prompt migration (`npx @aurum-grid/migrate --write --prompt`) | ✓ | ✓ |
-| Row grouping and aggregation, group footers, grand total row | | ✓ |
+| Row numbers, row resizing, `wrapText` / `autoHeight`, wrapped headers, `colSpan`, full-width rows, pinned rows and row pinning | ✓ | ✓ |
+| Multi filter, date ranges, custom filter / header / tooltip / overlay / status-panel components (React, Vue, Angular wrappers) | ✓ | ✓ |
+| Localisation (`localeText`, `getLocaleText`; English, German, French, Spanish) and theme objects (`withParams`) | ✓ | ✓ |
+| Find, quick access toolbar, cell notes, header rename, calculated columns, cell formulas, automatic columns, column selection, absolute sort, BigInt | ✓ | ✓ |
+| Row grouping and aggregation, subtotal rows, grand total row, multiple group columns, group rows, hide open parents | | ✓ |
+| Date grouping and pivoting, aggregation editing, dragging rows between groups, Show Values As | | ✓ |
 | Tree data, master / detail | | ✓ |
 | Pivoting | | ✓ |
 | Server-side row model (server grouping, sorting, filtering, aggregation) | | ✓ |
@@ -27,7 +32,7 @@ features large teams and regulated businesses need, for **USD 200 per developer 
 | Viewport row model (live data) | | ✓ |
 | Set filter, advanced filter | | ✓ |
 | Excel import and export | | ✓ |
-| Range selection, fill handle, context menu, side bar and tool panels | | ✓ |
+| Range selection, fill handle, context menu, side bar and tool panels (including your own) | | ✓ |
 | Saved and shareable views, bulk update | | ✓ |
 | Governance: audit trail, maker-checker approvals, export policy, cell comments, change tracking | | ✓ |
 | Charts (`@aurum-grid/charts`), dashboards, Gantt, AI Copilot and AI Studio, MCP server | | ✓ |

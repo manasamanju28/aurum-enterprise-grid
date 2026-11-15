@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/angular",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Aurum Grid for Angular: a standalone component plus Angular cell renderers and editors. Works with Angular 20 to 22.",
   "license": "MIT",
   "scripts": {

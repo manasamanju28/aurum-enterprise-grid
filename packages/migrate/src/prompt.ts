@@ -108,7 +108,7 @@ export function buildMigrationPrompt(r: ProjectReport, pm = 'npm'): string {
   lines.push(
     '',
     '## 4. Things to check by hand',
-    '- Stylesheets: import `@aurum-grid/core/styles.css` once (and `@aurum-grid/enterprise/styles.css` for Enterprise). Replace AG Grid theme classes and `themeQuartz`-style objects with `theme: \'light\' | \'dark\' | \'material\' | \'fluent\' | \'bootstrap\' | \'high-contrast\' | \'aurum\' | \'ivory\'`, or theme tokens.',
+    '- Stylesheets: import `@aurum-grid/core/styles.css` once (and `@aurum-grid/enterprise/styles.css` for Enterprise). Replace AG Grid theme classes with `theme: \'light\' | \'dark\' | …` or a theme object: `themeQuartz`, `themeAlpine` and `themeBalham` are exported by `@aurum-grid/core` as the nearest built-in looks, and `.withParams({ accentColor, backgroundColor, headerBackgroundColor, spacing, … })` accepts AG Grid\'s common parameter names.',
     '- Container size: the grid fills its container, so the element must have a height (as with AG Grid).',
     '- Custom CSS that targets `.ag-…` classes: map it to the matching `.agr-…` classes in the rendered DOM, or to theme variables.',
     '- Tests that query `.ag-…` selectors or AG Grid internals: switch them to roles and labels (rows are `role="row"`, cells `role="gridcell"`).',

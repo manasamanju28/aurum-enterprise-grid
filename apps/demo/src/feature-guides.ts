@@ -303,17 +303,147 @@ enableChartMenu(grid, { categoryColId: 'desk', valueColIds: ['pnl'] });`,
     tryIt: ['Tick more rows: the chart updates.', 'Right-click the grid → Chart → pick a type.'],
   },
   formulas: {
-    summary: 'Spreadsheet-style formula columns (=quantity*price) that recalculate when a cell changes. No eval: formulas are parsed and checked.',
+    summary: 'Formula columns (=quantity*price), cell formulas typed into any cell (=SUM(C1:C5)), and a dialog where users add their own calculated columns. No eval: formulas are parsed and checked.',
     edition: 'community',
     steps: [
       INSTALL_CORE,
-      CREATE(`  columnDefs: [
+      CREATE(`  cellFormulas: true,            // cells starting with "=" are worked out
+  enableCalculatedColumns: true, // column menu → Add calculated column…
+  columnDefs: [
     { field: 'quantity', editable: true },
     { field: 'price', editable: true },
     { colId: 'total', headerName: 'Total', formula: '=ROUND(quantity*price, 2)' },
+    { field: 'check', editable: true },
   ],`),
+      {
+        title: 'Add a column from code (optional)',
+        body: 'The same as the dialog. A bad formula throws, so check it first.',
+        code: `grid.addCalculatedColumn({ headerName: 'Margin', formula: 'ROUND((price - cost) / price, 3)' });`,
+      },
+      {
+        title: 'Know the rules',
+        body: 'In cell formulas, A1 references use the columns in definition order and the rows in rowData order (sorting does not change them). Errors show as #REF!, #DIV/0!, #CYCLE! or #NAME?.',
+      },
     ],
-    tryIt: ['Edit a quantity: Total recalculates and flashes.', 'Formulas can use + - * / and ROUND, ABS, MIN, MAX, SQRT and IF.'],
+    tryIt: ['Edit a quantity: Total recalculates and flashes.', 'Double-click a Notes cell and type =SU — the formula editor suggests SUM and shows the result as you type.', 'Open a column menu → Add calculated column…'],
+  },
+  'group-totals': {
+    summary: 'Subtotal rows, one group column per level, date grouping by month, Show Values As percentages, totals you can edit, and dragging rows between groups.',
+    edition: 'enterprise',
+    steps: [
+      INSTALL_ENT,
+      CREATE(`  groupDisplayType: 'multipleColumns', // or 'singleColumn' | 'groupRows'
+  groupTotalRow: 'bottom',             // a subtotal under each open group
+  grandTotalRow: 'bottom',
+  rowDragManaged: true,
+  rowDragRegroup: true,                // drop rows into another group
+  columnDefs: [
+    { field: 'desk', rowGroup: true, hide: true },
+    { field: 'tradeDate', rowGroup: true, hide: true, groupInterval: 'month' },
+    { field: 'tradeId', rowDrag: true },
+    { field: 'pnl', aggFunc: 'sum', groupRowEditable: true },
+    { colId: 'share', field: 'pnl', aggFunc: 'sum', showValuesAs: 'percentOfGrandTotal' },
+  ],`),
+      {
+        title: 'Hide open parents (optional)',
+        body: "With 'multipleColumns', groupHideOpenParents: true hides an open group's own row and shows its name on its first child.",
+        code: `groupHideOpenParents: true,`,
+      },
+    ],
+    tryIt: ['Double-click a month total in the P&L column and type a new number: the trades change in proportion.', 'Drag a trade by its handle into another month.', 'Open the Share column menu → Show values as → % of parent group total.'],
+  },
+  layout: {
+    summary: 'Row numbers with a row resizer, text that wraps with rows that grow, wrapped headers, cells that span columns, full-width rows, and rows pinned above and below the body.',
+    edition: 'community',
+    steps: [
+      INSTALL_CORE,
+      CREATE(`  rowNumbers: { enableRowResizer: true },
+  pinnedTopRowData: [{ tradeId: 'Target', pnl: 250000 }],
+  pinnedBottomRowData: [{ tradeId: 'Total', pnl: total }],
+  enableRowPinning: true,             // right-click → Pin row to top / bottom
+  isFullWidthRow: ({ rowNode }) => !!rowNode.data?.section,
+  fullWidthCellRenderer: ({ data }) => data.section,
+  columnDefs: [
+    { field: 'trader', colSpan: ({ data }) => (data?.status === 'Cancelled' ? 2 : 1) },
+    { field: 'note', wrapText: true, autoHeight: true, wrapHeaderText: true, autoHeaderHeight: true },
+  ],`),
+      {
+        title: 'Change a row height from code (optional)',
+        body: 'Set it on the row, then let the grid lay the rows out again. resetRowHeights() undoes every change.',
+        code: `grid.getRowNode('T-100004').setRowHeight(80);
+grid.onRowHeightChanged();`,
+      },
+    ],
+    tryIt: ['Scroll: the target and total rows stay in place.', 'Right-click a row → Pin row to top.', 'Drag the bottom edge of a row number to make that row taller.'],
+  },
+  components: {
+    summary: 'Use your own header, filter, floating filter, tooltip, overlay, status-bar and tool-panel components. They are classes with init / getGui / destroy (or functions), the same contract as AG Grid.',
+    edition: 'community',
+    editionNote: 'Custom side-bar tool panels need Enterprise (the side bar is an Enterprise feature).',
+    steps: [
+      INSTALL_CORE,
+      {
+        title: 'Write a filter',
+        body: 'A filter says whether it is active, which rows pass, and how to save and restore its model.',
+        code: `class BetweenFilter {
+  init(p) { this.p = p; this.min = null; this.el = document.createElement('input'); /* call p.filterChangedCallback() on input */ }
+  getGui() { return this.el; }
+  isFilterActive() { return this.min != null; }
+  doesFilterPass({ node }) { return this.p.getValue(node) >= this.min; }
+  getModel() { return this.isFilterActive() ? { min: this.min } : null; }
+  setModel(m) { this.min = m?.min ?? null; }
+}`,
+      },
+      CREATE(`  statusBar: { statusPanels: [{ statusPanel: 'agTotalAndFilteredRowCountComponent' }, { statusPanel: MyPanel, align: 'right' }] },
+  noRowsOverlayComponent: NothingHere,
+  columnDefs: [
+    { field: 'pnl', headerComponent: MoneyHeader, filter: BetweenFilter, tooltipComponent: TradeTip },
+  ],`),
+      {
+        title: 'In React, Vue or Angular',
+        body: 'Wrap your framework component; it receives the same params as props (Vue / Angular: a params input).',
+        code: `import { reactComponent, reactFilter } from '@aurum-grid/react';
+{ field: 'pnl', headerComponent: reactComponent(MoneyHeader),
+  filter: reactFilter(Between, { doesFilterPass: ({ model, value }) => value >= model.min }) }`,
+      },
+    ],
+    tryIt: ['Click the £ P&L header to sort.', 'Open the P&L filter and type a minimum: the status bar shows the P&L in view.', 'Hover a trade id for the custom tooltip.'],
+  },
+  'find-notes': {
+    summary: 'Find across every cell, a quick access toolbar of one-click actions, notes on any cell, renaming columns in place and selecting whole columns.',
+    edition: 'community',
+    steps: [
+      INSTALL_CORE,
+      CREATE(`  findBar: true,                          // Ctrl+F, Enter / F3 for the next match
+  quickAccessToolbar: { items: ['undo', 'redo', 'find', 'clearFilters', 'exportCsv'] },
+  cellNotes: { author: 'You' },           // right-click a cell → Add note…
+  columnSelection: true,                  // Ctrl+Space or Alt+click a header
+  defaultColDef: { editableHeader: true }, // double-click a header to rename`),
+      {
+        title: 'Search from your own UI (optional)',
+        body: 'Set the text, then move between matches. Notes are saved in getState() with the rest of the grid state.',
+        code: `grid.setGridOption('findSearchValue', 'Rossi');
+grid.findNext();
+grid.findGetTotalMatches();           // e.g. 37
+grid.setCellNote('T-100003', 'pnl', 'Includes a one-off fee');`,
+      },
+    ],
+    tryIt: ['Press Enter in the find bar to jump to the next “Rossi”.', 'Right-click a P&L cell → Add note…, then hover it.', 'Double-click the Desk header and rename it.'],
+  },
+  languages: {
+    summary: 'Every built-in word (menus, filters, status bar, pager, screen-reader text) in your users\' language, and theme objects you can tune with withParams().',
+    edition: 'community',
+    steps: [
+      INSTALL_CORE,
+      CREATE(`  localeText: LOCALE_DE, // or LOCALE_FR, LOCALE_ES, or your own { key: 'text' }
+  theme: themeLight.withParams({ accentColor: '#0f766e', headerBackgroundColor: '#ecfdf5', spacing: 9 }),`),
+      {
+        title: 'Translate on the fly (optional)',
+        body: 'getLocaleText is called for every string, with the key and the English default. LOCALE_EN lists every key.',
+        code: `getLocaleText: ({ key, defaultValue }) => i18n.t(\`grid.\${key}\`, { defaultValue }),`,
+      },
+    ],
+    tryIt: ['Pick Deutsch, then open a column menu.', 'Open the Desk filter: the multi filter shows rules and a value list in the chosen language.', 'Press Brand theme.'],
   },
   filtering: {
     summary: 'Text, number and date filters, a floating filter row under the headers, and a quick filter that searches every column.',

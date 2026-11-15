@@ -35,10 +35,9 @@ describe('migrateSource', () => {
     ].join('\n'));
     expect(r.code).toBe([
       "import '@aurum-grid/core/styles.css';",
-      "const cols = [{ field: 'a', filter: 'set' }, { field: 'b', filter: \"number\" }, { field: 'c', filter: 'agMultiColumnFilter' }];",
+      "const cols = [{ field: 'a', filter: 'set' }, { field: 'b', filter: \"number\" }, { field: 'c', filter: 'multi' }];",
       'const onGridReady = (params) => params.api.autoSizeAllColumns();',
     ].join('\n'));
-    expect(r.warnings.map((w) => w.message).join(' ')).toMatch(/Multi filters/);
   });
   it('leaves unrelated code untouched', () => {
     const r = migrateSource('const grid = 1;');
@@ -77,5 +76,21 @@ describe('Angular and the one-prompt migration', () => {
     const community = buildMigrationPrompt({ ...reportFromPackageJson({ dependencies: { 'ag-grid-community': '^33' } }), wrote: false, files: [] });
     expect(community).toContain('MIT-licensed Aurum Grid Community is enough');
     expect(community).not.toContain('registerEnterprise');
+  });
+});
+
+describe('newer AG Grid features', () => {
+  it('flags theme objects and locale text with what to check', () => {
+    const r = migrateSource([
+      "const theme = themeQuartz.withParams({ accentColor: 'red' });",
+      'const opts = { localeText: AG_GRID_LOCALE_DE };',
+      "const col = { field: 'x', filter: 'agMultiColumnFilter', filterParams: { filters: [{ filter: 'agTextColumnFilter' }] } };",
+    ].join('\n'));
+    const msgs = r.warnings.map((w) => w.message).join(' ');
+    expect(msgs).toMatch(/themeQuartz .* nearest built-in looks/);
+    expect(msgs).toMatch(/LOCALE_EN/);
+    expect(msgs).toMatch(/Multi filter/);
+    expect(r.code).toContain("filter: 'multi'");
+    expect(r.code).toContain("filter: 'text'");
   });
 });

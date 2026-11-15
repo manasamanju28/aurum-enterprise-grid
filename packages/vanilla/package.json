@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/vanilla",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Aurum Grid web component <aurum-grid> and plain-JS entry point.",
   "license": "MIT",
   "type": "module",

@@ -338,7 +338,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       this.page = 0;
       this.onFilterChanged();
     }
-    if ('findSearchValue' in patch) this.refreshFind(true);
+    if ('findSearchValue' in patch) {
+      this.refreshFind(true);
+      const input = this.eFindBar?.querySelector<HTMLInputElement>('.agr-find-input');
+      if (input && document.activeElement !== input && input.value !== (patch.findSearchValue ?? '')) input.value = patch.findSearchValue ?? '';
+    }
     if ('quickAccessToolbar' in patch) this.renderQuickAccessToolbar();
     if ('findBar' in patch) {
       if (patch.findBar) this.openFindBar();
@@ -347,11 +351,26 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     if ('loading' in patch) this.renderOverlay();
     if ('licenseKey' in patch) ModuleRegistry.getProvider<(key: string | null | undefined) => void>('setLicenseKey')?.(patch.licenseKey);
     if ('ariaLabel' in patch) this.eViewport.setAttribute('aria-label', patch.ariaLabel ?? this.t('dataGrid', 'Data grid'));
+    if (('localeText' in patch || 'getLocaleText' in patch)) {
+      // built-in text in the new language: toolbars, the find bar and the auto group column
+      if (!this.options.ariaLabel) this.eViewport.setAttribute('aria-label', this.t('dataGrid', 'Data grid'));
+      if (this.autoGroupCol && !this.autoGroupCol.showRowGroup && this.options.autoGroupColumnDef?.headerName == null) {
+        this.autoGroupCol.colDef = { ...this.autoGroupCol.colDef, headerName: this.options.treeData ? this.t('hierarchy', 'Hierarchy') : this.t('group', 'Group') };
+      }
+      if (this.eQat) this.renderQuickAccessToolbar();
+      if (this.eFindBar) {
+        const open = !this.eFindBar.hidden;
+        this.eFindBar.remove();
+        this.eFindBar = null;
+        if (open) this.openFindBar(false);
+      }
+    }
     const relayout: Array<keyof GridOptions<T>> = [
       'rowHeight', 'headerHeight', 'pagination', 'paginationPageSize', 'treeData', 'getDataPath', 'masterDetail',
       'rowGroupPanelShow', 'statusBar', 'zebraRows', 'groupDefaultExpanded', 'rowSelection', 'rowDragManaged',
       'getRowHeight', 'domLayout', 'rowNumbers', 'isFullWidthRow', 'fullWidthCellRenderer',
-      'pinnedTopRowData', 'pinnedBottomRowData', 'enableRowPinning',
+      'pinnedTopRowData', 'pinnedBottomRowData', 'enableRowPinning', 'localeText', 'getLocaleText', 'groupTotalRow',
+      'groupDisplayType', 'groupHideOpenParents', 'cellFormulas', 'columnSelection', 'cellNotes',
     ];
     if (relayout.some((k) => k in patch)) {
       this.ensureAutoGroupColumn();

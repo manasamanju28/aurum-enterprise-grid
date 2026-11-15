@@ -55,17 +55,19 @@ const IDENT_MAP: Array<[RegExp, string, string]> = [
   [/(['"])agNumberColumnFilter\1/g, '$1number$1', 'filter-name'],
   [/(['"])agDateColumnFilter\1/g, '$1date$1', 'filter-name'],
   [/(['"])agSetColumnFilter\1/g, '$1set$1', 'filter-name'],
+  [/(['"])agMultiColumnFilter\1/g, '$1multi$1', 'filter-name'],
 ];
 
 const WARN_PATTERNS: Array<[RegExp, string]> = [
   [/<ag-grid-angular\b/, 'Angular: <aurum-grid-angular> has inputs for columnDefs, rowData, defaultColDef, rowSelection, getRowId, theme, pagination, paginationPageSize, quickFilterText, autoSizeStrategy and height; move any other [option] bindings into [gridOptions]. (gridReady) emits the grid API itself, so use $event instead of $event.api.'],
   [/\bModuleRegistry\.register(Modules)?\s*\(\s*\[?\s*(AllCommunityModule|ClientSideRowModelModule)/, 'Community modules are built in to @aurum-grid/core — this registration can be removed.'],
   [/(['"])ag-grid-enterprise\1|\bAllEnterpriseModule\b/, 'Enterprise features need registerEnterprise() from @aurum-grid/enterprise, called once at start-up (it replaces ModuleRegistry.registerModules([AllEnterpriseModule])).'],
-  [/(['"])agMultiColumnFilter\1/, "Multi filters aren't supported; pick 'text', 'number', 'date' or 'set' for this column."],
+  [/\bfilterParams\s*:\s*\{[^}]*\bfilters\s*:/, "Multi filter: Aurum Grid's 'multi' shows its parts together (built-in parts: 'text', 'number', 'date', 'set'); a custom part has to be its own column filter."],
   [/\bframeworkComponents\b/, "Use `components` and the adapter's reactCellRenderer()/vueCellRenderer() wrappers."],
   [/\bcellRendererFramework\b/, 'Wrap the component with reactCellRenderer(Component) and pass it as cellRenderer.'],
   [/\benableCharts\b|\bcreateRangeChart\b/, 'Use @aurum-grid/charts createGridChart(grid, el, {...}) for integrated charts.'],
-  [/\bthemeQuartz\b|\bthemeAlpine\b|\bthemeBalham\b/, "Theming API objects aren't supported; pass theme: 'light' | 'dark' | 'material' | 'fluent' | 'bootstrap' | 'high-contrast' | 'aurum' | 'ivory'."],
+  [/\bthemeQuartz\b|\bthemeAlpine\b|\bthemeBalham\b/, "themeQuartz / themeAlpine / themeBalham are exported by @aurum-grid/core as our nearest built-in looks (not pixel copies); .withParams() takes AG Grid's common parameter names (accentColor, backgroundColor, headerBackgroundColor, spacing…). Check the result and adjust."],
+  [/\blocaleText\b|\bgetLocaleText\b/, 'localeText / getLocaleText work, but the keys are Aurum Grid\'s own (see LOCALE_EN in @aurum-grid/core); AG Grid locale objects need their keys mapped. German, French and Spanish packs are included (LOCALE_DE, LOCALE_FR, LOCALE_ES).'],
   [/\bLicenseManager\.setLicenseKey\b/, 'Aurum Grid also uses LicenseManager.setLicenseKey (from @aurum-grid/enterprise) — replace the key with your Aurum Grid license key, and call registerEnterprise() once so Enterprise features (grouping, pivoting, server-side rows…) switch on.'],
 ];
 

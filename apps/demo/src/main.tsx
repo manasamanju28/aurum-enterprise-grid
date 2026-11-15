@@ -185,7 +185,7 @@ function Shell() {
       <FeedbackWidget page={current.label} />
       <ConsentBanner />
       <footer className="app-footer">
-        <span>Aurum Grid Enterprise Data Grid · v0.6.0</span>
+        <span>Aurum Grid Enterprise Data Grid · v0.7.0</span>
         <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
           <a href="#/pricing">Pricing</a>
