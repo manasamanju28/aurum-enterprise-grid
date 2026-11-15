@@ -29,12 +29,17 @@ export function createComponent<P>(comp: GridComponent<P>, params: P, what = 'co
     const out = (comp as (p: P) => unknown)(params);
     if (out instanceof HTMLElement) return wrap(out, null);
     if (out && typeof out === 'object') {
-      const o = out as Partial<IComponent<P>> & { element?: HTMLElement; destroy?: () => void };
+      const o = out as Partial<IComponent<P>> & { element?: HTMLElement; destroy?: () => void; update?: (p: P) => void };
       if (typeof o.getGui === 'function') {
         o.init?.(params);
         return wrap(o.getGui(), o as IComponent<P>, o.destroy ? () => o.destroy!() : undefined);
       }
-      if (o.element instanceof HTMLElement) return wrap(o.element, null, o.destroy);
+      // framework wrappers (reactComponent, vueComponent, angularComponent) return { element, update, destroy }
+      if (o.element instanceof HTMLElement) {
+        const update = o.update;
+        const inst = update ? ({ getGui: () => o.element!, refresh: (p: P) => { update(p); return true; } } as IComponent<P>) : null;
+        return wrap(o.element, inst, o.destroy);
+      }
     }
     const span = document.createElement('span');
     if (out != null) span.textContent = String(out);

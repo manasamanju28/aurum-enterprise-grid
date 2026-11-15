@@ -264,3 +264,42 @@ describe('tooltip component', () => {
     }
   });
 });
+
+describe('component lifetimes', () => {
+  it('a header component that can refresh is kept across header repaints; one that cannot is recreated', () => {
+    let created = 0;
+    let refreshed = 0;
+    let destroyed = 0;
+    class Keeps {
+      el = document.createElement('span');
+      init() { created++; }
+      getGui() { return this.el; }
+      refresh() { refreshed++; return true; }
+      destroy() { destroyed++; }
+    }
+    make({ columnDefs: [{ field: 'name', headerComponent: Keeps }, { field: 'qty' }] });
+    grid.setSortModel([{ colId: 'qty', sort: 'asc' }]);
+    grid.setSortModel([{ colId: 'qty', sort: 'desc' }]);
+    expect(created).toBe(1);
+    expect(refreshed).toBeGreaterThan(0);
+    grid.setColumnsVisible(['name'], false);
+    expect(destroyed).toBe(1);
+  });
+  it('framework-style { element, update } components are updated, not recreated', () => {
+    let made = 0;
+    const update = vi.fn();
+    make({ columnDefs: [{ field: 'name', headerComponent: () => { made++; return { element: document.createElement('i'), update, destroy() {} }; } }] });
+    grid.setSortModel([{ colId: 'name', sort: 'asc' }]);
+    expect(made).toBe(1);
+    expect(update).toHaveBeenCalled();
+  });
+  it('pinned row nodes stay the same objects across repaints', () => {
+    make({ pinnedTopRowData: [{ id: 't', name: 'T', qty: 1 }] });
+    const n = grid.getPinnedTopRow(0)!;
+    grid.setSortModel([{ colId: 'qty', sort: 'desc' }]);
+    grid.setGridOption('rowHeight', 40);
+    expect(grid.getPinnedTopRow(0)).toBe(n);
+    n.setDataValue('qty', 5);
+    expect(host.querySelector('.agr-pinned-top [data-col-id="qty"]')!.textContent).toBe('5');
+  });
+});

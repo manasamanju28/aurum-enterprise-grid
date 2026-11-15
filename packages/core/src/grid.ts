@@ -119,7 +119,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   private inferredDefs: AnyColDef<T>[] | null = null;
   /** autoHeaderHeight: the measured height of the column header row (0 = normal). */
   private measuredHeaderHeight = 0;
-  private headerComps: ComponentHandle[] = [];
+  /** Header and floating-filter components kept between header repaints (refreshed instead of recreated). */
+  private headerCompCache = new Map<string, { comp: unknown; handle: ComponentHandle }>();
+  private headerCompUsed = new Set<string>();
   private overlayComp: (ComponentHandle & { kind: string }) | null = null;
   private statusComps: ComponentHandle[] = [];
   private statusConfig: unknown = null;
@@ -190,6 +192,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   /** Rows the user pinned (enableRowPinning): source row id → where. */
   private userPinned = new Map<string, 'top' | 'bottom'>();
   private pinnedComps = new Set<HTMLElement>();
+  /** Pinned row nodes by id, reused so references users keep stay valid across repaints. */
+  private pinnedNodeCache = new Map<string, RowNode<T>>();
   private tooltipEl: HTMLElement | null = null;
   private tooltipTimer: ReturnType<typeof setTimeout> | null = null;
   private eWatermark: HTMLElement;
@@ -4389,25 +4393,33 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
   /** Build the pinned row nodes from pinnedTopRowData / pinnedBottomRowData and the rows users pinned. */
   private buildPinnedNodes(): void {
     const make = (where: 'top' | 'bottom', rows: T[] | undefined): RowNode<T>[] => {
-      const out: RowNode<T>[] = (rows ?? []).map((data, i) => {
-        const n = new RowNode<T>(`${where === 'top' ? 't' : 'b'}-${i}`, data);
-        n.rowPinned = where;
+      const node = (id: string, data: T) => {
+        let n = this.pinnedNodeCache.get(id);
+        if (!n) {
+          n = new RowNode<T>(id, data);
+          n.rowPinned = where;
+          this.pinnedNodeCache.set(id, n);
+        }
+        n.data = data;
+        used.add(id);
         return n;
-      });
+      };
+      const out: RowNode<T>[] = (rows ?? []).map((data, i) => node(`${where === 'top' ? 't' : 'b'}-${i}`, data));
       for (const [id, side] of this.userPinned) {
         if (side !== where) continue;
         const src = this.getRowNode(id);
         if (!src || src.data === undefined) continue;
-        const n = new RowNode<T>(`pinned-${where}-${id}`, src.data);
-        n.rowPinned = where;
+        const n = node(`pinned-${where}-${id}`, src.data);
         n.pinnedSource = src;
         out.push(n);
       }
       for (const n of out) n.rowHeight = this.rowHeightFor(n);
       return out;
     };
+    const used = new Set<string>();
     this.pinnedTopNodes = make('top', this.options.pinnedTopRowData);
     this.pinnedBottomNodes = make('bottom', this.options.pinnedBottomRowData);
+    for (const id of [...this.pinnedNodeCache.keys()]) if (!used.has(id)) this.pinnedNodeCache.delete(id);
   }
 
   getPinnedTopRowCount(): number {
@@ -4706,8 +4718,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       frag.append(row);
     }
     // column row
-    for (const c of this.headerComps) c.destroy();
-    this.headerComps = [];
+    this.headerCompUsed.clear();
     const ch = this.columnHeaderRowHeight();
     const row = h('div', { class: 'agr-header-row', role: 'row', 'aria-rowindex': String(depth + 1), style: `height:${ch}px;top:${depth * hh}px` });
     const selected = this.getSelectedNodes().length;
@@ -4729,8 +4740,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       });
       const custom = col.colDef.headerComponent;
       if (custom) {
-        const comp = createComponent(custom, this.headerParams(col), 'headerComponent');
-        this.headerComps.push(comp);
+        const comp = this.keptComponent(`h:${col.colId}`, custom, this.headerParams(col), 'headerComponent');
         comp.element.classList.add('agr-header-custom');
         cell.append(comp.element);
         cell.classList.add('agr-header-has-custom');
@@ -4837,15 +4847,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
         const kind = col.colDef.floatingFilter ? filterKindFor(col) : null;
         const ffComp = col.colDef.floatingFilter ? col.colDef.floatingFilterComponent : undefined;
         if (ffComp) {
-          const comp = createComponent(ffComp, {
+          const comp = this.keptComponent(`f:${col.colId}`, ffComp, {
             ...col.colDef.floatingFilterComponentParams,
             column: col,
-            currentModel: this.filterModel[col.colId] ?? null,
+            currentModel: this.getColumnFilterModel(col.colId) ?? null,
             setModel: (m: unknown) => this.setColumnFilterModel(col.colId, (m ?? null) as ColumnFilterModel | null),
             showParentFilter: () => this.openFilterPopup(col, cell),
             api: this as GridApi<T>,
           }, 'floatingFilterComponent');
-          this.headerComps.push(comp);
           cell.append(comp.element);
         } else if (kind === 'text' || kind === 'number') {
           const cur = this.filterModel[col.colId];
@@ -4882,6 +4891,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
       frag.append(frow);
     }
     this.eHeader.replaceChildren(frag);
+    // components no longer shown (column hidden or its component removed) are destroyed
+    for (const [key, entry] of this.headerCompCache) {
+      if (this.headerCompUsed.has(key)) continue;
+      entry.handle.destroy();
+      this.headerCompCache.delete(key);
+    }
     if (this.displayedCols.some((c) => c.colDef.autoHeaderHeight) || this.measuredHeaderHeight) {
       if (this.measuringHeights < 3 && this.measureHeaderHeight()) {
         this.measuringHeights++;
@@ -4892,6 +4907,17 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
         }
       }
     }
+  }
+
+  /** A header-area component that survives repaints: refreshed with new params, recreated only if it can't refresh. */
+  private keptComponent<P>(key: string, comp: GridComponent<P>, params: P, what: string): ComponentHandle<P> {
+    this.headerCompUsed.add(key);
+    const cached = this.headerCompCache.get(key);
+    if (cached && cached.comp === comp && cached.handle.refresh(params)) return cached.handle as ComponentHandle<P>;
+    cached?.handle.destroy();
+    const handle = createComponent(comp, params, what);
+    this.headerCompCache.set(key, { comp, handle: handle as ComponentHandle });
+    return handle;
   }
 
   /** What a custom header component receives (AG Grid IHeaderParams). */
@@ -6036,10 +6062,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     }
     // statusBar: { statusPanels: [...] } — chosen panels, in order, aligned left / center / right
     const panels = (cfg as { statusPanels?: StatusPanelDef[] }).statusPanels ?? [];
-    if (this.statusConfig !== cfg) {
+    if (this.statusConfig !== cfg && !sameShape(this.statusConfig, cfg)) {
       this.destroyStatusComps();
-      this.statusConfig = cfg;
     }
+    this.statusConfig = cfg;
     const boxes = { left: h('div', { class: 'agr-status-left' }), center: h('div', { class: 'agr-status-center' }), right: h('div', { class: 'agr-status-right' }) };
     let customIndex = 0;
     for (const p of panels) {
@@ -6150,8 +6176,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T> {
     this.renderedRows.clear();
     for (const el of this.pinnedComps) this.destroyCell(el);
     this.pinnedComps.clear();
-    for (const c of this.headerComps) c.destroy();
-    this.headerComps = [];
+    for (const e of this.headerCompCache.values()) e.handle.destroy();
+    this.headerCompCache.clear();
     for (const f of this.customFilters.values()) f.handle.destroy();
     this.customFilters.clear();
     this.overlayComp?.destroy();
