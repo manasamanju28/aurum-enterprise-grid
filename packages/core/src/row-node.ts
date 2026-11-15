@@ -6,6 +6,7 @@ export interface RowNodeOwner<T = any> {
   setCellValue(node: RowNode<T>, colId: string, value: unknown, source?: string): boolean;
   setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void;
   replaceNodeData(node: RowNode<T>, data: T): void;
+  setNodeRowHeight?(node: RowNode<T>, height: number | null | undefined): void;
 }
 
 const liveOwners = new Set<RowNodeOwner>();
@@ -53,6 +54,12 @@ export class RowNode<T = any> {
   leafGroup = false;
   /** Server-side model: leaf count reported by the server for this group row. */
   serverChildCount: number | null = null;
+  /** 'top' or 'bottom' for rows in the pinned areas (pinnedTopRowData / pinnedBottomRowData / row pinning). */
+  rowPinned: 'top' | 'bottom' | null = null;
+  /** For a row the user pinned: the body row it shows. */
+  pinnedSource: RowNode<T> | null = null;
+  /** Group subtotal row shown under the group's children (groupTotalRow). */
+  sibling: RowNode<T> | null = null;
 
   constructor(id: string, data?: T) {
     this.id = id;
@@ -100,6 +107,12 @@ export class RowNode<T = any> {
   /** Open or close a group, tree or master row. */
   setExpanded(expanded: boolean): void {
     this.owner().setRowNodeExpanded(this, expanded);
+  }
+
+  /** Set this row's height in px (null/undefined goes back to the normal height). AG Grid compatible. */
+  setRowHeight(height: number | null | undefined): void {
+    const o = this.owner();
+    if (o.setNodeRowHeight) o.setNodeRowHeight(this, height);
   }
 
   isExpandable(): boolean {

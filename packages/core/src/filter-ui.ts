@@ -1,21 +1,26 @@
 import { h, icon } from './utils.js';
-import { filterKindFor } from './filters.js';
+import { filterKindFor, dateRangesFor } from './filters.js';
+import { translate } from './locale.js';
 import type { Column } from './column.js';
-import type { ColumnFilterModel, NumberFilterType, SimpleFilterModel, TextFilterType } from './types.js';
+import type { ColumnFilterModel, CombinedFilterModel, FilterKind, MultiFilterModel, NumberFilterType, SimpleFilterModel, TextFilterType } from './types.js';
 
 export interface FilterHost {
   getColumnFilterModel(colId: string): ColumnFilterModel | undefined;
   setColumnFilterModel(colId: string, model: ColumnFilterModel | null): void;
   getDistinctValues(col: Column): Array<{ value: unknown; label: string }>;
+  /** Translate a built-in string (the grid's t()). */
+  t?(key: string, defaultValue: string, vars?: Array<string | number>): string;
+  /** The element of a custom filter component (colDef.filter is a component). */
+  customFilterGui?(col: Column): HTMLElement | null;
 }
 
-const TEXT_OPS: Array<[TextFilterType, string]> = [
-  ['contains', 'Contains'], ['notContains', 'Does not contain'], ['equals', 'Equals'], ['notEqual', 'Does not equal'],
-  ['startsWith', 'Starts with'], ['endsWith', 'Ends with'], ['blank', 'Blank'], ['notBlank', 'Not blank'],
+const TEXT_OPS: Array<[TextFilterType, string, string]> = [
+  ['contains', 'contains', 'Contains'], ['notContains', 'notContains', 'Does not contain'], ['equals', 'equals', 'Equals'], ['notEqual', 'notEqual', 'Does not equal'],
+  ['startsWith', 'startsWith', 'Starts with'], ['endsWith', 'endsWith', 'Ends with'], ['blank', 'blank', 'Blank'], ['notBlank', 'notBlank', 'Not blank'],
 ];
-const NUM_OPS: Array<[NumberFilterType, string]> = [
-  ['equals', 'Equals'], ['notEqual', 'Does not equal'], ['greaterThan', 'Greater than'], ['greaterThanOrEqual', 'Greater than or equal'],
-  ['lessThan', 'Less than'], ['lessThanOrEqual', 'Less than or equal'], ['inRange', 'Between'], ['blank', 'Blank'], ['notBlank', 'Not blank'],
+const NUM_OPS: Array<[NumberFilterType, string, string]> = [
+  ['equals', 'equals', 'Equals'], ['notEqual', 'notEqual', 'Does not equal'], ['greaterThan', 'greaterThan', 'Greater than'], ['greaterThanOrEqual', 'greaterThanOrEqual', 'Greater than or equal'],
+  ['lessThan', 'lessThan', 'Less than'], ['lessThanOrEqual', 'lessThanOrEqual', 'Less than or equal'], ['inRange', 'inRange', 'Between'], ['blank', 'blank', 'Blank'], ['notBlank', 'notBlank', 'Not blank'],
 ];
 
 function select(options: Array<[string, string]>, value: string, label: string): HTMLSelectElement {
@@ -38,6 +43,12 @@ const MAX_LIST = 400;
 export interface FilterPanelOptions {
   /** Called by the "Done" button (popups close; side bar panels omit it). */
   onDone?: () => void;
+  /** Use this filter kind instead of the column's (multi filter parts). */
+  kind?: FilterKind;
+  /** Show only the value list or only the rules (multi filter parts). */
+  only?: 'list' | 'rules';
+  /** Leave out the Clear / Done buttons (multi filter parts). */
+  noActions?: boolean;
 }
 
 /**
@@ -46,12 +57,26 @@ export interface FilterPanelOptions {
  * Changes apply live; "Clear" removes the column's filter.
  */
 export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPanelOptions = {}): HTMLElement {
-  const kind = filterKindFor(col);
-  const wrap = h('div', { class: 'agr-filter-panel', role: 'group', 'aria-label': `Filter ${col.headerName}` });
+  const t = (key: string, def: string, vars?: Array<string | number>) => (host.t ? host.t(key, def, vars) : translate({}, key, def, vars));
+  const kind = opts.kind ?? filterKindFor(col);
+  const wrap = h('div', { class: 'agr-filter-panel', role: 'group', 'aria-label': t('filterColumn', 'Filter {0}', [col.headerName]) });
   if (!kind) {
-    wrap.append(h('p', { class: 'agr-muted', text: 'This column is not filterable.' }));
+    wrap.append(h('p', { class: 'agr-muted', text: t('notFilterable', 'This column is not filterable.') }));
     return wrap;
   }
+  if (kind === 'custom') {
+    const gui = host.customFilterGui?.(col);
+    if (gui) wrap.append(gui);
+    else wrap.append(h('p', { class: 'agr-muted', text: t('notFilterable', 'This column is not filterable.') }));
+    wrap.classList.add('agr-filter-custom');
+    if (opts.onDone) {
+      const done = h('button', { type: 'button', class: 'agr-btn', text: t('done', 'Done') });
+      done.addEventListener('click', () => opts.onDone?.());
+      wrap.append(h('div', { class: 'agr-filter-actions' }, [done]));
+    }
+    return wrap;
+  }
+  if (kind === 'multi') return buildMultiFilterPanel(host, col, opts, wrap, t);
   const existing = host.getColumnFilterModel(col.colId);
   const values = host.getDistinctValues(col);
   const keyOf = (v: unknown) => String(v ?? '');
@@ -60,26 +85,27 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
 
   /* ---- value list ---- */
   const searchWrap = h('div', { class: 'agr-filter-search' }, [icon('search', 14)]);
-  const search = h('input', { class: 'agr-input', type: 'search', placeholder: 'Search values', 'aria-label': `Search ${col.headerName} values`, autocomplete: 'off' });
+  const search = h('input', { class: 'agr-input', type: 'search', placeholder: t('searchValues', 'Search values'), 'aria-label': t('searchColumnValues', 'Search {0} values', [col.headerName]), autocomplete: 'off' });
   searchWrap.append(search);
-  const all = h('input', { type: 'checkbox', 'aria-label': 'Select all' });
-  const allLabel = h('span', { text: '(Select all)' });
+  const all = h('input', { type: 'checkbox', 'aria-label': t('selectAll', 'Select all') });
+  const allLabel = h('span', { text: t('selectAllParen', '(Select all)') });
   const count = h('span', { class: 'agr-filter-count' });
-  const list = h('div', { class: 'agr-set-list', role: 'group', 'aria-label': `${col.headerName} values` });
+  const list = h('div', { class: 'agr-set-list', role: 'group', 'aria-label': t('columnValues', '{0} values', [col.headerName]) });
   const more = h('p', { class: 'agr-muted agr-filter-more-note' });
   const condRows: Array<() => SimpleFilterModel | null> = [];
+  const blanks = t('blanks', '(Blanks)');
   let clearConditions = () => {};
 
   const visible = () => {
     const q = search.value.trim().toLowerCase();
-    return q ? values.filter((v) => (v.label || '(Blanks)').toLowerCase().includes(q)) : values;
+    return q ? values.filter((v) => (v.label || blanks).toLowerCase().includes(q)) : values;
   };
   const syncAll = () => {
     const vis = visible();
     const on = vis.filter((v) => selected.has(keyOf(v.value))).length;
     all.checked = vis.length > 0 && on === vis.length;
     all.indeterminate = on > 0 && on < vis.length;
-    count.textContent = `${selected.size.toLocaleString()} of ${values.length.toLocaleString()}`;
+    count.textContent = t('countOf', '{0} of {1}', [selected.size, values.length]);
   };
   const applySet = () => {
     clearConditions();
@@ -98,10 +124,10 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
         else selected.delete(key);
         applySet();
       });
-      list.append(h('label', { class: 'agr-set-item' }, [cb, h('span', { text: v.label || '(Blanks)' })]));
+      list.append(h('label', { class: 'agr-set-item' }, [cb, h('span', { text: v.label || blanks })]));
     }
-    if (!vis.length) list.append(h('p', { class: 'agr-muted', text: 'No matching values' }));
-    more.textContent = vis.length > MAX_LIST ? `Showing ${MAX_LIST} of ${vis.length.toLocaleString()} values — type to narrow the list.` : '';
+    if (!vis.length) list.append(h('p', { class: 'agr-muted', text: t('noMatchingValues', 'No matching values') }));
+    more.textContent = vis.length > MAX_LIST ? t('showingSomeValues', 'Showing {0} of {1} values — type to narrow the list.', [MAX_LIST, vis.length]) : '';
     more.hidden = vis.length <= MAX_LIST;
     syncAll();
   };
@@ -127,30 +153,51 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
       applySet();
     }
   });
-  wrap.append(searchWrap, h('label', { class: 'agr-set-item agr-set-all' }, [all, allLabel, count]), list, more);
+  if (opts.only !== 'rules') wrap.append(searchWrap, h('label', { class: 'agr-set-item agr-set-all' }, [all, allLabel, count]), list, more);
 
   /* ---- condition rules (text / number / date) ---- */
-  if (kind === 'text' || kind === 'number' || kind === 'date') {
-    const conds: SimpleFilterModel[] = existing?.filterType === 'combined' ? existing.conditions : existing && !isSet ? [existing as SimpleFilterModel] : [];
+  if ((kind === 'text' || kind === 'number' || kind === 'date') && opts.only !== 'list') {
+    const conds: SimpleFilterModel[] = existing?.filterType === 'combined' ? existing.conditions : existing && !isSet && existing.filterType !== 'multi' ? [existing as SimpleFilterModel] : [];
     const operator = existing?.filterType === 'combined' ? existing.operator : 'AND';
     const det = h('details', { class: 'agr-filter-rules' }) as HTMLDetailsElement;
-    det.open = conds.length > 0;
-    det.append(h('summary', { text: kind === 'text' ? 'Text rules' : kind === 'number' ? 'Number rules' : 'Date rules' }));
+    det.open = conds.length > 0 || opts.only === 'rules';
+    det.append(h('summary', { text: kind === 'text' ? t('textRules', 'Text rules') : kind === 'number' ? t('numberRules', 'Number rules') : t('dateRules', 'Date rules') }));
     const inputs: HTMLInputElement[] = [];
+    // date columns: named ranges ("Last 7 days", "This month"…) worked out from today each time the filter runs
+    const ranges = kind === 'date' ? dateRangesFor(col.colDef.filterParams) : [];
+    const named = (existing?.filterType === 'date' && existing.namedRange) || '';
+    let rangeSel: HTMLSelectElement | null = null;
+    if (ranges.length) {
+      rangeSel = select([['', t('customRange', 'Custom…')], ...ranges.map((r) => [r.key, t(`range_${r.key}`, r.label)] as [string, string])], named, t('dateRange', 'Date range'));
+      rangeSel.classList.add('agr-filter-named-range');
+      rangeSel.addEventListener('change', () => {
+        const key = rangeSel!.value;
+        clearConditions();
+        rangeSel!.value = key;
+        values.forEach((v) => selected.add(keyOf(v.value)));
+        renderList();
+        if (key) host.setColumnFilterModel(col.colId, { filterType: 'date', type: 'inRange', namedRange: key });
+        else host.setColumnFilterModel(col.colId, null);
+        condBox.hidden = !!key;
+      });
+      det.append(h('label', { class: 'agr-filter-range-row' }, [h('span', { text: t('dateRange', 'Date range') }), rangeSel]));
+    }
+    const condBox = h('div', { class: 'agr-filter-cond-box' });
+    condBox.hidden = !!named;
     const condRow = (initial: SimpleFilterModel | undefined, idx: number) => {
       const ops = kind === 'text' ? TEXT_OPS : NUM_OPS;
       const initType = (initial as { type?: string } | undefined)?.type ?? (kind === 'text' ? 'contains' : 'equals');
-      const opSel = select(ops as Array<[string, string]>, initType, `Rule ${idx + 1} operator`);
+      const opSel = select(ops.map(([v, k, d]) => [v, t(`op_${k}`, d)]), initType, t('ruleOperator', 'Rule {0} operator', [idx + 1]));
       const inputType = kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text';
-      const a = h('input', { class: 'agr-input', type: inputType, 'aria-label': `Rule ${idx + 1} value`, placeholder: 'Value' });
-      const b = h('input', { class: 'agr-input', type: inputType, 'aria-label': `Rule ${idx + 1} upper value`, placeholder: 'To' });
+      const a = h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleValue', 'Rule {0} value', [idx + 1]), placeholder: t('value', 'Value') });
+      const b = h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleUpperValue', 'Rule {0} upper value', [idx + 1]), placeholder: t('to', 'To') });
       inputs.push(a, b);
       if (initial?.filterType === 'text') a.value = initial.filter ?? '';
       if (initial?.filterType === 'number') {
         a.value = initial.filter != null ? String(initial.filter) : '';
         b.value = initial.filterTo != null ? String(initial.filterTo) : '';
       }
-      if (initial?.filterType === 'date') {
+      if (initial?.filterType === 'date' && !initial.namedRange) {
         a.value = initial.dateFrom ?? '';
         b.value = initial.dateTo ?? '';
       }
@@ -182,9 +229,10 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
       b.addEventListener('input', onChange);
       return h('div', { class: 'agr-filter-cond' }, [opSel, a, b]);
     };
-    const join = select([['AND', 'AND'], ['OR', 'OR']], operator, 'Join rules');
+    const join = select([['AND', t('and', 'AND')], ['OR', t('or', 'OR')]], operator, t('joinRules', 'Join rules'));
     const applyRules = () => {
       const built = condRows.map((r) => r()).filter((x): x is SimpleFilterModel => !!x);
+      if (rangeSel) rangeSel.value = '';
       // rules replace any value selection
       values.forEach((v) => selected.add(keyOf(v.value)));
       renderList();
@@ -194,13 +242,20 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
     };
     const applyRulesDebounced = debounce(applyRules, 180);
     join.addEventListener('change', applyRules);
-    clearConditions = () => inputs.forEach((i) => (i.value = ''));
-    det.append(condRow(conds[0], 0), h('div', { class: 'agr-filter-join' }, [join]), condRow(conds[1], 1));
+    clearConditions = () => {
+      inputs.forEach((i) => (i.value = ''));
+      if (rangeSel) rangeSel.value = '';
+      condBox.hidden = false;
+    };
+    condBox.append(condRow(conds[0], 0), h('div', { class: 'agr-filter-join' }, [join]), condRow(conds[1], 1));
+    det.append(condBox);
     wrap.append(det);
   }
 
   /* ---- actions ---- */
-  const clear = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: 'Clear' });
+  renderList();
+  if (opts.noActions) return wrap;
+  const clear = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: t('clear', 'Clear') });
   clear.addEventListener('click', () => {
     clearConditions();
     search.value = '';
@@ -210,11 +265,57 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
   });
   const actions = h('div', { class: 'agr-filter-actions' }, [clear]);
   if (opts.onDone) {
-    const done = h('button', { type: 'button', class: 'agr-btn', text: 'Done' });
+    const done = h('button', { type: 'button', class: 'agr-btn', text: t('done', 'Done') });
     done.addEventListener('click', () => opts.onDone?.());
     actions.append(done);
   }
   wrap.append(actions);
-  renderList();
+  return wrap;
+}
+
+/** filter: 'multi': several filters shown together; a row must pass every one that is set (AG Grid's multi filter). */
+function buildMultiFilterPanel(
+  host: FilterHost, col: Column, opts: FilterPanelOptions, wrap: HTMLElement,
+  t: (key: string, def: string, vars?: Array<string | number>) => string,
+): HTMLElement {
+  wrap.classList.add('agr-multi-filter');
+  const baseKind: FilterKind = col.isNumeric ? 'number' : col.colDef.type === 'dateColumn' || col.colDef.cellEditor === 'date' ? 'date' : 'text';
+  const parts = (col.colDef.filterParams?.filters ?? [{ filter: baseKind }, { filter: 'set' }])
+    .filter((p) => typeof p.filter === 'string' && p.filter !== 'multi' && p.filter !== 'custom') as Array<{ filter: FilterKind }>;
+  const current = (): MultiFilterModel => {
+    const m = host.getColumnFilterModel(col.colId);
+    if (m?.filterType === 'multi') return { filterType: 'multi', filterModels: parts.map((_, i) => m.filterModels[i] ?? null) };
+    return { filterType: 'multi', filterModels: parts.map(() => null) };
+  };
+  parts.forEach((p, i) => {
+    const sub: FilterHost = {
+      t: host.t?.bind(host),
+      getDistinctValues: (c) => host.getDistinctValues(c),
+      getColumnFilterModel: () => current().filterModels[i] ?? undefined,
+      setColumnFilterModel: (_id, m) => {
+        const next = current();
+        next.filterModels[i] = (m as SimpleFilterModel | CombinedFilterModel | null) ?? null;
+        host.setColumnFilterModel(col.colId, next.filterModels.some(Boolean) ? next : null);
+      },
+    };
+    const isList = p.filter === 'set' || p.filter === 'boolean';
+    const panel = buildFilterPanel(sub, col, { kind: isList ? 'set' : p.filter, only: isList ? 'list' : 'rules', noActions: true });
+    panel.classList.add('agr-multi-part');
+    if (i > 0) wrap.append(h('div', { class: 'agr-multi-sep', role: 'separator', text: t('and', 'AND') }));
+    wrap.append(panel);
+  });
+  const clear = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost', text: t('clear', 'Clear') });
+  clear.addEventListener('click', () => {
+    host.setColumnFilterModel(col.colId, null);
+    const fresh = buildFilterPanel(host, col, opts);
+    wrap.replaceWith(fresh);
+  });
+  const actions = h('div', { class: 'agr-filter-actions' }, [clear]);
+  if (opts.onDone) {
+    const done = h('button', { type: 'button', class: 'agr-btn', text: t('done', 'Done') });
+    done.addEventListener('click', () => opts.onDone?.());
+    actions.append(done);
+  }
+  wrap.append(actions);
   return wrap;
 }

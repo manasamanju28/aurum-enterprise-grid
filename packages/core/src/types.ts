@@ -125,7 +125,7 @@ export interface CellEditorSelectorResult<T = any> {
 
 export type CellClassParams<T = any> = ValueFormatterParams<T>;
 
-export type FilterKind = 'text' | 'number' | 'date' | 'set' | 'boolean';
+export type FilterKind = 'text' | 'number' | 'date' | 'set' | 'boolean' | 'multi' | 'custom';
 
 export interface ColDef<T = any> {
   colId?: string;
@@ -146,8 +146,9 @@ export interface ColDef<T = any> {
   sort?: SortDirection;
   sortIndex?: number;
   comparator?: (a: unknown, b: unknown, nodeA: RowNode<T>, nodeB: RowNode<T>, isDescending: boolean) => number;
-  filter?: FilterKind | boolean;
-  filterParams?: { values?: unknown[]; textFormatter?: (v: string) => string };
+  /** A built-in filter ('text', 'number', 'date', 'set', 'boolean', 'multi'), or your own filter component (IFilter). */
+  filter?: FilterKind | boolean | GridComponent<FilterComponentParams<T>>;
+  filterParams?: FilterParams<T>;
   floatingFilter?: boolean;
   editable?: boolean | ((params: ValueFormatterParams<T>) => boolean);
   /** Built-in editor name, or a custom editor class / factory (see ICellEditor). */
@@ -169,6 +170,10 @@ export interface ColDef<T = any> {
   valueParser?: (params: ValueParserParams<T>) => unknown;
   cellRenderer?: CellRenderer<T>;
   cellRendererParams?: Record<string, unknown>;
+  /** In a column group: show this column only when the group is 'open' or only when it is 'closed'. */
+  columnGroupShow?: 'open' | 'closed';
+  /** Sort by absolute value (-50 sorts next to 50), like AG Grid's absolute sorting. */
+  sortAbsolute?: boolean;
   /** Field whose value is shown as the cell tooltip. */
   tooltipField?: string;
   /** Tooltip text for a cell (return '' or null for none). */
@@ -207,7 +212,29 @@ export interface ColDef<T = any> {
   /** Spreadsheet-style formula evaluated per row, e.g. "=quantity*price". */
   formula?: string;
   showRowGroup?: boolean;
-  cellRendererSelector?: never;
+  /** Pick a renderer per row, e.g. a sparkline for some rows (return undefined for the default). */
+  cellRendererSelector?: (params: CellRendererParams<T>) => { component: CellRenderer<T>; params?: Record<string, unknown> } | undefined;
+  /** Wrap long text onto several lines instead of cutting it off with "…". */
+  wrapText?: boolean;
+  /** Grow the row to fit this cell's content (use with wrapText or multi-line renderers). */
+  autoHeight?: boolean;
+  /** Wrap the header label onto several lines. */
+  wrapHeaderText?: boolean;
+  /** Grow the header row to fit the wrapped label. */
+  autoHeaderHeight?: boolean;
+  /** Merge this cell with the cells to its right: return how many columns it covers (1 = no span). */
+  colSpan?: (params: CellClassParams<T>) => number;
+  /** Let users rename the column by double-clicking its header (headerName changes; the field doesn't). */
+  editableHeader?: boolean;
+  /** Your own header: a class/factory with getGui(), like AG Grid's IHeaderComp. */
+  headerComponent?: GridComponent<HeaderComponentParams<T>>;
+  headerComponentParams?: Record<string, unknown>;
+  /** Your own floating filter (the box under the header). */
+  floatingFilterComponent?: GridComponent<FloatingFilterComponentParams<T>>;
+  floatingFilterComponentParams?: Record<string, unknown>;
+  /** Your own tooltip for this column's cells. */
+  tooltipComponent?: GridComponent<TooltipComponentParams<T>>;
+  tooltipComponentParams?: Record<string, unknown>;
 }
 
 export interface ColGroupDef<T = any> {
@@ -215,6 +242,10 @@ export interface ColGroupDef<T = any> {
   headerName: string;
   children: Array<ColDef<T> | ColGroupDef<T>>;
   headerClass?: string;
+  /** Open by default when children use columnGroupShow. */
+  openByDefault?: boolean;
+  /** Keep the children together: they can't be moved out of the group. */
+  marryChildren?: boolean;
 }
 
 export type AnyColDef<T = any> = ColDef<T> | ColGroupDef<T>;
@@ -256,6 +287,8 @@ export interface DateFilterModel {
   type: NumberFilterType;
   dateFrom?: string;
   dateTo?: string;
+  /** A named range such as 'last7Days', worked out from today's date each time the filter runs. */
+  namedRange?: string;
 }
 export interface SetFilterModel {
   filterType: 'set';
@@ -271,7 +304,12 @@ export interface CombinedFilterModel {
   operator: 'AND' | 'OR';
   conditions: SimpleFilterModel[];
 }
-export type ColumnFilterModel = SimpleFilterModel | CombinedFilterModel;
+/** filter: 'multi' — every sub-filter that is set must pass (e.g. a text rule AND a value list). */
+export interface MultiFilterModel {
+  filterType: 'multi';
+  filterModels: Array<SimpleFilterModel | CombinedFilterModel | null>;
+}
+export type ColumnFilterModel = SimpleFilterModel | CombinedFilterModel | MultiFilterModel;
 export type FilterModel = Record<string, ColumnFilterModel>;
 
 export interface ColumnState {
@@ -505,7 +543,14 @@ export type GridEventType =
   | 'viewportChanged'
   | 'rangeSelectionChanged'
   | 'stateUpdated'
-  | 'loadError';
+  | 'loadError'
+  | 'columnHeaderNameChanged'
+  | 'pinnedRowDataChanged'
+  | 'rowHeightChanged'
+  | 'findChanged'
+  | 'cellNoteChanged'
+  | 'columnSelectionChanged'
+  | 'columnValueChanged';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -593,6 +638,25 @@ export interface GridOptions<T = any> {
 
   rowHeight?: number;
   getRowHeight?: (params: { node: RowNode<T>; data: T | undefined }) => number | undefined;
+  /** With no columnDefs, columns are built from the rowData keys and value types (set false to turn this off). */
+  autoGenerateColumnDefs?: boolean;
+  /** Let users select whole columns (Ctrl+Space, Alt+click on a header, or the column menu); Ctrl+C copies them. */
+  columnSelection?: boolean;
+  /** Show a row-number column at the start edge (1, 2, 3…). Pass an object to configure it. */
+  rowNumbers?: boolean | RowNumbersOptions;
+  /** Rows to show as one full-width cell (e.g. section headings or notes). */
+  isFullWidthRow?: (params: { rowNode: RowNode<T> }) => boolean;
+  /** Renders full-width rows (see isFullWidthRow). */
+  fullWidthCellRenderer?: GridComponent<FullWidthCellRendererParams<T>>;
+  fullWidthCellRendererParams?: Record<string, unknown>;
+  /** Rows pinned above the body (e.g. targets); they don't scroll, sort or filter. */
+  pinnedTopRowData?: T[];
+  /** Rows pinned below the body (e.g. totals you compute yourself). */
+  pinnedBottomRowData?: T[];
+  /** Let users pin rows to the top or bottom from the context menu. */
+  enableRowPinning?: boolean | 'top' | 'bottom';
+  /** Which rows users may pin (default: all). */
+  isRowPinnable?: (node: RowNode<T>) => boolean;
   headerHeight?: number;
   floatingFiltersHeight?: number;
 
@@ -665,10 +729,21 @@ export interface GridOptions<T = any> {
 
   theme?: string | Partial<ThemeTokens>;
   /** Show a compact status bar (rows / filtered / selected). Enterprise adds aggregations. */
-  statusBar?: boolean;
+  /** true for the built-in panels, or { statusPanels: [...] } to choose and order them (yours included). */
+  statusBar?: boolean | { statusPanels: StatusPanelDef[] };
   loading?: boolean;
   overlayNoRowsText?: string;
   overlayLoadingText?: string;
+  /** Your own "loading" overlay. */
+  loadingOverlayComponent?: GridComponent<OverlayComponentParams<T>>;
+  loadingOverlayComponentParams?: Record<string, unknown>;
+  /** Your own "no rows" overlay. */
+  noRowsOverlayComponent?: GridComponent<OverlayComponentParams<T>>;
+  noRowsOverlayComponentParams?: Record<string, unknown>;
+  /** Replace any built-in text (menus, filters, status bar, aria labels). Keys: see LOCALE_EN. */
+  localeText?: Record<string, string>;
+  /** Called for every built-in string: return your translation, or params.defaultValue. */
+  getLocaleText?: (params: { key: string; defaultValue: string; variableValues?: string[] }) => string;
   ariaLabel?: string;
   /** Spreadsheet-like zebra striping */
   zebraRows?: boolean;
@@ -711,4 +786,127 @@ export interface ProcessCellForClipboardParams<T = any> {
   column: Column<T>;
   /** 'clipboard' when copying, 'paste' when pasting. */
   type: 'clipboard' | 'paste';
+}
+
+/* ---------------- custom components (AG Grid style) ---------------- */
+
+/** A component the grid creates: a class with getGui(), or a function returning an element. */
+export interface IComponent<P = any> {
+  init?(params: P): void | Promise<void>;
+  getGui(): HTMLElement;
+  /** Return true if you updated yourself; false makes the grid recreate the component. */
+  refresh?(params: P): boolean;
+  destroy?(): void;
+}
+export type GridComponent<P = any> =
+  | (new () => IComponent<P>)
+  | ((params: P) => HTMLElement | IComponent<P> | { element: HTMLElement; destroy?: () => void });
+
+export interface HeaderComponentParams<T = any> {
+  column: Column<T>;
+  displayName: string;
+  enableSorting: boolean;
+  enableMenu: boolean;
+  /** Cycle the sort (multi = add to the existing sort). */
+  progressSort(multiSort?: boolean): void;
+  setSort(sort: 'asc' | 'desc' | null, multiSort?: boolean): void;
+  showColumnMenu(source: HTMLElement): void;
+  showFilter(source: HTMLElement): void;
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+/** Your own filter: the same contract as AG Grid's IFilter. */
+export interface IFilter<T = any> extends IComponent<FilterComponentParams<T>> {
+  isFilterActive(): boolean;
+  doesFilterPass(params: { node: RowNode<T>; data: T | undefined }): boolean;
+  getModel(): unknown;
+  setModel(model: unknown): void | Promise<void>;
+  /** Called after the filter popup opens. */
+  afterGuiAttached?(): void;
+}
+
+export interface FilterComponentParams<T = any> {
+  column: Column<T>;
+  colDef: ColDef<T>;
+  /** Call when your filter changes, so the grid re-filters. */
+  filterChangedCallback(): void;
+  /** The cell value for a row, after valueGetter. */
+  getValue(node: RowNode<T>): unknown;
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+export interface FloatingFilterComponentParams<T = any> {
+  column: Column<T>;
+  /** The current model of this column's filter (null when none). */
+  currentModel: unknown;
+  /** Set this column's filter model (null clears it). */
+  setModel(model: unknown): void;
+  showParentFilter(): void;
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+export interface TooltipComponentParams<T = any> {
+  value: unknown;
+  valueFormatted: string;
+  data: T | undefined;
+  node: RowNode<T> | null;
+  column: Column<T> | null;
+  location: 'cell' | 'header';
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+export interface OverlayComponentParams<T = any> {
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+export interface StatusPanelParams<T = any> {
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
+}
+
+/** One entry in statusBar.statusPanels: a built-in panel name or your own component. */
+export interface StatusPanelDef {
+  statusPanel: 'agTotalRowCountComponent' | 'agFilteredRowCountComponent' | 'agTotalAndFilteredRowCountComponent' | 'agSelectedRowCountComponent' | 'agAggregationComponent' | GridComponent<StatusPanelParams>;
+  statusPanelParams?: Record<string, unknown>;
+  align?: 'left' | 'center' | 'right';
+  key?: string;
+}
+
+/** Options for a column's filter. */
+export interface FilterParams<T = any> {
+  /** Set filter: the values to list (default: the column's distinct values). */
+  values?: unknown[];
+  textFormatter?: (v: string) => string;
+  /** Multi filter: the filters shown together (default: the column's own filter + a set filter). */
+  filters?: Array<{ filter: FilterKind | GridComponent<FilterComponentParams<T>>; filterParams?: FilterParams<T>; display?: 'inline' | 'subMenu' }>;
+  /** Date filter: named ranges to offer (default: all built-in ones). */
+  dateRanges?: Array<NamedDateRange | { key: string; label: string; range: () => { from: Date; to: Date } }>;
+  /** Date filter: hide the named ranges. */
+  suppressDateRanges?: boolean;
+  [key: string]: unknown;
+}
+
+export type NamedDateRange = 'today' | 'yesterday' | 'tomorrow' | 'thisWeek' | 'lastWeek' | 'nextWeek' | 'thisMonth' | 'lastMonth' | 'nextMonth' | 'thisQuarter' | 'lastQuarter' | 'thisYear' | 'lastYear' | 'yearToDate' | 'last7Days' | 'last30Days' | 'last90Days';
+
+export interface RowNumbersOptions {
+  headerName?: string;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  resizable?: boolean;
+  /** Let users drag the bottom edge of a row number to change that row's height. */
+  enableRowResizer?: boolean;
+}
+
+export interface FullWidthCellRendererParams<T = any> {
+  data: T | undefined;
+  node: RowNode<T>;
+  rowIndex: number;
+  api: import('./api.js').GridApi<T>;
+  [key: string]: unknown;
 }

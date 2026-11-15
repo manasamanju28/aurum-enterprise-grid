@@ -1,11 +1,12 @@
 import { hasEnterpriseFeature } from './modules.js';
-import type { ColumnFilterModel, FilterKind, NumberFilterType, SimpleFilterModel } from './types.js';
+import type { ColumnFilterModel, FilterKind, FilterParams, NumberFilterType, SimpleFilterModel } from './types.js';
 import type { Column } from './column.js';
 
 export function filterKindFor(col: Column): FilterKind | null {
   if (col.masked) return null; // filtering a masked column would reveal its values
   const f = col.colDef.filter;
   if (f === false) return null;
+  if (typeof f === 'function') return 'custom';
   if (f === 'set') return hasEnterpriseFeature('setFilter') ? 'set' : 'text';
   if (typeof f === 'string') return f;
   if (col.isNumeric) return 'number';
@@ -49,7 +50,57 @@ export function dayKey(v: unknown): number {
   return d.getFullYear() * 512 + (d.getMonth() + 1) * 32 + d.getDate();
 }
 
-export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, display?: string): boolean {
+/* ---------------- named date ranges ---------------- */
+
+export interface NamedRangeDef { key: string; label: string; range: () => { from: Date; to: Date } }
+
+const day = (d: Date, add = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
+const startOfWeek = (d: Date) => day(d, -((d.getDay() + 6) % 7)); // weeks start on Monday (ISO 8601)
+
+/** The built-in named date ranges (labels are translated through the grid's locale text). */
+export const NAMED_DATE_RANGES: NamedRangeDef[] = [
+  { key: 'today', label: 'Today', range: () => ({ from: day(new Date()), to: day(new Date()) }) },
+  { key: 'yesterday', label: 'Yesterday', range: () => ({ from: day(new Date(), -1), to: day(new Date(), -1) }) },
+  { key: 'tomorrow', label: 'Tomorrow', range: () => ({ from: day(new Date(), 1), to: day(new Date(), 1) }) },
+  { key: 'thisWeek', label: 'This week', range: () => { const s = startOfWeek(new Date()); return { from: s, to: day(s, 6) }; } },
+  { key: 'lastWeek', label: 'Last week', range: () => { const s = day(startOfWeek(new Date()), -7); return { from: s, to: day(s, 6) }; } },
+  { key: 'nextWeek', label: 'Next week', range: () => { const s = day(startOfWeek(new Date()), 7); return { from: s, to: day(s, 6) }; } },
+  { key: 'thisMonth', label: 'This month', range: () => { const n = new Date(); return { from: new Date(n.getFullYear(), n.getMonth(), 1), to: new Date(n.getFullYear(), n.getMonth() + 1, 0) }; } },
+  { key: 'lastMonth', label: 'Last month', range: () => { const n = new Date(); return { from: new Date(n.getFullYear(), n.getMonth() - 1, 1), to: new Date(n.getFullYear(), n.getMonth(), 0) }; } },
+  { key: 'nextMonth', label: 'Next month', range: () => { const n = new Date(); return { from: new Date(n.getFullYear(), n.getMonth() + 1, 1), to: new Date(n.getFullYear(), n.getMonth() + 2, 0) }; } },
+  { key: 'thisQuarter', label: 'This quarter', range: () => { const n = new Date(); const q = Math.floor(n.getMonth() / 3) * 3; return { from: new Date(n.getFullYear(), q, 1), to: new Date(n.getFullYear(), q + 3, 0) }; } },
+  { key: 'lastQuarter', label: 'Last quarter', range: () => { const n = new Date(); const q = Math.floor(n.getMonth() / 3) * 3 - 3; return { from: new Date(n.getFullYear(), q, 1), to: new Date(n.getFullYear(), q + 3, 0) }; } },
+  { key: 'thisYear', label: 'This year', range: () => { const y = new Date().getFullYear(); return { from: new Date(y, 0, 1), to: new Date(y, 11, 31) }; } },
+  { key: 'lastYear', label: 'Last year', range: () => { const y = new Date().getFullYear() - 1; return { from: new Date(y, 0, 1), to: new Date(y, 11, 31) }; } },
+  { key: 'yearToDate', label: 'Year to date', range: () => { const n = new Date(); return { from: new Date(n.getFullYear(), 0, 1), to: day(n) }; } },
+  { key: 'last7Days', label: 'Last 7 days', range: () => ({ from: day(new Date(), -6), to: day(new Date()) }) },
+  { key: 'last30Days', label: 'Last 30 days', range: () => ({ from: day(new Date(), -29), to: day(new Date()) }) },
+  { key: 'last90Days', label: 'Last 90 days', range: () => ({ from: day(new Date(), -89), to: day(new Date()) }) },
+];
+
+/** The ranges a date column offers: filterParams.dateRanges (built-in keys or your own), else all built-in ones. */
+export function dateRangesFor(params: FilterParams | undefined): NamedRangeDef[] {
+  if (params?.suppressDateRanges) return [];
+  const list = params?.dateRanges;
+  if (!list) return NAMED_DATE_RANGES;
+  return list.map((r) => (typeof r === 'string' ? NAMED_DATE_RANGES.find((d) => d.key === r) : r)).filter((r): r is NamedRangeDef => !!r);
+}
+
+/** What the filter evaluation may need from the column (custom named ranges). */
+export interface FilterContext { dateRanges?: NamedRangeDef[] }
+
+function resolveNamed(key: string, ctx?: FilterContext): { from: number; to: number } | null {
+  const def = ctx?.dateRanges?.find((r) => r.key === key) ?? NAMED_DATE_RANGES.find((r) => r.key === key);
+  if (!def) return null;
+  try {
+    const { from, to } = def.range();
+    return { from: dayKey(from), to: dayKey(to) };
+  } catch {
+    return null;
+  }
+}
+
+export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, display?: string, ctx?: FilterContext): boolean {
   switch (model.filterType) {
     case 'text': {
       if (model.type === 'blank') return isBlank(value);
@@ -74,6 +125,11 @@ export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, d
     case 'date': {
       // compare calendar days in the user's time zone
       const t = isBlank(value) ? NaN : dayKey(value);
+      if (model.namedRange) {
+        const r = resolveNamed(model.namedRange, ctx);
+        if (!r) return true;
+        return !Number.isNaN(t) && t >= r.from && t <= r.to;
+      }
       const a = model.dateFrom ? dayKey(model.dateFrom) : undefined;
       const b = model.dateTo ? dayKey(model.dateTo) : undefined;
       return compareNumber(model.type, t, a, b);
@@ -87,21 +143,33 @@ export function evaluateSimpleFilter(model: SimpleFilterModel, value: unknown, d
   }
 }
 
-export function evaluateColumnFilter(model: ColumnFilterModel, value: unknown, display?: string): boolean {
+export function evaluateColumnFilter(model: ColumnFilterModel, value: unknown, display?: string, ctx?: FilterContext): boolean {
+  if (model.filterType === 'multi') {
+    return model.filterModels.every((m) => !m || !isFilterModelActive(m) || evaluateColumnFilter(m, value, display, ctx));
+  }
   if (model.filterType === 'combined') {
-    const results = model.conditions.map((c) => evaluateSimpleFilter(c, value, display));
+    const results = model.conditions.map((c) => evaluateSimpleFilter(c, value, display, ctx));
     return model.operator === 'AND' ? results.every(Boolean) : results.some(Boolean);
   }
-  return evaluateSimpleFilter(model, value, display);
+  return evaluateSimpleFilter(model, value, display, ctx);
+}
+
+/** True if the filter compares the formatted text (so the caller passes the display string). */
+export function filterUsesText(model: ColumnFilterModel): boolean {
+  if (model.filterType === 'text') return true;
+  if (model.filterType === 'combined') return model.conditions.some((c) => c.filterType === 'text');
+  if (model.filterType === 'multi') return model.filterModels.some((m) => !!m && filterUsesText(m));
+  return false;
 }
 
 export function isFilterModelActive(model: ColumnFilterModel | undefined | null): boolean {
   if (!model) return false;
+  if (model.filterType === 'multi') return model.filterModels.some((m) => isFilterModelActive(m));
   if (model.filterType === 'combined') return model.conditions.some((c) => isFilterModelActive(c));
   switch (model.filterType) {
     case 'text': return model.type === 'blank' || model.type === 'notBlank' || !!model.filter;
     case 'number': return model.type === 'blank' || model.type === 'notBlank' || (model.filter != null && !Number.isNaN(model.filter));
-    case 'date': return model.type === 'blank' || model.type === 'notBlank' || !!model.dateFrom;
+    case 'date': return model.type === 'blank' || model.type === 'notBlank' || !!model.dateFrom || !!model.namedRange;
     case 'set': return true;
     case 'boolean': return model.value != null;
   }
@@ -118,11 +186,13 @@ export function describeFilter(name: string, model: ColumnFilterModel): string {
     switch (m.filterType) {
       case 'text': return `${name} ${ops[m.type]}${m.filter ? ` "${m.filter}"` : ''}`;
       case 'number': return m.type === 'inRange' ? `${name} between ${m.filter} and ${m.filterTo}` : `${name} ${ops[m.type]}${m.filter != null ? ` ${m.filter}` : ''}`;
-      case 'date': return m.type === 'inRange' ? `${name} between ${m.dateFrom} and ${m.dateTo}` : `${name} ${ops[m.type]}${m.dateFrom ? ` ${m.dateFrom}` : ''}`;
+      case 'date': if (m.namedRange) return `${name} is ${NAMED_DATE_RANGES.find((r) => r.key === m.namedRange)?.label ?? m.namedRange}`;
+        return m.type === 'inRange' ? `${name} between ${m.dateFrom} and ${m.dateTo}` : `${name} ${ops[m.type]}${m.dateFrom ? ` ${m.dateFrom}` : ''}`;
       case 'set': return `${name} in (${m.values.map(String).join(', ')})`;
       case 'boolean': return `${name} is ${m.value ? 'true' : 'false'}`;
     }
   };
+  if (model.filterType === 'multi') return model.filterModels.filter((m): m is Exclude<typeof m, null> => isFilterModelActive(m)).map((m) => describeFilter(name, m)).join(' AND ');
   if (model.filterType === 'combined') return model.conditions.map(one).join(` ${model.operator} `);
   return one(model);
 }

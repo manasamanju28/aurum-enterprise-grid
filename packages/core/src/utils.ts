@@ -37,6 +37,8 @@ export function defaultCompare(a: unknown, b: unknown): number {
   if (an) return -1;
   if (bn) return 1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
+  // BigInt (and BigInt against number) compare exactly
+  if ((typeof a === 'bigint' || typeof a === 'number') && (typeof b === 'bigint' || typeof b === 'number')) return a < b ? -1 : a > b ? 1 : 0;
   if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
   if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1;
   return collator.compare(String(a), String(b));
@@ -55,9 +57,10 @@ const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2
 export function formatDefault(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'number') return Number.isFinite(value) ? numberFormat.format(value) : '';
+  if (typeof value === 'bigint') return value.toLocaleString();
   if (value instanceof Date) return localIsoDate(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'object') return JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
   return String(value);
 }
 

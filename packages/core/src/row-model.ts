@@ -1,7 +1,7 @@
 import { RowNode } from './row-node.js';
 import type { Column } from './column.js';
 import type { AggFunc, ColumnFilterModel, FilterModel, GridOptions } from './types.js';
-import { evaluateColumnFilter, isFilterModelActive } from './filters.js';
+import { evaluateColumnFilter, isFilterModelActive, filterUsesText, dateRangesFor, type FilterContext } from './filters.js';
 import { defaultCompare } from './utils.js';
 import { ModuleRegistry, hasEnterpriseFeature } from './modules.js';
 
@@ -24,6 +24,8 @@ export interface RowModelHost<T = any> {
 }
 
 export const AUTO_GROUP_COL_ID = 'ag-Grid-AutoColumn';
+/** Id of the row-number column (gridOptions.rowNumbers), the same id AG Grid uses. */
+export const ROW_NUMBER_COL_ID = 'ag-Grid-RowNumbersColumn';
 
 /** Row grouping, tree data and aggregation. Supplied by @aurum-grid/enterprise (RowGroupingModule). */
 export interface RowGroupingEngine {
@@ -32,8 +34,25 @@ export interface RowGroupingEngine {
   aggregateTree<T>(model: ClientRowModel<T>, node: RowNode<T>): void;
 }
 
+/** colDef.sortAbsolute: -50 sorts next to 50. */
+function absValue(v: unknown): unknown {
+  if (typeof v === 'number') return Math.abs(v);
+  if (typeof v === 'bigint') return v < 0n ? -v : v;
+  return v;
+}
+
 export function aggregate(fn: AggFunc, values: unknown[]): unknown {
   if (typeof fn === 'function') return fn(values);
+  // BigInt columns aggregate exactly in BigInt (avg rounds toward zero, like BigInt division)
+  const bigs = values.filter((v): v is bigint => typeof v === 'bigint');
+  if (bigs.length && bigs.length === values.filter((v) => v != null && v !== '').length) {
+    switch (fn) {
+      case 'sum': return bigs.reduce((a, b) => a + b, 0n);
+      case 'avg': return bigs.reduce((a, b) => a + b, 0n) / BigInt(bigs.length);
+      case 'min': return bigs.reduce((a, b) => (b < a ? b : a));
+      case 'max': return bigs.reduce((a, b) => (b > a ? b : a));
+    }
+  }
   const nums = values.filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
   switch (fn) {
     case 'sum': return nums.reduce((a, b) => a + b, 0);
@@ -209,10 +228,13 @@ export class ClientRowModel<T = any> {
   private buildFilter(): ((n: RowNode<T>) => boolean) | null {
     const { options } = this.host;
     const model = this.host.getFilterModel();
-    const colFilters: Array<[Column<T>, ColumnFilterModel]> = [];
+    const colFilters: Array<[Column<T>, ColumnFilterModel, FilterContext | undefined, boolean]> = [];
     for (const [colId, m] of Object.entries(model)) {
       const col = this.host.getColumn(colId);
-      if (col && isFilterModelActive(m)) colFilters.push([col, m]);
+      if (col && isFilterModelActive(m)) {
+        const ctx = col.colDef.filterParams?.dateRanges ? { dateRanges: dateRangesFor(col.colDef.filterParams) } : undefined;
+        colFilters.push([col, m, ctx, filterUsesText(m)]);
+      }
     }
     const quick = (options.quickFilterText ?? '').trim().toLowerCase();
     const quickTerms = quick ? quick.split(/\s+/) : [];
@@ -221,12 +243,10 @@ export class ClientRowModel<T = any> {
     if (!colFilters.length && !quickTerms.length && !external && !hooks.length) return null;
     const cols = this.host.getAllColumns().filter((c) => c.visible);
     return (node) => {
-      for (const [col, m] of colFilters) {
+      for (const [col, m, ctx, usesText] of colFilters) {
         const v = this.host.getValue(col, node);
-        const display = m.filterType === 'text' || (m.filterType === 'combined' && m.conditions.some((c) => c.filterType === 'text'))
-          ? this.host.getFormatted(col, node)
-          : undefined;
-        if (!evaluateColumnFilter(m, v, display)) return false;
+        const display = usesText ? this.host.getFormatted(col, node) : undefined;
+        if (!evaluateColumnFilter(m, v, display, ctx)) return false;
       }
       if (quickTerms.length) {
         let text = this.quickCache.get(node);
@@ -269,7 +289,7 @@ export class ClientRowModel<T = any> {
           return a.group && b.group && !this.host.options.treeData ? 0 : a.sourceIndex - b.sourceIndex;
         });
       }
-      const keyed = list.map((n) => ({ n, k: sortCols.map((c) => this.sortValue(c, n)) }));
+      const keyed = list.map((n) => ({ n, k: sortCols.map((c) => (c.colDef.sortAbsolute ? absValue(this.sortValue(c, n)) : this.sortValue(c, n))) }));
       keyed.sort((a, b) => {
         for (let i = 0; i < sortCols.length; i++) {
           const col = sortCols[i];

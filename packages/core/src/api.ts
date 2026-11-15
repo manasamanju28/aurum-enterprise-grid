@@ -34,7 +34,7 @@ export interface CsvExportParams {
 
 export interface AuditEntry {
   at: number;
-  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel' | 'submit' | 'approve' | 'reject' | 'export' | 'comment' | 'bulk';
+  action: 'edit' | 'undo' | 'redo' | 'transaction' | 'rowMove' | 'commit' | 'cancel' | 'submit' | 'approve' | 'reject' | 'export' | 'comment' | 'bulk' | 'rename' | 'note';
   rowId?: string;
   colId?: string;
   oldValue?: unknown;
@@ -195,6 +195,7 @@ export interface GridApi<T = any> {
   getViewMode(): string;
   getAuditLog(): AuditEntry[];
   showLoadingOverlay(): void;
+  showNoRowsOverlay(): void;
   hideOverlay(): void;
   announce(message: string): void;
 
@@ -212,4 +213,32 @@ export interface GridApi<T = any> {
     nodes?: RowNode<T>[];
   }): { updated: number; unchanged: number; skipped: number; rejected: Array<{ rowId: string; message: string }> };
   defaultColDef(): ColDef<T>;
+
+  // pinned rows (pinnedTopRowData / pinnedBottomRowData / enableRowPinning)
+  getPinnedTopRowCount(): number;
+  getPinnedBottomRowCount(): number;
+  getPinnedTopRow(index: number): RowNode<T> | undefined;
+  getPinnedBottomRow(index: number): RowNode<T> | undefined;
+  /** Pin a body row to the top or bottom; null unpins it. */
+  setRowPinned(node: RowNode<T>, where: 'top' | 'bottom' | null): void;
+  isRowPinned(node: RowNode<T>): 'top' | 'bottom' | null;
+
+  // row heights
+  /** Forget heights set with node.setRowHeight / the row resizer / autoHeight, and lay the rows out again. */
+  resetRowHeights(): void;
+  /** Lay the rows out again after node.setRowHeight(). */
+  onRowHeightChanged(): void;
+
+  // custom filters, localisation, headers
+  /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
+  getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
+  isColumnFilterActive(colId: string): boolean;
+  // column selection (gridOptions.columnSelection)
+  setColumnsSelected(colIds: string[], selected: boolean, clearOthers?: boolean): void;
+  getSelectedColumns(): Column<T>[];
+  clearColumnSelection(): void;
+  /** Rename a column in place (colDef.editableHeader). */
+  startHeaderEdit(col: Column<T>): void;
+  /** A built-in string in the user's language (localeText / getLocaleText). */
+  t(key: string, defaultValue: string, vars?: Array<string | number>): string;
 }

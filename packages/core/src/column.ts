@@ -24,6 +24,8 @@ export class Column<T = any> {
   /** chain of column groups (outermost first) */
   groupPath: HeaderGroupInfo[] = [];
   isAutoGroup = false;
+  /** The row-number column (gridOptions.rowNumbers). */
+  isRowNumber = false;
 
   constructor(colId: string, colDef: ColDef<T>) {
     this.colId = colId;
