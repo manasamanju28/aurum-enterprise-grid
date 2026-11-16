@@ -543,6 +543,25 @@ export interface CellNote {
   text: string;
   author?: string;
   updatedAt: number;
+  readOnly?: boolean;
+}
+
+/** A note (AG Grid Note): kept by the grid, or by your gridOptions.notesDataSource. */
+export interface Note<TMetadata = any> {
+  text: string;
+  readOnly?: boolean;
+  author?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  metadata?: TMetadata;
+}
+
+/** Where notes are stored (AG Grid NotesDataSource). */
+export interface NotesDataSource<TMetadata = any> {
+  init?(params: { api: unknown; context?: unknown }): void;
+  getNote(params: { column: Column; rowNode: RowNode; location?: 'cell' }): Note<TMetadata> | undefined;
+  setNote(params: { column: Column; rowNode: RowNode; location?: 'cell'; note: Note<TMetadata> | undefined }): void;
+  destroy?(): void;
 }
 
 export interface CellPosition {
@@ -770,7 +789,11 @@ export type GridEventType =
   | 'cellMouseOver'
   | 'cellMouseOut'
   | 'cellMouseDown'
-  | 'rowDoubleClicked';
+  | 'rowDoubleClicked'
+  | 'virtualRowRemoved'
+  | 'expandOrCollapseAll'
+  | 'batchEditingStarted'
+  | 'batchEditingStopped';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -797,6 +820,34 @@ export type GridEventCallbacks<T = any> = { [K in GridEventType as `on${Capitali
 export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   /** Sort accented characters by locale (localeCompare): slower, but é sorts next to e. */
   accentedSort?: boolean;
+  /** Find options: currentPageOnly, caseSensitive, searchDetail (also search detail grids). */
+  findOptions?: { currentPageOnly?: boolean; caseSensitive?: boolean; searchDetail?: boolean };
+  /** Infinite / server-side: how many block loads may run at once (default 2; -1 no limit). */
+  maxConcurrentDatasourceRequests?: number;
+  /** Infinite / server-side: keep at most this many blocks; the least recently used are dropped. */
+  maxBlocksInCache?: number;
+  /** Infinite: extra rows shown past the last loaded row, so scrolling loads more (default 1 block). */
+  cacheOverflowSize?: number;
+  /** Infinite: rows shown before the first block loads (default one block). */
+  infiniteInitialRowCount?: number;
+  /** Infinite / server-side: wait this long (ms) after scrolling before loading blocks. */
+  blockLoadDebounceMillis?: number;
+  /** Open groups when made: return true to open (overrides groupDefaultExpanded). */
+  isGroupOpenByDefault?: (params: { rowNode: RowNode<T>; rowGroupColumn: Column<T> | undefined; level: number; field: string; key: string }) => boolean;
+  /** The grid's id (api.getGridId); generated when not given. */
+  gridId?: string;
+  /** How long (ms) a flashed cell keeps its colour (default 500). */
+  cellFlashDuration?: number;
+  /** How long (ms) the flash fades out (default 400). */
+  cellFadeDuration?: number;
+  /** Where notes are stored and read; setting it turns notes on (AG Grid notesDataSource). */
+  notesDataSource?: NotesDataSource;
+  /** 'hover' (default) shows a cell's note on hover; 'click' shows it on click. */
+  noteTrigger?: 'hover' | 'click';
+  /** Delay (ms) before a note shows on hover (default 180). */
+  noteShowDelay?: number;
+  /** Delay (ms) before a note hides when the pointer leaves (default 0). */
+  noteHideDelay?: number;
   /** Use the browser's own tooltips (title attribute) instead of the grid's. */
   enableBrowserTooltips?: boolean;
   /** 'hover' shows tooltips on mouse hover only, 'focus' on keyboard focus only (default both). */

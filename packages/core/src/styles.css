@@ -217,8 +217,10 @@
 .agr-checkbox { width: 15px; height: 15px; margin: 0; accent-color: var(--agr-accent); cursor: pointer; flex: 0 0 auto; }
 
 /* flashing */
-.agr-flash-up { animation: agr-flash-up 0.9s ease-out; }
-.agr-flash-down { animation: agr-flash-down 0.9s ease-out; }
+.agr-flash-up { animation: agr-flash-up var(--agr-flash-ms, 0.9s) ease-out; }
+.agr-flash-down { animation: agr-flash-down var(--agr-flash-ms, 0.9s) ease-out; }
+.agr-flash { animation: agr-flash var(--agr-flash-ms, 0.9s) ease-out; }
+@keyframes agr-flash { from { background-color: color-mix(in srgb, var(--agr-accent, #f5c542) 35%, transparent); } }
 /* a light tint plus a bar on the cell's start edge: the change is visible without the colour alone,
    and coloured text in the cell keeps WCAG AA contrast on every row background */
 @keyframes agr-flash-up { from { background-color: color-mix(in srgb, var(--agr-success) 6%, transparent); box-shadow: inset 3px 0 0 var(--agr-success); } }
@@ -493,8 +495,8 @@
 .agr-cell.agr-cell-span { background: var(--agr-row-bg); align-items: flex-start; padding-top: calc((var(--agr-row-height, 32px) - 1.4em) / 2); border-bottom: 1px solid color-mix(in srgb, var(--agr-border) 70%, transparent); box-shadow: inset 0 -1px 0 transparent; }
 .agr-cell.agr-cell-span-covered { visibility: hidden; }
 .agr-rtl .agr-flash-up, .agr-rtl .agr-flash-down { animation-name: none; }
-.agr-rtl .agr-flash-up { animation: agr-flash-up-rtl 0.9s ease-out; }
-.agr-rtl .agr-flash-down { animation: agr-flash-down-rtl 0.9s ease-out; }
+.agr-rtl .agr-flash-up { animation: agr-flash-up-rtl var(--agr-flash-ms, 0.9s) ease-out; }
+.agr-rtl .agr-flash-down { animation: agr-flash-down-rtl var(--agr-flash-ms, 0.9s) ease-out; }
 @keyframes agr-flash-up-rtl { from { background-color: color-mix(in srgb, var(--agr-success) 6%, transparent); box-shadow: inset -3px 0 0 var(--agr-success); } }
 @keyframes agr-flash-down-rtl { from { background-color: color-mix(in srgb, var(--agr-danger) 6%, transparent); box-shadow: inset -3px 0 0 var(--agr-danger); } }
 
@@ -548,7 +550,7 @@
 .agr-find-count { font-size: 12px; min-width: 64px; font-variant-numeric: tabular-nums; opacity: 0.85; }
 .agr-find-match { background: color-mix(in srgb, #f5c542 55%, transparent); color: inherit; border-radius: 2px; }
 .agr-cell-find-active { box-shadow: inset 0 0 0 2px #e0a800; }
-.agr-cell-find-active .agr-find-match { background: #f5c542; color: #1a1a1a; }
+.agr-find-active-match, .agr-cell-find-active .agr-find-match:only-child { background: #f5c542; color: #1a1a1a; }
 .agr-qat { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--agr-border); background: var(--agr-header-bg); }
 .agr-qat-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--agr-header-fg); cursor: pointer; font: inherit; font-size: 12px; }
 .agr-qat-btn:hover:not([disabled]) { background: var(--agr-row-hover-bg); }

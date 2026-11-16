@@ -1,12 +1,16 @@
 {
-  "GridOptions": {},
+  "GridOptions": {
+    "findOptions": "searchDetail needs master / detail grids (not built yet)",
+    "maxBlocksInCache": "works for the infinite row model; server-side row model still to do",
+    "maxConcurrentDatasourceRequests": "works for the infinite row model; server-side row model still to do",
+    "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do"
+  },
   "ColDef": {
     "cellDataType": "",
     "allowFormula": "",
     "calculatedExpression": "",
     "calculatedColumnReadOnly": "",
     "suppressNavigable": "",
-    "suppressNoteActions": "",
     "lockVisible": "",
     "suppressFloatingFilterButton": "",
     "dateComponent": "",

@@ -161,9 +161,10 @@ describe('calculated columns', () => {
 describe('find', () => {
   it('counts matches, moves between them and highlights the active one', () => {
     make({ findSearchValue: 'an' });
-    expect(grid.findGetTotalMatches()).toBe(1); // "Banana" (names only contain "an" once each row)
+    // AG Grid counts every occurrence: "Banana" holds "an" twice
+    expect(grid.findGetTotalMatches()).toBe(2);
     grid.setGridOption('findSearchValue', 'a');
-    expect(grid.findGetTotalMatches()).toBe(2); // Apple, Banana
+    expect(grid.findGetTotalMatches()).toBe(4); // Apple 1, Banana 3
     const changed = vi.fn();
     grid.addEventListener('findChanged', changed);
     grid.findNext();
@@ -171,13 +172,26 @@ describe('find', () => {
     expect(host.querySelector('.agr-cell-find-active')!.textContent).toBe('Apple');
     expect(host.querySelectorAll('.agr-find-match').length).toBeGreaterThan(1);
     grid.findNext();
+    expect(grid.findGetActiveMatch()).toMatchObject({ numInMatch: 1, numOverall: 2 });
     expect(grid.findGetActiveMatch()!.node.id).toBe('b');
+    expect(host.querySelectorAll('.agr-find-active-match').length).toBe(1);
     grid.findNext();
-    expect(grid.findGetActiveMatch()!.numInMatch).toBe(1); // wraps around
+    grid.findNext();
+    expect(grid.findGetActiveMatch()).toMatchObject({ numInMatch: 3, numOverall: 4 });
+    grid.findNext();
+    expect(grid.findGetActiveMatch()!.numOverall).toBe(1); // wraps around
     grid.findPrevious();
     expect(grid.findGetActiveMatch()!.node.id).toBe('b');
     grid.findGoTo(1);
     expect(grid.findGetActiveMatch()!.node.id).toBe('a');
+    const b = grid.getRowNode('b')!;
+    expect(grid.findGetNumMatches({ node: b, column: 'name' })).toBe(3);
+    expect(grid.findGetParts({ node: b, column: 'name', value: 'Banana' }).map((p) => p.value)).toEqual(['B', 'a', 'n', 'a', 'n', 'a']);
+    grid.setGridOption('findOptions', { caseSensitive: true });
+    grid.setGridOption('findSearchValue', 'A');
+    expect(grid.findGetTotalMatches()).toBe(1);
+    grid.setGridOption('findOptions', {});
+    grid.setGridOption('findSearchValue', 'a');
     expect(changed).toHaveBeenCalled();
     grid.setGridOption('findSearchValue', '');
     expect(grid.findGetTotalMatches()).toBe(0);

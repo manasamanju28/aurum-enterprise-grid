@@ -7,6 +7,8 @@ export interface LazyRowModel<T = any> {
   getRow(index: number): RowNode<T>;
   getLoadedNodes(): RowNode<T>[];
   isLastRowKnown(): boolean;
+  /** api.setRowCount (infinite model). */
+  setRowCount?(rowCount: number, maxRowFound?: boolean): void;
   getBlockStates(): Record<number, string>;
   purge(): void;
   refresh(): void;

@@ -64,8 +64,9 @@ export function ourSurface() {
     GridOptions: names(`${R}/core/src/types.ts`, 'GridOptions'),
     ColDef: names(`${R}/core/src/types.ts`, 'ColDef'),
     ColGroupDef: names(`${R}/core/src/types.ts`, 'ColGroupDef'),
-    // what users see: the GridApi interface (the Grid class implements it)
-    GridApi: names(`${R}/core/src/api.ts`, 'GridApi'),
+    // what users can call: the GridApi interface, and the grid object createGrid returns
+    // (the Grid class, with the methods enterprise / charts modules add to it)
+    GridApi: [...new Set([...names(`${R}/core/src/api.ts`, 'GridApi'), ...names(`${R}/core/src/grid.ts`, 'Grid', true)])],
     IRowNode: names(`${R}/core/src/row-node.ts`, 'RowNode', true),
     Column: names(`${R}/core/src/column.ts`, 'Column', true),
     events: [...(/export type GridEventType =([\s\S]*?);/.exec(t)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]),

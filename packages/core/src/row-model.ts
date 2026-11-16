@@ -276,15 +276,36 @@ export class ClientRowModel<T = any> {
     if (!g) {
       g = new RowNode<T>(id);
       g.group = true;
-      const def = this.host.options.groupDefaultExpanded ?? 0;
-      g.expanded = def === -1 || level < def;
       this.groupCache.set(id, g);
+      g.key = key;
+      g.field = field;
+      g.level = level;
+      g.expanded = this.defaultExpanded(g);
     }
     g.key = key;
     g.field = field;
     g.level = level;
     g.parent = parent === this.root ? null : parent;
     return g;
+  }
+
+  /** groupDefaultExpanded, or gridOptions.isGroupOpenByDefault. */
+  defaultExpanded(g: RowNode<T>): boolean {
+    const fn = this.host.options.isGroupOpenByDefault;
+    if (fn) {
+      try {
+        return !!fn({ rowNode: g, rowGroupColumn: undefined, level: g.level, field: g.field ?? '', key: g.key ?? '' });
+      } catch (err) {
+        console.error('Aurum Grid: isGroupOpenByDefault threw', err);
+      }
+    }
+    const def = this.host.options.groupDefaultExpanded ?? 0;
+    return def === -1 || g.level < def;
+  }
+
+  /** api.resetRowGroupExpansion: every group back to its default open state. */
+  resetExpansion(): void {
+    for (const g of this.groupCache.values()) g.expanded = this.defaultExpanded(g);
   }
 
   private sortTree(node: RowNode<T>): void {

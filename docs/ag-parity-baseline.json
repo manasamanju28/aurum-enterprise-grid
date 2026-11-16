@@ -1,9 +1,9 @@
 {
-  "GridOptions": 294,
-  "ColDef": 40,
+  "GridOptions": 280,
+  "ColDef": 39,
   "ColGroupDef": 10,
-  "GridApi": 157,
+  "GridApi": 77,
   "IRowNode": 22,
   "Column": 2,
-  "events": 63
+  "events": 59
 }

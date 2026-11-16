@@ -284,4 +284,9 @@ export interface GridApi<T = any> {
   getAllDisplayedColumnGroups(): Array<Column<T> | ColumnGroup<T>>;
   getColumnFilterModel(colId: string): import('./types.js').ColumnFilterModel | undefined;
   getCacheBlockState(): unknown;
+
+  // notes (AG Grid names)
+  getNote(params: { rowNode: RowNode<T>; column: string | Column<T>; location?: 'cell' }): import('./types.js').Note | undefined;
+  setNote(params: { rowNode: RowNode<T>; column: string | Column<T>; location?: 'cell'; note: import('./types.js').Note | undefined }): void;
+  refreshNotes(params?: { rowNodes?: RowNode<T>[]; columns?: Array<string | Column<T>> }): void;
 }

@@ -32,7 +32,7 @@ import type {
   GridState, ICellRendererComp, MenuItemDef, RowTransaction, RowTransactionResult, SortModelItem, ThemeTokens,
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
   HeaderComponentParams, IFilter, FilterComponentParams, GridComponent, StatusPanelDef, ShowValuesAs,
-  QuickAccessItem, QuickAccessBuiltIn, CellNote,
+  QuickAccessItem, QuickAccessBuiltIn, CellNote, Note,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -91,7 +91,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private menuColId: string | null = null;
   private hoveredColId: string | null = null;
   private movingColId: string | null = null;
-  readonly gridId = uid('agrid');
+  /** gridOptions.gridId, or a generated id. */
+  readonly gridId: string;
   /** Column ids whose mask has been lifted. */
   private unmasked = new Set<string>();
   /** Full-row editing state (editType: 'fullRow' or api.startEditingRow). */
@@ -211,6 +212,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   constructor(container: HTMLElement, options: GridOptions<T>) {
     this.eGui = container;
     this.options = { ...options };
+    this.gridId = options.gridId ?? uid('agrid');
     for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
 
@@ -303,6 +305,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const cb = callback ?? (this.options as Record<string, unknown>)[`on${type[0].toUpperCase()}${type.slice(1)}`];
     const event = { type, api: this, context: this.options.context, ...extra } as GridEvent<T>;
     this.events.dispatch(event, typeof cb === 'function' ? (cb as GridEventListener<T>) : undefined);
+    for (const g of this.globalListeners) {
+      try {
+        g(type, event);
+      } catch (err) {
+        console.error('Aurum Grid: error in global listener', err);
+      }
+    }
     // colDef.onCellClicked / onCellDoubleClicked / onCellContextMenu / onCellValueChanged
     const colCb = (extra.column as Column<T> | null | undefined)?.colDef?.[`on${type[0].toUpperCase()}${type.slice(1)}` as 'onCellClicked'];
     if (typeof colCb === 'function' && type.startsWith('cell')) {
@@ -364,7 +373,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       this.page = 0;
       this.onFilterChanged();
     }
-    if ('findSearchValue' in patch) {
+    if ('findSearchValue' in patch || 'findOptions' in patch) {
       this.refreshFind(true);
       const input = this.eFindBar?.querySelector<HTMLInputElement>('.agr-find-input');
       if (input && document.activeElement !== input && input.value !== (patch.findSearchValue ?? '')) input.value = patch.findSearchValue ?? '';
@@ -425,6 +434,281 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /* ======================================================================
    * Columns
    * ==================================================================== */
+
+
+  /* ======================================================================
+   * AG Grid API methods (grid, rendering, columns, filters, editing, pagination)
+   * ==================================================================== */
+
+  private globalListeners = new Set<(type: string, event: GridEvent<T>) => void>();
+
+  getGridId(): string {
+    return this.gridId;
+  }
+  /** The grid's root element. */
+  getGridElement(): HTMLElement {
+    return this.eRoot;
+  }
+  isModuleRegistered(moduleName: string): boolean {
+    return ModuleRegistry.isRegistered(moduleName) || ModuleRegistry.isRegistered(moduleName.replace(/^Ag/, ''));
+  }
+  /** Fire an event of your own (or a grid event) to the grid's listeners. */
+  dispatchEvent(event: { type: string } & Record<string, unknown>): void {
+    const { type, ...rest } = event;
+    this.dispatch(type as GridEventType, rest as Partial<GridEvent<T>>);
+  }
+  /** Listen to every event (listener gets the event type and the event). */
+  addGlobalListener(listener: (eventType: string, event: GridEvent<T>) => void): void {
+    this.globalListeners.add(listener);
+  }
+  removeGlobalListener(listener: (eventType: string, event: GridEvent<T>) => void): void {
+    this.globalListeners.delete(listener);
+  }
+  /** Rows drawn in the DOM right now. */
+  getRenderedNodes(): RowNode<T>[] {
+    return [...this.renderedRows.values()].sort((a, b) => a.index - b.index).map((r) => r.node);
+  }
+  /** Listen to a rendered row: eventType 'virtualRowRemoved' fires when it leaves the DOM. */
+  addRenderedRowListener(eventType: string, rowIndex: number, listener: (event: unknown) => void): void {
+    const node = this.getDisplayedRowAtIndex(rowIndex);
+    if (!node) return;
+    const off = this.addEventListener('virtualRowRemoved', (e) => {
+      if (e.node === node && eventType === 'virtualRowRemoved') {
+        off();
+        listener(e);
+      }
+    });
+  }
+  getFirstDisplayedRowIndex(): number {
+    return this.renderedRange.first;
+  }
+  getLastDisplayedRowIndex(): number {
+    return this.renderedRange.last;
+  }
+  /** The horizontal pixels of the body in view. */
+  getHorizontalPixelRange(): { left: number; right: number } {
+    const left = Math.abs(this.eViewport.scrollLeft);
+    return { left, right: left + this.viewportWidth() };
+  }
+  /** Scroll a row into view: by node, or the first row a predicate accepts. */
+  ensureNodeVisible(nodeSelector: RowNode<T> | T | ((node: RowNode<T>) => boolean), position?: 'top' | 'middle' | 'bottom' | null): void {
+    const i = this.displayed.findIndex((n) => (typeof nodeSelector === 'function' ? (nodeSelector as (n: RowNode<T>) => boolean)(n) : n === nodeSelector || n.data === nodeSelector));
+    if (i >= 0) this.ensureIndexVisible(i, position ?? undefined);
+  }
+  /** Delete cached values so valueGetters run again (gridOptions.valueCache). */
+  expireValueCache(): void {
+    this.refreshCells({ force: true });
+  }
+  /** Open a column's menu (AG Grid showColumnMenu). */
+  showColumnMenu(colKey: string | Column<T>): void {
+    const col = typeof colKey === 'string' ? this.getColumn(colKey) : colKey;
+    if (!col) return;
+    const cell = this.eHeader.querySelector<HTMLElement>(`.agr-header-cell[data-col-id="${cssEscape(col.colId)}"]`);
+    this.openColumnMenu(col, cell ?? this.eHeader);
+  }
+  /** Close any open grid popup menu. */
+  hidePopupMenu(): void {
+    this.popups.close();
+  }
+  /** Run a callback for every pinned row (top, then bottom). */
+  forEachPinnedRow(floating: 'top' | 'bottom', callback: (node: RowNode<T>, index: number) => void): void {
+    (floating === 'top' ? this.pinnedTopNodes : this.pinnedBottomNodes).forEach(callback);
+  }
+  /** Set an ARIA attribute on the grid (property without "aria-"); null removes it. */
+  setGridAriaProperty(property: string, value: string | null): void {
+    const name = `aria-${property}`;
+    if (value == null) this.eViewport.removeAttribute(name);
+    else this.eViewport.setAttribute(name, value);
+  }
+  /** Redraw the header (after you changed header names, classes or components). */
+  refreshHeader(): void {
+    this.renderHeader();
+  }
+  /** Aurum Grid draws synchronously, so there is never queued work. */
+  isAnimationFrameQueueEmpty(): boolean {
+    return true;
+  }
+  /** Draw everything now (the grid has no frame queue; this re-renders rows). */
+  flushAllAnimationFrames(): void {
+    this.renderRows(true);
+  }
+  /** Row and header heights of the current theme. */
+  getSizesForCurrentTheme(): { rowHeight: number; headerHeight: number } {
+    return { rowHeight: this.baseRowHeight(), headerHeight: this.headerRowHeight() };
+  }
+  /** Flash cells (rows and / or columns; all when none given). */
+  flashCells(params: { rowNodes?: RowNode<T>[]; columns?: Array<string | Column<T>>; flashDuration?: number; fadeDuration?: number } = {}): void {
+    const colIds = params.columns?.map((c) => (typeof c === 'string' ? c : c.colId));
+    const nodes = params.rowNodes ?? [...this.renderedRows.values()].map((r) => r.node);
+    const ms = params.flashDuration != null || params.fadeDuration != null ? (params.flashDuration ?? 500) + (params.fadeDuration ?? 400) : undefined;
+    for (const n of nodes) {
+      const r = this.renderedRows.get(n.id);
+      if (!r) continue;
+      for (const [id, cell] of r.cells) if (!colIds || colIds.includes(id)) this.flashCell(cell, 'plain', ms);
+    }
+  }
+  /** Move the column at one index to another. */
+  moveColumnByIndex(fromIndex: number, toIndex: number): void {
+    const col = this.columns[fromIndex];
+    if (col) this.moveColumns([col.colId], toIndex);
+  }
+  isColumnHovered(column: Column<T> | string): boolean {
+    return this.hoveredColId === (typeof column === 'string' ? column : column.colId);
+  }
+  getColumnDef(key: string | Column<T>): ColDef<T> | null {
+    const col = typeof key === 'string' ? this.getColumn(key) : key;
+    return col?.colDef ?? null;
+  }
+  getDisplayNameForColumn(column: Column<T>, location: string | null): string {
+    return this.displayNameFor(column, location);
+  }
+  isPinning(): boolean {
+    return this.displayedCols.some((c) => c.pinned);
+  }
+  isPinningLeft(): boolean {
+    return this.displayedCols.some((c) => c.pinned === 'left');
+  }
+  isPinningRight(): boolean {
+    return this.displayedCols.some((c) => c.pinned === 'right');
+  }
+  getDisplayedColAfter(col: Column<T>): Column<T> | null {
+    const i = this.displayedCols.indexOf(col);
+    return i >= 0 ? this.displayedCols[i + 1] ?? null : null;
+  }
+  getDisplayedColBefore(col: Column<T>): Column<T> | null {
+    const i = this.displayedCols.indexOf(col);
+    return i > 0 ? this.displayedCols[i - 1] : null;
+  }
+  /** Every column the grid has, including auto columns and hidden ones. */
+  getAllGridColumns(): Column<T>[] {
+    return this.allColumnsIncludingAuto();
+  }
+  getDisplayedLeftColumns(): Column<T>[] {
+    return this.displayedCols.filter((c) => c.pinned === 'left');
+  }
+  getDisplayedCenterColumns(): Column<T>[] {
+    return this.displayedCols.filter((c) => !c.pinned);
+  }
+  getDisplayedRightColumns(): Column<T>[] {
+    return this.displayedCols.filter((c) => c.pinned === 'right');
+  }
+  /** The displayed columns drawn in the DOM right now (column virtualisation). */
+  getAllDisplayedVirtualColumns(): Column<T>[] {
+    return this.displayedCols.filter((c) => this.visibleColIds.has(c.colId));
+  }
+  /** True while a cell is being edited (or that cell, when given). */
+  isEditing(params?: { rowIndex: number; column: Column<T> | string; rowPinned?: 'top' | 'bottom' | null }): boolean {
+    if (!this.editing) return false;
+    if (!params) return true;
+    const colId = typeof params.column === 'string' ? params.column : params.column.colId;
+    return this.getEditingCells().some((c) => c.rowIndex === params.rowIndex && c.colId === colId);
+  }
+  isColumnFilterPresent(): boolean {
+    return Object.keys(this.getFilterModel()).length > 0;
+  }
+  isQuickFilterPresent(): boolean {
+    return !!(this.options.quickFilterText ?? '').trim();
+  }
+  getQuickFilter(): string | undefined {
+    return this.options.quickFilterText || undefined;
+  }
+  /** Work the quick filter text of every row out again (after data changed in place). */
+  resetQuickFilter(): void {
+    this.clientModel.invalidateQuickFilter();
+    this.onFilterChanged();
+  }
+  /** Open a column's filter (AG Grid showColumnFilter). */
+  showColumnFilter(colKey: string | Column<T>): void {
+    this.openFilterPopup(colKey);
+  }
+  hideColumnFilter(): void {
+    this.popups.close();
+  }
+  /** Clear a column's filter and drop its filter instance. */
+  destroyFilter(colKey: string | Column<T>): void {
+    const id = typeof colKey === 'string' ? colKey : colKey.colId;
+    const model = { ...this.getFilterModel() };
+    if (id in model) {
+      delete model[id];
+      this.setFilterModel(model);
+    }
+    this.customFilters.delete(id);
+  }
+  /** Client-side rows always know the last page. */
+  paginationIsLastPageFound(): boolean {
+    return this.infiniteModel ? this.isLastRowIndexKnown() : true;
+  }
+  /** Rows across all pages. */
+  paginationGetRowCount(): number {
+    return this.getDisplayedRowCount();
+  }
+  isLastRowIndexKnown(): boolean {
+    return this.infiniteModel ? this.infiniteModel.isLastRowKnown() : true;
+  }
+  /** Infinite row model: set the row count (and whether it is the last). */
+  setRowCount(rowCount: number, maxRowFound?: boolean): void {
+    this.infiniteModel?.setRowCount?.(rowCount, maxRowFound);
+    this.refreshModel();
+  }
+  /** Open / close every group back to the default (groupDefaultExpanded / isGroupOpenByDefault). */
+  resetRowGroupExpansion(): void {
+    this.clientModel.resetExpansion();
+    this.refreshModel();
+    this.dispatch('expandOrCollapseAll', { source: 'api' } as Partial<GridEvent<T>>);
+  }
+  /** After you set node.expanded yourself: redraw the rows. */
+  onGroupExpandedOrCollapsed(): void {
+    this.refreshModel();
+  }
+  /** Run the client-side pipeline again from a step ('group', 'filter', 'pivot', 'aggregate', 'sort', 'map'). */
+  refreshClientSideRowModel(_step?: 'everything' | 'group' | 'filter' | 'pivot' | 'aggregate' | 'sort' | 'map' | 'nothing'): void {
+    if (_step === 'nothing') return;
+    if (_step === 'everything' || _step === 'group' || _step === 'filter') this.clientModel.invalidateQuickFilter();
+    this.refreshModel();
+  }
+  /** Every row that passes the filters (in data order, including group rows). */
+  forEachNodeAfterFilter(callback: (node: RowNode<T>, index: number) => void): void {
+    let i = 0;
+    this.forEachNode((n) => {
+      if (n.group ? this.displayed.includes(n) || this.getFilteredSortedLeaves().some((l) => l.parent === n) : this.getFilteredSortedLeaves().includes(n)) callback(n, i++);
+    });
+  }
+  /** True when there are no rows (no rowData, or an empty array). */
+  isRowDataEmpty(): boolean {
+    return this.getRowData().length === 0;
+  }
+  /** True when gridOptions.pivotMode is on. */
+  isPivotMode(): boolean {
+    return !!this.options.pivotMode;
+  }
+  /** The open cell editor instances. */
+  getCellEditorInstances(_params?: { rowNodes?: RowNode<T>[]; columns?: Array<string | Column<T>> }): unknown[] {
+    return this.editing?.comp ? [this.editing.comp] : [];
+  }
+  /** The batch / pending edit values of a row (field → value), or undefined. */
+  getEditRowValues(rowNode: RowNode<T>): Record<string, unknown> | undefined {
+    const pend = this.getPendingEdits().filter((p) => p.rowId === rowNode.id);
+    if (!pend.length) return undefined;
+    return Object.fromEntries(pend.map((p) => [p.colId, p.value]));
+  }
+  /** AG Grid batch editing: hold edits until commitBatchEdit (Aurum: batchEditing). */
+  startBatchEdit(): void {
+    this.setGridOption('batchEditing', true);
+    this.dispatch('batchEditingStarted', {} as Partial<GridEvent<T>>);
+  }
+  commitBatchEdit(): void {
+    this.commitPendingEdits();
+    this.setGridOption('batchEditing', false);
+    this.dispatch('batchEditingStopped', { changes: undefined } as Partial<GridEvent<T>>);
+  }
+  cancelBatchEdit(): void {
+    this.cancelPendingEdits();
+    this.setGridOption('batchEditing', false);
+    this.dispatch('batchEditingStopped', {} as Partial<GridEvent<T>>);
+  }
+  isBatchEditing(): boolean {
+    return !!this.options.batchEditing;
+  }
 
   /* ---- column groups (AG Grid column group API) ---- */
 
@@ -2530,10 +2814,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   expandAll(): void {
     this.setAllExpanded(true);
+    this.dispatch('expandOrCollapseAll', { source: 'expandAll' } as Partial<GridEvent<T>>);
   }
 
   collapseAll(): void {
     this.setAllExpanded(false);
+    this.dispatch('expandOrCollapseAll', { source: 'collapseAll' } as Partial<GridEvent<T>>);
   }
 
   private setAllExpanded(v: boolean): void {
@@ -4312,15 +4598,24 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** Add, change or (with null / '') remove a cell's note. */
-  setCellNote(rowNodeOrId: RowNode<T> | string, colId: string, text: string | null): void {
+  setCellNote(rowNodeOrId: RowNode<T> | string, colId: string, text: string | null, full?: Note): void {
     const rowId = typeof rowNodeOrId === 'string' ? rowNodeOrId : rowNodeOrId.id;
     const key = this.noteKey(rowId, colId);
-    const before = this.notes.get(key) ?? null;
+    const before = this.getCellNote(rowId, colId);
     const clean = (text ?? '').trim();
     if (!clean && !before) return;
-    if (before && before.text === clean) return;
+    if (before && before.text === clean && !full) return;
     const cfg = this.options.cellNotes;
-    if (clean) this.notes.set(key, { rowId, colId, text: clean, author: typeof cfg === 'object' ? cfg.author : undefined, updatedAt: Date.now() });
+    const author = full?.author ?? (typeof cfg === 'object' ? cfg.author : undefined);
+    const ds = this.options.notesDataSource;
+    if (ds) {
+      const node = this.getRowNode(rowId);
+      const column = this.getColumn(colId);
+      if (node && column) {
+        const now = new Date().toISOString();
+        ds.setNote({ column, rowNode: node, location: 'cell', note: clean ? { ...full, text: clean, author, createdAt: full?.createdAt ?? (before ? undefined : now), updatedAt: now } : undefined });
+      }
+    } else if (clean) this.notes.set(key, { rowId, colId, text: clean, author, updatedAt: Date.now(), readOnly: full?.readOnly });
     else this.notes.delete(key);
     this.logAudit({ action: 'note', rowId, colId, oldValue: before?.text ?? null, newValue: clean || null });
     const node = this.getRowNode(rowId);
@@ -4329,7 +4624,44 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   getCellNote(rowId: string, colId: string): CellNote | null {
+    const ds = this.options.notesDataSource;
+    if (ds) {
+      const node = this.getRowNode(rowId);
+      const column = this.getColumn(colId);
+      if (!node || !column) return null;
+      let n: Note | undefined;
+      try {
+        n = ds.getNote({ column, rowNode: node, location: 'cell' });
+      } catch (err) {
+        console.error('Aurum Grid: notesDataSource.getNote threw', err);
+      }
+      return n && n.text ? { rowId, colId, text: n.text, author: n.author, updatedAt: n.updatedAt ? Date.parse(n.updatedAt) || 0 : 0, readOnly: n.readOnly } : null;
+    }
     return this.notes.get(this.noteKey(rowId, colId)) ?? null;
+  }
+
+  /** Notes are on: gridOptions.notesDataSource (AG Grid) or cellNotes, or notes were loaded. */
+  private notesOn(): boolean {
+    return !!this.options.notesDataSource || !!this.options.cellNotes || this.notes.size > 0;
+  }
+
+  /** AG Grid api.getNote({ rowNode, column }). */
+  getNote(params: { rowNode: RowNode<T>; column: string | Column<T>; location?: 'cell' }): Note | undefined {
+    const colId = typeof params.column === 'string' ? params.column : params.column.colId;
+    const n = this.getCellNote(params.rowNode.id, colId);
+    return n ? { text: n.text, author: n.author, readOnly: n.readOnly, updatedAt: n.updatedAt ? new Date(n.updatedAt).toISOString() : undefined } : undefined;
+  }
+
+  /** AG Grid api.setNote({ rowNode, column, note }); note undefined removes it. */
+  setNote(params: { rowNode: RowNode<T>; column: string | Column<T>; location?: 'cell'; note: Note | undefined }): void {
+    const colId = typeof params.column === 'string' ? params.column : params.column.colId;
+    this.setCellNote(params.rowNode, colId, params.note?.text ?? null, params.note);
+  }
+
+  /** Redraw note markers after notes changed in your notesDataSource. */
+  refreshNotes(params: { rowNodes?: RowNode<T>[]; columns?: Array<string | Column<T>> } = {}): void {
+    const nodes = params.rowNodes ?? this.displayed;
+    for (const n of nodes) this.refreshRowCells(n);
   }
 
   getCellNotes(): CellNote[] {
@@ -4443,27 +4775,46 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /* ---------------- Find (findSearchValue, Ctrl+F with findBar) ---------------- */
 
-  private findCache: Array<{ node: RowNode<T>; colId: string; rowIndex: number }> | null = null;
+  private findCache: Array<{ node: RowNode<T>; colId: string; rowIndex: number; numInMatch: number }> | null = null;
   private findActive = -1;
   private eFindBar: HTMLElement | null = null;
 
+  /** The search, lower-cased unless findOptions.caseSensitive. */
   private findQuery(): string {
-    return (this.options.findSearchValue ?? '').trim().toLowerCase();
+    const q = (this.options.findSearchValue ?? '').trim();
+    return this.options.findOptions?.caseSensitive ? q : q.toLowerCase();
+  }
+
+  /** How often the search occurs in a piece of text (AG Grid counts every occurrence). */
+  private findCount(text: string, q = this.findQuery()): number {
+    if (!q || !text) return 0;
+    const hay = this.options.findOptions?.caseSensitive ? text : text.toLowerCase();
+    let n = 0;
+    for (let i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, i + q.length)) n++;
+    return n;
   }
 
   /** Every cell whose text contains the search, in display order (rows, then columns). */
-  private findMatches(): Array<{ node: RowNode<T>; colId: string; rowIndex: number }> {
+  private findMatches(): Array<{ node: RowNode<T>; colId: string; rowIndex: number; numInMatch: number }> {
     if (this.findCache) return this.findCache;
     const q = this.findQuery();
-    const out: Array<{ node: RowNode<T>; colId: string; rowIndex: number }> = [];
+    const out: Array<{ node: RowNode<T>; colId: string; rowIndex: number; numInMatch: number }> = [];
     if (q && !this.infiniteModel) {
       const cols = this.displayedCols.filter((c) => !c.masked && !c.isRowNumber);
-      for (let i = 0; i < this.displayed.length; i++) {
+      // findOptions.currentPageOnly: only the rows of the current page
+      let from = 0;
+      let to = this.displayed.length;
+      if (this.options.findOptions?.currentPageOnly && this.options.pagination) {
+        const size = this.paginationGetPageSize();
+        from = this.paginationGetCurrentPage() * size;
+        to = Math.min(to, from + size);
+      }
+      for (let i = from; i < to; i++) {
         const node = this.displayed[i];
         if (node.stub || node.detail) continue;
         for (const c of cols) {
-          const text = this.findTextOf(c, node);
-          if (text && text.toLowerCase().includes(q)) out.push({ node, colId: c.colId, rowIndex: i });
+          const n = this.findCount(this.findTextOf(c, node), q);
+          for (let k = 1; k <= n; k++) out.push({ node, colId: c.colId, rowIndex: i, numInMatch: k });
         }
       }
     }
@@ -4477,10 +4828,45 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** The highlighted match: its row, column and position (1-based), or null. */
-  findGetActiveMatch(): { node: RowNode<T>; column: Column<T>; rowIndex: number; numInMatch: number } | null {
+  findGetActiveMatch(): { node: RowNode<T>; column: Column<T>; rowIndex: number; numInMatch: number; numOverall: number } | null {
     const m = this.findActive >= 0 ? this.findMatches()[this.findActive] : undefined;
     const column = m ? this.getColumn(m.colId) : undefined;
-    return m && column ? { node: m.node, column, rowIndex: m.rowIndex, numInMatch: this.findActive + 1 } : null;
+    return m && column ? { node: m.node, column, rowIndex: m.rowIndex, numInMatch: m.numInMatch, numOverall: this.findActive + 1 } : null;
+  }
+
+  /** How many matches there are in one cell. */
+  findGetNumMatches(params: { node: RowNode<T>; column: Column<T> | string | null }): number {
+    const col = typeof params.column === 'string' ? this.getColumn(params.column) : params.column;
+    if (!col || col.masked) return 0;
+    return this.findCount(this.findTextOf(col, params.node));
+  }
+
+  /** A cell's text split into plain parts and matches (to draw find highlights in your own renderer). */
+  findGetParts(params: { node: RowNode<T>; column: Column<T> | string | null; value: string; precedingNumMatches?: number }): Array<{ value: string; match?: boolean; activeMatch?: boolean }> {
+    const q = this.findQuery();
+    const text = params.value ?? '';
+    if (!q || !text) return [{ value: text }];
+    const col = typeof params.column === 'string' ? this.getColumn(params.column) : params.column;
+    const active = this.findActive >= 0 ? this.findMatches()[this.findActive] : null;
+    const activeHere = active && col && active.node === params.node && active.colId === col.colId ? active.numInMatch - (params.precedingNumMatches ?? 0) : -1;
+    const hay = this.options.findOptions?.caseSensitive ? text : text.toLowerCase();
+    const parts: Array<{ value: string; match?: boolean; activeMatch?: boolean }> = [];
+    let at = 0;
+    let k = 0;
+    for (let i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, i + q.length)) {
+      if (i > at) parts.push({ value: text.slice(at, i) });
+      k++;
+      parts.push({ value: text.slice(i, i + q.length), match: true, ...(k === activeHere ? { activeMatch: true } : {}) });
+      at = i + q.length;
+    }
+    if (at < text.length) parts.push({ value: text.slice(at) });
+    return parts;
+  }
+
+  /** Search again (after your data or renderers changed); keeps the active match where possible. */
+  findRefresh(): void {
+    this.refreshFind(false);
+    this.renderRows(true);
   }
 
   findNext(): void {
@@ -4541,7 +4927,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.findCache = null;
     if (searchChanged) this.findActive = -1;
     else if (before) {
-      const i = this.findMatches().findIndex((m) => m.node === before.node && m.colId === before.colId);
+      const i = this.findMatches().findIndex((m) => m.node === before.node && m.colId === before.colId && m.numInMatch === before.numInMatch);
       this.findActive = i;
     }
     if (searchChanged) {
@@ -4608,7 +4994,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /* ---------------- tooltips (hover and keyboard focus) ---------------- */
 
   private tooltipText(col: Column<T>, node: RowNode<T>, cell: HTMLElement): string | null {
-    const note = this.notes.size ? this.notes.get(this.noteKey(node.id, col.colId)) : undefined;
+    const note = this.notesOn() && this.options.noteTrigger !== 'click' ? this.getCellNote(node.id, col.colId) : null;
     if (note) return note.author ? `${note.author}: ${note.text}` : note.text;
     const def = col.colDef;
     const value = this.valueOf(col, node);
@@ -4647,7 +5033,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.tooltipTimer) clearTimeout(this.tooltipTimer);
     this.tooltipTimer = null;
     if (!cell) {
-      const hide = this.options.tooltipHideDelay ?? 0;
+      const noteShown = this.tooltipEl?.classList.contains('agr-tooltip-note');
+      const hide = noteShown ? this.options.noteHideDelay ?? 0 : this.options.tooltipHideDelay ?? 0;
       if (hide > 0) this.tooltipTimer = setTimeout(() => this.hideTooltip(), hide);
       else this.hideTooltip();
       return;
@@ -4657,6 +5044,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const node = Number.isFinite(idx) ? this.getDisplayedRowAtIndex(idx) : undefined;
     const col = cell.dataset.colId ? this.getColumn(cell.dataset.colId) : null;
     if (!node || !col) return;
+    const hasNote = this.notesOn() && this.options.noteTrigger !== 'click' && !!this.getCellNote(node.id, col.colId);
     this.tooltipTimer = setTimeout(() => {
       this.tooltipTimer = null;
       if (this.destroyed || !cell.isConnected) return;
@@ -4668,7 +5056,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         return;
       }
       this.showTooltip(cell, text, col, node);
-    }, this.tooltipEl || Date.now() - this.tooltipHiddenAt < 1000 ? this.options.tooltipSwitchShowDelay ?? 200 : this.options.tooltipShowDelay ?? 600);
+      if (hasNote) this.tooltipEl?.classList.add('agr-tooltip-note');
+    }, hasNote ? this.options.noteShowDelay ?? 180
+      : this.tooltipEl || Date.now() - this.tooltipHiddenAt < 1000 ? this.options.tooltipSwitchShowDelay ?? 200 : this.options.tooltipShowDelay ?? 600);
   }
 
   private tooltipComp: ComponentHandle | null = null;
@@ -5596,7 +5986,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     };
     on(vp, 'scroll', () => this.onScroll());
     // tooltips: only when a column asks for them (or the whenTruncated mode is on)
-    const wantsTips = () => this.options.tooltipShowMode === 'whenTruncated' || this.columns.some((c) => c.colDef.tooltipField || c.colDef.tooltipValueGetter || c.colDef.tooltipComponent || c.colDef.tooltipComponentSelector || (c.colDef.tooltip != null && c.colDef.tooltip !== false)) || this.notes.size > 0;
+    const wantsTips = () => this.options.tooltipShowMode === 'whenTruncated' || this.columns.some((c) => c.colDef.tooltipField || c.colDef.tooltipValueGetter || c.colDef.tooltipComponent || c.colDef.tooltipComponentSelector || (c.colDef.tooltip != null && c.colDef.tooltip !== false)) || this.notesOn();
     on(this.eBody, 'mousemove', (e) => {
       // tooltipMouseTrack: the tooltip follows the pointer
       if (!this.options.tooltipMouseTrack || !this.tooltipEl) return;
@@ -5711,6 +6101,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
       if (t.closest('.agr-row-drag-handle, .agr-cell-editor, a, button')) return;
       if (hit.col) {
+        if (this.options.noteTrigger === 'click' && hit.col && this.notesOn()) {
+          const note = this.getCellNote(hit.node.id, hit.col.colId);
+          if (note && hit.cellEl) {
+            this.showTooltip(hit.cellEl, note.author ? `${note.author}: ${note.text}` : note.text, hit.col, hit.node);
+            this.tooltipEl?.classList.add('agr-tooltip-note');
+          }
+        }
         this.dispatch('cellClicked', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.col.colId, rowIndex: hit.index, value: this.valueOf(hit.col, hit.node), event: e }, this.options.onCellClicked);
       }
       this.dispatch('rowClicked', { node: hit.node, data: hit.node.data, rowIndex: hit.index, event: e }, this.options.onRowClicked);
@@ -5815,9 +6212,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (where) pin.push({ name: this.t('unpinRow', 'Unpin row'), action: () => this.setRowPinned(node, null) });
       extra = extra.concat([{ name: '', separator: true }, ...pin]);
     }
-    if (this.options.cellNotes && node && col && node.data !== undefined && !node.group && !col.isRowNumber && !node.rowPinned) {
+    if ((this.options.cellNotes || this.options.notesDataSource) && node && col && node.data !== undefined && !node.group && !col.isRowNumber && !node.rowPinned
+      && !this.flagFor(col.colDef.suppressNoteActions, { value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this })) {
       const note = this.getCellNote(node.id, col.colId);
-      const ro = typeof this.options.cellNotes === 'object' && this.options.cellNotes.readOnly;
+      const ro = (typeof this.options.cellNotes === 'object' && this.options.cellNotes.readOnly) || !!note?.readOnly;
       if (!ro) {
         extra.push({ name: '', separator: true }, { name: note ? this.t('editNoteEllipsis', 'Edit note…') : this.t('addNoteEllipsis', 'Add note…'), icon: 'edit', action: () => setTimeout(() => this.showCellNoteEditor(node, col.colId), 0) });
         if (note) extra.push({ name: this.t('deleteNote', 'Delete note'), icon: 'trash', action: () => this.setCellNote(node, col.colId, null) });
@@ -5893,6 +6291,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       r.el.replaceChildren();
       if (this.rowPool.length < 60) this.rowPool.push(r.el);
       this.renderedRows.delete(id);
+      this.dispatch('virtualRowRemoved', { node: r.node, data: r.node.data, rowIndex: r.index } as Partial<GridEvent<T>>);
     }
     this.paintFocus(null);
     // autoHeight: measure what was drawn; if a row grew or shrank, lay the rows out again (bounded)
@@ -6242,7 +6641,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (col.isRowNumber) cls.push('agr-cell-row-number');
     if (def.wrapText) cls.push('agr-cell-wrap');
     if (this.selectedColumns.has(col.colId)) cls.push('agr-cell-col-selected');
-    if (this.notes.size && this.notes.has(this.noteKey(node.id, col.colId))) cls.push('agr-cell-has-note');
+    if (this.notesOn() && this.getCellNote(node.id, col.colId)) cls.push('agr-cell-has-note');
     if (def.autoHeight) cls.push('agr-cell-auto-height');
     if (this.focused && this.focused.rowIndex === rowIndex && this.focused.colId === col.colId) cls.push('agr-cell-focus');
     if (def.cellClass) {
@@ -6331,9 +6730,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (renderer) kids.push(...this.runRenderer(renderer, cell, picked?.params ? { ...rp, ...picked.params } : rp));
       else kids.push(h('span', { class: 'agr-cell-value', text: formatted }));
     } else {
-      const findHit = this.findQuery() && formatted && !col.masked && formatted.toLowerCase().includes(this.findQuery());
+      const findHit = this.findQuery() && formatted && !col.masked && this.findCount(formatted) > 0;
       if (findHit) {
-        kids.push(this.highlighted(formatted, [this.findQuery()], 'agr-find-match'));
+        const span = h('span', { class: 'agr-cell-value' });
+        for (const part of this.findGetParts({ node, column: col, value: formatted })) {
+          span.append(part.match ? h('mark', { class: `agr-find-match${part.activeMatch ? ' agr-find-active-match' : ''}`, text: part.value }) : document.createTextNode(part.value));
+        }
+        kids.push(span);
         cls.push('agr-cell-find-match');
         const a = this.findActive >= 0 ? this.findMatches()[this.findActive] : null;
         if (a && a.node === node && a.colId === col.colId) cls.push('agr-cell-find-active');
@@ -6421,14 +6824,17 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
   }
 
-  private flashCell(cell: HTMLElement, dir: 'up' | 'down'): void {
-    cell.classList.remove('agr-flash-up', 'agr-flash-down');
+  private flashCell(cell: HTMLElement, dir: 'up' | 'down' | 'plain', duration?: number): void {
+    cell.classList.remove('agr-flash-up', 'agr-flash-down', 'agr-flash');
     void cell.offsetWidth;
-    cell.classList.add(dir === 'up' ? 'agr-flash-up' : 'agr-flash-down');
+    cell.classList.add(dir === 'up' ? 'agr-flash-up' : dir === 'down' ? 'agr-flash-down' : 'agr-flash');
+    // gridOptions.cellFlashDuration (ms the colour holds) + cellFadeDuration (ms it fades), as in AG Grid
+    const ms = duration ?? (this.options.cellFlashDuration ?? 500) + (this.options.cellFadeDuration ?? 400);
+    cell.style.setProperty('--agr-flash-ms', `${ms}ms`);
     const t = setTimeout(() => {
-      cell.classList.remove('agr-flash-up', 'agr-flash-down');
+      cell.classList.remove('agr-flash-up', 'agr-flash-down', 'agr-flash');
       this.flashTimers.delete(t);
-    }, 900);
+    }, ms);
     this.flashTimers.add(t);
   }
 

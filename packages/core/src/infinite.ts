@@ -24,7 +24,14 @@ export class InfiniteRowModel<T = any> {
   private maxLoaded = 0;
   private inFlight = 0;
   private queue: number[] = [];
-  private maxConcurrent = 2;
+  private lastUsed = new Map<number, number>();
+  private useTick = 0;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** gridOptions.maxConcurrentDatasourceRequests (default 2; -1 = no limit). */
+  private get maxConcurrent(): number {
+    const m = this.host.options.maxConcurrentDatasourceRequests ?? 2;
+    return m < 0 ? Infinity : Math.max(1, m);
+  }
 
   constructor(private host: InfiniteHost<T>) {}
 
@@ -39,7 +46,23 @@ export class InfiniteRowModel<T = any> {
   getRowCount(): number {
     if (this.lastRow != null) return this.lastRow;
     if (this.datasource?.rowCount != null) return this.datasource.rowCount;
-    return Math.max(this.blockSize, this.maxLoaded + this.blockSize);
+    if (this.setCount != null) return this.setCount;
+    // infiniteInitialRowCount (default 1) rows before anything loads; cacheOverflowSize extra rows past the loaded ones
+    const initial = this.host.options.infiniteInitialRowCount ?? this.blockSize;
+    if (!this.maxLoaded) return Math.max(1, initial);
+    const overflow = this.host.options.cacheOverflowSize ?? 1;
+    return this.maxLoaded + Math.max(1, overflow) * (this.host.options.cacheOverflowSize != null ? 1 : this.blockSize);
+  }
+
+  private setCount: number | null = null;
+
+  /** api.setRowCount: the row count, and whether it is the last row. */
+  setRowCount(rowCount: number, maxRowFound?: boolean): void {
+    if (maxRowFound) this.lastRow = rowCount;
+    else {
+      this.lastRow = null;
+      this.setCount = rowCount;
+    }
   }
 
   isLastRowKnown(): boolean {
@@ -49,6 +72,7 @@ export class InfiniteRowModel<T = any> {
   getRow(index: number): RowNode<T> {
     const b = Math.floor(index / this.blockSize);
     const block = this.blocks.get(b);
+    this.lastUsed.set(b, ++this.useTick);
     if (!block) this.request(b);
     const node = block?.state === 'loaded' ? block.nodes[index - b * this.blockSize] : undefined;
     if (node) {
@@ -85,7 +109,29 @@ export class InfiniteRowModel<T = any> {
     if (!this.datasource) return;
     this.blocks.set(b, { state: 'loading', nodes: [] });
     this.queue.push(b);
-    this.pump();
+    this.evict();
+    // blockLoadDebounceMillis: wait while the user scrolls fast, then load
+    const wait = this.host.options.blockLoadDebounceMillis ?? 0;
+    if (wait > 0) {
+      if (this.debounceTimer) clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(() => {
+        this.debounceTimer = null;
+        this.pump();
+      }, wait);
+    } else this.pump();
+  }
+
+  /** maxBlocksInCache: drop the least recently used loaded blocks beyond the limit. */
+  private evict(): void {
+    const max = this.host.options.maxBlocksInCache;
+    if (max == null || max < 1) return;
+    const loaded = [...this.blocks.entries()].filter(([, v]) => v.state !== 'loading');
+    if (this.blocks.size <= max) return;
+    loaded.sort((a, c) => (this.lastUsed.get(a[0]) ?? 0) - (this.lastUsed.get(c[0]) ?? 0));
+    for (const [b] of loaded.slice(0, this.blocks.size - max)) {
+      this.blocks.delete(b);
+      this.lastUsed.delete(b);
+    }
   }
 
   private pump(): void {
@@ -156,6 +202,7 @@ export class InfiniteRowModel<T = any> {
     this.stubs.clear();
     this.queue = [];
     this.lastRow = null;
+    this.setCount = null;
     this.maxLoaded = 0;
   }
 
@@ -167,6 +214,7 @@ export class InfiniteRowModel<T = any> {
   }
 
   destroy(): void {
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.generation++;
     this.queue = [];
     this.datasource?.destroy?.();

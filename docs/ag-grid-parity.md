@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 154 | 0 | 0 | 294 |
-| Column properties (ColDef) | 150 | 110 | 0 | 0 | 40 |
+| Grid options | 448 | 168 | 0 | 0 | 280 |
+| Column properties (ColDef) | 150 | 111 | 0 | 0 | 39 |
 | Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
-| Grid API | 265 | 108 | 0 | 0 | 157 |
+| Grid API | 265 | 188 | 0 | 0 | 77 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 51 | 0 | 0 | 63 |
+| Events | 114 | 55 | 0 | 0 | 59 |
 
 ## Grid options
 
@@ -95,7 +95,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressPdfExport` | ✗ missing |  |
 | `excelStyles` | ✗ missing |  |
 | `findSearchValue` | ✓ |  |
-| `findOptions` | ✗ missing |  |
+| `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail needs master / detail grids (not built yet) |
 | `quickFilterText` | ✓ |  |
 | `cacheQuickFilter` | ✗ missing |  |
 | `includeHiddenColumnsInQuickFilter` | ✗ missing |  |
@@ -181,10 +181,10 @@ Every public option, column property, API method, row-node member, column method
 | `functionsReadOnly` | ✗ missing |  |
 | `aggFuncs` | ✗ missing |  |
 | `formulaDataSource` | ✗ missing |  |
-| `notesDataSource` | ✗ missing |  |
-| `noteTrigger` | ✗ missing |  |
-| `noteShowDelay` | ✗ missing |  |
-| `noteHideDelay` | ✗ missing |  |
+| `notesDataSource` | ✓ |  |
+| `noteTrigger` | ✓ |  |
+| `noteShowDelay` | ✓ |  |
+| `noteHideDelay` | ✓ |  |
 | `formulaFuncs` | ✗ missing |  |
 | `suppressAggFuncInHeader` | ✓ |  |
 | `alwaysAggregateAtRootLevel` | ✗ missing |  |
@@ -192,8 +192,8 @@ Every public option, column property, API method, row-node member, column method
 | `suppressAggFilteredOnly` | ✗ missing |  |
 | `removePivotHeaderRowWhenSingleValueColumn` | ✗ missing |  |
 | `animateRows` | ✓ |  |
-| `cellFlashDuration` | ✗ missing |  |
-| `cellFadeDuration` | ✗ missing |  |
+| `cellFlashDuration` | ✓ |  |
+| `cellFadeDuration` | ✓ |  |
 | `allowShowChangeAfterFilter` | ✗ missing |  |
 | `domLayout` | ✓ |  |
 | `ensureDomOrder` | ✗ missing |  |
@@ -257,14 +257,14 @@ Every public option, column property, API method, row-node member, column method
 | `asyncTransactionWaitMillis` | ✓ |  |
 | `suppressModelUpdateAfterUpdateTransaction` | ✗ missing |  |
 | `datasource` | ✓ |  |
-| `cacheOverflowSize` | ✗ missing |  |
-| `infiniteInitialRowCount` | ✗ missing |  |
+| `cacheOverflowSize` | ✓ |  |
+| `infiniteInitialRowCount` | ✓ |  |
 | `serverSideInitialRowCount` | ✗ missing |  |
 | `suppressServerSideFullWidthLoadingRow` | ✗ missing |  |
 | `cacheBlockSize` | ✓ |  |
-| `maxBlocksInCache` | ✗ missing |  |
-| `maxConcurrentDatasourceRequests` | ✗ missing |  |
-| `blockLoadDebounceMillis` | ✗ missing |  |
+| `maxBlocksInCache` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
+| `maxConcurrentDatasourceRequests` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
+| `blockLoadDebounceMillis` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
 | `purgeClosedRowNodes` | ✗ missing |  |
 | `serverSideDatasource` | ✓ |  |
 | `serverSideSortAllLevels` | ✗ missing |  |
@@ -318,7 +318,7 @@ Every public option, column property, API method, row-node member, column method
 | `enableContentVisibilityAuto` | ✗ missing |  |
 | `contentVisibilityAutoDelay` | ✗ missing |  |
 | `columnHoverHighlight` | ✗ missing |  |
-| `gridId` | ✗ missing |  |
+| `gridId` | ✓ |  |
 | `deltaSort` | ✗ missing |  |
 | `treeDataDisplayType` | ✗ missing |  |
 | `enableGroupEdit` | ✗ missing |  |
@@ -356,7 +356,7 @@ Every public option, column property, API method, row-node member, column method
 | `getDocument` | ✗ missing |  |
 | `paginationNumberFormatter` | ✗ missing |  |
 | `getGroupRowAgg` | ✗ missing |  |
-| `isGroupOpenByDefault` | ✗ missing |  |
+| `isGroupOpenByDefault` | ✓ |  |
 | `isMasterOpenByDefault` | ✗ missing |  |
 | `ssrmExpandAllAffectsAllRows` | ✗ missing |  |
 | `initialGroupOrderComparator` | ✗ missing |  |
@@ -425,8 +425,8 @@ Every public option, column property, API method, row-node member, column method
 | `onRowEditingStopped` | ✓ |  |
 | `onBulkEditingStarted` | ✗ missing |  |
 | `onBulkEditingStopped` | ✗ missing |  |
-| `onBatchEditingStarted` | ✗ missing |  |
-| `onBatchEditingStopped` | ✗ missing |  |
+| `onBatchEditingStarted` | ✓ |  |
+| `onBatchEditingStopped` | ✓ |  |
 | `onUndoStarted` | ✗ missing |  |
 | `onUndoEnded` | ✗ missing |  |
 | `onRedoStarted` | ✗ missing |  |
@@ -454,7 +454,7 @@ Every public option, column property, API method, row-node member, column method
 | `onFirstDataRendered` | ✗ missing |  |
 | `onGridSizeChanged` | ✗ missing |  |
 | `onModelUpdated` | ✓ |  |
-| `onVirtualRowRemoved` | ✗ missing |  |
+| `onVirtualRowRemoved` | ✓ |  |
 | `onViewportChanged` | ✓ |  |
 | `onBodyScroll` | ✓ |  |
 | `onBodyScrollEnd` | ✗ missing |  |
@@ -474,7 +474,7 @@ Every public option, column property, API method, row-node member, column method
 | `onRowResizeEnded` | ✗ missing |  |
 | `onColumnRowGroupChanged` | ✓ |  |
 | `onRowGroupOpened` | ✓ |  |
-| `onExpandOrCollapseAll` | ✗ missing |  |
+| `onExpandOrCollapseAll` | ✓ |  |
 | `onPivotMaxColumnsExceeded` | ✗ missing |  |
 | `onPinnedRowDataChanged` | ✓ |  |
 | `onPinnedRowsChanged` | ✗ missing |  |
@@ -523,7 +523,7 @@ Every public option, column property, API method, row-node member, column method
 | `showDisabledCheckboxes` (deprecated) | ✗ missing |  |
 | `icons` | ✓ |  |
 | `suppressNavigable` | ✗ not working yet | Typed, not working yet |
-| `suppressNoteActions` | ✗ not working yet | Typed, not working yet |
+| `suppressNoteActions` | ✓ |  |
 | `suppressKeyboardEvent` | ✓ |  |
 | `suppressPaste` | ✓ |  |
 | `suppressFillHandle` | ✓ |  |
@@ -701,15 +701,15 @@ Every public option, column property, API method, row-node member, column method
 
 | AG Grid | Aurum Grid | Note |
 | --- | --- | --- |
-| `dispatchEvent` | ✗ missing |  |
-| `getGridId` | ✗ missing |  |
+| `dispatchEvent` | ✓ |  |
+| `getGridId` | ✓ |  |
 | `destroy` | ✓ |  |
 | `isDestroyed` | ✓ |  |
 | `getGridOption` | ✓ |  |
 | `setGridOption` | ✓ |  |
 | `updateGridOptions` | ✓ |  |
-| `isModuleRegistered` | ✗ missing |  |
-| `getGridElement` | ✗ missing |  |
+| `isModuleRegistered` | ✓ |  |
+| `getGridElement` | ✓ |  |
 | `getState` | ✓ |  |
 | `setState` | ✓ |  |
 | `setNodesSelected` | ✓ |  |
@@ -724,18 +724,18 @@ Every public option, column property, API method, row-node member, column method
 | `redrawRows` | ✓ |  |
 | `setRowNodeExpanded` | ✓ |  |
 | `getRowNode` | ✓ |  |
-| `addRenderedRowListener` | ✗ missing |  |
-| `getRenderedNodes` | ✗ missing |  |
+| `addRenderedRowListener` | ✓ |  |
+| `getRenderedNodes` | ✓ |  |
 | `forEachNode` | ✓ |  |
-| `getFirstDisplayedRowIndex` | ✗ missing |  |
-| `getLastDisplayedRowIndex` | ✗ missing |  |
+| `getFirstDisplayedRowIndex` | ✓ |  |
+| `getLastDisplayedRowIndex` | ✓ |  |
 | `getDisplayedRowAtIndex` | ✓ |  |
 | `getDisplayedRowCount` | ✓ |  |
 | `getVerticalPixelRange` | ✓ |  |
-| `getHorizontalPixelRange` | ✗ missing |  |
+| `getHorizontalPixelRange` | ✓ |  |
 | `ensureColumnVisible` | ✓ |  |
 | `ensureIndexVisible` | ✓ |  |
-| `ensureNodeVisible` | ✗ missing |  |
+| `ensureNodeVisible` | ✓ |  |
 | `getFocusedCell` | ✓ |  |
 | `clearFocusedCell` | ✓ |  |
 | `setFocusedCell` | ✓ |  |
@@ -744,13 +744,13 @@ Every public option, column property, API method, row-node member, column method
 | `tabToPreviousCell` | ✗ missing |  |
 | `addEventListener` | ✓ |  |
 | `removeEventListener` | ✓ |  |
-| `addGlobalListener` | ✗ missing |  |
-| `removeGlobalListener` | ✗ missing |  |
-| `expireValueCache` | ✗ missing |  |
+| `addGlobalListener` | ✓ |  |
+| `removeGlobalListener` | ✓ |  |
+| `expireValueCache` | ✓ |  |
 | `getCellValue` | ✓ |  |
-| `showColumnMenu` | ✗ missing |  |
-| `hidePopupMenu` | ✗ missing |  |
-| `onSortChanged` | ✗ missing |  |
+| `showColumnMenu` | ✓ |  |
+| `hidePopupMenu` | ✓ |  |
+| `onSortChanged` | ✓ |  |
 | `showLoadingOverlay` (deprecated) | ✓ |  |
 | `showNoRowsOverlay` | ✓ |  |
 | `hideOverlay` | ✓ |  |
@@ -758,15 +758,15 @@ Every public option, column property, API method, row-node member, column method
 | `getPinnedBottomRowCount` | ✓ |  |
 | `getPinnedTopRow` | ✓ |  |
 | `getPinnedBottomRow` | ✓ |  |
-| `forEachPinnedRow` | ✗ missing |  |
-| `setGridAriaProperty` | ✗ missing |  |
+| `forEachPinnedRow` | ✓ |  |
+| `setGridAriaProperty` | ✓ |  |
 | `refreshCells` | ✓ |  |
-| `refreshHeader` | ✗ missing |  |
-| `isAnimationFrameQueueEmpty` | ✗ missing |  |
-| `flushAllAnimationFrames` | ✗ missing |  |
-| `getSizesForCurrentTheme` | ✗ missing |  |
+| `refreshHeader` | ✓ |  |
+| `isAnimationFrameQueueEmpty` | ✓ |  |
+| `flushAllAnimationFrames` | ✓ |  |
+| `getSizesForCurrentTheme` | ✓ |  |
 | `getCellRendererInstances` | ✗ missing |  |
-| `flashCells` | ✗ missing |  |
+| `flashCells` | ✓ |  |
 | `addRowDropZone` | ✗ missing |  |
 | `removeRowDropZone` | ✗ missing |  |
 | `getRowDropZoneParams` | ✗ missing |  |
@@ -776,30 +776,30 @@ Every public option, column property, API method, row-node member, column method
 | `autoSizeColumns` | ✓ |  |
 | `autoSizeAllColumns` | ✓ |  |
 | `setColumnWidths` | ✓ |  |
-| `moveColumnByIndex` | ✗ missing |  |
+| `moveColumnByIndex` | ✓ |  |
 | `moveColumns` | ✓ |  |
-| `isColumnHovered` | ✗ missing |  |
+| `isColumnHovered` | ✓ |  |
 | `getColumnDefs` | ✓ |  |
-| `getColumnDef` | ✗ missing |  |
-| `getDisplayNameForColumn` | ✗ missing |  |
+| `getColumnDef` | ✓ |  |
+| `getDisplayNameForColumn` | ✓ |  |
 | `getColumn` | ✓ |  |
 | `getColumns` | ✓ |  |
 | `applyColumnState` | ✓ |  |
 | `getColumnState` | ✓ |  |
 | `resetColumnState` | ✓ |  |
-| `isPinning` | ✗ missing |  |
-| `isPinningLeft` | ✗ missing |  |
-| `isPinningRight` | ✗ missing |  |
-| `getDisplayedColAfter` | ✗ missing |  |
-| `getDisplayedColBefore` | ✗ missing |  |
+| `isPinning` | ✓ |  |
+| `isPinningLeft` | ✓ |  |
+| `isPinningRight` | ✓ |  |
+| `getDisplayedColAfter` | ✓ |  |
+| `getDisplayedColBefore` | ✓ |  |
 | `setColumnsVisible` | ✓ |  |
 | `setColumnsPinned` | ✓ |  |
-| `getAllGridColumns` | ✗ missing |  |
-| `getDisplayedLeftColumns` | ✗ missing |  |
-| `getDisplayedCenterColumns` | ✗ missing |  |
-| `getDisplayedRightColumns` | ✗ missing |  |
+| `getAllGridColumns` | ✓ |  |
+| `getDisplayedLeftColumns` | ✓ |  |
+| `getDisplayedCenterColumns` | ✓ |  |
+| `getDisplayedRightColumns` | ✓ |  |
 | `getAllDisplayedColumns` | ✓ |  |
-| `getAllDisplayedVirtualColumns` | ✗ missing |  |
+| `getAllDisplayedVirtualColumns` | ✓ |  |
 | `setColumnGroupOpened` | ✓ |  |
 | `getColumnGroup` | ✓ |  |
 | `getProvidedColumnGroup` | ✓ |  |
@@ -811,12 +811,12 @@ Every public option, column property, API method, row-node member, column method
 | `getCenterDisplayedColumnGroups` | ✓ |  |
 | `getRightDisplayedColumnGroups` | ✓ |  |
 | `getAllDisplayedColumnGroups` | ✓ |  |
-| `getCellEditorInstances` | ✗ missing |  |
+| `getCellEditorInstances` | ✓ |  |
 | `getEditingCells` | ✓ |  |
-| `getEditRowValues` | ✗ missing |  |
+| `getEditRowValues` | ✓ |  |
 | `stopEditing` | ✓ |  |
 | `startEditingCell` | ✓ |  |
-| `isEditing` | ✗ missing |  |
+| `isEditing` | ✓ |  |
 | `validateEdit` | ✗ missing |  |
 | `getEditValidationErrors` | ✗ missing |  |
 | `undoCellEditing` | ✓ |  |
@@ -825,37 +825,37 @@ Every public option, column property, API method, row-node member, column method
 | `getCurrentRedoSize` | ✓ |  |
 | `isAnyFilterPresent` | ✓ |  |
 | `onFilterChanged` | ✓ |  |
-| `isColumnFilterPresent` | ✗ missing |  |
+| `isColumnFilterPresent` | ✓ |  |
 | `getColumnFilterInstance` | ✓ |  |
 | `getColumnFilterHandler` | ✗ missing |  |
-| `destroyFilter` | ✗ missing |  |
+| `destroyFilter` | ✓ |  |
 | `setFilterModel` | ✓ |  |
 | `getFilterModel` | ✓ |  |
 | `getColumnFilterModel` | ✓ |  |
 | `setColumnFilterModel` | ✓ |  |
-| `showColumnFilter` | ✗ missing |  |
-| `hideColumnFilter` | ✗ missing |  |
+| `showColumnFilter` | ✓ |  |
+| `hideColumnFilter` | ✓ |  |
 | `doFilterAction` | ✗ missing |  |
-| `isQuickFilterPresent` | ✗ missing |  |
-| `getQuickFilter` | ✗ missing |  |
-| `resetQuickFilter` | ✗ missing |  |
+| `isQuickFilterPresent` | ✓ |  |
+| `getQuickFilter` | ✓ |  |
+| `resetQuickFilter` | ✓ |  |
 | `findNext` | ✓ |  |
 | `findPrevious` | ✓ |  |
 | `findGetTotalMatches` | ✓ |  |
 | `findGoTo` | ✓ |  |
 | `findClearActive` | ✓ |  |
 | `findGetActiveMatch` | ✓ |  |
-| `findGetNumMatches` | ✗ missing |  |
-| `findGetParts` | ✗ missing |  |
-| `findRefresh` | ✗ missing |  |
-| `getNote` | ✗ missing |  |
-| `setNote` | ✗ missing |  |
-| `refreshNotes` | ✗ missing |  |
-| `paginationIsLastPageFound` | ✗ missing |  |
+| `findGetNumMatches` | ✓ |  |
+| `findGetParts` | ✓ |  |
+| `findRefresh` | ✓ |  |
+| `getNote` | ✓ |  |
+| `setNote` | ✓ |  |
+| `refreshNotes` | ✓ |  |
+| `paginationIsLastPageFound` | ✓ |  |
 | `paginationGetPageSize` | ✓ |  |
 | `paginationGetCurrentPage` | ✓ |  |
 | `paginationGetTotalPages` | ✓ |  |
-| `paginationGetRowCount` | ✗ missing |  |
+| `paginationGetRowCount` | ✓ |  |
 | `paginationGoToNextPage` | ✓ |  |
 | `paginationGoToPreviousPage` | ✓ |  |
 | `paginationGoToFirstPage` | ✓ |  |
@@ -865,29 +865,29 @@ Every public option, column property, API method, row-node member, column method
 | `onRowHeightChanged` | ✓ |  |
 | `expandAll` | ✓ |  |
 | `collapseAll` | ✓ |  |
-| `resetRowGroupExpansion` | ✗ missing |  |
-| `setRowCount` | ✗ missing |  |
+| `resetRowGroupExpansion` | ✓ |  |
+| `setRowCount` | ✓ |  |
 | `getCacheBlockState` | ✓ |  |
-| `isLastRowIndexKnown` | ✗ missing |  |
-| `onGroupExpandedOrCollapsed` | ✗ missing |  |
-| `refreshClientSideRowModel` | ✗ missing |  |
+| `isLastRowIndexKnown` | ✓ |  |
+| `onGroupExpandedOrCollapsed` | ✓ |  |
+| `refreshClientSideRowModel` | ✓ |  |
 | `forEachLeafNode` | ✓ |  |
-| `forEachNodeAfterFilter` | ✗ missing |  |
+| `forEachNodeAfterFilter` | ✓ |  |
 | `forEachNodeAfterFilterAndSort` | ✓ |  |
 | `applyTransaction` | ✓ |  |
 | `applyTransactionAsync` | ✓ |  |
 | `flushAsyncTransactions` | ✓ |  |
 | `getBestCostNodeSelection` | ✗ missing |  |
-| `isRowDataEmpty` | ✗ missing |  |
+| `isRowDataEmpty` | ✓ |  |
 | `isSideBarVisible` | ✗ missing |  |
-| `setSideBarVisible` | ✗ missing |  |
+| `setSideBarVisible` | ✓ |  |
 | `setSideBarPosition` | ✗ missing |  |
-| `openToolPanel` | ✗ missing |  |
-| `closeToolPanel` | ✗ missing |  |
-| `getOpenedToolPanel` | ✗ missing |  |
+| `openToolPanel` | ✓ |  |
+| `closeToolPanel` | ✓ |  |
+| `getOpenedToolPanel` | ✓ |  |
 | `refreshToolPanel` | ✗ missing |  |
 | `isToolPanelShowing` | ✗ missing |  |
-| `getToolPanelInstance` | ✗ missing |  |
+| `getToolPanelInstance` | ✓ |  |
 | `getSideBar` | ✗ missing |  |
 | `getToolbarItemInstance` | ✗ missing |  |
 | `getStatusPanel` | ✗ missing |  |
@@ -904,7 +904,7 @@ Every public option, column property, API method, row-node member, column method
 | `addAggFuncs` | ✗ missing |  |
 | `clearAggFuncs` | ✗ missing |  |
 | `setColumnAggFunc` | ✗ missing |  |
-| `isPivotMode` | ✗ missing |  |
+| `isPivotMode` | ✓ |  |
 | `getPivotResultColumn` | ✗ missing |  |
 | `setValueColumns` | ✗ missing |  |
 | `getValueColumns` | ✗ missing |  |
@@ -916,9 +916,9 @@ Every public option, column property, API method, row-node member, column method
 | `getPivotColumns` | ✗ missing |  |
 | `setPivotResultColumns` | ✗ missing |  |
 | `getPivotResultColumns` | ✗ missing |  |
-| `getCellRanges` | ✗ missing |  |
-| `addCellRange` | ✗ missing |  |
-| `clearRangeSelection` (deprecated) | ✗ missing |  |
+| `getCellRanges` | ✓ |  |
+| `addCellRange` | ✓ |  |
+| `clearRangeSelection` (deprecated) | ✓ |  |
 | `clearCellSelection` | ✗ missing |  |
 | `getServerSideSelectionState` | ✗ missing |  |
 | `setServerSideSelectionState` | ✗ missing |  |
@@ -940,13 +940,13 @@ Every public option, column property, API method, row-node member, column method
 | `openCalculatedColumnDialog` | ✗ missing |  |
 | `openAddCalculatedColumnDialog` | ✗ missing |  |
 | `refreshCalculatedColumns` | ✗ missing |  |
-| `getDataAsExcel` | ✗ missing |  |
-| `exportDataAsExcel` | ✗ missing |  |
+| `getDataAsExcel` | ✓ |  |
+| `exportDataAsExcel` | ✓ |  |
 | `getSheetDataForExcel` | ✗ missing |  |
 | `getMultipleSheetsAsExcel` | ✗ missing |  |
 | `exportMultipleSheetsAsExcel` | ✗ missing |  |
 | `getDataAsPdf` | ✗ missing |  |
-| `exportDataAsPdf` | ✗ missing |  |
+| `exportDataAsPdf` | ✓ |  |
 | `copyToClipboard` | ✓ |  |
 | `cutToClipboard` | ✗ missing |  |
 | `copySelectedRowsToClipboard` | ✓ |  |
@@ -964,14 +964,14 @@ Every public option, column property, API method, row-node member, column method
 | `createCrossFilterChart` | ✗ missing |  |
 | `updateChart` | ✗ missing |  |
 | `restoreChart` | ✗ missing |  |
-| `getAdvancedFilterModel` | ✗ missing |  |
-| `setAdvancedFilterModel` | ✗ missing |  |
-| `showAdvancedFilterBuilder` | ✗ missing |  |
+| `getAdvancedFilterModel` | ✓ |  |
+| `setAdvancedFilterModel` | ✓ |  |
+| `showAdvancedFilterBuilder` | ✓ |  |
 | `hideAdvancedFilterBuilder` | ✗ missing |  |
-| `startBatchEdit` | ✗ missing |  |
-| `commitBatchEdit` | ✗ missing |  |
-| `cancelBatchEdit` | ✗ missing |  |
-| `isBatchEditing` | ✗ missing |  |
+| `startBatchEdit` | ✓ |  |
+| `commitBatchEdit` | ✓ |  |
+| `cancelBatchEdit` | ✓ |  |
+| `isBatchEditing` | ✓ |  |
 | `getStructuredSchema` | ✗ missing |  |
 
 ## Row node (IRowNode)
@@ -1123,7 +1123,7 @@ Every public option, column property, API method, row-node member, column method
 | `columnPivotModeChanged` | ✗ missing |  |
 | `pivotMaxColumnsExceeded` | ✗ missing |  |
 | `columnRowGroupChanged` | ✓ |  |
-| `expandOrCollapseAll` | ✗ missing |  |
+| `expandOrCollapseAll` | ✓ |  |
 | `columnPivotChanged` | ✗ missing |  |
 | `gridColumnsChanged` | ✗ missing |  |
 | `columnValueChanged` | ✓ |  |
@@ -1195,7 +1195,7 @@ Every public option, column property, API method, row-node member, column method
 | `floatingFilterUiChanged` | ✗ missing |  |
 | `advancedFilterBuilderVisibleChanged` | ✗ missing |  |
 | `sortChanged` | ✓ |  |
-| `virtualRowRemoved` | ✗ missing |  |
+| `virtualRowRemoved` | ✓ |  |
 | `rowClicked` | ✓ |  |
 | `rowDoubleClicked` | ✓ |  |
 | `gridReady` | ✓ |  |
@@ -1229,6 +1229,6 @@ Every public option, column property, API method, row-node member, column method
 | `columnsReset` | ✗ missing |  |
 | `bulkEditingStarted` | ✗ missing |  |
 | `bulkEditingStopped` | ✗ missing |  |
-| `batchEditingStarted` | ✗ missing |  |
-| `batchEditingStopped` | ✗ missing |  |
+| `batchEditingStarted` | ✓ |  |
+| `batchEditingStopped` | ✓ |  |
 | `issueRaised` | ✗ missing |  |
