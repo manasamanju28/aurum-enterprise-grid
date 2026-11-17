@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 290 | 0 | 0 | 158 |
-| Column properties (ColDef) | 150 | 148 | 0 | 0 | 2 |
+| Grid options | 448 | 300 | 0 | 0 | 148 |
+| Column properties (ColDef) | 150 | 149 | 0 | 0 | 1 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 228 | 0 | 0 | 37 |
+| Grid API | 265 | 231 | 0 | 0 | 34 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 109 | 0 | 0 | 5 |
@@ -133,7 +133,7 @@ Every public option, column property, API method, row-node member, column method
 | `detailRowAutoHeight` | ✓ |  |
 | `context` | ✓ |  |
 | `alignedGrids` | ✗ missing |  |
-| `tabIndex` | ✗ missing |  |
+| `tabIndex` | ✓ |  |
 | `suppressInputClearButton` | ✗ missing |  |
 | `enableInputAutoComplete` | ✗ missing |  |
 | `rowBuffer` | ✓ |  |
@@ -141,7 +141,7 @@ Every public option, column property, API method, row-node member, column method
 | `valueCacheNeverExpires` | ✗ missing |  |
 | `enableCellExpressions` | ✗ missing |  |
 | `suppressTouch` | ✗ missing |  |
-| `suppressFocusAfterRefresh` | ✗ missing |  |
+| `suppressFocusAfterRefresh` | ✓ |  |
 | `suppressBrowserResizeObserver` (deprecated) | ✗ missing |  |
 | `suppressPropertyNamesCheck` (deprecated) | ✗ missing |  |
 | `suppressChangeDetection` | ✗ missing |  |
@@ -289,8 +289,8 @@ Every public option, column property, API method, row-node member, column method
 | `rowMultiSelectWithClick` (deprecated) | ✓ |  |
 | `suppressRowDeselection` (deprecated) | ✗ missing |  |
 | `suppressRowClickSelection` (deprecated) | ✓ |  |
-| `suppressCellFocus` | ✗ missing |  |
-| `suppressHeaderFocus` | ✗ missing |  |
+| `suppressCellFocus` | ✓ |  |
+| `suppressHeaderFocus` | ✓ |  |
 | `selectionColumnDef` | ✓ |  |
 | `rowNumbers` | ✓ |  |
 | `suppressMultiRangeSelection` (deprecated) | ✗ missing |  |
@@ -346,12 +346,12 @@ Every public option, column property, API method, row-node member, column method
 | `doesExternalFilterPass` | ✓ |  |
 | `getChartToolbarItems` | ✗ missing |  |
 | `createChartContainer` | ✗ missing |  |
-| `focusGridInnerElement` | ✗ missing |  |
-| `navigateToNextHeader` | ✗ missing |  |
-| `tabToNextHeader` | ✗ missing |  |
-| `navigateToNextCell` | ✗ missing |  |
-| `tabToNextCell` | ✗ missing |  |
-| `tabToNextGridContainer` | ✗ missing |  |
+| `focusGridInnerElement` | ✓ |  |
+| `navigateToNextHeader` | ✓ |  |
+| `tabToNextHeader` | ✓ |  |
+| `navigateToNextCell` | ✓ |  |
+| `tabToNextCell` | ✓ |  |
+| `tabToNextGridContainer` | ✓ |  |
 | `getLocaleText` | ✓ |  |
 | `getDocument` | ✗ missing |  |
 | `paginationNumberFormatter` | ✗ missing |  |
@@ -522,7 +522,7 @@ Every public option, column property, API method, row-node member, column method
 | `checkboxSelection` (deprecated) | ✓ |  |
 | `showDisabledCheckboxes` (deprecated) | ✗ missing |  |
 | `icons` | ✓ |  |
-| `suppressNavigable` | ✗ not working yet | Typed, not working yet |
+| `suppressNavigable` | ✓ |  |
 | `suppressNoteActions` | ✓ |  |
 | `suppressKeyboardEvent` | ✓ |  |
 | `suppressPaste` | ✓ |  |
@@ -739,9 +739,9 @@ Every public option, column property, API method, row-node member, column method
 | `getFocusedCell` | ✓ |  |
 | `clearFocusedCell` | ✓ |  |
 | `setFocusedCell` | ✓ |  |
-| `setFocusedHeader` | ✗ missing |  |
-| `tabToNextCell` | ✗ missing |  |
-| `tabToPreviousCell` | ✗ missing |  |
+| `setFocusedHeader` | ✓ |  |
+| `tabToNextCell` | ✓ |  |
+| `tabToPreviousCell` | ✓ |  |
 | `addEventListener` | ✓ |  |
 | `removeEventListener` | ✓ |  |
 | `addGlobalListener` | ✓ |  |

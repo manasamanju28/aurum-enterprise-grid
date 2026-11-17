@@ -1231,6 +1231,32 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; columns?: Column<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
   /** Your own groupHierarchy parts by name: a column definition whose valueGetter works out the part (e.g. a fiscal week). */
   groupHierarchyConfig?: Record<string, ColDef<T>>;
+  /* ---- keyboard & focus (AG Grid) ---- */
+  /** Cells never take the focus (clicks and keys don't move it into the body). */
+  suppressCellFocus?: boolean;
+  /** Column headers never take the focus. */
+  suppressHeaderFocus?: boolean;
+  /** After a refresh the grid doesn't put the focus back on the focused cell. */
+  suppressFocusAfterRefresh?: boolean;
+  /**
+   * Tab in the grid: 'cells' (default, AG Grid) moves cell by cell and leaves after the last cell;
+   * 'leave' makes one Tab leave the grid (arrow keys move between cells).
+   */
+  tabNavigation?: 'cells' | 'leave';
+  /** tabindex of the grid (default 0). */
+  tabIndex?: number;
+  /** Arrow / Page / Home / End in the body: return the cell to go to, nextCellPosition for the default, or null to stay. */
+  navigateToNextCell?: (params: NavigateToNextCellParams<T>) => CellPositionLike<T> | null | undefined;
+  /** Tab in the body: a cell to go to, true to stay, false to let the browser move the focus out. */
+  tabToNextCell?: (params: TabToNextCellParams<T>) => CellPositionLike<T> | boolean | null | undefined;
+  /** Arrow keys in the header: the header to go to, or null to stay. */
+  navigateToNextHeader?: (params: NavigateToNextHeaderParams<T>) => HeaderPosition<T> | null | undefined;
+  /** Tab in the header: a header to go to, true to stay, false to let the browser move the focus. */
+  tabToNextHeader?: (params: TabToNextHeaderParams<T>) => HeaderPosition<T> | boolean | null | undefined;
+  /** Tab leaving the grid's header or body: return true when you moved the focus yourself. */
+  tabToNextGridContainer?: (params: { backwards: boolean; fromContainer: 'header' | 'body'; event?: KeyboardEvent; api: GridApi<T>; context: unknown }) => boolean | void;
+  /** Tabbing into the grid from outside: return true when you put the focus on your own element. */
+  focusGridInnerElement?: (params: { backwards: boolean; api: GridApi<T>; context: unknown }) => boolean | void;
   suppressMoveWhenRowDragging?: boolean;
 
   undoRedoCellEditing?: boolean;
@@ -1619,5 +1645,51 @@ export interface GroupRowValueSetterOptions<T = any> extends Omit<GroupRowValueS
   distribution?: GroupRowValueSetterDistribution | boolean | null | Record<string, GroupRowValueSetterEntry<T>>;
   /** For aggFuncs not in the distribution record. */
   default?: GroupRowValueSetterEntry<T>;
+}
+
+/** An AG Grid cell position (rowPinned is null for body rows); colId is accepted in place of column. */
+export interface CellPositionLike<T = any> {
+  rowIndex: number;
+  column?: Column<T> | string;
+  colId?: string;
+  rowPinned?: 'top' | 'bottom' | null;
+}
+export interface HeaderPosition<T = any> {
+  /** 0..group rows-1: column group rows; then the column row; then the floating filter row. */
+  headerRowIndex: number;
+  column: Column<T> | import('./column-group.js').ColumnGroup<T>;
+}
+export interface NavigateToNextCellParams<T = any> {
+  key: string;
+  event: KeyboardEvent;
+  previousCellPosition: { rowIndex: number; column: Column<T>; rowPinned: null; colId: string } | null;
+  nextCellPosition: { rowIndex: number; column: Column<T>; rowPinned: null; colId: string } | null;
+  api: GridApi<T>;
+  context: unknown;
+}
+export interface TabToNextCellParams<T = any> {
+  backwards: boolean;
+  editing: boolean;
+  previousCellPosition: { rowIndex: number; column: Column<T>; rowPinned: null; colId: string } | null;
+  nextCellPosition: { rowIndex: number; column: Column<T>; rowPinned: null; colId: string } | null;
+  api: GridApi<T>;
+  context: unknown;
+}
+export interface NavigateToNextHeaderParams<T = any> {
+  key: string;
+  event: KeyboardEvent;
+  previousHeaderPosition: HeaderPosition<T> | null;
+  nextHeaderPosition: HeaderPosition<T> | null;
+  headerRowCount: number;
+  api: GridApi<T>;
+  context: unknown;
+}
+export interface TabToNextHeaderParams<T = any> {
+  backwards: boolean;
+  previousHeaderPosition: HeaderPosition<T> | null;
+  nextHeaderPosition: HeaderPosition<T> | null;
+  headerRowCount: number;
+  api: GridApi<T>;
+  context: unknown;
 }
 

@@ -3,7 +3,7 @@ import { PageHeader, Panel, GridView, StatusPill } from '../components';
 import { makeTrades, type Trade } from '../data';
 
 const CHECKS: Array<[string, string]> = [
-  ['2.1.1 Keyboard, 2.1.2 No keyboard trap', 'Tab into the grid, move with the arrow keys, Tab out, Shift+Tab back. Buttons inside cells: Enter moves into them, Escape returns to the grid'],
+  ['2.1.1 Keyboard, 2.1.2 No keyboard trap', 'Tab into the grid; Tab moves cell by cell and leaves after the last cell (tabNavigation: \'leave\' makes one Tab leave); arrow keys move between cells. Buttons inside cells: Enter moves into them, Escape returns to the grid'],
   ['2.4.3 Focus order', 'One Tab stop per grid (ARIA grid pattern); popup editors keep Tab inside the form, then return focus to the cell'],
   ['2.4.7 Focus visible, 2.4.11 Focus not obscured', 'The focused cell has a visible indicator and is never hidden under the sticky grid header or the site header'],
   ['2.5.8 Target size (minimum)', 'Grid controls are at least 24 × 24 CSS px, or have the spacing the criterion allows'],

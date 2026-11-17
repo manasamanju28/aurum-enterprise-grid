@@ -22,7 +22,7 @@ const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, 
 test('#12547 keyboard users can Tab into the grid and Tab out again (no keyboard trap)', async ({ page }) => {
   await page0(page, '<button id="before">Before</button><div id="g" style="height:300px;width:600px"></div><button id="after">After</button>');
   await page.evaluate((data) => (window as any).AurumGrid.createGrid(document.getElementById('g'), {
-    rowData: data, columnDefs: [{ field: 'id' }, { field: 'desk', editable: true }, { field: 'qty' }],
+    rowData: data, columnDefs: [{ field: 'id' }, { field: 'desk', editable: true }, { field: 'qty' }], tabNavigation: 'leave',
   }), rows(20));
   await page.focus('#before');
   await page.keyboard.press('Tab');
@@ -35,6 +35,20 @@ test('#12547 keyboard users can Tab into the grid and Tab out again (no keyboard
   await expect(page.locator('.agr-viewport')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('#before')).toBeFocused();
+});
+
+test('default Tab moves cell to cell (AG Grid) and leaves after the last cell', async ({ page }) => {
+  await page0(page, '<button id="before">Before</button><div id="g" style="height:300px;width:600px"></div><button id="after">After</button>');
+  await page.evaluate((data) => (window as any).AurumGrid.createGrid(document.getElementById('g'), {
+    rowData: data, columnDefs: [{ field: 'id' }, { field: 'desk' }],
+  }), rows(1));
+  await page.focus('#before');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.agr-viewport')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.agr-cell-focus')).toHaveAttribute('data-col-id', 'desk');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#after')).toBeFocused();
 });
 
 test('#1173 / #1293 a grid created inside a hidden tab renders correctly when the tab is shown', async ({ page }) => {

@@ -268,7 +268,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.ePinnedTop = h('div', { class: 'agr-pinned-rowgroup agr-pinned-top', role: 'rowgroup', hidden: true });
     this.ePinnedBottom = h('div', { class: 'agr-pinned-rowgroup agr-pinned-bottom', role: 'rowgroup', hidden: true });
     this.eViewport = h('div', {
-      class: 'agr-viewport', role: 'grid', tabindex: '0',
+      class: 'agr-viewport', role: 'grid', tabindex: String(options.tabIndex ?? 0),
       'aria-label': this.options.ariaLabel ?? this.t('dataGrid', 'Data grid'),
     }, [this.eHeader, this.ePinnedTop, this.eBody, this.ePinnedBottom, this.eTotal]);
     this.eOverlay = h('div', { class: 'agr-overlay', hidden: true, role: 'status' });
@@ -4427,6 +4427,32 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       e.preventDefault();
       const ed = this.editing;
       if (!ed) return;
+      if (this.options.tabToNextCell) {
+        // your callback picks the next cell while editing (editing: true)
+        let next: unknown;
+        try {
+          const nd = this.nextTabCell(ed.rowIndex, ed.col.colId, e.shiftKey);
+          next = this.options.tabToNextCell({ backwards: e.shiftKey, editing: true, previousCellPosition: this.cellPos(ed.rowIndex, ed.col.colId), nextCellPosition: nd ? this.cellPos(nd.rowIndex, nd.colId) : null, api: this as GridApi<T>, context: this.options.context } as never);
+        } catch (err) {
+          console.error('Aurum Grid: tabToNextCell threw', err);
+        }
+        if (next === true) return; // stay in the editor
+        if (next && typeof next === 'object') {
+          const t = this.toFocusTarget(next);
+          if (this.stopEditing(false) && t) {
+            const node = this.getDisplayedRowAtIndex(t.rowIndex);
+            const col = this.getColumn(t.colId);
+            this.eViewport.focus();
+            if (node && col && this.isCellEditable(col, node) && !this.options.suppressStartEditOnTab) this.startEditingCell({ rowIndex: t.rowIndex, colKey: t.colId });
+            else this.setFocusedCell(t.rowIndex, t.colId);
+          }
+          return;
+        }
+        if (next === false) {
+          this.stopEditing(false);
+          return;
+        }
+      }
       if (this.stopEditing(false)) this.tabToNextEditable(ed.rowIndex, ed.col.colId, e.shiftKey);
     }
   }
@@ -4446,7 +4472,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
       if (r < 0 || r >= this.getDisplayedRowCount()) break;
       const node = this.getDisplayedRowAtIndex(r)!;
-      if (this.isCellEditable(cols[c], node)) {
+      if (this.isCellEditable(cols[c], node) && !cols[c].isSuppressNavigable(node)) {
         // suppressStartEditOnTab: Tab only moves the focus to the next editable cell
         if (this.options.suppressStartEditOnTab) {
           this.eViewport.focus();
@@ -4530,9 +4556,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    * Focus & navigation
    * ==================================================================== */
 
-  setFocusedCell(rowIndex: number, colKey: string, scroll = true): void {
+  setFocusedCell(rowIndex: number, colKey: string | Column<T>, scroll = true): void {
+    if (typeof colKey !== 'string') colKey = colKey.colId;
     const count = this.getDisplayedRowCount();
     if (!count && rowIndex >= 0) return;
+    // suppressCellFocus / suppressHeaderFocus: those cells never take the focus
+    if (rowIndex >= 0 && this.options.suppressCellFocus) return;
+    if (rowIndex < 0 && this.options.suppressHeaderFocus) return;
     const r = clamp(rowIndex, -1, count - 1);
     const prev = this.focused;
     this.focused = { rowIndex: r, colId: colKey };
@@ -4862,7 +4892,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         ci = cols.length - 1;
         break;
       case 'Tab':
-        return; // let focus leave the grid
+        // tabNavigation 'leave': one Tab leaves the grid (no long walk through every cell)
+        if (this.options.tabNavigation === 'leave' && !this.options.tabToNextCell && !this.options.tabToNextHeader) return;
+        if (this.moveByTab(e.shiftKey, e)) e.preventDefault();
+        return; // otherwise the focus leaves the grid
       case ' ':
         if (node && this.selMode() && !e.shiftKey) {
           e.preventDefault();
@@ -4949,8 +4982,190 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         }
         return;
     }
+    // suppressHeaderFocus / suppressCellFocus: arrows don't cross into the part that can't take focus
+    if (r < 0 && this.options.suppressHeaderFocus) r = f.rowIndex < 0 ? 0 : f.rowIndex;
+    if (r >= 0 && f.rowIndex < 0 && this.options.suppressCellFocus) r = -1;
+    let target: { rowIndex: number; colId: string } | null = { rowIndex: r, colId: cols[ci].colId };
+    if (f.rowIndex >= 0 && r >= 0 && this.options.navigateToNextCell) {
+      // navigateToNextCell: your next cell, or null to stay where you are
+      target = this.askCellPosition(this.options.navigateToNextCell, { key: e.key, event: e, previousCellPosition: this.cellPos(f.rowIndex, f.colId), nextCellPosition: this.cellPos(r, cols[ci].colId) });
+    } else if (f.rowIndex < 0 && r < 0 && this.options.navigateToNextHeader) {
+      const hp = this.askHeaderPosition(this.options.navigateToNextHeader, { key: e.key, event: e, previousHeaderPosition: this.headerPos(f.colId), nextHeaderPosition: this.headerPos(cols[ci].colId), headerRowCount: this.headerRowCount });
+      target = hp;
+    }
     e.preventDefault();
-    this.setFocusedCell(r, cols[ci].colId);
+    if (!target) return;
+    this.setFocusedCell(target.rowIndex, target.colId);
+  }
+
+  /* ---- AG Grid positions for the navigation callbacks ---- */
+  private cellPos(rowIndex: number, colId: string): { rowIndex: number; column: Column<T>; rowPinned: null; colId: string } | null {
+    const column = this.getColumn(colId);
+    return column && rowIndex >= 0 && rowIndex < this.getDisplayedRowCount() ? { rowIndex, column, rowPinned: null, colId } : null;
+  }
+  /** Column group header rows above the column row. */
+  private columnGroupDepth(): number {
+    return Math.max(0, ...this.displayedCols.map((c) => c.groupPath.length));
+  }
+  private headerPos(colId: string): { headerRowIndex: number; column: Column<T> } | null {
+    const column = this.getColumn(colId);
+    return column ? { headerRowIndex: this.columnGroupDepth(), column } : null;
+  }
+  /** Read a callback's CellPosition: null stays, a position (column or colId) moves. */
+  private askCellPosition(fn: (p: never) => unknown, params: Record<string, unknown>): { rowIndex: number; colId: string } | null {
+    let res: unknown;
+    try {
+      res = fn({ ...params, api: this, context: this.options.context } as never);
+    } catch (err) {
+      console.error('Aurum Grid: navigation callback threw', err);
+      return null;
+    }
+    return this.toFocusTarget(res);
+  }
+  private toFocusTarget(res: unknown): { rowIndex: number; colId: string } | null {
+    if (!res || typeof res !== 'object') return null;
+    const p = res as { rowIndex?: number; column?: Column<T> | string; colId?: string; headerRowIndex?: number };
+    const col = p.colId ?? (typeof p.column === 'string' ? p.column : p.column && 'colId' in p.column ? p.column.colId : undefined);
+    if (col == null) return null;
+    // a column group (headerRowIndex in the group rows): its first leaf column's header
+    const real = this.getColumn(col) ? col : (p.column as unknown as { getLeafColumns?: () => Column<T>[] })?.getLeafColumns?.()[0]?.colId;
+    if (!real) return null;
+    if (p.headerRowIndex != null) return { rowIndex: -1, colId: real };
+    return p.rowIndex == null ? null : { rowIndex: p.rowIndex, colId: real };
+  }
+  private askHeaderPosition(fn: (p: never) => unknown, params: Record<string, unknown>): { rowIndex: number; colId: string } | null {
+    let res: unknown;
+    try {
+      res = fn({ ...params, api: this, context: this.options.context } as never);
+    } catch (err) {
+      console.error('Aurum Grid: navigation callback threw', err);
+      return null;
+    }
+    if (!res || typeof res !== 'object') return null;
+    const hp = res as { headerRowIndex: number; column: Column<T> | ColumnGroup<T> };
+    const t = this.toFocusTarget({ headerRowIndex: hp.headerRowIndex ?? 0, column: hp.column });
+    // the floating filter row: put the focus in that column's floating filter
+    if (t && hp.headerRowIndex > this.columnGroupDepth()) {
+      queueMicrotask(() => this.focusFloatingFilter(t.colId));
+    }
+    return t;
+  }
+  private focusFloatingFilter(colId: string): boolean {
+    const el = this.eHeader.querySelector<HTMLElement>(`.agr-floating-row [data-col-id="${cssEscape(colId)}"] input, .agr-floating-row [data-col-id="${cssEscape(colId)}"] button`);
+    el?.focus();
+    return !!el;
+  }
+
+  /** The next cell for Tab (skips colDef.suppressNavigable), or null at the end of the grid. */
+  private nextTabCell(rowIndex: number, colId: string, back: boolean): { rowIndex: number; colId: string } | null {
+    const cols = this.displayedCols;
+    const count = this.getDisplayedRowCount();
+    let r = rowIndex;
+    let c = cols.findIndex((x) => x.colId === colId);
+    for (let guard = 0; guard < cols.length * 4 + 4; guard++) {
+      c += back ? -1 : 1;
+      if (c >= cols.length) {
+        c = 0;
+        r++;
+      } else if (c < 0) {
+        c = cols.length - 1;
+        r--;
+      }
+      if (r < 0 || r >= count) return null;
+      const node = this.getDisplayedRowAtIndex(r);
+      if (node && !cols[c].isSuppressNavigable(node)) return { rowIndex: r, colId: cols[c].colId };
+    }
+    return null;
+  }
+
+  /**
+   * Tab / Shift+Tab: header cells left to right, then the body cells row by row (AG Grid). tabToNextHeader,
+   * tabToNextCell and tabToNextGridContainer can change it. Returns true when the grid moved (or kept) the focus.
+   */
+  private moveByTab(back: boolean, event?: KeyboardEvent): boolean {
+    const cols = this.displayedCols;
+    if (!cols.length) return false;
+    const f = this.focused ?? { rowIndex: this.getDisplayedRowCount() ? 0 : -1, colId: cols[0].colId };
+    const navigable = cols.filter((c) => !c.colDef.suppressNavigable);
+    const count = this.getDisplayedRowCount();
+    const bodyOn = !this.options.suppressCellFocus && count > 0;
+    const headOn = !this.options.suppressHeaderFocus;
+    let next: { rowIndex: number; colId: string } | null;
+    if (f.rowIndex < 0) {
+      const i = navigable.findIndex((c) => c.colId === f.colId);
+      const j = i + (back ? -1 : 1);
+      if (j >= 0 && j < navigable.length) next = { rowIndex: -1, colId: navigable[j].colId };
+      else if (!back && bodyOn) next = cols[0].colDef.suppressNavigable ? this.nextTabCell(0, cols[0].colId, false) : { rowIndex: 0, colId: cols[0].colId };
+      else next = null;
+      if (this.options.tabToNextHeader) {
+        let res: unknown;
+        try {
+          res = this.options.tabToNextHeader({ backwards: back, previousHeaderPosition: this.headerPos(f.colId), nextHeaderPosition: next && next.rowIndex < 0 ? this.headerPos(next.colId) : null, headerRowCount: this.headerRowCount, api: this as GridApi<T>, context: this.options.context } as never);
+        } catch (err) {
+          console.error('Aurum Grid: tabToNextHeader threw', err);
+          res = undefined;
+        }
+        if (res === true) return true; // stay
+        if (res === false) return false; // the browser moves the focus
+        if (res && typeof res === 'object') next = this.toFocusTarget({ headerRowIndex: (res as { headerRowIndex: number }).headerRowIndex ?? 0, column: (res as { column: unknown }).column });
+      }
+    } else {
+      next = this.nextTabCell(f.rowIndex, f.colId, back);
+      if (!next && back && headOn && navigable.length) next = { rowIndex: -1, colId: navigable[navigable.length - 1].colId };
+      if (this.options.tabToNextCell) {
+        let res: unknown;
+        try {
+          res = this.options.tabToNextCell({ backwards: back, editing: !!this.editing, previousCellPosition: this.cellPos(f.rowIndex, f.colId), nextCellPosition: next && next.rowIndex >= 0 ? this.cellPos(next.rowIndex, next.colId) : null, api: this as GridApi<T>, context: this.options.context } as never);
+        } catch (err) {
+          console.error('Aurum Grid: tabToNextCell threw', err);
+          res = undefined;
+        }
+        if (res === true) return true;
+        if (res === false) return false;
+        if (res && typeof res === 'object') next = this.toFocusTarget(res);
+      }
+    }
+    if (!next) {
+      // leaving the grid: tabToNextGridContainer may handle it (return true)
+      if (this.options.tabToNextGridContainer) {
+        try {
+          if (this.options.tabToNextGridContainer({ backwards: back, fromContainer: f.rowIndex < 0 ? 'header' : 'body', event, api: this as GridApi<T>, context: this.options.context } as never)) return true;
+        } catch (err) {
+          console.error('Aurum Grid: tabToNextGridContainer threw', err);
+        }
+      }
+      return false;
+    }
+    this.setFocusedCell(next.rowIndex, next.colId);
+    return true;
+  }
+
+  /** AG Grid: move the focus (or the editor) to the next cell, as Tab does. False at the end of the grid. */
+  tabToNextCell(event?: KeyboardEvent): boolean {
+    return this.tabStep(false, event);
+  }
+  /** AG Grid: as Shift+Tab. */
+  tabToPreviousCell(event?: KeyboardEvent): boolean {
+    return this.tabStep(true, event);
+  }
+  private tabStep(back: boolean, event?: KeyboardEvent): boolean {
+    const ed = this.editing;
+    if (ed) {
+      const from = { rowIndex: ed.rowIndex, colId: ed.col.colId };
+      if (!this.stopEditing(false)) return false;
+      this.tabToNextEditable(from.rowIndex, from.colId, back);
+      return !!this.editing || !!this.focused;
+    }
+    return this.moveByTab(back, event);
+  }
+
+  /** AG Grid: focus a column header (or its floating filter). A column group focuses its first column. */
+  setFocusedHeader(colKey: string | Column<T> | ColumnGroup<T>, floatingFilter = false): void {
+    const col = typeof colKey === 'string' ? this.getColumn(colKey) ?? this.getColumnGroup(colKey)?.getLeafColumns()[0] : colKey instanceof Column ? colKey : colKey.getLeafColumns()[0];
+    if (!col) return;
+    this.eViewport.focus({ preventScroll: true });
+    this.setFocusedCell(-1, col.colId);
+    if (floatingFilter) this.focusFloatingFilter(col.colId);
   }
 
   private extendRowSelection(from: number, to: number): void {
@@ -6785,7 +7000,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const frow = h('div', { class: 'agr-header-row agr-floating-row', role: 'row', 'aria-rowindex': String(depth + 2), style: `height:${fh}px;top:${depth * hh + ch}px` });
       this.displayedCols.forEach((col, i) => {
         const cell = h('div', {
-          class: `agr-floating-cell ${this.pinClass(col)}`, role: 'gridcell', 'aria-colindex': String(i + 1),
+          class: `agr-floating-cell ${this.pinClass(col)}`, role: 'gridcell', 'aria-colindex': String(i + 1), 'data-col-id': col.colId,
           style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${fh}px`,
         });
         const kind = col.colDef.floatingFilter ? filterKindFor(col) : null;
@@ -7493,9 +7708,23 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       this.scheduleTooltip(cell ?? null);
     });
     on(vp, 'keydown', (e) => this.onKeyDown(e));
-    on(vp, 'focus', () => {
-      if (!this.focused && this.getDisplayedRowCount() && this.displayedCols[0]) this.setFocusedCell(0, this.displayedCols[0].colId, false);
-      else this.paintFocus(null);
+    on(vp, 'focus', (e) => {
+      // focusGridInnerElement: tabbing into the grid from outside — you may put the focus somewhere else
+      const from = (e as FocusEvent).relatedTarget as Node | null;
+      if (this.options.focusGridInnerElement && (!from || !this.eRoot.contains(from))) {
+        const backwards = !!from && !!(from.compareDocumentPosition(vp) & Node.DOCUMENT_POSITION_PRECEDING);
+        try {
+          if (this.options.focusGridInnerElement({ backwards, api: this as GridApi<T>, context: this.options.context })) return;
+        } catch (err) {
+          console.error('Aurum Grid: focusGridInnerElement threw', err);
+        }
+      }
+      if (!this.focused) {
+        const first = this.displayedCols.find((c) => !c.colDef.suppressNavigable) ?? this.displayedCols[0];
+        if (first && this.getDisplayedRowCount() && !this.options.suppressCellFocus) this.setFocusedCell(0, first.colId, false);
+        else if (first && !this.options.suppressHeaderFocus) this.setFocusedCell(-1, first.colId, false);
+        else this.paintFocus(null);
+      } else this.paintFocus(null);
     });
     on(vp, 'copy', (e) => {
       if (this.editing) return;
@@ -8460,17 +8689,35 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   refreshCells(params: { rowNodes?: RowNode<T>[]; columns?: string[]; force?: boolean } = {}): void {
+    const keep = this.focusInBody();
     if (params.rowNodes) params.rowNodes.forEach((n) => this.refreshRowCells(n));
     else this.renderRows(true);
+    this.restoreFocusAfterRefresh(keep);
   }
 
   redrawRows(): void {
+    const keep = this.focusInBody();
     for (const r of this.renderedRows.values()) {
       this.destroyRowCells(r);
       r.el.remove();
     }
     this.renderedRows.clear();
     this.renderRows(true);
+    this.restoreFocusAfterRefresh(keep);
+  }
+
+  /** Was the keyboard focus in the grid's body (the viewport or a control in a cell)? */
+  private focusInBody(): boolean {
+    const a = document.activeElement;
+    return !!a && (a === this.eViewport || this.eBody.contains(a));
+  }
+  /** After a refresh the focus goes back to the focused cell (unless suppressFocusAfterRefresh). */
+  private restoreFocusAfterRefresh(had: boolean): void {
+    if (!had || this.options.suppressFocusAfterRefresh || !this.focused) return;
+    const a = document.activeElement;
+    if (a && (a === this.eViewport || this.eRoot.contains(a))) return;
+    this.eViewport.focus({ preventScroll: true });
+    this.paintFocus(null);
   }
 
   private renderOverlay(): void {

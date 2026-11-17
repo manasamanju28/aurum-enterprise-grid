@@ -39,7 +39,7 @@ Run them with `pnpm test` and `pnpm e2e`.
 | #415, #3225 | Show content on hover; configurable tooltip delay | **Fixed in 0.5:** `tooltipField`, `tooltipValueGetter`, `tooltipShowDelay`, `tooltipHideDelay`, `tooltipShowMode: 'whenTruncated'`. Tooltips also appear on keyboard focus |
 | #6271 | Screen readers don't announce search results | Passed ("N rows match" is announced) |
 | #11861 | Hidden ARIA container makes the page taller | Passed (live region is visually hidden) |
-| #12547 | Accessibility: keyboard trap | Passed (browser test: Tab in, Tab out, Shift+Tab back) |
+| #12547 | Accessibility: keyboard trap | Passed with `tabNavigation: 'leave'` (browser test: Tab in, Tab out, Shift+Tab back). The default follows AG Grid: Tab moves cell by cell and leaves after the last cell. |
 | #2667, #4114 | Buttons inside cells not usable with the keyboard | **Fixed in 0.5:** Enter moves into the cell's buttons, Tab cycles them, Escape returns. In-cell buttons are no longer Tab stops |
 | #2634 | Horizontal scrolling only works over rows, not the header | Passed (browser test) |
 | #1173, #1293 | Grid in a hidden tab has zero height / wrong column widths | Passed (browser test) |

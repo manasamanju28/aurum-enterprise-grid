@@ -6,8 +6,7 @@
     "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do"
   },
   "ColDef": {
-    "cellDataType": "",
-    "suppressNavigable": ""
+    "cellDataType": ""
   },
   "ColGroupDef": {},
   "GridApi": {},
