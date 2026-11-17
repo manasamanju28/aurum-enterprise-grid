@@ -15,7 +15,7 @@ export default function example(container, { theme, log }) {
     autoSizeStrategy: { type: 'fitGridWidth' },
     groupDisplayType: 'multipleColumns',
     groupTotalRow: 'bottom',
-    grandTotalRow: 'bottom',
+    grandTotalRow: 'pinnedBottom',
     groupDefaultExpanded: 1,
     rowDragManaged: true,
     rowDragRegroup: true,

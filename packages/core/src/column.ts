@@ -60,6 +60,8 @@ export class Column<T = any> {
   private listeners = new Map<string, Set<(e: { type: string; column: Column<T>; source?: string }) => void>>();
   /** The row-number column (gridOptions.rowNumbers). */
   isRowNumber = false;
+  /** The selection column (rowSelection checkboxes). */
+  isSelectionColumn = false;
   /** groupDisplayType 'multipleColumns': the grouped column this auto column shows, and its level. */
   showRowGroup: string | null = null;
   groupLevel = 0;
@@ -75,6 +77,7 @@ export class Column<T = any> {
     this.visible = !(colDef.hide ?? colDef.initialHide);
     const pin = colDef.pinned !== undefined ? colDef.pinned : colDef.initialPinned;
     this.pinned = pin === true ? 'left' : pin || null;
+    if (typeof colDef.showRowGroup === 'string') this.showRowGroup = colDef.showRowGroup;
     const sd = colDef.sort ?? colDef.initialSort;
     this.sort = sd == null ? null : typeof sd === 'object' ? sd.direction : sd;
     if (sd && typeof sd === 'object' && sd.type === 'absolute') this.sortType = 'absolute';
@@ -115,6 +118,11 @@ export class Column<T = any> {
   isPrimary(): boolean {
     return !this.isAutoGroup && !this.isRowNumber && !this.colDef.pivotValueColumn;
   }
+  /** Shows group names: the auto group column, or your column with showRowGroup / cellRenderer 'agGroupCellRenderer' (groupDisplayType 'custom'). */
+  get displaysGroups(): boolean {
+    return this.isAutoGroup || this.colDef.showRowGroup === true || (this.colDef.cellRenderer as unknown) === 'agGroupCellRenderer';
+  }
+
   /** groupDisplayType 'multipleColumns' / showRowGroup: does this column show the groups of colId? */
   isRowGroupDisplayed(colId: string): boolean {
     const s = this.colDef.showRowGroup ?? this.showRowGroup;

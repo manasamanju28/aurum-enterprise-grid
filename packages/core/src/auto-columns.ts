@@ -1,4 +1,4 @@
-import type { ColDef } from './types.js';
+import type { ColDef, ColGroupDef } from './types.js';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
@@ -8,8 +8,13 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
  * filter, Dates and ISO date strings a date filter, everything else a text filter. Keys keep the order
  * they first appear in.
  */
-export function inferColumnDefs<T = any>(rows: readonly T[] | null | undefined, sample = 50): ColDef<T>[] {
+export function inferColumnDefs<T = any>(
+  rows: readonly T[] | null | undefined, sample = 50,
+  /** AG Grid AutoGenerateColumnDefsOptions: objectValues 'group' | 'flatten' | 'skip'; arrayValues 'primitives' | 'include' | 'skip'. */
+  opts: { objectValues?: 'group' | 'flatten' | 'skip'; arrayValues?: 'primitives' | 'include' | 'skip' } = {},
+): Array<ColDef<T> | ColGroupDef<T>> {
   if (!rows?.length) return [];
+  if (opts.objectValues === 'group' || opts.objectValues === 'flatten' || opts.objectValues === 'skip' || opts.arrayValues) return inferNested(rows.slice(0, sample) as unknown[], '', opts);
   const kinds = new Map<string, Set<string>>();
   for (const row of rows.slice(0, sample)) {
     if (!row || typeof row !== 'object') continue;
@@ -48,4 +53,43 @@ function safeJson(v: unknown): string {
   } catch {
     return String(v);
   }
+}
+
+/** Column definitions with nested objects grouped, flattened or skipped, and arrays by arrayValues. */
+function inferNested<T>(rows: unknown[], prefix: string, opts: { objectValues?: 'group' | 'flatten' | 'skip'; arrayValues?: 'primitives' | 'include' | 'skip' }): Array<ColDef<T> | ColGroupDef<T>> {
+  const keys = new Map<string, unknown[]>();
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    for (const [k, v] of Object.entries(row as Record<string, unknown>)) {
+      let list = keys.get(k);
+      if (!list) keys.set(k, (list = []));
+      if (v != null && v !== '') list.push(v);
+    }
+  }
+  const out: Array<ColDef<T> | ColGroupDef<T>> = [];
+  for (const [k, vals] of keys) {
+    const field = prefix ? `${prefix}.${k}` : k;
+    const arr = vals.some((v) => Array.isArray(v));
+    const obj = !arr && vals.some((v) => v && typeof v === 'object' && !(v instanceof Date));
+    if (arr) {
+      const mode = opts.arrayValues ?? 'primitives';
+      if (mode === 'skip') continue;
+      const prim = vals.every((v) => Array.isArray(v) && v.every((x) => x == null || typeof x !== 'object'));
+      if (mode === 'primitives' && !prim) continue;
+      out.push({ field, filter: 'text', valueFormatter: ({ value }) => (Array.isArray(value) ? (prim ? value.join(', ') : safeJson(value)) : '') } as ColDef<T>);
+    } else if (obj) {
+      const mode = opts.objectValues ?? 'flatten';
+      if (mode === 'skip') continue;
+      const kids = inferNested<T>(vals, field, opts);
+      if (mode === 'group') out.push({ headerName: humanizeKey(k), groupId: field, children: kids } as ColGroupDef<T>);
+      else out.push(...kids);
+    } else {
+      out.push(...(inferColumnDefs<T>(vals.map((v) => ({ [k]: v })) as T[]) as ColDef<T>[]).map((d) => ({ ...d, field })));
+    }
+  }
+  return out;
+}
+
+function humanizeKey(k: string): string {
+  return k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }

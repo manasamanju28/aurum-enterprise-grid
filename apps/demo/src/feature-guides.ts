@@ -334,7 +334,7 @@ enableChartMenu(grid, { categoryColId: 'desk', valueColIds: ['pnl'] });`,
       INSTALL_ENT,
       CREATE(`  groupDisplayType: 'multipleColumns', // or 'singleColumn' | 'groupRows'
   groupTotalRow: 'bottom',             // a subtotal under each open group
-  grandTotalRow: 'bottom',
+  grandTotalRow: 'pinnedBottom',
   rowDragManaged: true,
   rowDragRegroup: true,                // drop rows into another group
   columnDefs: [

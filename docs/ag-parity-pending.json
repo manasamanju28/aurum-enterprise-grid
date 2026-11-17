@@ -4,7 +4,8 @@
     "maxBlocksInCache": "works for the infinite row model; server-side row model still to do",
     "maxConcurrentDatasourceRequests": "works for the infinite row model; server-side row model still to do",
     "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do",
-    "onToolPanelSizeChanged": "needs resizable tool panels (tool panel batch)"
+    "onToolPanelSizeChanged": "needs resizable tool panels (tool panel batch)",
+    "sideBar": "string and string[] forms, AG tool panel ids / components"
   },
   "ColDef": {
     "cellDataType": "",
@@ -23,29 +24,25 @@
     "contextMenuItems": "",
     "chartDataType": "",
     "lockPinned": "",
-    "pivotComparator": "",
-    "pivotSort": "",
     "loadingCellRenderer": "",
     "loadingCellRendererParams": "",
     "loadingCellRendererSelector": "",
     "rowDragText": "",
     "dndSource": "",
     "dndSourceOnRowDrag": "",
-    "defaultAggFunc": "",
     "allowedAggFuncs": "",
     "showValuesAsDef": "",
     "enableShowValuesAs": "",
     "groupHierarchy": "",
     "rowSpan": "",
     "suppressAutoSize": "",
-    "pivotValueColumn": "",
-    "pivotTotalColumnIds": "",
     "toolPanelClass": "",
     "suppressColumnsToolPanel": "",
     "suppressFiltersToolPanel": "",
-    "pivotKeys": "",
     "lockPosition": "'left' / 'right'",
-    "groupRowValueSetter": "boolean form"
+    "groupRowValueSetter": "boolean form",
+    "showValuesAs": "AG modes (percentOfColumnTotal, percentOfParentRowTotal / ColumnTotal), { type, params, precision } form, custom modes",
+    "initialShowValuesAs": "same as showValuesAs"
   },
   "ColGroupDef": {
     "mainMenuItems": "",
@@ -56,7 +53,6 @@
     "suppressFiltersToolPanel": "",
     "tooltipComponent": "",
     "tooltipComponentParams": "",
-    "pivotKeys": "",
     "autoHeaderHeight": ""
   },
   "GridApi": {},

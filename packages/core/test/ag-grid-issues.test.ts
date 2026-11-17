@@ -120,7 +120,8 @@ describe('columns & state', () => {
 
 describe('totals', () => {
   it('#45 / #1791 grand total row shows aggregates of the filtered rows', () => {
-    const g = base({ grandTotalRow: 'bottom' } as never);
+    // 'bottom' is a row at the end of the body (AG Grid); 'pinnedBottom' keeps it in view
+    const g = base({ grandTotalRow: 'pinnedBottom' } as never);
     const total = () => document.querySelector('.agr-total-row .agr-cell[data-col-id="qty"]')?.textContent;
     expect(total()).toBe('100');
     g.setFilterModel({ desk: { filterType: 'set', values: ['FX'] } } as never);

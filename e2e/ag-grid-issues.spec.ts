@@ -102,7 +102,7 @@ test('#2667 / #4114 buttons inside cells are reachable and usable with the keybo
 test('#45 grand total row stays visible at the bottom while scrolling, aligned with its columns', async ({ page }) => {
   await page0(page, '<div id="g" style="height:300px;width:600px"></div>');
   await page.evaluate((data) => (window as any).AurumGrid.createGrid(document.getElementById('g'), {
-    rowData: data, grandTotalRow: 'bottom', columnDefs: [{ field: 'id' }, { field: 'desk' }, { field: 'qty', type: 'numericColumn', aggFunc: 'sum' }],
+    rowData: data, grandTotalRow: 'pinnedBottom', columnDefs: [{ field: 'id' }, { field: 'desk' }, { field: 'qty', type: 'numericColumn', aggFunc: 'sum' }],
   }), rows(100));
   const total = page.locator('.agr-total-row');
   await expect(total.locator('[data-col-id="qty"]')).toHaveText('50,500');

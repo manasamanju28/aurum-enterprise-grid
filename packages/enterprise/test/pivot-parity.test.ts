@@ -124,3 +124,18 @@ describe('row group panel (AG Grid parity)', () => {
     expect(panel().hidden).toBe(true);
   });
 });
+
+describe('group display and totals (AG Grid parity)', () => {
+  it("groupDisplayType 'custom' with your own group column, and a scrolling grand total row", () => {
+    make({
+      groupDisplayType: 'custom', grandTotalRow: 'bottom',
+      columnDefs: [{ headerName: 'Desk', showRowGroup: true, cellRenderer: 'agGroupCellRenderer' } as never, { field: 'desk', rowGroup: true, hide: true }, { field: 'pnl', aggFunc: 'sum' }],
+    });
+    expect(grid.getAllGridColumns().some((c) => c.isAutoGroup)).toBe(false);
+    const first = host.querySelector('.agr-row[data-row-index="0"] .agr-cell-group');
+    expect(first!.textContent).toMatch(/^(FX|Rates)\(2\)$/);
+    const last = grid.getDisplayedRowAtIndex(grid.getDisplayedRowCount() - 1)!;
+    expect(last.grandTotal).toBe(true);
+    expect(last.aggData!.pnl).toBe(160);
+  });
+});

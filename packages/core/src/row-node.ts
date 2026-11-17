@@ -48,6 +48,8 @@ export class RowNode<T = any> {
   /** Tree-data filler node (no data at this path) */
   filler = false;
   footer = false;
+  /** The grand total row (grandTotalRow 'top' / 'bottom'). */
+  grandTotal = false;
   /** Position in the source (rowData) order — used for stable unsorted order */
   sourceIndex = 0;
   /** A group row that cannot be opened (the deepest level in server-side pivot mode). */

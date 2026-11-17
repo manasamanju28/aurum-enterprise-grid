@@ -30,6 +30,7 @@ export interface RowModelHost<T = any> {
 export const AUTO_GROUP_COL_ID = 'ag-Grid-AutoColumn';
 /** Id of the row-number column (gridOptions.rowNumbers), the same id AG Grid uses. */
 export const ROW_NUMBER_COL_ID = 'ag-Grid-RowNumbersColumn';
+export const SELECTION_COL_ID = 'ag-Grid-SelectionColumn';
 
 /** Row grouping, tree data and aggregation. Supplied by @aurum-grid/enterprise (RowGroupingModule). */
 export interface RowGroupingEngine {
@@ -238,6 +239,7 @@ export class ClientRowModel<T = any> {
       }
     }
     this.host.getPivotHook()?.(this.root.allLeafChildren);
+    this.root.aggData = null;
     if (engine && this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup) && hasEnterpriseFeature('rowGrouping')) {
       engine.aggregateTree(this, this.root);
     } else if (this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup)) {
@@ -247,6 +249,24 @@ export class ClientRowModel<T = any> {
     this.flat = [];
     this.openParentStarts.clear();
     this.flatten(this.root.childrenAfterFilter, this.flat);
+    // grandTotalRow 'top' / 'bottom': a total row that scrolls with the rows ('pinnedTop' / 'pinnedBottom' stay in view)
+    const gt = this.host.options.grandTotalRow;
+    if ((gt === 'top' || gt === 'bottom') && this.flat.length) {
+      const valueCols = this.host.getAllColumns().filter((c) => c.aggFunc && !c.isAutoGroup);
+      if (valueCols.length) {
+        if (!this.root.aggData) {
+          const leaves = this.flat.filter((n) => n.data !== undefined && !n.group && !n.detail);
+          this.root.aggData = {};
+          for (const c of valueCols) this.root.aggData[c.colId] = aggregate(c.aggFunc!, leaves.map((l) => this.host.getValue(c, l)), { custom: this.host.options.aggFuncs });
+        }
+        const f = this.footerOf(this.root);
+        f.level = 0;
+        f.parent = null;
+        f.grandTotal = true;
+        if (gt === 'top') this.flat.unshift(f);
+        else this.flat.push(f);
+      }
+    }
   }
 
   private masterDetailOn(): boolean {
