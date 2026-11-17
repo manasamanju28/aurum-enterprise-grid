@@ -239,7 +239,7 @@ export interface ColDef<T = any> {
   calculated?: boolean;
 
   /* ---- AG Grid 36 column properties ---- */
-  /** The data type: 'text' | 'number' | 'boolean' | 'date' | 'dateString' | 'object' | your own (dataTypeDefinitions); true infers it; false turns it off. */
+  /** The data type: 'text' | 'number' | 'bigint' | 'boolean' | 'date' | 'dateString' | 'dateTime' | 'dateTimeString' | 'object' | your own (dataTypeDefinitions); true (default) infers it from the data; false turns it off. */
   cellDataType?: string | boolean;
   /** Cells in this column may hold formulas ("=…"). */
   allowFormula?: boolean;
@@ -1231,6 +1231,8 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; columns?: Column<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
   /** Your own groupHierarchy parts by name: a column definition whose valueGetter works out the part (e.g. a fiscal week). */
   groupHierarchyConfig?: Record<string, ColDef<T>>;
+  /** Your cell data types, or changes to the pre-defined ones ('text', 'number', 'bigint', 'boolean', 'date', 'dateString', 'dateTime', 'dateTimeString', 'object'). */
+  dataTypeDefinitions?: import('./data-types.js').DataTypeDefinitions;
   /* ---- keyboard & focus (AG Grid) ---- */
   /** Cells never take the focus (clicks and keys don't move it into the body). */
   suppressCellFocus?: boolean;

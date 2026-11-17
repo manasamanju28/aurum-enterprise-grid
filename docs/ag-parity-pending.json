@@ -5,9 +5,7 @@
     "maxConcurrentDatasourceRequests": "works for the infinite row model; server-side row model still to do",
     "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do"
   },
-  "ColDef": {
-    "cellDataType": ""
-  },
+  "ColDef": {},
   "ColGroupDef": {},
   "GridApi": {},
   "IRowNode": {},

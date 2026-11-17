@@ -5,8 +5,8 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 300 | 0 | 0 | 148 |
-| Column properties (ColDef) | 150 | 149 | 0 | 0 | 1 |
+| Grid options | 448 | 301 | 0 | 0 | 147 |
+| Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
 | Grid API | 265 | 231 | 0 | 0 | 34 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Every public option, column property, API method, row-node member, column method
 | `defaultColDef` | ✓ |  |
 | `defaultColGroupDef` | ✓ |  |
 | `columnTypes` | ✓ |  |
-| `dataTypeDefinitions` | ✗ missing |  |
+| `dataTypeDefinitions` | ✓ |  |
 | `calculatedColumns` | ✓ |  |
 | `columnHeaderEdit` | ✓ |  |
 | `maintainColumnOrder` | ✗ missing |  |
@@ -506,7 +506,7 @@ Every public option, column property, API method, row-node member, column method
 | `colId` | ✓ |  |
 | `field` | ✓ |  |
 | `type` | ✓ |  |
-| `cellDataType` | ✗ not working yet | Typed, not working yet |
+| `cellDataType` | ✓ |  |
 | `allowFormula` | ✓ |  |
 | `calculatedExpression` | ✓ |  |
 | `calculatedColumnReadOnly` | ✓ |  |

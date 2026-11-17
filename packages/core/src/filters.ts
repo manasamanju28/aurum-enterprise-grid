@@ -12,6 +12,12 @@ export function filterKindFor(col: Column): FilterKind | null {
   if (col.isNumeric) return 'number';
   if (col.colDef.type === 'dateColumn' || col.colDef.cellEditor === 'date') return 'date';
   if (col.colDef.cellEditor === 'checkbox') return 'boolean';
+  // cellDataType: dates use the date filter, booleans the true / false filter
+  const dt = col.dataType;
+  if (dt && !dt.suppressDefaultProperties) {
+    if (dt.base === 'date' || dt.base === 'dateTime' || dt.base === 'dateString' || dt.base === 'dateTimeString') return 'date';
+    if (dt.base === 'boolean') return 'boolean';
+  }
   return 'text';
 }
 

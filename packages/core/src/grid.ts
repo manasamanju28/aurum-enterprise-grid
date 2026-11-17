@@ -5,6 +5,7 @@ import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
 import { Column, clampWidth, type ColumnOwner } from './column.js';
 import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
 import { EventService } from './events.js';
+import { inferDataType, resolveDataType, defaultTypeFormat, formatDateTime } from './data-types.js';
 import { HIERARCHY_PARTS, hierarchyPartKey, hierarchyPartLabel, type HierarchyPart } from './group-keys.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, ROW_NUMBER_COL_ID, SELECTION_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
@@ -1336,6 +1337,67 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return cols;
   }
 
+  /* ---- cellDataType / dataTypeDefinitions ---- */
+  /**
+   * Work out each column's cell data type: cellDataType when given, else (true / unset) inferred from the
+   * first row with a value (client-side rows; not with valueGetter, valueParser or refData). Settled once.
+   */
+  private resolveDataTypes(): void {
+    const defs = this.options.dataTypeDefinitions;
+    for (const col of this.columns) {
+      if (col.dataTypeSettled || col.isAutoGroup || col.isRowNumber || col.isSelectionColumn) continue;
+      const cdt = col.colDef.cellDataType;
+      if (cdt === false) {
+        col.dataTypeSettled = true;
+        continue;
+      }
+      let name: string | null = typeof cdt === 'string' ? cdt : null;
+      if (!name) {
+        const d = col.colDef;
+        if (this.infiniteModel || d.valueGetter || d.valueParser || d.refData || d.formula || d.calculatedExpression != null || !d.field) {
+          col.dataTypeSettled = true;
+          continue;
+        }
+        const rows = this.clientModel.leaves;
+        let sample: unknown = undefined;
+        for (const n of rows) {
+          const v = n.data === undefined ? undefined : getPath(n.data, d.field);
+          if (v != null) {
+            sample = v;
+            break;
+          }
+        }
+        if (sample === undefined) continue; // no data yet: try again when rows arrive
+        name = inferDataType(sample, defs);
+      }
+      col.dataTypeSettled = true;
+      if (!name) continue;
+      const resolved = resolveDataType(name, defs, (m) => this.raiseIssue('cellDataType', m));
+      col.dataType = resolved;
+      // the type's column types fill in what the column doesn't set itself
+      if (resolved?.columnTypes.length) {
+        const extra: Record<string, unknown> = {};
+        for (const t of resolved.columnTypes) Object.assign(extra, this.options.columnTypes?.[t]);
+        col.colDef = { ...extra, ...col.colDef } as ColDef<T>;
+      }
+    }
+  }
+
+  /** @internal The type's formatting (valueFormatter from dataTypeDefinitions, or the pre-defined date formats). */
+  private typeFormat(col: Column<T>, node: RowNode<T>, value: unknown): string | null {
+    const dt = col.dataType;
+    if (!dt) return null;
+    if (dt.valueFormatter) {
+      try {
+        return dt.valueFormatter({ value, column: col, colDef: col.colDef, node, data: node.data, api: this, context: this.options.context });
+      } catch (err) {
+        console.error('Aurum Grid: dataTypeDefinitions valueFormatter threw', err);
+        return null;
+      }
+    }
+    return dt.suppressDefaultProperties ? null : defaultTypeFormat(dt, value);
+  }
+
   /** colDef.lockPosition: true / 'left' columns stay first, 'right' columns last (AG Grid). */
   private applyLockedPositions(): void {
     const lock = (c: Column<T>) => (c.colDef.lockPosition === 'right' ? 2 : c.colDef.lockPosition ? 0 : 1);
@@ -1996,6 +2058,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       } catch {
         text = formatDefault(value);
       }
+    } else if (col.dataType && (col.dataType.valueFormatter || !col.dataType.suppressDefaultProperties) && this.typeFormat(col, node, value) != null) {
+      text = this.typeFormat(col, node, value)!;
     } else if (col.colDef.refData || Array.isArray(value)) {
       const ref = col.colDef.refData;
       const one = (v: unknown) => (ref && String(v) in ref ? ref[String(v)] : formatDefault(v));
@@ -3685,8 +3749,32 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return { ok: true, value: raw };
     }
     // useValueParserForImport: false skips the parser for pasted / imported text
-    if (col.colDef.valueParser && source !== 'undo' && source !== 'redo' && !((source === 'paste' || source === 'import') && col.colDef.useValueParserForImport === false)) {
+    const dt = col.dataType;
+    const skipParser = source === 'undo' || source === 'redo' || ((source === 'paste' || source === 'import') && col.colDef.useValueParserForImport === false);
+    if (col.colDef.valueParser && !skipParser) {
       value = callable(col.colDef.valueParser)!({ ...base, newValue: raw });
+    } else if (dt?.valueParser && !skipParser && typeof raw === 'string') {
+      value = dt.valueParser({ value: oldValue, newValue: raw, oldValue, column: col, colDef: col.colDef, api: this, context: this.options.context });
+    } else if (dt && !dt.suppressDefaultProperties && typeof raw === 'string' && (dt.base === 'dateString' || dt.base === 'dateTimeString')) {
+      // date strings stay strings in the type's format
+      const t = raw.trim();
+      if (t === '') value = null;
+      else {
+        const d = dt.dateParser(t) ?? (Number.isNaN(Date.parse(t)) ? undefined : new Date(t));
+        if (!d) return { ok: false, message: this.t('enterValidDate', 'Enter a valid date') };
+        value = dt.dateFormatter(d) ?? t;
+      }
+    } else if (dt && !dt.suppressDefaultProperties && typeof raw === 'string' && (dt.base === 'date' || dt.base === 'dateTime') && !(oldValue instanceof Date)) {
+      const t = raw.trim();
+      if (t === '') value = null;
+      else {
+        const d = dt.dateParser(t);
+        if (!d) return { ok: false, message: this.t('enterValidDate', 'Enter a valid date') };
+        value = d;
+      }
+    } else if (dt && !dt.suppressDefaultProperties && dt.base === 'boolean' && typeof raw === 'string') {
+      const t = raw.trim().toLowerCase();
+      value = t === '' ? null : t === 'true' || t === 'yes' || t === '1';
     } else if (typeof raw === 'string' && typeof oldValue === 'bigint') {
       // BigInt columns stay BigInt (no rounding past 2^53)
       const trimmed = raw.replace(/[,_\s]/g, '').replace(/n$/, '');
@@ -3709,6 +3797,17 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (col.colDef.validator) {
       const err = col.colDef.validator(value, { ...base, newValue: value });
       if (err) return { ok: false, message: err };
+    }
+    // dataTypeDefinitions dataTypeMatcher: values of another type are refused
+    const matcher = col.dataType?.dataTypeMatcher;
+    if (matcher && value != null && source !== 'undo' && source !== 'redo') {
+      let ok = true;
+      try {
+        ok = !!matcher(value);
+      } catch {
+        ok = false;
+      }
+      if (!ok) return { ok: false, message: this.t('wrongDataType', 'Not a valid {0}', [col.dataType!.name]) };
     }
     // AG Grid editor validation: cellEditorParams min / max / maxLength and getValidationErrors
     if (source === 'edit' || source === 'paste' || source === 'fill') {
@@ -4117,7 +4216,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private createEditorInput(col: Column<T>, node: RowNode<T>, value: unknown, key?: string): { input: NonNullable<Editing<T>['input']>; kind: string } {
     const ce = col.colDef.cellEditor;
     const formula = this.isFormulaText(value, col) || ((!!this.options.cellFormulas || !!col.colDef.allowFormula) && key === '=');
-    const kind: string = formula ? 'text' : typeof ce === 'string' ? ce : col.isNumeric ? 'number' : typeof value === 'boolean' ? 'checkbox' : 'text';
+    const dtb = col.dataType && !col.dataType.suppressDefaultProperties ? col.dataType.base : null;
+    const kind: string = formula ? 'text' : typeof ce === 'string' ? ce : col.isNumeric ? 'number' : typeof value === 'boolean' || dtb === 'boolean' ? 'checkbox'
+      : dtb === 'date' || dtb === 'dateString' ? 'date' : dtb === 'dateTime' || dtb === 'dateTimeString' ? 'datetime' : 'text';
     let input: NonNullable<Editing<T>['input']>;
     if (kind === 'select' || kind === 'checkbox') {
       const ep = this.editorParams(col, node);
@@ -4132,10 +4233,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     } else {
       input = h('input', {
         class: 'agr-cell-editor', 'aria-label': this.t('editColumn', 'Edit {0}', [col.headerName]),
-        type: kind === 'number' ? 'text' : kind === 'date' ? 'date' : 'text',
+        type: kind === 'number' ? 'text' : kind === 'date' ? 'date' : kind === 'datetime' ? 'datetime-local' : 'text',
         inputmode: kind === 'number' ? 'decimal' : undefined,
       });
-      input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? localIsoDate(value) : String(value);
+      const asDate = value instanceof Date ? value : typeof value === 'string' && (kind === 'date' || kind === 'datetime') ? col.dataType?.dateParser(value) : undefined;
+      input.value = key && key.length === 1 ? key : value == null ? '' : asDate ? (kind === 'datetime' ? formatDateTime(asDate).slice(0, 16) : localIsoDate(asDate)) : String(value);
       if ((this.options.cellFormulas || col.colDef.allowFormula) && col.colDef.field) this.attachFormulaAssist(input as HTMLInputElement, col, node);
     }
     return { input, kind };
@@ -6650,6 +6752,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   layoutAndRender(forceRows = false): void {
     if (this.destroyed) return;
     this.applyLockedPositions();
+    this.resolveDataTypes();
     this.computeLayout();
     const autoHeight = this.options.domLayout === 'autoHeight';
     this.eRoot.classList.toggle('agr-auto-height', autoHeight);
@@ -8549,6 +8652,17 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
     } else if (col.displaysGroups && (col.isAutoGroup || node.group || col.showRowGroup)) {
       kids.push(...this.groupCellContent(node, col, formatted));
+    } else if (!def.cellRenderer && !def.cellRendererSelector && col.dataType?.base === 'boolean' && !col.dataType.suppressDefaultProperties && !col.dataType.valueFormatter && node.data !== undefined && !node.group) {
+      // cellDataType 'boolean': a checkbox (AG Grid's checkbox renderer); ticking it edits the cell when editable
+      const v = this.valueOf(col, node);
+      const editable = this.isCellEditable(col, node);
+      const box = h('input', { type: 'checkbox', class: 'agr-checkbox agr-cell-checkbox', tabindex: '-1', 'aria-label': `${col.headerName}: ${v ? this.t('true', 'True') : this.t('false', 'False')}` }) as HTMLInputElement;
+      box.checked = v === true;
+      box.indeterminate = v == null;
+      box.disabled = !editable;
+      box.addEventListener('click', (e) => e.stopPropagation());
+      box.addEventListener('change', () => this.setCellValue(node, col.colId, box.checked, 'edit'));
+      kids.push(box);
     } else if ((def.cellRenderer || def.cellRendererSelector) && !(node.group && node.data === undefined)) {
       const rp: CellRendererParams<T> = { ...params, ...def.cellRendererParams, valueFormatted: formatted, eGridCell: cell, setValue: (v: unknown) => this.setCellValue(node, col.colId, v, 'edit') };
       let picked: { component: NonNullable<ColDef<T>['cellRenderer']>; params?: Record<string, unknown> } | undefined;

@@ -40,3 +40,5 @@ export { LOCALE_EN } from './locale-en.js';
 export { LOCALE_DE } from './locales/de.js';
 export { LOCALE_FR } from './locales/fr.js';
 export { LOCALE_ES } from './locales/es.js';
+export { inferDataType, resolveDataType, BASE_DATA_TYPES } from './data-types.js';
+export type { DataTypeDefinition, DataTypeDefinitions, CoreDataTypeDefinition, BaseCellDataType, ResolvedDataType } from './data-types.js';

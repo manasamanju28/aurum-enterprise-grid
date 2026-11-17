@@ -405,8 +405,14 @@ export class Column<T = any> {
   get isNumeric(): boolean {
     const t = this.colDef.type;
     const ts = Array.isArray(t) ? t : t ? [t] : [];
-    return ts.includes('numericColumn') || ts.includes('rightAligned') || this.colDef.filter === 'number' || this.colDef.cellEditor === 'number';
+    if (ts.includes('numericColumn') || ts.includes('rightAligned') || this.colDef.filter === 'number' || this.colDef.cellEditor === 'number') return true;
+    const dt = this.dataType;
+    return !!dt && !dt.suppressDefaultProperties && (dt.base === 'number' || dt.base === 'bigint');
   }
+  /** @internal The column's cell data type (cellDataType), once worked out. */
+  dataType: import('./data-types.js').ResolvedDataType | null = null;
+  /** @internal True once the type is settled (set explicitly, inferred from a value, or turned off). */
+  dataTypeSettled = false;
   /** True while the column's `mask` is in force (set by the grid). */
   masked = false;
   get sortable(): boolean {

@@ -165,6 +165,7 @@ export const LOCALE_DE: Record<string, string> = {
   export: 'Exportieren',
   exportCsv: 'CSV exportieren',
   expression: 'Ausdruck',
+  false: 'Falsch',
   fillRejected: ', {0} nicht bearbeitbar oder ungültig',
   filledCells: '{0} Zellen ausgefüllt',
   filledOneCell: '1 Zelle ausgefüllt',
@@ -383,6 +384,7 @@ export const LOCALE_DE: Record<string, string> = {
   toolPanels: 'Werkzeugbereiche',
   total: 'Gesamt',
   totalFor: 'Gesamt {0}',
+  true: 'Wahr',
   typeToSearch: '{0} — zum Suchen tippen',
   undo: 'Rückgängig',
   undoEdit: 'Änderung rückgängig',
@@ -399,5 +401,6 @@ export const LOCALE_DE: Record<string, string> = {
   viewCalculatedColumn: 'Berechnete Spalte anzeigen',
   viewCalculatedColumnEllipsis: 'Berechnete Spalte anzeigen…',
   viewComments: 'Kommentare anzeigen ({0})…',
+  wrongDataType: 'Kein gültiger Wert vom Typ {0}',
   yes: 'Ja',
 };

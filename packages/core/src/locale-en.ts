@@ -166,6 +166,7 @@ export const LOCALE_EN: Record<string, string> = {
   export: "Export",
   exportCsv: "Export CSV",
   expression: "Expression",
+  false: "False",
   fillRejected: ", {0} not editable or invalid",
   filledCells: "Filled {0} cells",
   filledOneCell: "Filled 1 cell",
@@ -384,6 +385,7 @@ export const LOCALE_EN: Record<string, string> = {
   toolPanels: "Tool panels",
   total: "Total",
   totalFor: "Total {0}",
+  true: "True",
   typeToSearch: "{0} — type to search",
   undo: "Undo",
   undoEdit: "Undo edit",
@@ -400,5 +402,6 @@ export const LOCALE_EN: Record<string, string> = {
   viewCalculatedColumn: "View calculated column",
   viewCalculatedColumnEllipsis: "View calculated column…",
   viewComments: "View comments ({0})…",
+  wrongDataType: "Not a valid {0}",
   yes: "Yes",
 };
