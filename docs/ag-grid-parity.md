@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 266 | 0 | 0 | 182 |
+| Grid options | 448 | 265 | 0 | 0 | 183 |
 | Column properties (ColDef) | 150 | 111 | 0 | 0 | 39 |
 | Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
 | Grid API | 265 | 216 | 0 | 0 | 49 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 109 | 0 | 0 | 5 |
+| Events | 114 | 108 | 0 | 0 | 6 |
 
 ## Grid options
 
@@ -384,7 +384,7 @@ Every public option, column property, API method, row-node member, column method
 | `getRowHeight` | ✓ |  |
 | `isFullWidthRow` | ✓ |  |
 | `onToolPanelVisibleChanged` | ✓ |  |
-| `onToolPanelSizeChanged` | ✓ |  |
+| `onToolPanelSizeChanged` | ✗ not working yet | Typed, not working yet: needs resizable tool panels (tool panel batch) |
 | `onColumnMenuVisibleChanged` | ✓ |  |
 | `onContextMenuVisibleChanged` | ✓ |  |
 | `onCutStart` | ✓ |  |
@@ -1151,7 +1151,7 @@ Every public option, column property, API method, row-node member, column method
 | `chartOptionsChanged` | ✗ missing |  |
 | `chartDestroyed` | ✗ missing |  |
 | `toolPanelVisibleChanged` | ✓ |  |
-| `toolPanelSizeChanged` | ✓ |  |
+| `toolPanelSizeChanged` | ✗ not working yet | Typed, not working yet: needs resizable tool panels (tool panel batch) |
 | `modelUpdated` | ✓ |  |
 | `cutStart` | ✓ |  |
 | `cutEnd` | ✓ |  |
