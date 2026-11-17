@@ -67,7 +67,9 @@ describe('pivot', () => {
     grid.setPivotMode(true, { rows: ['desk'], columns: ['region'], values: [{ colId: 'pnl', aggFunc: 'sum' }] });
     expect(grid.isPivotMode()).toBe(true);
     expect(grid.getDisplayedRowCount()).toBe(2);
-    expect(grid.getColumns().map((c) => c.headerName)).toContain('APAC');
+    // as in AG Grid: one column group per pivot key, with the value columns inside
+    expect(grid.getColumns().map((c) => c.getParent()?.colGroupDef.headerName)).toContain('APAC');
+    expect(grid.getPivotResultColumn(['APAC'], 'pnl')!.colDef.pivotKeys).toEqual(['APAC']);
     grid.setPivotMode(false);
     expect(grid.getDisplayedRowCount()).toBe(5);
     expect(grid.getColumns().map((c) => c.colId)).toEqual(['id', 'region', 'desk', 'year', 'pnl', 'qty']);

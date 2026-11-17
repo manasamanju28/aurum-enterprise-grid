@@ -22,6 +22,8 @@ function group<T>(m: ClientRowModel<T>, nodes: RowNode<T>[], cols: Column<T>[], 
     if (level + 1 < cols.length) {
       g.childrenAfterGroup = group(m, members, cols, level + 1, g);
     } else {
+      // pivot mode shows the lowest groups without their data rows (AG Grid)
+      g.leafGroup = !!m.host.options.pivotMode;
       g.childrenAfterGroup = members;
       for (const leaf of members) {
         leaf.level = level + 1;
@@ -122,25 +124,42 @@ function buildTree<T>(m: ClientRowModel<T>, filterFn: ((n: RowNode<T>) => boolea
 
 function aggregateTree<T>(m: ClientRowModel<T>, node: RowNode<T>): void {
   const valueCols = m.host.getAllColumns().filter((c) => c.aggFunc && !c.isAutoGroup);
-  if (!valueCols.length) return;
-  const visit = (n: RowNode<T>): RowNode<T>[] => {
-    // collect the filtered data rows under n (group rows have no data; tree parents do)
-    const leaves: RowNode<T>[] = [];
-    for (const c of n.childrenAfterFilter) {
-      if (c.data !== undefined && !c.filler && !c.detail) leaves.push(c);
-      if (c.childrenAfterFilter.length) leaves.push(...visit(c));
-    }
-    if (n.group && n !== m.root) {
-      n.aggData = {};
-      for (const col of valueCols) {
-        n.aggData[col.colId] = aggregate(col.aggFunc!, leaves.map((l) => m.host.getValue(col, l)));
+  const o = m.host.options;
+  if (!valueCols.length && !o.getGroupRowAgg) return;
+  const api = (m.host as unknown as { api?: unknown }).api;
+  const agg = (col: Column<T>, leaves: RowNode<T>[], n: RowNode<T>) => {
+    let vals = leaves.map((l) => m.host.getValue(col, l));
+    // pivot result columns: a data row only has a value under its own pivot keys
+    if (col.colDef.pivotKeys || col.colDef.pivotTotalColumnIds) vals = vals.filter((v) => v !== undefined);
+    return aggregate(col.aggFunc!, vals, { custom: o.aggFuncs, column: col, colDef: col.colDef, rowNode: n, api, context: o.context });
+  };
+  const fill = (n: RowNode<T>, leaves: RowNode<T>[]) => {
+    // gridOptions.getGroupRowAgg: your own aggregation for a whole group row
+    if (o.getGroupRowAgg) {
+      try {
+        n.aggData = (o.getGroupRowAgg({ nodes: n === m.root ? leaves : n.childrenAfterFilter, api, context: o.context } as never) ?? {}) as Record<string, unknown>;
+        return;
+      } catch (err) {
+        console.error('Aurum Grid: getGroupRowAgg threw', err);
       }
     }
+    n.aggData = {};
+    for (const col of valueCols) n.aggData[col.colId] = agg(col, leaves, n);
+  };
+  const visit = (n: RowNode<T>): RowNode<T>[] => {
+    // collect the filtered data rows under n (group rows have no data; tree parents do);
+    // suppressAggFilteredOnly aggregates every child, filtered out or not
+    const kids = o.suppressAggFilteredOnly ? n.childrenAfterGroup : n.childrenAfterFilter;
+    const leaves: RowNode<T>[] = [];
+    for (const c of kids) {
+      if (c.data !== undefined && !c.filler && !c.detail) leaves.push(c);
+      if ((o.suppressAggFilteredOnly ? c.childrenAfterGroup : c.childrenAfterFilter).length) leaves.push(...visit(c));
+    }
+    if (n.group && n !== m.root) fill(n, leaves);
     return leaves;
   };
   const all = visit(node);
-  m.root.aggData = {};
-  for (const col of valueCols) m.root.aggData[col.colId] = aggregate(col.aggFunc!, all.map((l) => m.host.getValue(col, l)));
+  fill(m.root, all);
 }
 
 

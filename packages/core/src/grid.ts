@@ -32,7 +32,7 @@ import type {
   GridState, ICellRendererComp, MenuItemDef, RowTransaction, RowTransactionResult, SortModelItem, ThemeTokens,
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
   HeaderComponentParams, IFilter, FilterComponentParams, GridComponent, StatusPanelDef, ShowValuesAs,
-  QuickAccessItem, QuickAccessBuiltIn, CellNote, Note, DetailGridInfo,
+  QuickAccessItem, QuickAccessBuiltIn, CellNote, Note, DetailGridInfo, AggFuncParams,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -51,6 +51,8 @@ export interface GridHooks<T> {
   copyText: Set<(includeHeaders?: boolean) => string | null>;
   /** Cells a cut clears (the cell range module answers with its cells). */
   cutCells: Set<() => Array<{ node: RowNode<any>; col: Column<any> }> | null>;
+  /** After setGridOption / updateGridOptions (modules react to their options). */
+  optionsChanged: Set<(patch: Record<string, unknown>) => void>;
   /** Paste handlers (e.g. range selection). Return a count of cells written to take over the paste, or null to let the grid handle it. */
   paste: Set<(matrix: string[][]) => number | null>;
   afterRender: Set<() => void>;
@@ -101,7 +103,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
-    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(),
+    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(),
     paste: new Set(), afterRender: new Set(),
     audit: new Set(),
   };
@@ -218,7 +220,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
 
-    const host: RowModelHost<T> = {
+    const host: RowModelHost<T> & { api: Grid<T> } = {
+      api: this,
       options: this.options,
       getAllColumns: () => this.allColumnsIncludingAuto(),
       getDisplayedColumns: () => this.displayedCols,
@@ -342,6 +345,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   updateGridOptions(patch: Partial<GridOptions<T>>): void {
+    this.applyOptionPatch(patch);
+    for (const hook of this.hooks.optionsChanged) hook(patch as Record<string, unknown>);
+  }
+
+  private applyOptionPatch(patch: Partial<GridOptions<T>>): void {
     // React/Vue often pass a new but identical defaultColDef object on every render: only a real change rebuilds columns
     const defaultColDefChanged = 'defaultColDef' in patch && !sameShape(this.options.defaultColDef, patch.defaultColDef);
     const prevColumnDefs = this.options.columnDefs;
@@ -403,7 +411,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
     }
     const relayout: Array<keyof GridOptions<T>> = [
-      'rowHeight', 'headerHeight', 'pagination', 'paginationPageSize', 'treeData', 'getDataPath', 'masterDetail',
+      'rowHeight', 'headerHeight', 'groupHeaderHeight', 'pivotHeaderHeight', 'pivotGroupHeaderHeight', 'pagination', 'paginationPageSize', 'treeData', 'getDataPath', 'masterDetail',
       'rowGroupPanelShow', 'statusBar', 'zebraRows', 'groupDefaultExpanded', 'rowSelection', 'rowDragManaged',
       'getRowHeight', 'domLayout', 'rowNumbers', 'isFullWidthRow', 'fullWidthCellRenderer',
       'pinnedTopRowData', 'pinnedBottomRowData', 'enableRowPinning', 'localeText', 'getLocaleText', 'groupTotalRow',
@@ -2331,9 +2339,15 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return this.options.headerHeight ?? this.theme.headerHeight;
   }
 
+  /** Height of each column group header row: groupHeaderHeight (pivotGroupHeaderHeight in pivot mode). */
+  private groupHeaderRowHeight(): number {
+    const o = this.options;
+    return (o.pivotMode ? o.pivotGroupHeaderHeight : undefined) ?? o.groupHeaderHeight ?? this.headerRowHeight();
+  }
+
   /** Height of the row with the column names: taller when autoHeaderHeight wraps a label. */
   private columnHeaderRowHeight(): number {
-    const hh = this.headerRowHeight();
+    const hh = (this.options.pivotMode ? this.options.pivotHeaderHeight : undefined) ?? this.headerRowHeight();
     return this.displayedCols.some((c) => c.colDef.autoHeaderHeight) ? Math.max(hh, this.measuredHeaderHeight) : hh;
   }
 
@@ -2887,6 +2901,49 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   removeRowGroupColumn(colId: string): void {
     this.setRowGroupColumns(this.getRowGroupColumns().map((c) => c.colId).filter((id) => id !== colId));
+  }
+
+  addRowGroupColumns(colKeys: Array<string | Column<T>>): void {
+    const cur = this.getRowGroupColumns().map((c) => c.colId);
+    const add = colKeys.map((k) => (typeof k === 'string' ? k : k.colId)).filter((id) => !cur.includes(id));
+    if (add.length) this.setRowGroupColumns([...cur, ...add]);
+  }
+
+  removeRowGroupColumns(colKeys: Array<string | Column<T>>): void {
+    const drop = new Set(colKeys.map((k) => (typeof k === 'string' ? k : k.colId)));
+    this.setRowGroupColumns(this.getRowGroupColumns().map((c) => c.colId).filter((id) => !drop.has(id)));
+  }
+
+  /** Move a grouping level: the column at fromIndex goes to toIndex. */
+  moveRowGroupColumn(fromIndex: number, toIndex: number): void {
+    const cur = this.getRowGroupColumns().map((c) => c.colId);
+    if (fromIndex < 0 || fromIndex >= cur.length) return;
+    const [id] = cur.splice(fromIndex, 1);
+    cur.splice(Math.max(0, Math.min(toIndex, cur.length)), 0, id);
+    this.setRowGroupColumns(cur);
+  }
+
+  /** Register aggregation functions by name (gridOptions.aggFuncs); colDef.aggFunc can then name them. */
+  addAggFuncs(aggFuncs: Record<string, (params: AggFuncParams<T>) => unknown>): void {
+    this.options.aggFuncs = { ...this.options.aggFuncs, ...aggFuncs };
+    this.refreshModel();
+  }
+
+  /** Remove every aggregation function added with aggFuncs / addAggFuncs. */
+  clearAggFuncs(): void {
+    this.options.aggFuncs = {};
+    this.refreshModel();
+  }
+
+  /** Set (or clear with null) a column's aggregation; it becomes / stops being a value column. */
+  setColumnAggFunc(key: string | Column<T>, aggFunc: AggFunc | null | undefined): void {
+    const col = typeof key === 'string' ? this.getColumn(key) : key;
+    if (!col) return;
+    col.aggFunc = aggFunc ?? null;
+    col.valueActive = !!aggFunc;
+    this.refreshModel();
+    this.renderHeader();
+    this.dispatch('columnValueChanged', { column: col, columns: [col], source: 'api' } as Partial<GridEvent<T>>);
   }
 
   setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void {
@@ -5593,7 +5650,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const floating = this.displayedCols.some((c) => c.colDef.floatingFilter);
     this.headerRowCount = depth + 1 + (floating ? 1 : 0);
     const hh = this.headerRowHeight();
-    this.headerTotalHeight = depth * hh + this.columnHeaderRowHeight() + (floating ? (this.options.floatingFiltersHeight ?? Math.max(30, hh - 6)) : 0);
+    this.headerTotalHeight = depth * this.groupHeaderRowHeight() + this.columnHeaderRowHeight() + (floating ? (this.options.floatingFiltersHeight ?? Math.max(30, hh - 6)) : 0);
   }
 
   /** Full layout (columns, header, sizes) followed by a row render. */
@@ -5704,7 +5761,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   renderHeader(): void {
-    const hh = this.headerRowHeight();
+    const hh = this.groupHeaderRowHeight();
     const depth = Math.max(0, ...this.displayedCols.map((c) => c.groupPath.length));
     const frag = document.createDocumentFragment();
     // column-group rows
@@ -6210,7 +6267,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   renderGroupPanel(): void {
-    const show = this.options.rowGroupPanelShow === 'always' && !this.options.treeData;
+    // rowGroupPanelShow: 'always', or 'onlyWhenGrouping' (shown while rows are grouped)
+    const mode = this.options.rowGroupPanelShow;
+    const show = !this.options.treeData && (mode === 'always' || (mode === 'onlyWhenGrouping' && this.getRowGroupColumns().length > 0));
     this.eGroupPanel.hidden = !show;
     if (!show) return;
     const groups = this.getRowGroupColumns();
@@ -6218,9 +6277,35 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (!groups.length) kids.push(h('span', { class: 'agr-muted', text: this.t('dragHereToGroup', 'Drag column headers here to group rows') }));
     groups.forEach((c, i) => {
       const remove = h('button', { type: 'button', class: 'agr-chip-remove', 'aria-label': this.t('removeGroupingBy', 'Remove grouping by {0}', [c.headerName]) }, [icon('close', 11)]);
-      remove.addEventListener('click', () => this.removeRowGroupColumn(c.colId));
+      remove.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.removeRowGroupColumn(c.colId);
+      });
       if (i > 0) kids.push(h('span', { class: 'agr-chip-sep', 'aria-hidden': 'true', text: '›' }));
-      kids.push(h('span', { class: 'agr-chip' }, [h('span', { text: c.headerName }), remove]));
+      const parts: Node[] = [h('span', { text: c.headerName })];
+      // the chip sorts the groups by that column (rowGroupPanelSuppressSort turns it off)
+      if (!this.options.rowGroupPanelSuppressSort && c.sortable) {
+        if (c.sort) parts.push(h('span', { class: 'agr-chip-sort', 'aria-hidden': 'true' }, [icon(c.sort, 11)]));
+      }
+      parts.push(remove);
+      const chip = h('span', { class: `agr-chip${!this.options.rowGroupPanelSuppressSort && c.sortable ? ' agr-chip-sortable' : ''}`, draggable: 'true', 'data-col-id': c.colId }, parts);
+      if (!this.options.rowGroupPanelSuppressSort && c.sortable) chip.addEventListener('click', () => this.cycleSort(c, false));
+      // drag a chip onto another to change the grouping order
+      chip.addEventListener('dragstart', (e) => {
+        e.dataTransfer?.setData('text/x-agr-group-index', String(i));
+        e.stopPropagation();
+      });
+      chip.addEventListener('dragover', (e) => {
+        if (e.dataTransfer?.types.includes('text/x-agr-group-index')) e.preventDefault();
+      });
+      chip.addEventListener('drop', (e) => {
+        const from = e.dataTransfer?.getData('text/x-agr-group-index');
+        if (from == null || from === '') return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.moveRowGroupColumn(Number(from), i);
+      });
+      kids.push(chip);
     });
     this.eGroupPanel.replaceChildren(...kids);
   }

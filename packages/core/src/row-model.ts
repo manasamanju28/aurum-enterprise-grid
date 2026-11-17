@@ -45,8 +45,17 @@ function absValue(v: unknown): unknown {
   return v;
 }
 
-export function aggregate(fn: AggFunc, values: unknown[]): unknown {
-  if (typeof fn === 'function') return fn(values);
+/**
+ * Aggregate values. A function aggFunc gets the values array, which also carries AG Grid's params
+ * (params.values, params.column, params.rowNode, …), so both (values) => … and (params) => … work.
+ * A name that isn't built in is looked up in gridOptions.aggFuncs.
+ */
+export function aggregate(fn: AggFunc, values: unknown[], ctx?: { custom?: Record<string, (p: any) => unknown>; column?: unknown; colDef?: unknown; rowNode?: unknown; api?: unknown; context?: unknown }): unknown {
+  if (typeof fn === 'string' && ctx?.custom?.[fn]) fn = ctx.custom[fn] as AggFunc;
+  if (typeof fn === 'function') {
+    const arg = Object.assign([...values], { values, column: ctx?.column, colDef: ctx?.colDef, rowNode: ctx?.rowNode, data: undefined, api: ctx?.api, context: ctx?.context });
+    return (fn as (v: unknown) => unknown)(arg);
+  }
   // BigInt columns aggregate exactly in BigInt (avg rounds toward zero, like BigInt division)
   const bigs = values.filter((v): v is bigint => typeof v === 'bigint');
   if (bigs.length && bigs.length === values.filter((v) => v != null && v !== '').length) {
@@ -418,7 +427,7 @@ export class ClientRowModel<T = any> {
         continue;
       }
       out.push(n);
-      if (n.group && n.expanded) {
+      if (n.group && n.expanded && !(n.leafGroup && this.host.options.pivotMode)) {
         this.flatten(n.childrenAfterFilter, out);
         if (n.data === undefined && !n.leafGroup && this.totalRowFor(n) === 'bottom') out.push(this.footerOf(n));
       }

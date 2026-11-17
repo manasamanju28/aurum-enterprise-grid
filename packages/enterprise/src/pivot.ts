@@ -1,4 +1,4 @@
-import { aggregate, groupKeyOf, type AggFuncName, type ColDef, type Column, type GridModule, type Grid } from '@aurum-grid/core';
+import { aggregate, groupKeyOf, AUTO_GROUP_COL_ID, type AggFuncName, type ColDef, type ColGroupDef, type Column, type GridModule, type Grid } from '@aurum-grid/core';
 
 export interface PivotValue {
   colId: string;
@@ -90,6 +90,8 @@ interface PivotState {
   active: boolean;
   config: PivotConfig | null;
   saved: { columnDefs: unknown; rowData: unknown; columnState: unknown } | null;
+  /** setPivotResultColumns: your own result columns instead of generated ones */
+  resultDefs: Array<ColDef | ColGroupDef> | null;
 }
 
 declare module '@aurum-grid/core' {
@@ -98,50 +100,234 @@ declare module '@aurum-grid/core' {
     isPivotMode(): boolean;
     getPivotConfig(): PivotConfig | null;
     setPivotConfig(config: PivotConfig): void;
+    getPivotColumns(): Column<T>[];
+    setPivotColumns(colKeys: Array<string | Column<T>>): void;
+    addPivotColumns(colKeys: Array<string | Column<T>>): void;
+    removePivotColumns(colKeys: Array<string | Column<T>>): void;
+    getValueColumns(): Column<T>[];
+    setValueColumns(colKeys: Array<string | Column<T>>): void;
+    addValueColumns(colKeys: Array<string | Column<T>>): void;
+    removeValueColumns(colKeys: Array<string | Column<T>>): void;
+    getPivotResultColumns(): Column<T>[] | null;
+    setPivotResultColumns(colDefs: Array<ColDef<T> | ColGroupDef<T>> | null): void;
+    getPivotResultColumn(pivotKeys: string[], valueColKey: string | Column<T>): Column<T> | null;
   }
 }
 
+const safe = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_');
+
+/**
+ * Pivot mode as in AG Grid: rows grouped by the row group columns (with group rows and aggregation),
+ * one column per pivot key path and value (nested column groups for several pivot columns),
+ * optional pivot row totals and column group totals, pivot panel, limits and callbacks.
+ */
 export const PivotModule: GridModule = {
   name: 'PivotModule',
   install(grid: Grid<any>) {
-    const st: PivotState = { active: false, config: null, saved: null };
-    let meta: { headers: Record<string, string>; fields: Record<string, string>; cols: Record<string, Column> } = { headers: {}, fields: {}, cols: {} };
+    const st: PivotState = { active: false, config: null, saved: null, resultDefs: null };
+    /** the user's columns while pivoting (the grid shows generated ones) */
+    let orig: Column[] = [];
+    const o = () => grid.options;
+    const colOf = (k: string | Column) => (typeof k === 'string' ? orig.find((c) => c.colId === k) ?? grid.getColumn(k) : k);
+    const idOf = (k: string | Column) => (typeof k === 'string' ? k : k.colId);
+
+    /** Source columns (originals while pivoting, else the grid's). */
+    const source = () => (st.active ? orig : grid.getColumns());
+
+    const configFromColumns = (): PivotConfig => {
+      const cols = source();
+      const rows = cols.filter((c) => c.rowGroupActive).sort((a, b) => (a.rowGroupIndex ?? 0) - (b.rowGroupIndex ?? 0)).map((c) => c.colId);
+      const pivots = cols.filter((c) => c.pivotActive).sort((a, b) => (a.pivotIndex ?? 0) - (b.pivotIndex ?? 0)).map((c) => c.colId);
+      const values = cols.filter((c) => c.aggFunc && (typeof c.aggFunc === 'string')).sort((a, b) => (a.valueIndex ?? 0) - (b.valueIndex ?? 0)).map((c) => ({ colId: c.colId, aggFunc: c.aggFunc as AggFuncName }));
+      return { rows, columns: pivots, values, totals: st.config?.totals };
+    };
+
     const apply = () => {
       if (!st.config || !st.saved) return;
-      const source = st.saved.rowData as any[];
-      const getter: Getter = (row, colId) => row?.[meta.fields[colId] ?? colId];
-      // date columns with a groupInterval pivot by year / quarter / month… instead of by exact date
-      const keyOf = (colId: string, v: unknown) => {
-        const col = meta.cols[colId];
-        return col?.colDef.groupInterval ? groupKeyOf(col, v) : v;
+      const cfg = st.config;
+      const data = st.saved.rowData as any[];
+      const byId = new Map(orig.map((c) => [c.colId, c]));
+      const value = (row: any, colId: string) => {
+        const c = byId.get(colId);
+        if (!c) return row?.[colId];
+        const f = c.colDef.field;
+        return c.colDef.valueGetter && typeof c.colDef.valueGetter === 'function'
+          ? c.colDef.valueGetter({ data: row, colDef: c.colDef, column: c, api: grid, getValue: (k: string) => row?.[k] } as never)
+          : f ? f.split('.').reduce((v: any, p) => v?.[p], row) : row?.[colId];
       };
-      const res = computePivot(source, st.config, getter, (id) => meta.headers[id] ?? id, keyOf);
-      grid.setColumnDefs(res.columnDefs as any);
-      grid.setRowData(res.rowData);
+      const keyOf = (colId: string, row: any) => {
+        const c = byId.get(colId);
+        const v = value(row, colId);
+        return String(c?.colDef.groupInterval ? groupKeyOf(c, v) : c?.colDef.keyCreator ? c.colDef.keyCreator({ value: v } as never) : v ?? '');
+      };
+      // pivot key tree, sorted per level by pivotComparator / pivotSort (enableStrictPivotColumnOrder keeps it sorted)
+      interface KeyNode { key: string; kids: Map<string, KeyNode> }
+      const root: KeyNode = { key: '', kids: new Map() };
+      const paths: string[][] = [];
+      for (const row of data) {
+        const path = cfg.columns.map((k) => keyOf(k, row));
+        paths.push(path);
+        let n = root;
+        for (const k of path) {
+          let next = n.kids.get(k);
+          if (!next) n.kids.set(k, (next = { key: k, kids: new Map() }));
+          n = next;
+        }
+      }
+      const sortKeys = (keys: string[], level: number) => {
+        const c = byId.get(cfg.columns[level]);
+        const cmp = c?.colDef.pivotComparator ?? ((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
+        const out = [...keys].sort(cmp);
+        return c?.pivotSort === 'desc' ? out.reverse() : out;
+      };
+      const values = cfg.values;
+      const single = values.length === 1 && !!o().removePivotHeaderRowWhenSingleValueColumn;
+      const valueName = (v: PivotValue) => v.headerName ?? `${v.aggFunc}(${byId.get(v.colId)?.headerName ?? v.colId})`;
+      const leafField = (path: string[], v: PivotValue) => safe(`pivot_${path.join('|')}_${v.colId}`);
+      const groupTotalField = (path: string[], v: PivotValue) => safe(`pivotTotal_${path.join('|')}_${v.colId}`);
+      const rowTotalField = (v: PivotValue) => safe(`pivotRowTotal_${v.colId}`);
+      const procCol = (d: ColDef): ColDef => (o().processPivotResultColDef ? (o().processPivotResultColDef!(d), d) : d);
+      const procGroup = (d: ColGroupDef): ColGroupDef => (o().processPivotResultColGroupDef ? (o().processPivotResultColGroupDef!(d), d) : d);
+      const groupTotals = o().pivotColumnGroupTotals;
+      const expandable = !!groupTotals && !o().suppressExpandablePivotGroups;
+      const openLevels = o().pivotDefaultExpanded ?? 0;
+      let leafCount = 0;
+      const valueLeaf = (path: string[], v: PivotValue, header: string): ColDef => {
+        leafCount++;
+        const vc = byId.get(v.colId);
+        return procCol({
+          colId: leafField(path, v), field: leafField(path, v), headerName: header,
+          aggFunc: v.aggFunc, type: 'numericColumn',
+          valueFormatter: vc?.colDef.valueFormatter, cellDataType: vc?.colDef.cellDataType,
+          pivotKeys: path, pivotValueColumn: vc ?? null,
+          ...(expandable ? { columnGroupShow: 'open' as const } : {}),
+        });
+      };
+      const build = (n: KeyNode, path: string[], level: number): Array<ColDef | ColGroupDef> => {
+        const out: Array<ColDef | ColGroupDef> = [];
+        for (const key of sortKeys([...n.kids.keys()], level)) {
+          const child = n.kids.get(key)!;
+          const p = [...path, key];
+          if (level === cfg.columns.length - 1) {
+            if (single) out.push({ ...valueLeaf(p, values[0], key), columnGroupShow: undefined });
+            else out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: key, pivotKeys: p, children: values.map((v) => ({ ...valueLeaf(p, v, valueName(v)), columnGroupShow: undefined })) }));
+          } else {
+            const kids = build(child, p, level + 1);
+            const children: Array<ColDef | ColGroupDef> = [...kids];
+            if (groupTotals) {
+              const totals = values.map((v): ColDef => {
+                leafCount++;
+                return procCol({ colId: groupTotalField(p, v), field: groupTotalField(p, v), headerName: `${key} ${values.length > 1 ? valueName(v) : ''}`.trim(), aggFunc: v.aggFunc, type: 'numericColumn', cellClass: 'agr-pivot-total', pivotKeys: p, pivotValueColumn: byId.get(v.colId) ?? null, pivotTotalColumnIds: kids.flatMap(function ids(d: ColDef | ColGroupDef): string[] { return 'children' in d ? d.children.flatMap(ids) : [d.colId!]; }) });
+              });
+              if (expandable) for (const c of kids) (c as ColDef).columnGroupShow = 'open';
+              if (groupTotals === 'before') children.unshift(...totals);
+              else children.push(...totals);
+            }
+            out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: key, pivotKeys: p, children, openByDefault: expandable && (openLevels === -1 || level < openLevels) }));
+          }
+        }
+        return out;
+      };
+      let resultDefs: Array<ColDef | ColGroupDef>;
+      if (st.resultDefs) resultDefs = st.resultDefs;
+      else if (cfg.columns.length) resultDefs = build(root, [], 0);
+      else resultDefs = values.map((v) => {
+        leafCount++;
+        const vc = byId.get(v.colId)!;
+        return procCol({ ...vc.colDef, colId: v.colId, aggFunc: v.aggFunc, hide: false, rowGroup: false, pivot: false });
+      });
+      // pivotRowTotals: one total per value across every pivot key, 'before' or 'after' the pivot columns
+      const rowTotals = o().pivotRowTotals ?? (cfg.totals ? 'after' : undefined);
+      if (cfg.columns.length && rowTotals) {
+        const totals = values.map((v): ColDef => {
+          leafCount++;
+          return procCol({ colId: rowTotalField(v), field: rowTotalField(v), headerName: `Total ${valueName(v)}`, aggFunc: v.aggFunc, type: 'numericColumn', cellClass: 'agr-pivot-total', pivotKeys: [], pivotValueColumn: byId.get(v.colId) ?? null });
+        });
+        if (rowTotals === 'before') resultDefs = [...totals, ...resultDefs];
+        else resultDefs = [...resultDefs, ...totals];
+      }
+      const max = o().pivotMaxGeneratedColumns;
+      if (max != null && max >= 0 && leafCount > max) {
+        grid.dispatch('pivotMaxColumnsExceeded' as never, { message: `Pivot would make ${leafCount} columns; the limit (pivotMaxGeneratedColumns) is ${max}.` } as never);
+        return;
+      }
+      // row group columns stay (hidden; the auto group column shows them)
+      const groupDefs: ColDef[] = cfg.rows.map((id, i) => {
+        const c = byId.get(id);
+        return { ...(c?.colDef ?? { field: id }), colId: id, rowGroup: true, rowGroupIndex: i, hide: true, pivot: false, aggFunc: undefined };
+      });
+      // each data row carries its value only under its own pivot keys (other pivot columns stay undefined)
+      const rows = data.map((row, i) => {
+        const out: Record<string, unknown> = { ...row };
+        const path = paths[i];
+        for (const v of values) {
+          const val = value(row, v.colId);
+          if (cfg.columns.length) {
+            out[leafField(path, v)] = val;
+            if (groupTotals) for (let l = 1; l < path.length; l++) out[groupTotalField(path.slice(0, l), v)] = val;
+            out[rowTotalField(v)] = val;
+          } else out[v.colId] = val;
+        }
+        return out;
+      });
+      grid.options.pivotMode = true;
+      grid.setColumnDefs([...groupDefs, ...resultDefs] as never);
+      grid.setRowData(rows);
+      if (!cfg.rows.length) grid.setGridOption('grandTotalRow' as never, (grid.options.grandTotalRow ?? 'top') as never);
+      if (o().pivotSuppressAutoColumn && grid.getColumn(AUTO_GROUP_COL_ID)) grid.setColumnsVisible([AUTO_GROUP_COL_ID], false);
       grid.eRoot.classList.add('agr-pivot-mode');
+      renderPanel();
     };
+
+    const notify = (type: 'columnPivotChanged' | 'columnValueChanged' | 'columnRowGroupChanged', cols: Column[]) =>
+      grid.dispatch(type as never, { columns: cols, column: cols.length === 1 ? cols[0] : null, source: 'api' } as never);
+
+    const setPivots = (ids: string[]) => {
+      for (const c of source()) {
+        const i = ids.indexOf(c.colId);
+        c.pivotActive = i >= 0;
+        c.pivotIndex = i >= 0 ? i : null;
+      }
+      if (st.config) st.config = { ...st.config, columns: ids };
+      if (st.active) apply();
+      else if (grid.isServerSide()) grid.refreshModel();
+      notify('columnPivotChanged', ids.map(colOf).filter(Boolean) as Column[]);
+      renderPanel();
+    };
+    const setValues = (ids: string[]) => {
+      for (const c of source()) {
+        const i = ids.indexOf(c.colId);
+        if (i >= 0) {
+          c.aggFunc = c.aggFunc ?? ((c.colDef.defaultAggFunc as AggFuncName) || 'sum');
+          c.valueActive = true;
+          c.valueIndex = i;
+        } else if (c.valueActive || (c.aggFunc && !c.rowGroupActive)) {
+          c.valueActive = false;
+          c.aggFunc = null;
+          c.valueIndex = null;
+        }
+      }
+      if (st.config) st.config = { ...st.config, values: ids.map((id) => ({ colId: id, aggFunc: (colOf(id)?.aggFunc as AggFuncName) ?? 'sum' })) };
+      if (st.active) apply();
+      else grid.refreshModel();
+      notify('columnValueChanged', ids.map(colOf).filter(Boolean) as Column[]);
+    };
+
     const api = {
       setPivotMode(on: boolean, config?: PivotConfig) {
+        const was = st.active || (grid.isServerSide() && !!grid.options.pivotMode);
         // Server-side row model: the server pivots; the grid only sends pivotMode + pivotCols.
         if (grid.isServerSide()) {
-          grid.setGridOption('pivotMode', on);
+          grid.options.pivotMode = on;
+          grid.refreshModel();
           grid.moduleState.set('pivot', { active: on, config: st.config });
+          if (was !== on) grid.dispatch('columnPivotModeChanged' as never, {} as never);
           return;
         }
         if (config) st.config = config;
         if (on && !st.active) {
-          if (!st.config) {
-            const groups = grid.getRowGroupColumns().map((c) => c.colId);
-            const values = grid.getColumns().filter((c) => c.aggFunc && typeof c.aggFunc === 'string').map((c) => ({ colId: c.colId, aggFunc: c.aggFunc as AggFuncName }));
-            const pivots = grid.getColumns().filter((c) => c.pivotActive).map((c) => c.colId);
-            st.config = { rows: groups, columns: pivots, values };
-          }
-          meta = { headers: {}, fields: {}, cols: {} };
-          for (const c of grid.getColumns()) {
-            meta.headers[c.colId] = c.headerName;
-            meta.cols[c.colId] = c;
-            if (c.colDef.field) meta.fields[c.colId] = c.colDef.field;
-          }
+          orig = grid.getColumns().slice();
+          if (!st.config) st.config = configFromColumns();
           st.saved = { columnDefs: grid.getColumnDefs(), rowData: grid.getRowData(), columnState: grid.getColumnState() };
           st.active = true;
           apply();
@@ -149,14 +335,18 @@ export const PivotModule: GridModule = {
           apply();
         } else if (!on && st.active) {
           st.active = false;
+          grid.options.pivotMode = false;
           grid.eRoot.classList.remove('agr-pivot-mode');
           grid.setColumnDefs(st.saved!.columnDefs as any);
           grid.setRowData(st.saved!.rowData as any[]);
           grid.applyColumnState({ state: st.saved!.columnState as any, applyOrder: true });
           st.saved = null;
+          orig = [];
+          renderPanel();
         }
         grid.moduleState.set('pivot', { active: st.active, config: st.config });
         grid.dispatch('columnRowGroupChanged', { source: 'pivot' });
+        if (was !== on) grid.dispatch('columnPivotModeChanged' as never, {} as never);
       },
       isPivotMode: () => (grid.isServerSide() ? !!grid.options.pivotMode : st.active),
       getPivotConfig: () => st.config,
@@ -165,9 +355,111 @@ export const PivotModule: GridModule = {
         if (st.active) apply();
         grid.moduleState.set('pivot', { active: st.active, config: st.config });
       },
+      getPivotColumns: () => source().filter((c) => c.pivotActive).sort((a, b) => (a.pivotIndex ?? 0) - (b.pivotIndex ?? 0)),
+      setPivotColumns: (keys: Array<string | Column>) => setPivots(keys.map(idOf)),
+      addPivotColumns: (keys: Array<string | Column>) => setPivots([...api.getPivotColumns().map((c) => c.colId), ...keys.map(idOf).filter((k) => !api.getPivotColumns().some((c) => c.colId === k))]),
+      removePivotColumns: (keys: Array<string | Column>) => setPivots(api.getPivotColumns().map((c) => c.colId).filter((k) => !keys.map(idOf).includes(k))),
+      getValueColumns: () => source().filter((c) => c.valueActive || (c.aggFunc && !c.isAutoGroup && !c.rowGroupActive && !c.colDef.pivotKeys)).sort((a, b) => (a.valueIndex ?? 0) - (b.valueIndex ?? 0)),
+      setValueColumns: (keys: Array<string | Column>) => setValues(keys.map(idOf)),
+      addValueColumns: (keys: Array<string | Column>) => setValues([...api.getValueColumns().map((c) => c.colId), ...keys.map(idOf).filter((k) => !api.getValueColumns().some((c) => c.colId === k))]),
+      removeValueColumns: (keys: Array<string | Column>) => setValues(api.getValueColumns().map((c) => c.colId).filter((k) => !keys.map(idOf).includes(k))),
+      getPivotResultColumns: () => (st.active ? grid.getColumns().filter((c) => c.colDef.pivotKeys) : null),
+      setPivotResultColumns(colDefs: Array<ColDef | ColGroupDef> | null) {
+        st.resultDefs = colDefs;
+        if (st.active) apply();
+      },
+      getPivotResultColumn(pivotKeys: string[], valueColKey: string | Column) {
+        const vid = idOf(valueColKey);
+        return grid.getColumns().find((c) => {
+          const k = c.colDef.pivotKeys;
+          return !!k && !c.colDef.pivotTotalColumnIds && k.length === pivotKeys.length && k.every((x, i) => x === pivotKeys[i]) && (c.colDef.pivotValueColumn as Column | null)?.colId === vid;
+        }) ?? null;
+      },
     };
     Object.assign(grid, api);
+
+    // gridOptions.pivotMode / pivot settings changed through setGridOption
+    const onOptions = (patch: Record<string, unknown>) => {
+      if ('pivotMode' in patch && !!patch.pivotMode !== api.isPivotMode()) api.setPivotMode(!!patch.pivotMode);
+      else if (st.active && ['pivotRowTotals', 'pivotColumnGroupTotals', 'pivotDefaultExpanded', 'removePivotHeaderRowWhenSingleValueColumn', 'pivotMaxGeneratedColumns', 'suppressExpandablePivotGroups', 'processPivotResultColDef', 'processPivotResultColGroupDef'].some((k) => k in patch)) apply();
+      if ('pivotPanelShow' in patch) renderPanel();
+    };
+    grid.hooks.optionsChanged.add(onOptions);
+
+    /** The pivot panel (pivotPanelShow): the pivot columns as chips; drop a header on it to pivot by that column. */
+    let panel: HTMLElement | null = null;
+    const renderPanel = () => {
+      const show = o().pivotPanelShow ?? 'never';
+      const visible = show === 'always' || (show === 'onlyWhenPivoting' && api.isPivotMode());
+      if (!visible) {
+        panel?.remove();
+        panel = null;
+        return;
+      }
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.className = 'agr-pivot-panel';
+        panel.setAttribute('role', 'toolbar');
+        panel.setAttribute('aria-label', grid.t('pivotColumnsPanel', 'Pivot columns'));
+        panel.addEventListener('dragover', (e) => e.preventDefault());
+        panel.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const id = e.dataTransfer?.getData('text/x-agr-col') || e.dataTransfer?.getData('text/plain');
+          if (id && colOf(id)) api.addPivotColumns([id]);
+        });
+        const groupPanel = grid.eRoot.querySelector('.agr-group-panel');
+        if (groupPanel) groupPanel.after(panel);
+        else grid.eMain.before(panel);
+      }
+      panel.replaceChildren();
+      const label = document.createElement('span');
+      label.className = 'agr-pivot-panel-label';
+      label.textContent = grid.t('pivotColumnsPanel', 'Pivot columns');
+      panel.append(label);
+      const pivots = api.getPivotColumns();
+      if (!pivots.length) {
+        const empty = document.createElement('span');
+        empty.className = 'agr-muted';
+        empty.textContent = grid.t('dragHereToSetColumnLabels', 'Drag here to set column labels');
+        panel.append(empty);
+      }
+      for (const c of pivots) {
+        const chip = document.createElement('span');
+        chip.className = 'agr-chip';
+        chip.textContent = c.headerName;
+        // pivotPanelSuppressSort: no sort toggle on the chips
+        if (!o().pivotPanelSuppressSort) {
+          chip.classList.add('agr-chip-sortable');
+          chip.title = grid.t('sortPivotKeys', 'Click to sort the pivot keys');
+          chip.addEventListener('click', () => {
+            c.pivotSort = c.pivotSort === 'desc' ? 'asc' : 'desc';
+            if (st.active) apply();
+          });
+          const ind = document.createElement('span');
+          ind.className = 'agr-chip-sort';
+          ind.textContent = c.pivotSort === 'desc' ? ' ↓' : ' ↑';
+          chip.append(ind);
+        }
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'agr-chip-remove';
+        x.setAttribute('aria-label', grid.t('removeFromPivot', 'Remove {0} from pivot', [c.headerName]));
+        x.textContent = '×';
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          api.removePivotColumns([c.colId]);
+        });
+        chip.append(x);
+        panel.append(chip);
+      }
+    };
+    renderPanel();
+    if (o().pivotMode && !grid.isServerSide()) queueMicrotask(() => {
+      if (!grid.isDestroyed() && !st.active) api.setPivotMode(true);
+    });
     return () => {
+      grid.hooks.optionsChanged.delete(onOptions);
+      panel?.remove();
       for (const k of Object.keys(api)) delete (grid as any)[k];
     };
   },

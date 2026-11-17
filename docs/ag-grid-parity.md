@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 195 | 0 | 0 | 253 |
+| Grid options | 448 | 219 | 0 | 0 | 229 |
 | Column properties (ColDef) | 150 | 111 | 0 | 0 | 39 |
 | Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
-| Grid API | 265 | 197 | 0 | 0 | 68 |
+| Grid API | 265 | 214 | 0 | 0 | 51 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 66 | 0 | 0 | 48 |
+| Events | 114 | 69 | 0 | 0 | 45 |
 
 ## Grid options
 
@@ -51,13 +51,13 @@ Every public option, column property, API method, row-node member, column method
 | `calculatedColumns` | ✗ missing |  |
 | `columnHeaderEdit` | ✓ |  |
 | `maintainColumnOrder` | ✗ missing |  |
-| `enableStrictPivotColumnOrder` | ✗ missing |  |
+| `enableStrictPivotColumnOrder` | ✓ |  |
 | `suppressFieldDotNotation` | ✗ missing |  |
 | `headerHeight` | ✓ |  |
-| `groupHeaderHeight` | ✗ missing |  |
+| `groupHeaderHeight` | ✓ |  |
 | `floatingFiltersHeight` | ✓ |  |
-| `pivotHeaderHeight` | ✗ missing |  |
-| `pivotGroupHeaderHeight` | ✗ missing |  |
+| `pivotHeaderHeight` | ✓ |  |
+| `pivotGroupHeaderHeight` | ✓ |  |
 | `hidePaddedHeaderRows` | ✗ missing |  |
 | `allowDragFromColumnsToolPanel` | ✗ missing |  |
 | `suppressMovableColumns` | ✗ missing |  |
@@ -171,15 +171,15 @@ Every public option, column property, API method, row-node member, column method
 | `suppressPaginationPanel` | ✗ missing |  |
 | `paginationPanels` | ✗ missing |  |
 | `pivotMode` | ✓ |  |
-| `pivotPanelShow` | ✗ missing |  |
-| `pivotMaxGeneratedColumns` | ✗ missing |  |
-| `pivotDefaultExpanded` | ✗ missing |  |
-| `pivotColumnGroupTotals` | ✗ missing |  |
-| `pivotRowTotals` | ✗ missing |  |
-| `pivotSuppressAutoColumn` | ✗ missing |  |
-| `suppressExpandablePivotGroups` | ✗ missing |  |
+| `pivotPanelShow` | ✓ |  |
+| `pivotMaxGeneratedColumns` | ✓ |  |
+| `pivotDefaultExpanded` | ✓ |  |
+| `pivotColumnGroupTotals` | ✓ |  |
+| `pivotRowTotals` | ✓ |  |
+| `pivotSuppressAutoColumn` | ✓ |  |
+| `suppressExpandablePivotGroups` | ✓ |  |
 | `functionsReadOnly` | ✗ missing |  |
-| `aggFuncs` | ✗ missing |  |
+| `aggFuncs` | ✓ |  |
 | `formulaDataSource` | ✗ missing |  |
 | `notesDataSource` | ✓ |  |
 | `noteTrigger` | ✓ |  |
@@ -187,10 +187,10 @@ Every public option, column property, API method, row-node member, column method
 | `noteHideDelay` | ✓ |  |
 | `formulaFuncs` | ✗ missing |  |
 | `suppressAggFuncInHeader` | ✓ |  |
-| `alwaysAggregateAtRootLevel` | ✗ missing |  |
-| `aggregateOnlyChangedColumns` | ✗ missing |  |
-| `suppressAggFilteredOnly` | ✗ missing |  |
-| `removePivotHeaderRowWhenSingleValueColumn` | ✗ missing |  |
+| `alwaysAggregateAtRootLevel` | ✓ |  |
+| `aggregateOnlyChangedColumns` | ✓ |  |
+| `suppressAggFilteredOnly` | ✓ |  |
+| `removePivotHeaderRowWhenSingleValueColumn` | ✓ |  |
 | `animateRows` | ✓ |  |
 | `cellFlashDuration` | ✓ |  |
 | `cellFadeDuration` | ✓ |  |
@@ -242,8 +242,8 @@ Every public option, column property, API method, row-node member, column method
 | `treeData` | ✓ |  |
 | `treeDataChildrenField` | ✗ missing |  |
 | `treeDataParentIdField` | ✗ missing |  |
-| `rowGroupPanelSuppressSort` | ✗ missing |  |
-| `pivotPanelSuppressSort` | ✗ missing |  |
+| `rowGroupPanelSuppressSort` | ✓ |  |
+| `pivotPanelSuppressSort` | ✓ |  |
 | `suppressGroupRowsSticky` | ✗ missing |  |
 | `stickyRowsMaxViewportRatio` | ✗ missing |  |
 | `groupHierarchyConfig` | ✗ missing |  |
@@ -355,13 +355,13 @@ Every public option, column property, API method, row-node member, column method
 | `getLocaleText` | ✓ |  |
 | `getDocument` | ✗ missing |  |
 | `paginationNumberFormatter` | ✗ missing |  |
-| `getGroupRowAgg` | ✗ missing |  |
+| `getGroupRowAgg` | ✓ |  |
 | `isGroupOpenByDefault` | ✓ |  |
 | `isMasterOpenByDefault` | ✓ |  |
 | `ssrmExpandAllAffectsAllRows` | ✗ missing |  |
 | `initialGroupOrderComparator` | ✗ missing |  |
-| `processPivotResultColDef` | ✗ missing |  |
-| `processPivotResultColGroupDef` | ✗ missing |  |
+| `processPivotResultColDef` | ✓ |  |
+| `processPivotResultColGroupDef` | ✓ |  |
 | `getDataPath` | ✓ |  |
 | `getChildCount` | ✓ |  |
 | `getServerSideGroupLevelParams` | ✗ missing |  |
@@ -402,8 +402,8 @@ Every public option, column property, API method, row-node member, column method
 | `onColumnResized` | ✓ |  |
 | `onColumnMoved` | ✓ |  |
 | `onColumnValueChanged` | ✓ |  |
-| `onColumnPivotModeChanged` | ✗ missing |  |
-| `onColumnPivotChanged` | ✗ missing |  |
+| `onColumnPivotModeChanged` | ✓ |  |
+| `onColumnPivotChanged` | ✓ |  |
 | `onColumnGroupOpened` | ✓ |  |
 | `onNewColumnsLoaded` | ✗ missing |  |
 | `onGridColumnsChanged` | ✗ missing |  |
@@ -475,7 +475,7 @@ Every public option, column property, API method, row-node member, column method
 | `onColumnRowGroupChanged` | ✓ |  |
 | `onRowGroupOpened` | ✓ |  |
 | `onExpandOrCollapseAll` | ✓ |  |
-| `onPivotMaxColumnsExceeded` | ✗ missing |  |
+| `onPivotMaxColumnsExceeded` | ✓ |  |
 | `onPinnedRowDataChanged` | ✓ |  |
 | `onPinnedRowsChanged` | ✗ missing |  |
 | `onRowDataUpdated` | ✓ |  |
@@ -897,25 +897,25 @@ Every public option, column property, API method, row-node member, column method
 | `getDataAsCsv` | ✓ |  |
 | `exportDataAsCsv` | ✓ |  |
 | `setRowGroupColumns` | ✓ |  |
-| `moveRowGroupColumn` | ✗ missing |  |
-| `removeRowGroupColumns` | ✗ missing |  |
-| `addRowGroupColumns` | ✗ missing |  |
+| `moveRowGroupColumn` | ✓ |  |
+| `removeRowGroupColumns` | ✓ |  |
+| `addRowGroupColumns` | ✓ |  |
 | `getRowGroupColumns` | ✓ |  |
-| `addAggFuncs` | ✗ missing |  |
-| `clearAggFuncs` | ✗ missing |  |
-| `setColumnAggFunc` | ✗ missing |  |
+| `addAggFuncs` | ✓ |  |
+| `clearAggFuncs` | ✓ |  |
+| `setColumnAggFunc` | ✓ |  |
 | `isPivotMode` | ✓ |  |
-| `getPivotResultColumn` | ✗ missing |  |
-| `setValueColumns` | ✗ missing |  |
-| `getValueColumns` | ✗ missing |  |
-| `removeValueColumns` | ✗ missing |  |
-| `addValueColumns` | ✗ missing |  |
-| `setPivotColumns` | ✗ missing |  |
-| `removePivotColumns` | ✗ missing |  |
-| `addPivotColumns` | ✗ missing |  |
-| `getPivotColumns` | ✗ missing |  |
-| `setPivotResultColumns` | ✗ missing |  |
-| `getPivotResultColumns` | ✗ missing |  |
+| `getPivotResultColumn` | ✓ |  |
+| `setValueColumns` | ✓ |  |
+| `getValueColumns` | ✓ |  |
+| `removeValueColumns` | ✓ |  |
+| `addValueColumns` | ✓ |  |
+| `setPivotColumns` | ✓ |  |
+| `removePivotColumns` | ✓ |  |
+| `addPivotColumns` | ✓ |  |
+| `getPivotColumns` | ✓ |  |
+| `setPivotResultColumns` | ✓ |  |
+| `getPivotResultColumns` | ✓ |  |
 | `getCellRanges` | ✓ |  |
 | `addCellRange` | ✓ |  |
 | `clearRangeSelection` (deprecated) | ✓ |  |
@@ -1120,11 +1120,11 @@ Every public option, column property, API method, row-node member, column method
 | --- | --- | --- |
 | `columnEverythingChanged` | ✗ missing |  |
 | `newColumnsLoaded` | ✗ missing |  |
-| `columnPivotModeChanged` | ✗ missing |  |
-| `pivotMaxColumnsExceeded` | ✗ missing |  |
+| `columnPivotModeChanged` | ✓ |  |
+| `pivotMaxColumnsExceeded` | ✓ |  |
 | `columnRowGroupChanged` | ✓ |  |
 | `expandOrCollapseAll` | ✓ |  |
-| `columnPivotChanged` | ✗ missing |  |
+| `columnPivotChanged` | ✓ |  |
 | `gridColumnsChanged` | ✗ missing |  |
 | `columnValueChanged` | ✓ |  |
 | `columnMoved` | ✓ |  |

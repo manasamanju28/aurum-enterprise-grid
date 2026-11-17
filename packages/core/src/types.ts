@@ -8,7 +8,7 @@ import type { Column } from './column.js';
 export type SortDirection = 'asc' | 'desc' | null;
 export type PinnedSide = 'left' | 'right' | null;
 export type AggFuncName = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'first' | 'last';
-export type AggFunc = AggFuncName | ((values: unknown[]) => unknown);
+export type AggFunc = AggFuncName | (string & {}) | ((values: unknown[] & AggFuncParams) => unknown);
 
 export interface ValueGetterParams<T = any> {
   data: T | undefined;
@@ -498,7 +498,7 @@ export interface ColumnState {
   rowGroup?: boolean;
   rowGroupIndex?: number | null;
   flex?: number | null;
-  aggFunc?: AggFuncName | null;
+  aggFunc?: AggFuncName | (string & {}) | null;
   /** Show Values As (percent of total, parent or row); absent shows the values. */
   showValuesAs?: ShowValuesAs | null;
   /** 'absolute' when sorted by absolute value. */
@@ -804,7 +804,10 @@ export type GridEventType =
   | 'rangeDeleteEnd'
   | 'cellSelectionChanged'
   | 'fillStart'
-  | 'fillEnd';
+  | 'fillEnd'
+  | 'columnPivotChanged'
+  | 'columnPivotModeChanged'
+  | 'pivotMaxColumnsExceeded';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -847,6 +850,50 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   isGroupOpenByDefault?: (params: { rowNode: RowNode<T>; rowGroupColumn: Column<T> | undefined; level: number; field: string; key: string }) => boolean;
   /** Backspace starts editing with an empty value (instead of clearing the cell). */
   enableCellEditingOnBackspace?: boolean;
+  /** Your own aggregation functions by name (colDef.aggFunc: 'myFunc'). */
+  aggFuncs?: Record<string, (params: AggFuncParams<T>) => unknown>;
+  /** Pivot mode: rows grouped by the row group columns, columns made from the pivot columns' values. */
+  pivotMode?: boolean;
+  /** Pivot mode: a total column per value across all pivot keys, 'before' or 'after' the pivot columns. */
+  pivotRowTotals?: 'before' | 'after';
+  /** Pivot mode: a total column per value for each pivot column group, 'before' or 'after' its children. */
+  pivotColumnGroupTotals?: 'before' | 'after';
+  /** Pivot column groups with totals open at the start: levels (-1 = all, default 0). */
+  pivotDefaultExpanded?: number;
+  /** Pivot column groups with totals can't be opened / closed. */
+  suppressExpandablePivotGroups?: boolean;
+  /** With one value column, no header row for the value name. */
+  removePivotHeaderRowWhenSingleValueColumn?: boolean;
+  /** Most pivot columns to make; past it the pivot isn't applied and pivotMaxColumnsExceeded fires. */
+  pivotMaxGeneratedColumns?: number;
+  /** Keep generated pivot columns in sorted order when the data changes. */
+  enableStrictPivotColumnOrder?: boolean;
+  /** Pivot mode: no auto group column. */
+  pivotSuppressAutoColumn?: boolean;
+  /** Change each generated pivot column definition. */
+  processPivotResultColDef?: (colDef: ColDef<T>) => void;
+  /** Change each generated pivot column group definition. */
+  processPivotResultColGroupDef?: (colGroupDef: ColGroupDef<T>) => void;
+  /** Show the pivot panel: 'always', 'onlyWhenPivoting' or 'never' (default). */
+  pivotPanelShow?: 'always' | 'onlyWhenPivoting' | 'never';
+  /** No sort toggle on the pivot panel chips. */
+  pivotPanelSuppressSort?: boolean;
+  /** No sort toggle on the row group panel chips. */
+  rowGroupPanelSuppressSort?: boolean;
+  /** Height of the column group header rows (default headerHeight). */
+  groupHeaderHeight?: number;
+  /** Pivot mode: height of the column header row. */
+  pivotHeaderHeight?: number;
+  /** Pivot mode: height of the column group header rows. */
+  pivotGroupHeaderHeight?: number;
+  /** Your own aggregation of a whole group row: return its aggData. */
+  getGroupRowAgg?: (params: { nodes: RowNode<T>[]; api: GridApi<T>; context?: unknown }) => Record<string, unknown>;
+  /** Aggregate every child row, including rows the filters hide. */
+  suppressAggFilteredOnly?: boolean;
+  /** Aggregate the top level (grand total) even with no grand total row. */
+  alwaysAggregateAtRootLevel?: boolean;
+  /** After an edit, aggregate only the changed columns again. */
+  aggregateOnlyChangedColumns?: boolean;
   /** Copies include the column headers. */
   copyHeadersToClipboard?: boolean;
   /** Copies include the column group headers (and the column headers). */
@@ -937,8 +984,6 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   isServerSideGroup?: (data: T) => boolean;
   /** Server-side tree data: the key sent in groupKeys when the row is opened. */
   getServerSideGroupKey?: (data: T) => string;
-  /** Pivot mode: columns with `pivot: true` become column groups. With the server-side model the server does the pivoting. */
-  pivotMode?: boolean;
   /** Separator in server-side `pivotResultFields` (default `_`). */
   serverSidePivotResultFieldSeparator?: string;
   /** Batch window for applyServerSideTransactionAsync, in ms (default 50). */
@@ -1034,7 +1079,7 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   groupHideOpenParents?: boolean;
   /** With row grouping: dragging rows (rowDrag) onto another group moves them there by changing the grouped values. */
   rowDragRegroup?: boolean;
-  rowGroupPanelShow?: 'always' | 'never';
+  rowGroupPanelShow?: 'always' | 'onlyWhenGrouping' | 'never';
   suppressAggFuncInHeader?: boolean;
   /** @deprecated use grandTotalRow: 'bottom'. Kept working for compatibility. */
   groupIncludeTotalFooter?: boolean;
@@ -1355,4 +1400,15 @@ export interface CellSelectionOptions<T = any> {
     /** Dragging the fill handle back inside the range doesn't clear the cells left out. */
     suppressClearOnFillReduction?: boolean;
   };
+}
+
+/** What an aggregation function receives (AG Grid IAggFuncParams); it is also the values array. */
+export interface AggFuncParams<T = any> {
+  values: unknown[];
+  column?: Column<T>;
+  colDef?: ColDef<T>;
+  rowNode?: RowNode<T>;
+  data?: T;
+  api?: GridApi<T>;
+  context?: unknown;
 }

@@ -102,3 +102,9 @@
 .agr-header-cell.agr-header-range-highlight { background-image: linear-gradient(var(--agr-range-bg), var(--agr-range-bg)); }
 .agr-cell.agr-range-handle::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; border: 1px solid var(--agr-accent); background: var(--agr-bg); cursor: nwse-resize; z-index: 2; }
 .agr-cell.agr-fill-reduce { opacity: 0.45; }
+
+/* pivot panel (pivotPanelShow) */
+.agr-pivot-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--agr-border); min-height: 36px; }
+.agr-pivot-panel-label { font-weight: 600; margin-inline-end: 4px; }
+.agr-chip-sortable { cursor: pointer; }
+.agr-chip-sort { color: var(--agr-muted); }

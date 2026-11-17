@@ -156,7 +156,7 @@ describe('date grouping (groupInterval) and date pivoting', () => {
       columnDefs: [{ field: 'region', rowGroup: true }, { field: 'day', pivot: true, groupInterval: 'year' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum' }],
     });
     (grid as unknown as { setPivotMode(on: boolean): void }).setPivotMode(true);
-    const headers = grid.getAllDisplayedColumns().map((c) => c.headerName);
+    const headers = grid.getAllDisplayedColumns().map((c) => c.getParent()?.colGroupDef.headerName ?? c.headerName);
     expect(headers).toContain('2025');
     expect(headers).toContain('2026');
     expect(headers).not.toContain('2025-01-15');

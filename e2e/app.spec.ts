@@ -433,7 +433,8 @@ test('feature catalog: Preview/Code tabs; code runs and edits re-run', async ({ 
 
 test('features: pivot, infinite scrolling error state, master/detail', async ({ page }) => {
   await page.goto('/#/features?f=pivot');
-  await expect(page.locator('.agr-header-cell', { hasText: 'APAC' })).toBeVisible();
+  // as in AG Grid, each pivot key is a column group header with the value columns under it
+  await expect(page.locator('.agr-header-group-cell, .agr-header-cell', { hasText: 'APAC' }).first()).toBeVisible();
   await page.goto('/#/features?f=infinite');
   await page.getByRole('button', { name: 'Simulate server errors' }).click();
   await page.getByRole('button', { name: 'Reload' }).click();
