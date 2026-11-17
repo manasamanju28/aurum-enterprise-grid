@@ -271,7 +271,8 @@ describe('grid basics', () => {
     input.value = '7.5';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(grid.getRowNode('T1')!.data!.price).toBe(7.5);
-    expect(grid.getFocusedCell()).toEqual({ rowIndex: 1, colId: 'price' });
+    // as in AG Grid the focus stays on the edited cell (enterNavigatesVerticallyAfterEdit moves it down)
+    expect(grid.getFocusedCell()).toEqual({ rowIndex: 0, colId: 'price' });
     grid.startEditingCell({ rowIndex: 1, colKey: 'price' });
     input = host.querySelector<HTMLInputElement>('.agr-cell-editor')!;
     input.value = '999';

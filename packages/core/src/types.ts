@@ -807,7 +807,14 @@ export type GridEventType =
   | 'fillEnd'
   | 'columnPivotChanged'
   | 'columnPivotModeChanged'
-  | 'pivotMaxColumnsExceeded';
+  | 'pivotMaxColumnsExceeded'
+  | 'cellEditRequest'
+  | 'bulkEditingStarted'
+  | 'bulkEditingStopped'
+  | 'undoStarted'
+  | 'undoEnded'
+  | 'redoStarted'
+  | 'redoEnded';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -894,6 +901,24 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   alwaysAggregateAtRootLevel?: boolean;
   /** After an edit, aggregate only the changed columns again. */
   aggregateOnlyChangedColumns?: boolean;
+  /** Tab moves to the next editable cell without starting to edit it. */
+  suppressStartEditOnTab?: boolean;
+  /** Full-row editing: return user-facing messages to block saving the row, or null when valid. */
+  getFullRowEditValidationErrors?: (params: { editorsState: Array<{ colId: string; value: unknown; column?: Column<T> }>; node: RowNode<T>; data: T | undefined; api: GridApi<T> }) => string[] | null;
+  /** Invalid edits: 'revert' drops them (default, as AG Grid), 'block' keeps the editor open. */
+  invalidEditValueMode?: 'block' | 'revert';
+  /** Neither single nor double click starts editing. */
+  suppressClickEdit?: boolean;
+  /** The grid never changes the data on edit / paste / fill: it fires cellEditRequest for your app to do it. */
+  readOnlyEdit?: boolean;
+  /** Enter moves the focus down (Shift+Enter up) instead of starting to edit. */
+  enterNavigatesVertically?: boolean;
+  /** After an edit, Enter moves the focus down (Shift+Enter up). */
+  enterNavigatesVerticallyAfterEdit?: boolean;
+  /** Group rows of grouped columns can be edited: the new key is written to every row in the group. */
+  enableGroupEdit?: boolean;
+  /** Group again after an edit changes a grouped column (false keeps rows where they are). */
+  refreshAfterGroupEdit?: boolean;
   /** Copies include the column headers. */
   copyHeadersToClipboard?: boolean;
   /** Copies include the column group headers (and the column headers). */
