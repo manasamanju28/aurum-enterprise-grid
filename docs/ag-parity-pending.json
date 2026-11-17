@@ -3,9 +3,7 @@
     "findOptions": "searchDetail counts matches in detail grids; Next / Previous do not step into them yet",
     "maxBlocksInCache": "works for the infinite row model; server-side row model still to do",
     "maxConcurrentDatasourceRequests": "works for the infinite row model; server-side row model still to do",
-    "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do",
-    "onToolPanelSizeChanged": "needs resizable tool panels (tool panel batch)",
-    "sideBar": "string and string[] forms, AG tool panel ids / components"
+    "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do"
   },
   "ColDef": {
     "cellDataType": "",
@@ -13,7 +11,6 @@
     "calculatedExpression": "",
     "calculatedColumnReadOnly": "",
     "suppressNavigable": "",
-    "lockVisible": "",
     "suppressFloatingFilterButton": "",
     "dateComponent": "",
     "dateComponentParams": "",
@@ -29,17 +26,11 @@
     "groupHierarchy": "",
     "rowSpan": "",
     "suppressAutoSize": "",
-    "toolPanelClass": "",
-    "suppressColumnsToolPanel": "",
-    "suppressFiltersToolPanel": "",
     "lockPosition": "'left' / 'right'",
     "groupRowValueSetter": "boolean form"
   },
   "ColGroupDef": {
     "headerNameEditable": "",
-    "toolPanelClass": "",
-    "suppressColumnsToolPanel": "",
-    "suppressFiltersToolPanel": "",
     "tooltipComponent": "",
     "tooltipComponentParams": "",
     "autoHeaderHeight": ""
@@ -50,7 +41,5 @@
     "addEventListener": "the grid does not fire column events yet",
     "removeEventListener": "the grid does not fire column events yet"
   },
-  "events": {
-    "toolPanelSizeChanged": "needs resizable tool panels (tool panel batch)"
-  }
+  "events": {}
 }

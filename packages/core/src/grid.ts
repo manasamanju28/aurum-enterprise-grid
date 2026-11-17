@@ -8057,18 +8057,26 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.statusConfig = cfg;
     const boxes = { left: h('div', { class: 'agr-status-left' }), center: h('div', { class: 'agr-status-center' }), right: h('div', { class: 'agr-status-right' }) };
     let customIndex = 0;
+    this.statusByKey.clear();
     for (const p of panels) {
       const box = boxes[p.align ?? 'left'];
       const name = p.statusPanel;
+      const key = p.key ?? (typeof name === 'string' ? name : undefined);
       if (typeof name === 'function') {
         let comp = this.statusComps[customIndex];
         if (!comp) {
-          comp = createComponent(name, { ...p.statusPanelParams, api: this as GridApi<T> }, 'status panel');
+          comp = createComponent(name, { ...p.statusPanelParams, api: this as GridApi<T>, key }, 'status panel');
           this.statusComps[customIndex] = comp;
         }
         customIndex++;
         box.append(h('span', { class: 'agr-status-item agr-status-custom' }, [comp.element]));
+        if (key) this.statusByKey.set(key, comp.instance ?? { getGui: () => comp!.element });
         continue;
+      }
+      if (key) {
+        const before = box.childElementCount;
+        const gui = () => Array.from(box.children).slice(before)[0] as HTMLElement | undefined ?? null;
+        this.statusByKey.set(key, { key, statusPanel: name, getGui: gui });
       }
       if (name === 'agTotalRowCountComponent') box.append(item(rowsItem()));
       else if (name === 'agFilteredRowCountComponent' && filtered != null) box.append(item({ label: this.t('filtered', 'Filtered'), value: filtered.toLocaleString() }));
@@ -8078,6 +8086,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.eStatus.replaceChildren(boxes.left, boxes.center, boxes.right);
     this.eStatus.classList.add('agr-status-panels');
+  }
+
+  private statusByKey = new Map<string, unknown>();
+  /** A status bar panel by its key (statusPanels[].key): your component's instance, or a handle with getGui() for a built-in panel. */
+  getStatusPanel<P = unknown>(key: string): P | undefined {
+    return this.statusByKey.get(key) as P | undefined;
   }
 
   private destroyStatusComps(): void {

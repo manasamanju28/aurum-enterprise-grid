@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 282 | 0 | 0 | 166 |
-| Column properties (ColDef) | 150 | 124 | 0 | 0 | 26 |
-| Column group properties (ColGroupDef) | 28 | 21 | 0 | 0 | 7 |
-| Grid API | 265 | 219 | 0 | 0 | 46 |
+| Grid options | 448 | 285 | 0 | 0 | 163 |
+| Column properties (ColDef) | 150 | 128 | 0 | 0 | 22 |
+| Column group properties (ColGroupDef) | 28 | 24 | 0 | 0 | 4 |
+| Grid API | 265 | 225 | 0 | 0 | 40 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 108 | 0 | 0 | 6 |
+| Events | 114 | 109 | 0 | 0 | 5 |
 
 ## Grid options
 
@@ -19,7 +19,7 @@ Every public option, column property, API method, row-node member, column method
 | --- | --- | --- |
 | `toolbar` | ✗ missing |  |
 | `statusBar` | ✓ |  |
-| `sideBar` | ✗ not working yet | Typed, not working yet: string and string[] forms, AG tool panel ids / components |
+| `sideBar` | ✓ |  |
 | `suppressContextMenu` | ✓ |  |
 | `preventDefaultOnContextMenu` | ✓ |  |
 | `allowContextMenuWithControlKey` | ✓ |  |
@@ -59,7 +59,7 @@ Every public option, column property, API method, row-node member, column method
 | `pivotHeaderHeight` | ✓ |  |
 | `pivotGroupHeaderHeight` | ✓ |  |
 | `hidePaddedHeaderRows` | ✗ missing |  |
-| `allowDragFromColumnsToolPanel` | ✗ missing |  |
+| `allowDragFromColumnsToolPanel` | ✓ |  |
 | `suppressMovableColumns` | ✗ missing |  |
 | `suppressColumnMoveAnimation` | ✗ missing |  |
 | `suppressMoveWhenColumnDragging` | ✗ missing |  |
@@ -384,7 +384,7 @@ Every public option, column property, API method, row-node member, column method
 | `getRowHeight` | ✓ |  |
 | `isFullWidthRow` | ✓ |  |
 | `onToolPanelVisibleChanged` | ✓ |  |
-| `onToolPanelSizeChanged` | ✗ not working yet | Typed, not working yet: needs resizable tool panels (tool panel batch) |
+| `onToolPanelSizeChanged` | ✓ |  |
 | `onColumnMenuVisibleChanged` | ✓ |  |
 | `onContextMenuVisibleChanged` | ✓ |  |
 | `onCutStart` | ✓ |  |
@@ -529,7 +529,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressFillHandle` | ✓ |  |
 | `hide` | ✓ |  |
 | `initialHide` | ✓ |  |
-| `lockVisible` | ✗ not working yet | Typed, not working yet |
+| `lockVisible` | ✓ |  |
 | `lockPosition` | ✗ not working yet | Typed, not working yet: 'left' / 'right' |
 | `suppressMovable` | ✓ |  |
 | `useValueFormatterForExport` | ✓ |  |
@@ -647,9 +647,9 @@ Every public option, column property, API method, row-node member, column method
 | `headerClass` | ✓ |  |
 | `suppressHeaderKeyboardEvent` | ✓ |  |
 | `columnGroupShow` | ✓ |  |
-| `toolPanelClass` | ✗ not working yet | Typed, not working yet |
-| `suppressColumnsToolPanel` | ✗ not working yet | Typed, not working yet |
-| `suppressFiltersToolPanel` | ✗ not working yet | Typed, not working yet |
+| `toolPanelClass` | ✓ |  |
+| `suppressColumnsToolPanel` | ✓ |  |
+| `suppressFiltersToolPanel` | ✓ |  |
 | `tooltipComponent` | ✓ |  |
 | `tooltipComponentParams` | ✓ |  |
 | `pivotKeys` | ✓ |  |
@@ -685,9 +685,9 @@ Every public option, column property, API method, row-node member, column method
 | `headerClass` | ✓ |  |
 | `suppressHeaderKeyboardEvent` | ✓ |  |
 | `columnGroupShow` | ✓ |  |
-| `toolPanelClass` | ✗ not working yet | Typed, not working yet |
-| `suppressColumnsToolPanel` | ✗ not working yet | Typed, not working yet |
-| `suppressFiltersToolPanel` | ✗ not working yet | Typed, not working yet |
+| `toolPanelClass` | ✓ |  |
+| `suppressColumnsToolPanel` | ✓ |  |
+| `suppressFiltersToolPanel` | ✓ |  |
 | `tooltipComponent` | ✗ not working yet | Typed, not working yet |
 | `tooltipComponentParams` | ✗ not working yet | Typed, not working yet |
 | `pivotKeys` | ✓ |  |
@@ -879,18 +879,18 @@ Every public option, column property, API method, row-node member, column method
 | `flushAsyncTransactions` | ✓ |  |
 | `getBestCostNodeSelection` | ✗ missing |  |
 | `isRowDataEmpty` | ✓ |  |
-| `isSideBarVisible` | ✗ missing |  |
+| `isSideBarVisible` | ✓ |  |
 | `setSideBarVisible` | ✓ |  |
-| `setSideBarPosition` | ✗ missing |  |
+| `setSideBarPosition` | ✓ |  |
 | `openToolPanel` | ✓ |  |
 | `closeToolPanel` | ✓ |  |
 | `getOpenedToolPanel` | ✓ |  |
-| `refreshToolPanel` | ✗ missing |  |
-| `isToolPanelShowing` | ✗ missing |  |
+| `refreshToolPanel` | ✓ |  |
+| `isToolPanelShowing` | ✓ |  |
 | `getToolPanelInstance` | ✓ |  |
-| `getSideBar` | ✗ missing |  |
+| `getSideBar` | ✓ |  |
 | `getToolbarItemInstance` | ✗ missing |  |
-| `getStatusPanel` | ✗ missing |  |
+| `getStatusPanel` | ✓ |  |
 | `refreshInfiniteCache` | ✓ |  |
 | `purgeInfiniteCache` | ✓ |  |
 | `getInfiniteRowCount` (deprecated) | ✗ missing |  |
@@ -1151,7 +1151,7 @@ Every public option, column property, API method, row-node member, column method
 | `chartOptionsChanged` | ✗ missing |  |
 | `chartDestroyed` | ✗ missing |  |
 | `toolPanelVisibleChanged` | ✓ |  |
-| `toolPanelSizeChanged` | ✗ not working yet | Typed, not working yet: needs resizable tool panels (tool panel batch) |
+| `toolPanelSizeChanged` | ✓ |  |
 | `modelUpdated` | ✓ |  |
 | `cutStart` | ✓ |  |
 | `cutEnd` | ✓ |  |
