@@ -259,6 +259,7 @@ export const LOCALE_FR: Record<string, string> = {
   pageSizeLabel: 'Taille de page :',
   pagination: 'Pagination',
   pagingSummary: '{0} à {1} sur {2}',
+  pasteBlocked: 'Le collage est bloqué par le navigateur',
   pastedCells: '{0} cellules collées',
   pastedOneCell: '1 cellule collée',
   pendingApproval: ', en attente de validation',

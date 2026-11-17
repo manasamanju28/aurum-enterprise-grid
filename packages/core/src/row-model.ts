@@ -81,6 +81,7 @@ export class ClientRowModel<T = any> {
   /** @internal Group nodes by id, reused so open/closed state survives refreshes. */
   groupCache = new Map<string, RowNode<T>>();
   private detailCache = new Map<string, RowNode<T>>();
+  private masterSeen = new Set<string>();
   private quickCache = new WeakMap<RowNode<T>, string>();
   private idCounter = 0;
   filteredLeafCount = 0;
@@ -215,7 +216,17 @@ export class ClientRowModel<T = any> {
       for (const n of filtered) if (!groupCols.length) n.level = 0;
     }
     if (this.masterDetailOn()) {
-      for (const n of this.leaves) n.master = n.data !== undefined && (options.isRowMaster?.(n.data) ?? true);
+      for (const n of this.leaves) {
+        const wasMaster = n.master;
+        n.master = n.data !== undefined && (options.isRowMaster?.(n.data) ?? true);
+        // a new master row: masterDefaultExpanded / isMasterOpenByDefault decide if it starts open
+        if (n.master && !wasMaster && !this.masterSeen.has(n.id)) {
+          this.masterSeen.add(n.id);
+          const fn = options.isMasterOpenByDefault;
+          const lvl = options.masterDefaultExpanded ?? options.groupDefaultExpanded ?? 0;
+          n.expanded = fn ? !!fn({ rowNode: n }) : lvl === -1 || n.level < lvl;
+        }
+      }
     }
     this.host.getPivotHook()?.(this.root.allLeafChildren);
     if (engine && this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup) && hasEnterpriseFeature('rowGrouping')) {

@@ -260,6 +260,7 @@ export const LOCALE_EN: Record<string, string> = {
   pageSizeLabel: "Page size:",
   pagination: "Pagination",
   pagingSummary: "{0} to {1} of {2}",
+  pasteBlocked: "Pasting is blocked by the browser",
   pastedCells: "Pasted {0} cells",
   pastedOneCell: "Pasted 1 cell",
   pendingApproval: ", pending approval",

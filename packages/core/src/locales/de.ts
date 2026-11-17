@@ -259,6 +259,7 @@ export const LOCALE_DE: Record<string, string> = {
   pageSizeLabel: 'Seitengröße:',
   pagination: 'Seitennavigation',
   pagingSummary: '{0} bis {1} von {2}',
+  pasteBlocked: 'Einfügen wird vom Browser blockiert',
   pastedCells: '{0} Zellen eingefügt',
   pastedOneCell: '1 Zelle eingefügt',
   pendingApproval: ', Genehmigung ausstehend',

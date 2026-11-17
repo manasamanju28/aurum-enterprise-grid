@@ -65,16 +65,17 @@ export function downloadText(fileName: string, text: string, mime = 'text/plain'
  * Tab-separated text for the clipboard, in the format Excel and Google Sheets use: a cell that
  * contains a tab, a line break or starts with a quote is wrapped in quotes, with quotes doubled.
  */
-export function toTsv(rows: string[][]): string {
-  const cell = (v: string) => (/[\t\r\n]|^"/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return rows.map((r) => r.map(cell).join('\t')).join('\n');
+export function toTsv(rows: string[][], delimiter = '\t'): string {
+  const needs = new RegExp(`[${delimiter === '\t' ? '\\t' : delimiter.replace(/[\\\]^-]/g, '\\$&')}\\r\\n]|^"`);
+  const cell = (v: string) => (needs.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return rows.map((r) => r.map(cell).join(delimiter)).join('\n');
 }
 
 /**
  * Parse tab-separated clipboard text (from Excel, Sheets, Numbers or a grid) into a 2D array.
  * Quoted cells may contain tabs and line breaks. One trailing line break is ignored.
  */
-export function parseTsv(text: string): string[][] {
+export function parseTsv(text: string, delimiter = '\t'): string[][] {
   const src = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
   const rows: string[][] = [];
   let row: string[] = [];
@@ -90,7 +91,7 @@ export function parseTsv(text: string): string[][] {
       while (j < n) {
         if (src[j] === '"') {
           if (src[j + 1] === '"') { buf += '"'; j += 2; continue; }
-          closed = j + 1 >= n || src[j + 1] === '\t' || src[j + 1] === '\n';
+          closed = j + 1 >= n || src[j + 1] === delimiter || src[j + 1] === '\n';
           break;
         }
         buf += src[j++];
@@ -100,9 +101,9 @@ export function parseTsv(text: string): string[][] {
         i = j + 1;
       }
     }
-    if (i < n && src[i] !== '\t' && src[i] !== '\n' && !value) {
+    if (i < n && src[i] !== delimiter && src[i] !== '\n' && !value) {
       let j = i;
-      while (j < n && src[j] !== '\t' && src[j] !== '\n') j++;
+      while (j < n && src[j] !== delimiter && src[j] !== '\n') j++;
       value = src.slice(i, j);
       i = j;
     }
@@ -119,9 +120,9 @@ export function parseTsv(text: string): string[][] {
 }
 
 /** Copy text: the async Clipboard API, falling back to a hidden textarea where it is unavailable (plain http, older browsers). */
-export async function writeClipboard(text: string): Promise<boolean> {
+export async function writeClipboard(text: string, suppressApi = false): Promise<boolean> {
   try {
-    if (navigator.clipboard?.writeText) {
+    if (!suppressApi && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
       return true;
     }

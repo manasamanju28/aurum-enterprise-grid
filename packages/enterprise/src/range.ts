@@ -1,4 +1,4 @@
-import { toTsv, type Grid, type GridModule } from '@aurum-grid/core';
+import { type Grid, type GridModule } from '@aurum-grid/core';
 
 export interface CellRange {
   startRow: number;
@@ -11,6 +11,10 @@ declare module '@aurum-grid/core' {
   interface Grid<T> {
     getCellRanges(): CellRange[];
     clearRangeSelection(): void;
+    /** Clear every cell range (AG Grid name). */
+    clearCellSelection(): void;
+    /** Copy the top row of the range into the rows below it. */
+    copySelectedRangeDown(): number;
     addCellRange(params: { rowStartIndex: number; rowEndIndex: number; columnStart: string; columnEnd: string }): void;
     getRangeAggregates(): RangeAggregates | null;
     getRangeData(): { headers: string[]; rows: unknown[][]; formatted: string[][] } | null;
@@ -62,6 +66,11 @@ export const RangeSelectionModule: GridModule = {
   install(grid: Grid<any>) {
     let anchor: Anchor | null = null;
     let end: Anchor | null = null;
+    // finished ranges kept while Ctrl/Cmd+dragging a new one (AG Grid multiple ranges)
+    let extra: Array<{ r0: number; r1: number; c0: number; c1: number }> = [];
+    let resizing = false;
+    const csOpts = () => (typeof grid.options.cellSelection === 'object' ? grid.options.cellSelection : {});
+    const multiOk = () => !csOpts().suppressMultiRanges;
     let dragging = false;
     // fill handle
     let filling = false;
@@ -97,28 +106,82 @@ export const RangeSelectionModule: GridModule = {
       const b = bounds();
       return !!b && (b.r0 !== b.r1 || b.c0 !== b.c1);
     };
-    const changed = () => {
+    const allBounds = () => {
+      const b = bounds();
+      return b && (isMulti() || extra.length) ? [...extra, b] : [...extra];
+    };
+    const changed = (finished = true) => {
       grid.renderRows(true);
       grid.renderStatusBar();
-      grid.dispatch('rangeSelectionChanged', { ranges: api.getCellRanges() } as never);
+      if (csOpts().enableHeaderHighlight) highlightHeaders();
+      const ranges = api.getCellRanges();
+      grid.dispatch('rangeSelectionChanged', { ranges, started: !finished, finished } as never);
+      grid.dispatch('cellSelectionChanged', { ranges, started: !finished, finished } as never);
+    };
+    /** cellSelection.enableHeaderHighlight: mark the headers of columns in a range. */
+    const highlightHeaders = () => {
+      const cols = new Set<string>();
+      const displayed = grid.getAllDisplayedColumns();
+      for (const b of allBounds()) for (let c = b.c0; c <= b.c1; c++) if (displayed[c]) cols.add(displayed[c].colId);
+      grid.eHeader.querySelectorAll<HTMLElement>('.agr-header-cell[data-col-id]').forEach((el) => {
+        el.classList.toggle('agr-header-range-highlight', cols.has(el.dataset.colId!));
+      });
+    };
+    const toRange = (b: { r0: number; r1: number; c0: number; c1: number }): CellRange => ({
+      startRow: b.r0, endRow: b.r1,
+      columns: grid.getAllDisplayedColumns().slice(b.c0, b.c1 + 1).map((c) => c.colId),
+    });
+    const cellsOf = (list: Array<{ r0: number; r1: number; c0: number; c1: number }>) => {
+      const displayed = grid.getAllDisplayedColumns();
+      const out: Array<{ node: any; col: any }> = [];
+      const seen = new Set<string>();
+      for (const b of list) {
+        for (let r = b.r0; r <= b.r1; r++) {
+          const node = grid.getDisplayedRowAtIndex(r);
+          if (!node) continue;
+          for (let c = b.c0; c <= b.c1; c++) {
+            const col = displayed[c];
+            const k = `${r}:${c}`;
+            if (col && !seen.has(k)) { seen.add(k); out.push({ node, col }); }
+          }
+        }
+      }
+      return out;
     };
 
     const api = {
       getCellRanges(): CellRange[] {
-        const b = bounds();
-        if (!b || !isMulti()) return [];
-        const cols = grid.getAllDisplayedColumns().slice(b.c0, b.c1 + 1).map((c) => c.colId);
-        return [{ startRow: b.r0, endRow: b.r1, columns: cols }];
+        return allBounds().map(toRange);
       },
       clearRangeSelection() {
-        if (!anchor) return;
+        if (!anchor && !extra.length) return;
         anchor = end = null;
+        extra = [];
         changed();
       },
+      clearCellSelection() {
+        api.clearRangeSelection();
+      },
+      /** Add a range (kept with the others unless cellSelection.suppressMultiRanges). */
       addCellRange(p: { rowStartIndex: number; rowEndIndex: number; columnStart: string; columnEnd: string }) {
+        const b = bounds();
+        if (b && multiOk() && (isMulti() || extra.length)) extra.push(b);
+        else extra = [];
         anchor = { row: p.rowStartIndex, col: colIndex(p.columnStart) };
         end = { row: p.rowEndIndex, col: colIndex(p.columnEnd) };
         changed();
+      },
+      copySelectedRangeDown(): number {
+        const b = bounds();
+        if (!b || b.r1 <= b.r0) return 0;
+        const keepA = anchor, keepE = end;
+        anchor = { row: b.r0, col: b.c0 };
+        end = { row: b.r0, col: b.c1 };
+        const n = api.fillRange('down', b.r1, 'copy');
+        anchor = keepA;
+        end = keepE;
+        changed();
+        return n;
       },
       getRangeData() {
         const b = bounds();
@@ -170,6 +233,26 @@ export const RangeSelectionModule: GridModule = {
             fillSeries(src, targets.length, mode).forEach((v, k) => changes.push({ node, colId: cols[targets[k]].colId, value: v }));
           }
         }
+        // cellSelection.handle.setFillValue: your own value for each filled cell (false = use ours)
+        const setFill = csOpts().handle?.setFillValue;
+        if (setFill) {
+          const byCol = new Map<string, number>();
+          for (const ch of changes) {
+            const k = (byCol.get(ch.colId) ?? 0) + 1;
+            byCol.set(ch.colId, k);
+            const column = grid.getColumn(ch.colId)!;
+            const init = dir === 'down' || dir === 'up'
+              ? Array.from({ length: b.r1 - b.r0 + 1 }, (_, i) => val(b.r0 + i, colIndex(ch.colId)))
+              : Array.from({ length: b.c1 - b.c0 + 1 }, (_, i) => val(grid.getAllDisplayedColumns().length ? (ch.node.rowIndex ?? 0) : 0, b.c0 + i));
+            try {
+              const v = setFill({ event: null, values: [...init, ch.value], initialValues: init, initialNonAggregatedValues: init, initialFormattedValues: init.map((x) => (x == null ? '' : String(x))), currentIndex: k - 1, currentCellValue: grid.getCellValue(ch.node, ch.colId), direction: dir, column, rowNode: ch.node, api: grid } as never);
+              if (v !== false) ch.value = v;
+            } catch (err) {
+              console.error('Aurum Grid: setFillValue threw', err);
+            }
+          }
+        }
+        grid.dispatch('fillStart' as never, { direction: dir } as never);
         const { applied, rejected } = grid.setCellValues(changes, 'fill');
         // the range grows to cover what was filled, as in Excel
         anchor = { row: dir === 'up' ? to : b.r0, col: dir === 'left' ? to : b.c0 };
@@ -180,11 +263,13 @@ export const RangeSelectionModule: GridModule = {
         return applied;
       },
       getRangeAggregates(): RangeAggregates | null {
-        const data = api.getRangeData();
-        if (!data) return null;
+        // across every range (each cell once), as AG Grid's status bar does
+        const list = allBounds();
+        if (!list.length) return null;
+        const values = cellsOf(list).map(({ node, col }) => grid.getCellValue(node, col.colId));
         const nums: number[] = [];
         let count = 0;
-        for (const row of data.rows) for (const v of row) {
+        for (const v of values) {
           if (v == null || v === '') continue;
           count++;
           if (typeof v === 'number' && Number.isFinite(v)) nums.push(v);
@@ -200,6 +285,16 @@ export const RangeSelectionModule: GridModule = {
     };
     Object.assign(grid, api);
 
+    /** Fill-handle reduction: clear the rows (dir 'up') or columns ('left') past `keep` and shrink the range. */
+    const reduce = (dir: FillDir, keep: number) => {
+      const b = bounds();
+      if (!b) return;
+      const cut = dir === 'up' ? { r0: keep + 1, r1: b.r1, c0: b.c0, c1: b.c1 } : { r0: b.r0, r1: b.r1, c0: keep + 1, c1: b.c1 };
+      grid.clearCells(cellsOf([cut]), 'fill');
+      anchor = { row: b.r0, col: b.c0 };
+      end = dir === 'up' ? { row: keep, col: b.c1 } : { row: b.r1, col: keep };
+      changed();
+    };
     const onDown = (e: MouseEvent, pos: { rowIndex: number; colId: string }) => {
       const c = colIndex(pos.colId);
       // fill handle: a press on the small square at the corner of the range
@@ -218,7 +313,8 @@ export const RangeSelectionModule: GridModule = {
             filling = false;
             const t = fillTo;
             fillTo = null;
-            if (t) api.fillRange(t.dir, t.to, (ev.altKey || fillAlt) ? 'copy' : 'series');
+            if (t && t.to < 0) reduce(t.dir, -t.to - 1);
+            else if (t) api.fillRange(t.dir, t.to, (ev.altKey || fillAlt) ? 'copy' : 'series');
             else changed();
           };
           document.addEventListener('pointerup', up);
@@ -228,6 +324,37 @@ export const RangeSelectionModule: GridModule = {
       if ((e.target as HTMLElement).closest('input, button, .agr-row-drag-handle')) return false;
       // enableCellTextSelection: let the browser select text instead of starting a range drag
       if (grid.options.enableCellTextSelection && !e.shiftKey && !e.ctrlKey && !e.metaKey) return false;
+      // cellSelection.handle.mode 'range': drag the corner to resize the range
+      if (!fillOn() && cellEl?.classList.contains('agr-range-handle')) {
+        const r = cellEl.getBoundingClientRect();
+        if (e.clientX >= r.right - 12 && e.clientY >= r.bottom - 12) {
+          resizing = true;
+          e.preventDefault();
+          const up = () => {
+            document.removeEventListener('pointerup', up);
+            resizing = false;
+            changed(true);
+          };
+          document.addEventListener('pointerup', up);
+          return true;
+        }
+      }
+      // Ctrl / Cmd + press: start another range and keep the current ones
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && multiOk() && anchor) {
+        const b = bounds();
+        if (b) extra.push(b);
+        anchor = { row: pos.rowIndex, col: c };
+        end = { row: pos.rowIndex, col: c };
+        dragging = true;
+        const up = () => {
+          dragging = false;
+          document.removeEventListener('pointerup', up);
+          changed(true);
+        };
+        document.addEventListener('pointerup', up);
+        changed(false);
+        return false;
+      }
       if (e.shiftKey) {
         const f = grid.getFocusedCell();
         anchor = anchor ?? (f ? { row: f.rowIndex, col: colIndex(f.colId) } : { row: pos.rowIndex, col: c });
@@ -237,10 +364,14 @@ export const RangeSelectionModule: GridModule = {
       }
       anchor = { row: pos.rowIndex, col: c };
       end = { row: pos.rowIndex, col: c };
+      const hadExtra = extra.length > 0;
+      extra = [];
+      if (hadExtra) changed();
       dragging = true;
       const up = () => {
         dragging = false;
         document.removeEventListener('pointerup', up);
+        if (isMulti()) grid.dispatch('cellSelectionChanged', { ranges: api.getCellRanges(), started: false, finished: true } as never);
       };
       document.addEventListener('pointerup', up);
       if (isMulti()) changed();
@@ -258,10 +389,13 @@ export const RangeSelectionModule: GridModule = {
         const vert = Math.max(downBy, upBy), horiz = Math.max(rightBy, leftBy);
         if (d !== 'x' && vert > 0 && vert >= horiz) next = downBy > 0 ? { dir: 'down', to: pos.rowIndex } : { dir: 'up', to: pos.rowIndex };
         else if (d !== 'y' && horiz > 0) next = rightBy > 0 ? { dir: 'right', to: c } : { dir: 'left', to: c };
+        // dragging back inside the range: those rows / columns are cleared on release (Excel), unless suppressClearOnFillReduction
+        else if (!csOpts().handle?.suppressClearOnFillReduction && d !== 'x' && pos.rowIndex < b.r1 && pos.rowIndex >= b.r0 && c >= b.c0 && c <= b.c1 && b.r1 > b.r0) next = { dir: 'up', to: -(pos.rowIndex + 1) };
+        else if (!csOpts().handle?.suppressClearOnFillReduction && d !== 'y' && c < b.c1 && c >= b.c0 && pos.rowIndex >= b.r0 && pos.rowIndex <= b.r1 && b.c1 > b.c0) next = { dir: 'left', to: -(c + 1) };
         if (JSON.stringify(next) !== JSON.stringify(fillTo)) { fillTo = next; grid.renderRows(true); }
         return;
       }
-      if (!dragging || !anchor) return;
+      if ((!dragging && !resizing) || !anchor) return;
       const next = { row: pos.rowIndex, col: colIndex(pos.colId) };
       if (end && end.row === next.row && end.col === next.col) return;
       end = next;
@@ -319,7 +453,10 @@ export const RangeSelectionModule: GridModule = {
       if (!b) return out;
       // colDef.suppressFillHandle: no handle on that column's corner cell
       if (rowIndex === b.r1 && c === b.c1 && !filling && !grid.getAllDisplayedColumns()[c]?.colDef.suppressFillHandle) out.push('agr-fill-corner');
-      if (fillTo) {
+      if (fillTo && fillTo.to < 0) {
+        const keep = -fillTo.to - 1;
+        if (fillTo.dir === 'up' ? rowIndex > keep && rowIndex <= b.r1 && c >= b.c0 && c <= b.c1 : c > keep && c <= b.c1 && rowIndex >= b.r0 && rowIndex <= b.r1) out.push('agr-fill-reduce');
+      } else if (fillTo) {
         const t = fillTo;
         const inRows = t.dir === 'down' ? rowIndex > b.r1 && rowIndex <= t.to : t.dir === 'up' ? rowIndex < b.r0 && rowIndex >= t.to : rowIndex >= b.r0 && rowIndex <= b.r1;
         const inCols = t.dir === 'right' ? c > b.c1 && c <= t.to : t.dir === 'left' ? c < b.c0 && c >= t.to : c >= b.c0 && c <= b.c1;
@@ -330,15 +467,21 @@ export const RangeSelectionModule: GridModule = {
     const cellClass = (_node: unknown, col: { colId: string }, rowIndex: number) => {
       const c = colIndex(col.colId);
       const fc = fillClass(c, rowIndex);
-      const b = bounds();
-      if (!b || !isMulti()) return fc.length ? fc.join(' ') : null;
-      if (rowIndex < b.r0 || rowIndex > b.r1 || c < b.c0 || c > b.c1) return fc.length ? fc.join(' ') : null;
+      const list = allBounds();
+      const hits = list.filter((b) => rowIndex >= b.r0 && rowIndex <= b.r1 && c >= b.c0 && c <= b.c1);
+      if (!hits.length) return fc.length ? fc.join(' ') : null;
       const edges = ['agr-cell-range', ...fc];
-      if (rowIndex === b.r0) edges.push('agr-range-top');
-      if (rowIndex === b.r1) edges.push('agr-range-bottom');
-      if (c === b.c0) edges.push('agr-range-left');
-      if (c === b.c1) edges.push('agr-range-right');
-      return edges.join(' ');
+      // overlapping ranges get a deeper shade (agr-range-2, -3, -4)
+      if (hits.length > 1) edges.push(`agr-range-${Math.min(4, hits.length)}`);
+      for (const b of hits) {
+        if (rowIndex === b.r0) edges.push('agr-range-top');
+        if (rowIndex === b.r1) edges.push('agr-range-bottom');
+        if (c === b.c0) edges.push('agr-range-left');
+        if (c === b.c1) edges.push('agr-range-right');
+      }
+      const active = bounds();
+      if (!fillOn() && csOpts().handle?.mode === 'range' && active && rowIndex === active.r1 && c === active.c1) edges.push('agr-range-handle');
+      return [...new Set(edges)].join(' ');
     };
     const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
     const status = () => {
@@ -350,12 +493,18 @@ export const RangeSelectionModule: GridModule = {
       }
       return items;
     };
-    const copy = () => {
+    const copy = (includeHeaders?: boolean) => {
       const d = api.getRangeData();
       if (!d) return null;
       const displayed = grid.getAllDisplayedColumns();
       const b = bounds()!;
-      return toTsv(d.formatted.map((r, ri) => r.map((v, ci) => grid.clipboardText(displayed[b.c0 + ci], grid.getDisplayedRowAtIndex(b.r0 + ri) ?? null, v))));
+      const rows = d.formatted.map((r, ri) => r.map((v, ci) => grid.clipboardText(displayed[b.c0 + ci], grid.getDisplayedRowAtIndex(b.r0 + ri) ?? null, v)));
+      const head = grid.clipboardHeaderRows(displayed.slice(b.c0, b.c1 + 1), !!includeHeaders);
+      return grid.clipboardJoin([...head, ...rows]);
+    };
+    const cut = () => {
+      const list = allBounds();
+      return list.length ? cellsOf(list) : null;
     };
     grid.hooks.cellMouseDown.add(onDown);
     grid.hooks.cellMouseOver.add(onOver);
@@ -363,6 +512,30 @@ export const RangeSelectionModule: GridModule = {
     grid.hooks.cellClass.add(cellClass as never);
     grid.hooks.statusBarItems.add(status);
     grid.hooks.copyText.add(copy);
+    grid.hooks.cutCells.add(cut);
+    // cellSelection.enableColumnSelection: a header click selects the whole column as a range
+    const onHeaderClick = (e: MouseEvent) => {
+      if (!csOpts().enableColumnSelection) return;
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('.agr-header-cell[data-col-id]');
+      if (!cell || (e.target as HTMLElement).closest('button, input, .agr-resize-handle')) return;
+      const last = grid.getDisplayedRowCount() - 1;
+      if (last < 0) return;
+      const c = colIndex(cell.dataset.colId!);
+      if (c < 0) return;
+      if ((e.ctrlKey || e.metaKey) && multiOk()) {
+        const b = bounds();
+        if (b) extra.push(b);
+      } else if (e.shiftKey && anchor) {
+        end = { row: last, col: c };
+        anchor = { row: 0, col: anchor.col };
+        changed();
+        return;
+      } else extra = [];
+      anchor = { row: 0, col: c };
+      end = { row: last, col: c };
+      changed();
+    };
+    grid.eHeader.addEventListener('click', onHeaderClick, true);
     /**
      * Paste into a cell range like a spreadsheet: one copied value fills the whole range, a block that
      * fits the range a whole number of times is repeated, anything else is pasted at the range's top-left.
@@ -405,6 +578,8 @@ export const RangeSelectionModule: GridModule = {
       grid.hooks.cellClass.delete(cellClass as never);
       grid.hooks.statusBarItems.delete(status);
       grid.hooks.copyText.delete(copy);
+      grid.hooks.cutCells.delete(cut);
+      grid.eHeader.removeEventListener('click', onHeaderClick, true);
       grid.hooks.paste.delete(paste);
       for (const k of Object.keys(api)) delete (grid as any)[k];
     };

@@ -95,3 +95,10 @@
 .agr-cell.agr-fill-corner::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; background: var(--agr-accent); box-shadow: 0 0 0 1px var(--agr-bg); cursor: crosshair; z-index: 2; }
 .agr-cell.agr-fill-preview { box-shadow: inset 0 0 0 1px var(--agr-accent); background-image: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--agr-accent) 10%, transparent) 6px 8px); }
 @media (forced-colors: active) { .agr-cell.agr-fill-corner::after { background: Highlight; } .agr-cell.agr-fill-preview { outline: 1px dashed Highlight; outline-offset: -2px; } }
+
+/* several ranges: overlaps get deeper; header highlight; range-resize handle; fill reduction */
+.agr-cell-range.agr-range-2 { background-image: linear-gradient(var(--agr-range-bg), var(--agr-range-bg)), linear-gradient(var(--agr-range-bg), var(--agr-range-bg)); }
+.agr-cell-range.agr-range-3, .agr-cell-range.agr-range-4 { background-image: linear-gradient(var(--agr-range-bg), var(--agr-range-bg)), linear-gradient(var(--agr-range-bg), var(--agr-range-bg)), linear-gradient(var(--agr-range-bg), var(--agr-range-bg)); }
+.agr-header-cell.agr-header-range-highlight { background-image: linear-gradient(var(--agr-range-bg), var(--agr-range-bg)); }
+.agr-cell.agr-range-handle::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; border: 1px solid var(--agr-accent); background: var(--agr-bg); cursor: nwse-resize; z-index: 2; }
+.agr-cell.agr-fill-reduce { opacity: 0.45; }

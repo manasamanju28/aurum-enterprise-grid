@@ -201,6 +201,10 @@
   transform: translateX(var(--agr-sl)); padding: 10px 16px 12px 48px; overflow: auto;
   border-left: 3px solid var(--agr-accent);
 }
+/* embedFullWidthRows: the detail scrolls sideways with the columns */
+.agr-detail-inner.agr-detail-embedded { width: var(--agr-cols-w, var(--agr-vw)); transform: none; }
+.agr-detail-grid-host { height: 100%; }
+.agr-detail-grid-host > .agr-root, .agr-detail-template .agr-root { height: 100%; }
 .agr-stub-cell {
   position: absolute; inset: 0 auto 0 0; width: var(--agr-vw); transform: translateX(var(--agr-sl));
   display: flex; align-items: center; gap: 12px; padding: 0 var(--agr-cell-px);

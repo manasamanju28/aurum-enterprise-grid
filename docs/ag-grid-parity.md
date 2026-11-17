@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 168 | 0 | 0 | 280 |
+| Grid options | 448 | 195 | 0 | 0 | 253 |
 | Column properties (ColDef) | 150 | 111 | 0 | 0 | 39 |
 | Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
-| Grid API | 265 | 188 | 0 | 0 | 77 |
+| Grid API | 265 | 197 | 0 | 0 | 68 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 55 | 0 | 0 | 59 |
+| Events | 114 | 66 | 0 | 0 | 48 |
 
 ## Grid options
 
@@ -34,15 +34,15 @@ Every public option, column property, API method, row-node member, column method
 | `tooltipShowMode` | ✓ |  |
 | `tooltipInteraction` | ✓ |  |
 | `popupParent` | ✗ missing |  |
-| `copyHeadersToClipboard` | ✗ missing |  |
-| `copyGroupHeadersToClipboard` | ✗ missing |  |
-| `clipboardDelimiter` | ✗ missing |  |
+| `copyHeadersToClipboard` | ✓ |  |
+| `copyGroupHeadersToClipboard` | ✓ |  |
+| `clipboardDelimiter` | ✓ |  |
 | `suppressCopyRowsToClipboard` (deprecated) | ✗ missing |  |
 | `suppressCopySingleCellRanges` (deprecated) | ✗ missing |  |
-| `suppressLastEmptyLineOnPaste` | ✗ missing |  |
+| `suppressLastEmptyLineOnPaste` | ✓ |  |
 | `suppressClipboardPaste` | ✓ |  |
-| `suppressClipboardApi` | ✗ missing |  |
-| `suppressCutToClipboard` | ✗ missing |  |
+| `suppressClipboardApi` | ✓ |  |
+| `suppressCutToClipboard` | ✓ |  |
 | `columnDefs` | ✓ |  |
 | `defaultColDef` | ✓ |  |
 | `defaultColGroupDef` | ✓ |  |
@@ -84,7 +84,7 @@ Every public option, column property, API method, row-node member, column method
 | `stopEditingWhenCellsLoseFocus` | ✓ |  |
 | `enterNavigatesVertically` | ✗ missing |  |
 | `enterNavigatesVerticallyAfterEdit` | ✗ missing |  |
-| `enableCellEditingOnBackspace` | ✗ missing |  |
+| `enableCellEditingOnBackspace` | ✓ |  |
 | `undoRedoCellEditing` | ✓ |  |
 | `undoRedoCellEditingLimit` | ✓ |  |
 | `defaultCsvExportParams` | ✗ missing |  |
@@ -95,7 +95,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressPdfExport` | ✗ missing |  |
 | `excelStyles` | ✗ missing |  |
 | `findSearchValue` | ✓ |  |
-| `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail needs master / detail grids (not built yet) |
+| `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail counts matches in detail grids; Next / Previous do not step into them yet |
 | `quickFilterText` | ✓ |  |
 | `cacheQuickFilter` | ✗ missing |  |
 | `includeHiddenColumnsInQuickFilter` | ✗ missing |  |
@@ -125,12 +125,12 @@ Every public option, column property, API method, row-node member, column method
 | `loadingCellRendererSelector` | ✗ missing |  |
 | `localeText` | ✓ |  |
 | `masterDetail` | ✓ |  |
-| `keepDetailRows` | ✗ missing |  |
-| `keepDetailRowsCount` | ✗ missing |  |
+| `keepDetailRows` | ✓ |  |
+| `keepDetailRowsCount` | ✓ |  |
 | `detailCellRenderer` | ✓ |  |
-| `detailCellRendererParams` | ✗ missing |  |
+| `detailCellRendererParams` | ✓ |  |
 | `detailRowHeight` | ✓ |  |
-| `detailRowAutoHeight` | ✗ missing |  |
+| `detailRowAutoHeight` | ✓ |  |
 | `context` | ✓ |  |
 | `alignedGrids` | ✗ missing |  |
 | `tabIndex` | ✗ missing |  |
@@ -214,10 +214,10 @@ Every public option, column property, API method, row-node member, column method
 | `dragAndDropImageComponentParams` | ✗ missing |  |
 | `fullWidthCellRenderer` | ✓ |  |
 | `fullWidthCellRendererParams` | ✓ |  |
-| `embedFullWidthRows` | ✗ missing |  |
+| `embedFullWidthRows` | ✓ |  |
 | `groupDisplayType` | ✓ |  |
 | `groupDefaultExpanded` | ✓ |  |
-| `masterDefaultExpanded` | ✗ missing |  |
+| `masterDefaultExpanded` | ✓ |  |
 | `autoGroupColumnDef` | ✓ |  |
 | `groupMaintainOrder` | ✗ missing |  |
 | `groupSelectsChildren` (deprecated) | ✗ missing |  |
@@ -337,11 +337,11 @@ Every public option, column property, API method, row-node member, column method
 | `postProcessPopup` | ✗ missing |  |
 | `processUnpinnedColumns` | ✗ missing |  |
 | `processCellForClipboard` | ✓ |  |
-| `processHeaderForClipboard` | ✗ missing |  |
-| `processGroupHeaderForClipboard` | ✗ missing |  |
+| `processHeaderForClipboard` | ✓ |  |
+| `processGroupHeaderForClipboard` | ✓ |  |
 | `processCellFromClipboard` | ✓ |  |
-| `sendToClipboard` | ✗ missing |  |
-| `processDataFromClipboard` | ✗ missing |  |
+| `sendToClipboard` | ✓ |  |
+| `processDataFromClipboard` | ✓ |  |
 | `isExternalFilterPresent` | ✓ |  |
 | `doesExternalFilterPass` | ✓ |  |
 | `getChartToolbarItems` | ✗ missing |  |
@@ -357,7 +357,7 @@ Every public option, column property, API method, row-node member, column method
 | `paginationNumberFormatter` | ✗ missing |  |
 | `getGroupRowAgg` | ✗ missing |  |
 | `isGroupOpenByDefault` | ✓ |  |
-| `isMasterOpenByDefault` | ✗ missing |  |
+| `isMasterOpenByDefault` | ✓ |  |
 | `ssrmExpandAllAffectsAllRows` | ✗ missing |  |
 | `initialGroupOrderComparator` | ✗ missing |  |
 | `processPivotResultColDef` | ✗ missing |  |
@@ -387,10 +387,10 @@ Every public option, column property, API method, row-node member, column method
 | `onToolPanelSizeChanged` | ✗ missing |  |
 | `onColumnMenuVisibleChanged` | ✗ missing |  |
 | `onContextMenuVisibleChanged` | ✗ missing |  |
-| `onCutStart` | ✗ missing |  |
-| `onCutEnd` | ✗ missing |  |
-| `onPasteStart` | ✗ missing |  |
-| `onPasteEnd` | ✗ missing |  |
+| `onCutStart` | ✓ |  |
+| `onCutEnd` | ✓ |  |
+| `onPasteStart` | ✓ |  |
+| `onPasteEnd` | ✓ |  |
 | `onCalculatedColumnCreated` | ✗ missing |  |
 | `onCalculatedColumnChanged` | ✗ missing |  |
 | `onCalculatedColumnExpressionChanged` (deprecated) | ✗ missing |  |
@@ -431,12 +431,12 @@ Every public option, column property, API method, row-node member, column method
 | `onUndoEnded` | ✗ missing |  |
 | `onRedoStarted` | ✗ missing |  |
 | `onRedoEnded` | ✗ missing |  |
-| `onCellSelectionDeleteStart` | ✗ missing |  |
-| `onCellSelectionDeleteEnd` | ✗ missing |  |
-| `onRangeDeleteStart` (deprecated) | ✗ missing |  |
-| `onRangeDeleteEnd` (deprecated) | ✗ missing |  |
-| `onFillStart` | ✗ missing |  |
-| `onFillEnd` | ✗ missing |  |
+| `onCellSelectionDeleteStart` | ✓ |  |
+| `onCellSelectionDeleteEnd` | ✓ |  |
+| `onRangeDeleteStart` (deprecated) | ✓ |  |
+| `onRangeDeleteEnd` (deprecated) | ✓ |  |
+| `onFillStart` | ✓ |  |
+| `onFillEnd` | ✓ |  |
 | `onFilterOpened` | ✗ missing |  |
 | `onFilterChanged` | ✓ |  |
 | `onFilterModified` | ✗ missing |  |
@@ -494,7 +494,7 @@ Every public option, column property, API method, row-node member, column method
 | `onSelectionChanged` | ✓ |  |
 | `onCellContextMenu` | ✓ |  |
 | `onRangeSelectionChanged` (deprecated) | ✓ |  |
-| `onCellSelectionChanged` | ✗ missing |  |
+| `onCellSelectionChanged` | ✓ |  |
 | `onTooltipShow` | ✓ |  |
 | `onTooltipHide` | ✓ |  |
 | `onSortChanged` | ✓ |  |
@@ -919,7 +919,7 @@ Every public option, column property, API method, row-node member, column method
 | `getCellRanges` | ✓ |  |
 | `addCellRange` | ✓ |  |
 | `clearRangeSelection` (deprecated) | ✓ |  |
-| `clearCellSelection` | ✗ missing |  |
+| `clearCellSelection` | ✓ |  |
 | `getServerSideSelectionState` | ✗ missing |  |
 | `setServerSideSelectionState` | ✗ missing |  |
 | `applyServerSideTransaction` | ✓ |  |
@@ -932,10 +932,10 @@ Every public option, column property, API method, row-node member, column method
 | `showContextMenu` | ✗ missing |  |
 | `showColumnChooser` | ✗ missing |  |
 | `hideColumnChooser` | ✗ missing |  |
-| `addDetailGridInfo` | ✗ missing |  |
-| `removeDetailGridInfo` | ✗ missing |  |
-| `getDetailGridInfo` | ✗ missing |  |
-| `forEachDetailGridInfo` | ✗ missing |  |
+| `addDetailGridInfo` | ✓ |  |
+| `removeDetailGridInfo` | ✓ |  |
+| `getDetailGridInfo` | ✓ |  |
+| `forEachDetailGridInfo` | ✓ |  |
 | `refreshFormulas` | ✗ missing |  |
 | `openCalculatedColumnDialog` | ✗ missing |  |
 | `openAddCalculatedColumnDialog` | ✗ missing |  |
@@ -948,11 +948,11 @@ Every public option, column property, API method, row-node member, column method
 | `getDataAsPdf` | ✗ missing |  |
 | `exportDataAsPdf` | ✓ |  |
 | `copyToClipboard` | ✓ |  |
-| `cutToClipboard` | ✗ missing |  |
+| `cutToClipboard` | ✓ |  |
 | `copySelectedRowsToClipboard` | ✓ |  |
-| `copySelectedRangeToClipboard` | ✗ missing |  |
-| `copySelectedRangeDown` | ✗ missing |  |
-| `pasteFromClipboard` | ✗ missing |  |
+| `copySelectedRangeToClipboard` | ✓ |  |
+| `copySelectedRangeDown` | ✓ |  |
+| `pasteFromClipboard` | ✓ |  |
 | `getChartModels` | ✗ missing |  |
 | `getChartRef` | ✗ missing |  |
 | `getChartImageDataURL` | ✗ missing |  |
@@ -1145,7 +1145,7 @@ Every public option, column property, API method, row-node member, column method
 | `pinnedRowDataChanged` | ✓ |  |
 | `pinnedRowsChanged` | ✗ missing |  |
 | `rangeSelectionChanged` | ✓ |  |
-| `cellSelectionChanged` | ✗ missing |  |
+| `cellSelectionChanged` | ✓ |  |
 | `chartCreated` | ✗ missing |  |
 | `chartRangeSelectionChanged` | ✗ missing |  |
 | `chartOptionsChanged` | ✗ missing |  |
@@ -1153,21 +1153,21 @@ Every public option, column property, API method, row-node member, column method
 | `toolPanelVisibleChanged` | ✗ missing |  |
 | `toolPanelSizeChanged` | ✗ missing |  |
 | `modelUpdated` | ✓ |  |
-| `cutStart` | ✗ missing |  |
-| `cutEnd` | ✗ missing |  |
-| `pasteStart` | ✗ missing |  |
-| `pasteEnd` | ✗ missing |  |
+| `cutStart` | ✓ |  |
+| `cutEnd` | ✓ |  |
+| `pasteStart` | ✓ |  |
+| `pasteEnd` | ✓ |  |
 | `calculatedColumnCreated` | ✗ missing |  |
 | `calculatedColumnChanged` | ✗ missing |  |
 | `calculatedColumnExpressionChanged` | ✗ missing |  |
 | `calculatedColumnRemoved` | ✗ missing |  |
 | `calculatedColumnValidationStateChanged` | ✗ missing |  |
-| `fillStart` | ✗ missing |  |
-| `fillEnd` | ✗ missing |  |
-| `cellSelectionDeleteStart` | ✗ missing |  |
-| `cellSelectionDeleteEnd` | ✗ missing |  |
-| `rangeDeleteStart` | ✗ missing |  |
-| `rangeDeleteEnd` | ✗ missing |  |
+| `fillStart` | ✓ |  |
+| `fillEnd` | ✓ |  |
+| `cellSelectionDeleteStart` | ✓ |  |
+| `cellSelectionDeleteEnd` | ✓ |  |
+| `rangeDeleteStart` | ✓ |  |
+| `rangeDeleteEnd` | ✓ |  |
 | `undoStarted` | ✗ missing |  |
 | `undoEnded` | ✗ missing |  |
 | `redoStarted` | ✗ missing |  |

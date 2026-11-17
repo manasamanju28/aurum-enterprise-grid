@@ -23,7 +23,7 @@ import { inferColumnDefs } from './auto-columns.js';
 import { RowDragController } from './row-drag.js';
 import { toCsv, toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
 import {
-  h, icon, iconFromMarkup, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
+  h, icon, iconFromMarkup, templateFromMarkup, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
   localIsoDate,
 } from './utils.js';
 import type {
@@ -32,7 +32,7 @@ import type {
   GridState, ICellRendererComp, MenuItemDef, RowTransaction, RowTransactionResult, SortModelItem, ThemeTokens,
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
   HeaderComponentParams, IFilter, FilterComponentParams, GridComponent, StatusPanelDef, ShowValuesAs,
-  QuickAccessItem, QuickAccessBuiltIn, CellNote, Note,
+  QuickAccessItem, QuickAccessBuiltIn, CellNote, Note, DetailGridInfo,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -48,7 +48,9 @@ export interface GridHooks<T> {
   beforeCopy: Set<(text: string, source: 'keyboard' | 'menu' | 'api') => string | null>;
   contextMenuItems: Set<(params: GetContextMenuItemsParams<T>) => MenuItemDef[]>;
   columnMenuItems: Set<(col: Column<T>) => MenuItemDef[]>;
-  copyText: Set<() => string | null>;
+  copyText: Set<(includeHeaders?: boolean) => string | null>;
+  /** Cells a cut clears (the cell range module answers with its cells). */
+  cutCells: Set<() => Array<{ node: RowNode<any>; col: Column<any> }> | null>;
   /** Paste handlers (e.g. range selection). Return a count of cells written to take over the paste, or null to let the grid handle it. */
   paste: Set<(matrix: string[][]) => number | null>;
   afterRender: Set<() => void>;
@@ -99,7 +101,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
-    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(),
+    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(),
     paste: new Set(), afterRender: new Set(),
     audit: new Set(),
   };
@@ -708,6 +710,90 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
   isBatchEditing(): boolean {
     return !!this.options.batchEditing;
+  }
+
+
+  /* ---- master / detail with nested grids (AG Grid detailCellRendererParams) ---- */
+
+  private detailGrids = new Map<string, DetailGridInfo>();
+  private keptDetails = new Map<string, { el: HTMLElement }>();
+
+  /** The default detail renderer: a grid made from detailGridOptions, rows from getDetailRowData. */
+  private buildDetailGrid(master: RowNode<T>, detailNode: RowNode<T>, inner: HTMLElement): { element: HTMLElement; destroy: () => void } {
+    const p = this.options.detailCellRendererParams!;
+    const params = typeof p === 'function' ? p({ node: master, data: master.data as T, api: this }) : p;
+    let host: HTMLElement = inner;
+    let wrapper: HTMLElement = h('div', { class: 'agr-detail-grid-host' });
+    if (params.template) {
+      const tpl = typeof params.template === 'function' ? params.template({ node: master, data: master.data as T, api: this } as never) : params.template;
+      wrapper = templateFromMarkup(String(tpl));
+      wrapper.classList.add('agr-detail-template');
+      host = wrapper.querySelector<HTMLElement>('[ref="eDetailGrid"], .agr-detail-grid') ?? wrapper;
+    } else host = wrapper;
+    const id = `detail_${master.id}`;
+    const autoHeight = !!this.options.detailRowAutoHeight;
+    const detailOpts = { ...params.detailGridOptions, ...(autoHeight ? { domLayout: 'autoHeight' as const } : {}), theme: params.detailGridOptions?.theme ?? this.options.theme };
+    const detail = new Grid<any>(host === wrapper && !params.template ? wrapper : host, detailOpts);
+    const info: DetailGridInfo = { id, api: detail };
+    this.addDetailGridInfo(id, info);
+    const load = () => {
+      if (!params.getDetailRowData) return;
+      try {
+        params.getDetailRowData({
+          node: master, data: master.data as T,
+          successCallback: (rows: unknown[]) => {
+            if (detail.isDestroyed()) return;
+            detail.setGridOption('rowData', rows);
+            if (autoHeight) requestAnimationFrame(() => this.sizeDetailRow(detailNode, wrapper));
+          },
+        });
+      } catch (err) {
+        console.error('Aurum Grid: getDetailRowData threw', err);
+      }
+    };
+    load();
+    (wrapper as HTMLElement & { agrDetailRefresh?: () => void }).agrDetailRefresh = () => {
+      const strategy = params.refreshStrategy ?? 'rows';
+      if (strategy === 'nothing') return;
+      load();
+    };
+    return {
+      element: wrapper,
+      destroy: () => {
+        detail.destroy();
+        this.removeDetailGridInfo(id);
+      },
+    };
+  }
+
+  /** detailRowAutoHeight: the detail row is as tall as its content. */
+  private sizeDetailRow(detailNode: RowNode<T>, content: HTMLElement): void {
+    if (this.destroyed) return;
+    const pad = 24;
+    const height = Math.ceil(content.getBoundingClientRect().height || content.scrollHeight) + pad;
+    if (height > pad && Math.abs((detailNode.rowHeight ?? 0) - height) > 1) this.setNodeRowHeight(detailNode, height);
+  }
+
+  private destroyDetailElement(el: HTMLElement, masterId: string): void {
+    const destroy = this.cellDestroyers.get(el);
+    destroy?.();
+    this.cellDestroyers.delete(el);
+    this.removeDetailGridInfo(`detail_${masterId}`);
+  }
+
+  /** Register a detail grid (done for you by the default detail renderer). */
+  addDetailGridInfo(id: string, gridInfo: DetailGridInfo): void {
+    this.detailGrids.set(id, gridInfo);
+  }
+  removeDetailGridInfo(id: string): void {
+    this.detailGrids.delete(id);
+  }
+  /** The detail grid of a master row: id is `detail_<master row id>`. */
+  getDetailGridInfo(id: string): DetailGridInfo | undefined {
+    return this.detailGrids.get(id);
+  }
+  forEachDetailGridInfo(callback: (gridInfo: DetailGridInfo, index: number) => void): void {
+    [...this.detailGrids.values()].forEach(callback);
   }
 
   /* ---- column groups (AG Grid column group API) ---- */
@@ -4029,12 +4115,30 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         this.startEditingCell({ rowIndex: r, colKey: col.colId });
         return;
       case 'Delete':
-      case 'Backspace':
+      case 'Backspace': {
+        // enableCellEditingOnBackspace: Backspace opens the editor empty instead of clearing
+        if (e.key === 'Backspace' && this.options.enableCellEditingOnBackspace && node && this.isCellEditable(col, node)) {
+          e.preventDefault();
+          this.startEditingCell({ rowIndex: r, colKey: col.colId, key: 'Backspace' });
+          return;
+        }
+        // a cell range: clear every editable cell in it (one undo step)
+        const rangeCells = [...this.hooks.cutCells].map((h) => h()).find((c) => c && c.length > 1);
+        if (rangeCells) {
+          e.preventDefault();
+          this.dispatch('cellSelectionDeleteStart', { source: 'deleteKey' } as Partial<GridEvent<T>>);
+          this.dispatch('rangeDeleteStart', { source: 'deleteKey' } as Partial<GridEvent<T>>);
+          this.clearCells(rangeCells as Array<{ node: RowNode<T>; col: Column<T> }>, 'rangeDelete');
+          this.dispatch('cellSelectionDeleteEnd', { source: 'deleteKey' } as Partial<GridEvent<T>>);
+          this.dispatch('rangeDeleteEnd', { source: 'deleteKey' } as Partial<GridEvent<T>>);
+          return;
+        }
         if (node && this.isCellEditable(col, node)) {
           e.preventDefault();
           this.setCellValue(node, col.colId, col.isNumeric ? null : '', 'edit');
         }
         return;
+      }
       case 'Escape':
         this.popups.close();
         return;
@@ -4224,10 +4328,39 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return v == null ? '' : String(v);
   }
 
-  private selectionAsTsv(includeHeaders = false): string {
+  /** The header rows a copy starts with: copyGroupHeadersToClipboard / copyHeadersToClipboard, through their process callbacks. */
+  clipboardHeaderRows(cols: Column<T>[], includeHeaders: boolean, includeGroupHeaders = !!this.options.copyGroupHeadersToClipboard): string[][] {
+    const out: string[][] = [];
+    if (includeGroupHeaders) {
+      const depth = Math.max(0, ...cols.map((c) => c.groupPath.length));
+      for (let d = 0; d < depth; d++) {
+        out.push(cols.map((c) => {
+          const g = c.groupPath[d]?.group;
+          if (!g) return '';
+          const name = this.getDisplayNameForColumnGroup(g, 'clipboard');
+          const fn = this.options.processGroupHeaderForClipboard;
+          return fn ? String(fn({ columnGroup: g, api: this, context: this.options.context } as never) ?? '') : name;
+        }));
+      }
+    }
+    if (includeHeaders || includeGroupHeaders) {
+      out.push(cols.map((c) => {
+        const fn = this.options.processHeaderForClipboard;
+        return fn ? String(fn({ column: c, api: this, context: this.options.context } as never) ?? '') : this.displayNameFor(c, 'clipboard');
+      }));
+    }
+    return out;
+  }
+
+  /** Rows of text → clipboard text, with gridOptions.clipboardDelimiter. */
+  clipboardJoin(rows: string[][]): string {
+    return toTsv(rows, this.options.clipboardDelimiter ?? '\t');
+  }
+
+  private selectionAsTsv(includeHeaders = !!this.options.copyHeadersToClipboard): string {
     const m = this.getExportMatrix({ onlySelected: true });
     const rows = m.rows.map((r, ri) => r.map((v, ci) => this.clipboardText(m.columns[ci], m.nodes[ri], v)));
-    return toTsv(includeHeaders ? [m.header, ...rows] : rows);
+    return this.clipboardJoin([...this.clipboardHeaderRows(m.columns, includeHeaders), ...rows]);
   }
 
   private focusedCellText(): string {
@@ -4237,14 +4370,95 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return node && col ? this.clipboardText(col, node, this.formattedOf(col, node)) : '';
   }
 
-  private copyText(): string {
-    if (this.selectedColumns.size) return this.columnsAsTsv([...this.selectedColumns], false);
+  private copyText(includeHeaders = !!this.options.copyHeadersToClipboard): string {
+    if (this.selectedColumns.size) return this.columnsAsTsv([...this.selectedColumns], includeHeaders);
     for (const hook of this.hooks.copyText) {
-      const t = hook();
+      const t = hook(includeHeaders);
       if (t != null) return t;
     }
-    if (this.getSelectedNodes().length) return this.selectionAsTsv(false);
+    if (this.getSelectedNodes().length) return this.selectionAsTsv(includeHeaders);
+    if (includeHeaders && this.focused && this.focused.rowIndex >= 0) {
+      const col = this.getColumn(this.focused.colId);
+      if (col) return this.clipboardJoin([...this.clipboardHeaderRows([col], true), [this.focusedCellText()]]);
+    }
     return this.focusedCellText();
+  }
+
+  /** Put text on the clipboard: gridOptions.sendToClipboard when set, else the clipboard API (or the fallback). */
+  private async sendClipboard(text: string): Promise<boolean> {
+    const send = this.options.sendToClipboard;
+    if (send) {
+      try {
+        send({ data: text, api: this, context: this.options.context } as never);
+        return true;
+      } catch (err) {
+        console.error('Aurum Grid: sendToClipboard threw', err);
+        return false;
+      }
+    }
+    return writeClipboard(text, !!this.options.suppressClipboardApi);
+  }
+
+  /** Copy the cell range (or what Ctrl+C would copy) to the clipboard, optionally with headers. */
+  async copySelectedRangeToClipboard(params: { includeHeaders?: boolean; includeGroupHeaders?: boolean } = {}): Promise<string> {
+    const raw = this.copyText(params.includeHeaders ?? !!this.options.copyHeadersToClipboard);
+    const text = this.guardCopy(raw, 'api');
+    if (text == null || !text) return '';
+    const ok = await this.sendClipboard(text);
+    this.announce(ok ? this.t('copied', 'Copied') : this.t('copyBlocked', 'Copying is blocked by the browser'));
+    return text;
+  }
+
+  /** The cells Ctrl+X / cutToClipboard clears: the range hook, else the selected rows' cells, else the focused cell. */
+  private cutTargets(): Array<{ node: RowNode<T>; col: Column<T> }> {
+    for (const hook of this.hooks.cutCells) {
+      const cells = hook();
+      if (cells) return cells as Array<{ node: RowNode<T>; col: Column<T> }>;
+    }
+    if (this.focused && this.focused.rowIndex >= 0) {
+      const node = this.getDisplayedRowAtIndex(this.focused.rowIndex);
+      const col = this.getColumn(this.focused.colId);
+      if (node && col) return [{ node, col }];
+    }
+    return [];
+  }
+
+  /** Copy, then clear the editable cells (one undo step). Off with suppressCutToClipboard. */
+  async cutToClipboard(params: { includeHeaders?: boolean } = {}): Promise<string> {
+    if (this.options.suppressCutToClipboard) return '';
+    this.dispatch('cutStart', { source: 'api' } as Partial<GridEvent<T>>);
+    const raw = this.copyText(params.includeHeaders ?? false);
+    const text = this.guardCopy(raw, 'api');
+    if (text == null) {
+      this.dispatch('cutEnd', { source: 'api' } as Partial<GridEvent<T>>);
+      return '';
+    }
+    await this.sendClipboard(text);
+    this.clearCells(this.cutTargets(), 'cut');
+    this.dispatch('cutEnd', { source: 'api' } as Partial<GridEvent<T>>);
+    return text;
+  }
+
+  /** Clear cells to empty (null), skipping cells that can't be edited; one undo step. */
+  clearCells(cells: Array<{ node: RowNode<T>; col: Column<T> }>, source = 'clear'): number {
+    const changes = cells
+      .filter(({ node, col }) => !node.group && this.isCellEditable(col, node))
+      .map(({ node, col }) => ({ node, colId: col.colId, value: null as unknown }));
+    if (!changes.length) return 0;
+    return this.setCellValues(changes, source).applied;
+  }
+
+  /** Paste what is on the system clipboard at the focused cell / range. */
+  async pasteFromClipboard(): Promise<number> {
+    if (this.options.suppressClipboardPaste) return 0;
+    let text = '';
+    try {
+      text = (await navigator.clipboard?.readText?.()) ?? '';
+    } catch {
+      this.announce(this.t('pasteBlocked', 'Pasting is blocked by the browser'));
+      return 0;
+    }
+    return text ? this.pasteFromText(text) : 0;
   }
 
   /* ---------------- column selection ---------------- */
@@ -4280,7 +4494,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const keys = this.displayedCols.filter((c) => colIds.includes(c.colId)).map((c) => c.colId);
     const m = this.getExportMatrix({ columnKeys: keys });
     const rows = m.rows.map((r, ri) => r.map((v, ci) => this.clipboardText(m.columns[ci], m.nodes[ri], v)));
-    return toTsv(includeHeaders ? [m.header, ...rows] : rows);
+    return this.clipboardJoin([...this.clipboardHeaderRows(m.columns, includeHeaders), ...rows]);
   }
 
   /** Runs copy policies (hooks.beforeCopy). Returns null when copying is blocked. */
@@ -4297,10 +4511,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   async copySelectedRowsToClipboard(params: { includeHeaders?: boolean } = {}): Promise<string> {
-    const raw = this.selectionAsTsv(params.includeHeaders);
+    const raw = this.selectionAsTsv(params.includeHeaders ?? !!this.options.copyHeadersToClipboard);
     const text = this.guardCopy(raw, 'api');
     if (text == null) return '';
-    const ok = await writeClipboard(text);
+    const ok = await this.sendClipboard(text);
     const n = this.getSelectedNodes().length;
     this.announce(ok ? (n === 1 ? this.t('copiedOneRow', 'Copied 1 row') : this.t('copiedRows', 'Copied {0} rows', [n])) : this.t('copyBlocked', 'Copying is blocked by the browser'));
     return text;
@@ -4310,7 +4524,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   async copyFocusedCellToClipboard(): Promise<string> {
     const text = this.guardCopy(this.focusedCellText(), 'menu');
     if (text == null) return '';
-    const ok = await writeClipboard(text);
+    const ok = await this.sendClipboard(text);
     if (!ok) this.announce(this.t('copyBlocked', 'Copying is blocked by the browser'));
     return text;
   }
@@ -4319,7 +4533,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   async copyToClipboard(): Promise<string> {
     const text = this.guardCopy(this.copyText(), 'api');
     if (text == null || !text) return '';
-    const ok = await writeClipboard(text);
+    const ok = await this.sendClipboard(text);
     this.announce(ok ? this.t('copied', 'Copied') : this.t('copyBlocked', 'Copying is blocked by the browser'));
     return text;
   }
@@ -4399,7 +4613,29 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    */
   pasteFromText(text: string): number {
     if (this.options.suppressClipboardPaste) return 0;
-    const matrix = parseTsv(text);
+    let matrix = parseTsv(text, this.options.clipboardDelimiter ?? '\t');
+    // suppressLastEmptyLineOnPaste: drop the blank last line Excel on Windows adds
+    if (this.options.suppressLastEmptyLineOnPaste && matrix.length > 1 && matrix[matrix.length - 1].every((v) => v === '')) matrix = matrix.slice(0, -1);
+    const proc = this.options.processDataFromClipboard;
+    if (proc) {
+      try {
+        const out = proc({ data: matrix, api: this, context: this.options.context } as never);
+        if (out == null) return 0;
+        matrix = out;
+      } catch (err) {
+        console.error('Aurum Grid: processDataFromClipboard threw', err);
+        return 0;
+      }
+    }
+    this.dispatch('pasteStart', { source: 'clipboard' } as Partial<GridEvent<T>>);
+    try {
+      return this.pasteMatrix(matrix);
+    } finally {
+      this.dispatch('pasteEnd', { source: 'clipboard' } as Partial<GridEvent<T>>);
+    }
+  }
+
+  private pasteMatrix(matrix: string[][]): number {
     for (const hook of this.hooks.paste) {
       const handled = hook(matrix);
       if (handled != null) return handled;
@@ -4824,7 +5060,17 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /** How many cells match gridOptions.findSearchValue. */
   findGetTotalMatches(): number {
-    return this.findMatches().length;
+    // findOptions.searchDetail: matches inside open detail grids count too
+    let detail = 0;
+    if (this.options.findOptions?.searchDetail) {
+      for (const info of this.detailGrids.values()) {
+        const api = info.api as Grid<unknown> | undefined;
+        if (!api || api.isDestroyed()) continue;
+        if (api.getGridOption('findSearchValue') !== this.options.findSearchValue) api.setGridOption('findSearchValue', this.options.findSearchValue);
+        detail += api.findGetTotalMatches();
+      }
+    }
+    return this.findMatches().length + detail;
   }
 
   /** The highlighted match: its row, column and position (1-based), or null. */
@@ -5389,6 +5635,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.eRoot.style.setProperty('--agr-rs', `${rs}px`);
     this.eRoot.style.setProperty('--agr-vw', `${this.viewportWidth()}px`);
     this.eRoot.style.setProperty('--agr-pl', `${this.displayedCols.filter((c) => c.pinned === 'left').reduce((w, c) => w + c.actualWidth, 0)}px`);
+    this.eRoot.style.setProperty('--agr-cols-w', `${this.displayedCols.reduce((w, c) => w + c.actualWidth, 0)}px`);
     const x = this.scrollX();
     this.eRoot.classList.toggle('agr-scrolled-x', x > 0);
     this.eRoot.classList.toggle('agr-scroll-more-x', x < this.totalWidth - this.viewportWidth() - 1);
@@ -6023,7 +6270,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (this.editing) return;
       // enableCellTextSelection: the user's own text selection wins over the focused cell
       const native = this.options.enableCellTextSelection ? (globalThis.getSelection?.()?.toString() ?? '') : '';
-      const raw = native || this.copyText();
+      const raw = native || this.copyText(!!this.options.copyHeadersToClipboard);
       if (!raw) return;
       const text = this.guardCopy(raw, 'keyboard');
       e.preventDefault();
@@ -6031,8 +6278,22 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         e.clipboardData?.setData('text/plain', '');
         return;
       }
-      e.clipboardData?.setData('text/plain', text);
+      if (this.options.sendToClipboard) void this.sendClipboard(text);
+      else e.clipboardData?.setData('text/plain', text);
       this.announce(this.t('copied', 'Copied'));
+    });
+    on(vp, 'cut', (e) => {
+      if (this.editing || this.options.suppressCutToClipboard || this.options.suppressClipboardPaste) return;
+      const raw = this.copyText(false);
+      if (!raw) return;
+      const text = this.guardCopy(raw, 'keyboard');
+      e.preventDefault();
+      if (text == null) return;
+      this.dispatch('cutStart', { source: 'ui' } as Partial<GridEvent<T>>);
+      if (this.options.sendToClipboard) void this.sendClipboard(text);
+      else e.clipboardData?.setData('text/plain', text);
+      this.clearCells(this.cutTargets(), 'cut');
+      this.dispatch('cutEnd', { source: 'ui' } as Partial<GridEvent<T>>);
     });
     on(vp, 'paste', (e) => {
       if (this.editing || this.options.suppressClipboardPaste) return;
@@ -6285,6 +6546,18 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     for (const [id, r] of this.renderedRows) {
       if (keep.has(id)) continue;
+      if (r.node.detail && this.options.keepDetailRows && r.cells.get('__detail__')) {
+        // keepDetailRows: keep the detail (and its grid) to show again; drop the oldest past keepDetailRowsCount
+        const el = r.cells.get('__detail__')!;
+        r.cells.delete('__detail__');
+        this.keptDetails.set(r.node.detailOf!.id, { el });
+        const max = this.options.keepDetailRowsCount ?? 10;
+        while (this.keptDetails.size > max) {
+          const [oldest, v] = this.keptDetails.entries().next().value as [string, { el: HTMLElement }];
+          this.keptDetails.delete(oldest);
+          this.destroyDetailElement(v.el, oldest);
+        }
+      }
       this.destroyRowCells(r);
       r.el.remove();
       r.el.className = 'agr-row';
@@ -6364,7 +6637,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (!r.fullWidth || full) {
         this.destroyRowCells(r);
         r.fullWidth = true;
-        const inner = h('div', { class: 'agr-full-width-inner', role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) });
+        const inner = h('div', { class: `agr-full-width-inner${this.options.embedFullWidthRows ? ' agr-detail-embedded' : ''}`, role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) });
         if (this.isGroupRowFullWidth(node)) {
           // groupDisplayType 'groupRows': the group's name, open/close button and count across the row
           const groupCol = node.field ? this.colById.get(node.field) : undefined;
@@ -6386,18 +6659,39 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return;
     }
     if (node.detail) {
+      // refresh of a detail grid: refreshStrategy 'rows' (default) reloads its rows, 'nothing' keeps it, 'everything' rebuilds
+      const existing = r.fullWidth ? (r.cells.get('__detail__')?.firstElementChild as (HTMLElement & { agrDetailRefresh?: () => void }) | null) : null;
+      if (full && existing?.agrDetailRefresh) {
+        const p = this.options.detailCellRendererParams;
+        const strategy = (typeof p === 'function' ? undefined : p?.refreshStrategy) ?? 'rows';
+        if (strategy !== 'everything') {
+          existing.agrDetailRefresh();
+          return;
+        }
+      }
       if (!r.fullWidth || full) {
         this.destroyRowCells(r);
         r.fullWidth = true;
-        const inner = h('div', { class: 'agr-detail-inner', role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) });
-        const res = this.options.detailCellRenderer?.({ data: node.data as T, node: node.detailOf!, api: this });
+        const master = node.detailOf!;
+        // keepDetailRows: reuse the detail element (and its grid) kept when the row was closed
+        const kept = this.keptDetails.get(master.id);
+        if (kept) {
+          this.keptDetails.delete(master.id);
+          r.el.replaceChildren(kept.el);
+          r.cells.set('__detail__', kept.el);
+          return;
+        }
+        const inner = h('div', { class: `agr-detail-inner${this.options.embedFullWidthRows ? ' agr-detail-embedded' : ''}`, role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) });
+        const res = this.options.detailCellRenderer
+          ? this.options.detailCellRenderer({ data: node.data as T, node: master, api: this })
+          : this.options.detailCellRendererParams ? this.buildDetailGrid(master, node, inner) : null;
         if (res) {
           if (res instanceof Node) inner.append(res);
           else {
             inner.append(res.element);
             if (res.destroy) this.cellDestroyers.set(inner, res.destroy);
           }
-        } else inner.append(h('p', { class: 'agr-muted', text: this.t('noDetailRenderer', 'No detail renderer configured.') }));
+        } else if (!this.options.detailCellRendererParams) inner.append(h('p', { class: 'agr-muted', text: this.t('noDetailRenderer', 'No detail renderer configured.') }));
         r.el.replaceChildren(inner);
         r.cells.set('__detail__', inner);
       }

@@ -793,7 +793,18 @@ export type GridEventType =
   | 'virtualRowRemoved'
   | 'expandOrCollapseAll'
   | 'batchEditingStarted'
-  | 'batchEditingStopped';
+  | 'batchEditingStopped'
+  | 'cutStart'
+  | 'cutEnd'
+  | 'pasteStart'
+  | 'pasteEnd'
+  | 'cellSelectionDeleteStart'
+  | 'cellSelectionDeleteEnd'
+  | 'rangeDeleteStart'
+  | 'rangeDeleteEnd'
+  | 'cellSelectionChanged'
+  | 'fillStart'
+  | 'fillEnd';
 
 export interface GridEvent<T = any> {
   type: GridEventType;
@@ -834,6 +845,28 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   blockLoadDebounceMillis?: number;
   /** Open groups when made: return true to open (overrides groupDefaultExpanded). */
   isGroupOpenByDefault?: (params: { rowNode: RowNode<T>; rowGroupColumn: Column<T> | undefined; level: number; field: string; key: string }) => boolean;
+  /** Backspace starts editing with an empty value (instead of clearing the cell). */
+  enableCellEditingOnBackspace?: boolean;
+  /** Copies include the column headers. */
+  copyHeadersToClipboard?: boolean;
+  /** Copies include the column group headers (and the column headers). */
+  copyGroupHeadersToClipboard?: boolean;
+  /** Column separator for copy and paste (default tab). */
+  clipboardDelimiter?: string;
+  /** Drop the blank last line some spreadsheets add when pasting. */
+  suppressLastEmptyLineOnPaste?: boolean;
+  /** Don't use the browser Clipboard API (use the copy-command fallback). */
+  suppressClipboardApi?: boolean;
+  /** Turn off Ctrl+X (cut). */
+  suppressCutToClipboard?: boolean;
+  /** Text for each header in a copy. */
+  processHeaderForClipboard?: (params: { column: Column<T>; api: GridApi<T>; context?: unknown }) => unknown;
+  /** Text for each group header in a copy. */
+  processGroupHeaderForClipboard?: (params: { columnGroup: unknown; api: GridApi<T>; context?: unknown }) => unknown;
+  /** Do the copy yourself: receives the text instead of the clipboard. */
+  sendToClipboard?: (params: { data: string; api: GridApi<T>; context?: unknown }) => void;
+  /** Change pasted data (rows of cells) before it is applied; return null to cancel. */
+  processDataFromClipboard?: (params: { data: string[][]; api: GridApi<T>; context?: unknown }) => string[][] | null;
   /** The grid's id (api.getGridId); generated when not given. */
   gridId?: string;
   /** How long (ms) a flashed cell keeps its colour (default 500). */
@@ -885,7 +918,7 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
    */
   enableFillHandle?: boolean;
   /** AG Grid 32+ style: `{ handle: { mode: 'fill', direction?: 'x' | 'y' | 'xy' } }`. */
-  cellSelection?: boolean | { handle?: { mode: 'fill' | 'range'; direction?: 'x' | 'y' | 'xy' } };
+  cellSelection?: boolean | CellSelectionOptions<T>;
   /** Turn on row spanning for columns with `spanRows` (merged cells for repeated values). */
   enableCellSpan?: boolean;
   /** Right-to-left layout for Arabic, Hebrew, Persian and Urdu: columns start on the right, arrows follow. */
@@ -1029,6 +1062,20 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   isRowMaster?: (data: T) => boolean;
   detailRowHeight?: number;
   detailCellRenderer?: (params: { data: T; node: RowNode<T>; api: GridApi<T> }) => Node | FrameworkRendererResult;
+  /** The default detail renderer: a grid inside each detail row (AG Grid detailCellRendererParams). */
+  detailCellRendererParams?: DetailCellRendererParams<T> | ((params: { node: RowNode<T>; data: T; api: GridApi<T> }) => DetailCellRendererParams<T>);
+  /** The detail row is as tall as its content (the detail grid uses domLayout 'autoHeight'). */
+  detailRowAutoHeight?: boolean;
+  /** Keep detail rows (and their grids) when closed or scrolled away, to show them again unchanged. */
+  keepDetailRows?: boolean;
+  /** How many closed detail rows to keep (default 10). */
+  keepDetailRowsCount?: number;
+  /** Levels of master rows open at the start (-1 = all); falls back to groupDefaultExpanded. */
+  masterDefaultExpanded?: number;
+  /** Return true to open a master row when it is made. */
+  isMasterOpenByDefault?: (params: { rowNode: RowNode<T> }) => boolean;
+  /** Full-width and detail rows scroll sideways with the columns instead of filling the view. */
+  embedFullWidthRows?: boolean;
 
   rowDragManaged?: boolean;
   suppressMoveWhenRowDragging?: boolean;
@@ -1273,4 +1320,39 @@ export interface HeaderGroupComponentParams<T = any> {
   setTooltip(value: string): void;
   api: GridApi<T>;
   [key: string]: unknown;
+}
+
+/** The detail grid of a master row (AG Grid DetailGridInfo). */
+export interface DetailGridInfo {
+  id: string;
+  api?: GridApi<any>;
+}
+
+/** AG Grid detail renderer params: the detail grid's options and where its rows come from. */
+export interface DetailCellRendererParams<T = any, TDetail = any> {
+  detailGridOptions: GridOptions<TDetail>;
+  getDetailRowData: (params: { node: RowNode<T>; data: T; successCallback: (rowData: TDetail[]) => void }) => void;
+  /** On refreshCells: 'rows' reloads the detail rows (default), 'everything' rebuilds, 'nothing' leaves it. */
+  refreshStrategy?: 'rows' | 'everything' | 'nothing';
+  /** Markup around the detail grid; put the grid in an element with ref="eDetailGrid". */
+  template?: string | ((params: { node: RowNode<T>; data: T }) => string);
+}
+
+/** Cell selection settings (AG Grid CellSelectionOptions). */
+export interface CellSelectionOptions<T = any> {
+  /** Only one range at a time (no Ctrl+drag for more). */
+  suppressMultiRanges?: boolean;
+  /** Highlight the headers of the selected columns. */
+  enableHeaderHighlight?: boolean;
+  /** Clicking a header selects the whole column as a range. */
+  enableColumnSelection?: boolean;
+  /** The corner handle: 'range' resizes the range, 'fill' fills like Excel. */
+  handle?: {
+    mode: 'fill' | 'range';
+    direction?: 'x' | 'y' | 'xy';
+    /** Your own fill values; return false to use the grid's series / copy. */
+    setFillValue?: (params: { event: MouseEvent | KeyboardEvent | null; values: unknown[]; initialValues: unknown[]; initialNonAggregatedValues: unknown[]; initialFormattedValues: string[]; currentIndex: number; currentCellValue: unknown; direction: 'up' | 'down' | 'left' | 'right'; column: Column<T>; rowNode: RowNode<T>; api: GridApi<T> }) => unknown;
+    /** Dragging the fill handle back inside the range doesn't clear the cells left out. */
+    suppressClearOnFillReduction?: boolean;
+  };
 }

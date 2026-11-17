@@ -235,7 +235,7 @@ const ICON_TAGS = new Set(['svg', 'path', 'g', 'circle', 'rect', 'line', 'polyli
  * An icon given as markup (gridOptions.icons / colDef.icons, AG Grid style) turned into elements
  * with only harmless tags and attributes: no scripts, event handlers or javascript: URLs.
  */
-export function iconFromMarkup(markup: string): HTMLElement {
+export function iconFromMarkup(markup: string, allowed: Set<string> = ICON_TAGS): HTMLElement {
   const host = document.createElement('span');
   const doc = new DOMParser().parseFromString(`<body>${markup}</body>`, 'text/html');
   const copy = (src: Node, into: Node) => {
@@ -245,7 +245,7 @@ export function iconFromMarkup(markup: string): HTMLElement {
       } else if (n.nodeType === 1) {
         const el = n as Element;
         const tag = el.tagName.toLowerCase();
-        if (!ICON_TAGS.has(tag)) continue;
+        if (!allowed.has(tag)) continue;
         const out = el.namespaceURI === 'http://www.w3.org/2000/svg' || tag === 'svg' || into instanceof SVGElement
           ? document.createElementNS('http://www.w3.org/2000/svg', tag)
           : document.createElement(tag);
@@ -262,4 +262,13 @@ export function iconFromMarkup(markup: string): HTMLElement {
   };
   copy(doc.body, host);
   return host;
+}
+
+const TEMPLATE_TAGS = new Set([...ICON_TAGS, 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'small', 'u', 'br', 'hr', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'label']);
+/** A small HTML template (detail row template) made safe: layout and text tags only, no scripts or handlers. */
+export function templateFromMarkup(markup: string): HTMLElement {
+  const el = iconFromMarkup(markup, TEMPLATE_TAGS);
+  const div = document.createElement('div');
+  div.append(...Array.from(el.childNodes));
+  return div;
 }
