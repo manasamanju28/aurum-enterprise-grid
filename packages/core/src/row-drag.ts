@@ -1,5 +1,6 @@
 import type { Grid } from './grid.js';
 import type { RowNode } from './row-node.js';
+import type { Column } from './column.js';
 import { h, icon } from './utils.js';
 
 /** Internal marker: the drop would leave the row where it is. */
@@ -22,6 +23,7 @@ interface DragSession<T> {
   lastClientY: number;
   scrollRaf: number | null;
   handle: HTMLElement;
+  column?: Column<T> | null;
 }
 
 /**
@@ -55,7 +57,7 @@ export class RowDragController<T> {
     return null;
   }
 
-  createHandle(node: RowNode<T>): HTMLElement {
+  createHandle(node: RowNode<T>, column?: Column<T> | null): HTMLElement {
     const btn = h('span', {
       class: 'agr-row-drag-handle',
       role: 'button',
@@ -63,11 +65,11 @@ export class RowDragController<T> {
       'aria-label': this.grid.t('dragToReorderAria', 'Drag to reorder row (keyboard: Alt+Shift+Up or Down)'),
       title: this.grid.t('dragToReorderTitle', 'Drag to reorder · Alt+Shift+↑/↓'),
     }, [icon('grip', 14)]);
-    btn.addEventListener('pointerdown', (e) => this.onPointerDown(e, node, btn));
+    btn.addEventListener('pointerdown', (e) => this.onPointerDown(e, node, btn, column ?? null));
     return btn;
   }
 
-  private onPointerDown(e: PointerEvent, node: RowNode<T>, handle: HTMLElement): void {
+  private onPointerDown(e: PointerEvent, node: RowNode<T>, handle: HTMLElement, column: Column<T> | null = null): void {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
@@ -76,7 +78,7 @@ export class RowDragController<T> {
     const nodes = node.selected && selected.length > 1 ? [...selected].sort((a, b) => (a.rowIndex ?? 0) - (b.rowIndex ?? 0)) : [node];
     this.session = {
       nodes, fromIndex: node.rowIndex ?? 0, pointerId: e.pointerId, startY: e.clientY, started: false,
-      ghost: null, ghostStatus: null, indicator: null, insertion: null, valid: false, reason: '', lastClientY: e.clientY, scrollRaf: null, handle,
+      ghost: null, ghostStatus: null, indicator: null, insertion: null, valid: false, reason: '', lastClientY: e.clientY, scrollRaf: null, handle, column,
     };
     try {
       handle.setPointerCapture(e.pointerId);
@@ -121,7 +123,21 @@ export class RowDragController<T> {
       h('span', { class: 'agr-ghost-field' }, [h('span', { class: 'agr-ghost-label', text: c.headerName }), h('span', { class: 'agr-ghost-value', text: g.getCellFormatted(lead, c.colId) })]),
     );
     s.ghostStatus = h('div', { class: 'agr-ghost-status', role: 'status' });
-    s.ghost = h('div', { class: 'agr-drag-ghost', role: 'presentation', 'data-testid': 'row-drag-ghost' }, [
+    // colDef.rowDragText / gridOptions.rowDragText: your text for the dragged row(s)
+    const textFn = (s.column?.colDef.rowDragText ?? g.options.rowDragText) as ((p: unknown, n: number) => string) | undefined;
+    const defaultTextValue = s.nodes.length > 1 ? g.t('rowsCount', '{0} rows', [s.nodes.length]) : s.column ? g.getCellFormatted(lead, s.column.colId) : title;
+    let customText: string | null = null;
+    if (typeof textFn === 'function') {
+      try {
+        customText = String(textFn({ rowNode: lead, rowNodes: s.nodes, columns: s.column ? [s.column] : [], defaultTextValue }, s.nodes.length) ?? '');
+      } catch (err) {
+        console.error('Aurum Grid: rowDragText threw', err);
+      }
+    }
+    s.ghost = customText != null ? h('div', { class: 'agr-drag-ghost agr-drag-ghost-text', role: 'presentation', 'data-testid': 'row-drag-ghost' }, [
+      h('div', { class: 'agr-ghost-head' }, [icon('grip', 14), h('strong', { class: 'agr-ghost-title', text: customText })]),
+      s.ghostStatus,
+    ]) : h('div', { class: 'agr-drag-ghost', role: 'presentation', 'data-testid': 'row-drag-ghost' }, [
       h('div', { class: 'agr-ghost-head' }, [
         icon('grip', 14),
         h('strong', { class: 'agr-ghost-title', text: title }),

@@ -79,3 +79,24 @@ describe('right-click chart menu', () => {
     expect(rightClick(0)).toEqual([]); // grids that don't opt in are unchanged
   });
 });
+
+describe('colDef.chartDataType', () => {
+  it("'category' picks the axis, 'series' makes a text-looking column plottable, 'excluded' hides a column", async () => {
+    const { openIntegratedChart } = await import('../src/index');
+    const g = make({
+      columnDefs: [
+        { field: 'id' }, { field: 'desk', chartDataType: 'category' },
+        { field: 'pnl', type: 'numericColumn', chartDataType: 'excluded' },
+        { colId: 'code', valueGetter: (p: { data?: Row }) => String(p.data?.pnl ?? ''), chartDataType: 'series' },
+      ],
+    });
+    const h = openIntegratedChart(g as never, { source: 'filtered' });
+    const sel = h.element.querySelector<HTMLSelectElement>('select')!;
+    expect(sel.value).toBe('desk');
+    const options = [...sel.options].map((o) => o.value);
+    expect(options).not.toContain('pnl');
+    const series = [...h.element.querySelectorAll('label.agc-check')].map((l) => l.textContent?.trim());
+    expect(series.join('|')).toContain('code');
+    h.close();
+  });
+});

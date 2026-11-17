@@ -67,3 +67,31 @@ export function groupKeyOf(col: Column, v: unknown): string {
   }
   return String(v instanceof Date ? localIsoDate(v) : v);
 }
+
+/** AG Grid groupHierarchy built-in parts. */
+export const HIERARCHY_PARTS = ['year', 'quarter', 'month', 'formattedMonth', 'week', 'day', 'hour', 'minute', 'second'] as const;
+export type HierarchyPart = (typeof HIERARCHY_PARTS)[number];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** One part of a date (groupHierarchy): keys sort in time order as plain strings within their parent. */
+export function hierarchyPartKey(v: unknown, part: HierarchyPart): string | null {
+  const d = toDate(v);
+  if (!d) return null;
+  switch (part) {
+    case 'year': return String(d.getFullYear());
+    case 'quarter': return `Q${Math.floor(d.getMonth() / 3) + 1}`;
+    case 'month': return pad(d.getMonth() + 1);
+    case 'formattedMonth': return `${pad(d.getMonth() + 1)} ${MONTHS[d.getMonth()]}`;
+    case 'week': return isoWeek(d).slice(5);
+    case 'day': return pad(d.getDate());
+    case 'hour': return pad(d.getHours());
+    case 'minute': return pad(d.getMinutes());
+    case 'second': return pad(d.getSeconds());
+  }
+}
+
+/** What a hierarchy key shows: formattedMonth drops its sort prefix ("03 March" → "March"). */
+export function hierarchyPartLabel(key: string, part: string): string {
+  return part === 'formattedMonth' ? key.replace(/^\d{2} /, '') : key;
+}
+

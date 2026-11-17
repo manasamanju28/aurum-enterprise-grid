@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 285 | 0 | 0 | 163 |
-| Column properties (ColDef) | 150 | 128 | 0 | 0 | 22 |
-| Column group properties (ColGroupDef) | 28 | 24 | 0 | 0 | 4 |
-| Grid API | 265 | 225 | 0 | 0 | 40 |
+| Grid options | 448 | 290 | 0 | 0 | 158 |
+| Column properties (ColDef) | 150 | 148 | 0 | 0 | 2 |
+| Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
+| Grid API | 265 | 228 | 0 | 0 | 37 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 109 | 0 | 0 | 5 |
@@ -120,9 +120,9 @@ Every public option, column property, API method, row-node member, column method
 | `chartThemeOverrides` | ✗ missing |  |
 | `chartToolPanelsDef` | ✗ missing |  |
 | `chartMenuItems` | ✗ missing |  |
-| `loadingCellRenderer` | ✗ missing |  |
-| `loadingCellRendererParams` | ✗ missing |  |
-| `loadingCellRendererSelector` | ✗ missing |  |
+| `loadingCellRenderer` | ✓ |  |
+| `loadingCellRendererParams` | ✓ |  |
+| `loadingCellRendererSelector` | ✓ |  |
 | `localeText` | ✓ |  |
 | `masterDetail` | ✓ |  |
 | `keepDetailRows` | ✓ |  |
@@ -209,7 +209,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressMoveWhenRowDragging` | ✓ |  |
 | `rowDragEntireRow` | ✗ missing |  |
 | `rowDragMultiRow` | ✗ missing |  |
-| `rowDragText` | ✗ missing |  |
+| `rowDragText` | ✓ |  |
 | `dragAndDropImageComponent` | ✗ missing |  |
 | `dragAndDropImageComponentParams` | ✗ missing |  |
 | `fullWidthCellRenderer` | ✓ |  |
@@ -246,7 +246,7 @@ Every public option, column property, API method, row-node member, column method
 | `pivotPanelSuppressSort` | ✓ |  |
 | `suppressGroupRowsSticky` | ✗ missing |  |
 | `stickyRowsMaxViewportRatio` | ✗ missing |  |
-| `groupHierarchyConfig` | ✗ missing |  |
+| `groupHierarchyConfig` | ✓ |  |
 | `pinnedTopRowData` | ✓ |  |
 | `pinnedBottomRowData` | ✓ |  |
 | `enableRowPinning` | ✓ |  |
@@ -507,9 +507,9 @@ Every public option, column property, API method, row-node member, column method
 | `field` | ✓ |  |
 | `type` | ✓ |  |
 | `cellDataType` | ✗ not working yet | Typed, not working yet |
-| `allowFormula` | ✗ not working yet | Typed, not working yet |
-| `calculatedExpression` | ✗ not working yet | Typed, not working yet |
-| `calculatedColumnReadOnly` | ✗ not working yet | Typed, not working yet |
+| `allowFormula` | ✓ |  |
+| `calculatedExpression` | ✓ |  |
+| `calculatedColumnReadOnly` | ✓ |  |
 | `valueGetter` | ✓ |  |
 | `valueFormatter` | ✓ |  |
 | `refData` | ✓ |  |
@@ -530,12 +530,12 @@ Every public option, column property, API method, row-node member, column method
 | `hide` | ✓ |  |
 | `initialHide` | ✓ |  |
 | `lockVisible` | ✓ |  |
-| `lockPosition` | ✗ not working yet | Typed, not working yet: 'left' / 'right' |
+| `lockPosition` | ✓ |  |
 | `suppressMovable` | ✓ |  |
 | `useValueFormatterForExport` | ✓ |  |
 | `editable` | ✓ |  |
 | `groupRowEditable` | ✓ |  |
-| `groupRowValueSetter` | ✗ not working yet | Typed, not working yet: boolean form |
+| `groupRowValueSetter` | ✓ |  |
 | `valueSetter` | ✓ |  |
 | `valueParser` | ✓ |  |
 | `cellEditor` | ✓ |  |
@@ -552,9 +552,9 @@ Every public option, column property, API method, row-node member, column method
 | `getQuickFilterText` | ✓ |  |
 | `filterValueGetter` | ✓ |  |
 | `floatingFilter` | ✓ |  |
-| `suppressFloatingFilterButton` | ✗ not working yet | Typed, not working yet |
-| `dateComponent` | ✗ not working yet | Typed, not working yet |
-| `dateComponentParams` | ✗ not working yet | Typed, not working yet |
+| `suppressFloatingFilterButton` | ✓ |  |
+| `dateComponent` | ✓ |  |
+| `dateComponentParams` | ✓ |  |
 | `getFindText` | ✓ |  |
 | `headerComponent` | ✓ |  |
 | `headerComponentParams` | ✓ |  |
@@ -568,10 +568,10 @@ Every public option, column property, API method, row-node member, column method
 | `headerCheckboxSelection` (deprecated) | ✓ |  |
 | `headerCheckboxSelectionFilteredOnly` (deprecated) | ✗ missing |  |
 | `headerCheckboxSelectionCurrentPageOnly` (deprecated) | ✗ missing |  |
-| `chartDataType` | ✗ not working yet | Typed, not working yet |
+| `chartDataType` | ✓ |  |
 | `pinned` | ✓ |  |
 | `initialPinned` | ✓ |  |
-| `lockPinned` | ✗ not working yet | Typed, not working yet |
+| `lockPinned` | ✓ |  |
 | `pivot` | ✓ |  |
 | `initialPivot` | ✓ |  |
 | `pivotIndex` | ✓ |  |
@@ -586,16 +586,16 @@ Every public option, column property, API method, row-node member, column method
 | `cellRenderer` | ✓ |  |
 | `cellRendererParams` | ✓ |  |
 | `cellRendererSelector` | ✓ |  |
-| `loadingCellRenderer` | ✗ not working yet | Typed, not working yet |
-| `loadingCellRendererParams` | ✗ not working yet | Typed, not working yet |
-| `loadingCellRendererSelector` | ✗ not working yet | Typed, not working yet |
+| `loadingCellRenderer` | ✓ |  |
+| `loadingCellRendererParams` | ✓ |  |
+| `loadingCellRendererSelector` | ✓ |  |
 | `autoHeight` | ✓ |  |
 | `wrapText` | ✓ |  |
 | `enableCellChangeFlash` | ✓ |  |
 | `rowDrag` | ✓ |  |
-| `rowDragText` | ✗ not working yet | Typed, not working yet |
-| `dndSource` | ✗ not working yet | Typed, not working yet |
-| `dndSourceOnRowDrag` | ✗ not working yet | Typed, not working yet |
+| `rowDragText` | ✓ |  |
+| `dndSource` | ✓ |  |
+| `dndSourceOnRowDrag` | ✓ |  |
 | `rowGroup` | ✓ |  |
 | `initialRowGroup` | ✓ |  |
 | `rowGroupIndex` | ✓ |  |
@@ -607,13 +607,13 @@ Every public option, column property, API method, row-node member, column method
 | `valueIndex` | ✓ |  |
 | `initialValueIndex` | ✓ |  |
 | `defaultAggFunc` | ✓ |  |
-| `allowedAggFuncs` | ✗ not working yet | Typed, not working yet |
+| `allowedAggFuncs` | ✓ |  |
 | `showValuesAs` | ✓ |  |
 | `initialShowValuesAs` | ✓ |  |
 | `showValuesAsDef` | ✓ |  |
 | `enableShowValuesAs` | ✓ |  |
 | `rowGroupingHierarchy` (deprecated) | ✗ missing |  |
-| `groupHierarchy` | ✗ not working yet | Typed, not working yet |
+| `groupHierarchy` | ✓ |  |
 | `showRowGroup` | ✓ |  |
 | `sortable` | ✓ |  |
 | `sort` | ✓ |  |
@@ -624,7 +624,7 @@ Every public option, column property, API method, row-node member, column method
 | `comparator` | ✓ |  |
 | `unSortIcon` | ✓ |  |
 | `colSpan` | ✓ |  |
-| `rowSpan` | ✗ not working yet | Typed, not working yet |
+| `rowSpan` | ✓ |  |
 | `spanRows` | ✓ |  |
 | `width` | ✓ |  |
 | `initialWidth` | ✓ |  |
@@ -634,7 +634,7 @@ Every public option, column property, API method, row-node member, column method
 | `initialFlex` | ✓ |  |
 | `resizable` | ✓ |  |
 | `suppressSizeToFit` | ✓ |  |
-| `suppressAutoSize` | ✗ not working yet | Typed, not working yet |
+| `suppressAutoSize` | ✓ |  |
 | `pivotValueColumn` | ✓ |  |
 | `pivotTotalColumnIds` | ✓ |  |
 | `suppressSpanHeaderHeight` | ✓ |  |
@@ -642,7 +642,7 @@ Every public option, column property, API method, row-node member, column method
 | `headerNameEditable` | ✓ |  |
 | `headerValueGetter` | ✓ |  |
 | `headerTooltip` | ✓ |  |
-| `headerTooltipValueGetter` (deprecated) | ✗ missing |  |
+| `headerTooltipValueGetter` (deprecated) | ✓ |  |
 | `headerStyle` | ✓ |  |
 | `headerClass` | ✓ |  |
 | `suppressHeaderKeyboardEvent` | ✓ |  |
@@ -677,10 +677,10 @@ Every public option, column property, API method, row-node member, column method
 | `mainMenuItems` | ✓ |  |
 | `columnMenuItems` | ✓ |  |
 | `headerName` | ✓ |  |
-| `headerNameEditable` | ✗ not working yet | Typed, not working yet |
+| `headerNameEditable` | ✓ |  |
 | `headerValueGetter` | ✓ |  |
 | `headerTooltip` | ✓ |  |
-| `headerTooltipValueGetter` (deprecated) | ✗ missing |  |
+| `headerTooltipValueGetter` (deprecated) | ✓ |  |
 | `headerStyle` | ✓ |  |
 | `headerClass` | ✓ |  |
 | `suppressHeaderKeyboardEvent` | ✓ |  |
@@ -688,13 +688,13 @@ Every public option, column property, API method, row-node member, column method
 | `toolPanelClass` | ✓ |  |
 | `suppressColumnsToolPanel` | ✓ |  |
 | `suppressFiltersToolPanel` | ✓ |  |
-| `tooltipComponent` | ✗ not working yet | Typed, not working yet |
-| `tooltipComponentParams` | ✗ not working yet | Typed, not working yet |
+| `tooltipComponent` | ✓ |  |
+| `tooltipComponentParams` | ✓ |  |
 | `pivotKeys` | ✓ |  |
 | `cellAriaRole` | ✓ |  |
 | `context` | ✓ |  |
 | `wrapHeaderText` | ✓ |  |
-| `autoHeaderHeight` | ✗ not working yet | Typed, not working yet |
+| `autoHeaderHeight` | ✓ |  |
 | `suppressHeaderContextMenu` | ✓ |  |
 
 ## Grid API
@@ -937,9 +937,9 @@ Every public option, column property, API method, row-node member, column method
 | `getDetailGridInfo` | ✓ |  |
 | `forEachDetailGridInfo` | ✓ |  |
 | `refreshFormulas` | ✗ missing |  |
-| `openCalculatedColumnDialog` | ✗ missing |  |
-| `openAddCalculatedColumnDialog` | ✗ missing |  |
-| `refreshCalculatedColumns` | ✗ missing |  |
+| `openCalculatedColumnDialog` | ✓ |  |
+| `openAddCalculatedColumnDialog` | ✓ |  |
+| `refreshCalculatedColumns` | ✓ |  |
 | `getDataAsExcel` | ✓ |  |
 | `exportDataAsExcel` | ✓ |  |
 | `getSheetDataForExcel` | ✗ missing |  |

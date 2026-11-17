@@ -133,6 +133,8 @@ export interface ColDef<T = any> {
   headerName?: string;
   /** Header tooltip: text, true (the header name) or a function. */
   headerTooltip?: TooltipDefinition<T>;
+  /** @deprecated AG Grid: use headerTooltip. */
+  headerTooltipValueGetter?: (params: { value: unknown; colDef: unknown; column?: unknown; columnGroup?: unknown; location: string; api: GridApi<T> }) => string | null | undefined;
   width?: number;
   /** Keep this column's width when the grid stretches columns to fit (autoSizeStrategy). */
   suppressSizeToFit?: boolean;
@@ -225,7 +227,11 @@ export interface ColDef<T = any> {
   /** Edit the aggregated value on group rows: the change is spread over the rows in the group. */
   groupRowEditable?: boolean | ((params: { node: RowNode<T>; colDef: ColDef<T> }) => boolean);
   /** How an edit on a group row is spread over its rows (default: proportional for sum, the same value for the others). */
-  groupRowValueSetter?: boolean | ((params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void);
+  /**
+   * How an edit on a group row is spread over its rows (AG Grid): true (built-in defaults: sum → 'uniform',
+   * avg / no aggFunc → 'overwrite'), false (not editable), a strategy object, or your function.
+   */
+  groupRowValueSetter?: boolean | null | GroupRowValueSetterOptions<T> | ((params: GroupRowValueSetterParams<T>) => void | boolean | undefined | Array<{ node: RowNode<T>; value: unknown }>);
   /** Show the value as a percentage: of the grand total, of its parent group, or of its row (pivot). */
   /** Show the values as a share of a total: a mode name, or { type, params, precision }. */
   showValuesAs?: ShowValuesAs | { type: ShowValuesAs; params?: unknown; precision?: number } | null;
@@ -307,7 +313,7 @@ export interface ColDef<T = any> {
   /** Flash cells in this column when their value changes. */
   enableCellChangeFlash?: boolean;
   /** The text shown while dragging a row by this column's handle. */
-  rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
+  rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; columns?: Column<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
   /** Drag rows out of the grid by this cell (HTML drag and drop). */
   dndSource?: boolean | ((params: CellClassParams<T>) => boolean);
   dndSourceOnRowDrag?: (params: { rowNode: RowNode<T>; dragEvent: DragEvent }) => void;
@@ -406,6 +412,8 @@ export interface ColGroupDef<T = any> {
   headerNameEditable?: boolean;
   headerValueGetter?: string | ((params: { colDef: ColGroupDef<T>; columnGroup: unknown; location: string | null; api: GridApi<T> }) => string);
   headerTooltip?: TooltipDefinition<T>;
+  /** @deprecated AG Grid: use headerTooltip. */
+  headerTooltipValueGetter?: (params: { value: unknown; colDef: unknown; column?: unknown; columnGroup?: unknown; location: string; api: GridApi<T> }) => string | null | undefined;
   headerStyle?: Partial<CSSStyleDeclaration> | ((params: { colDef: ColGroupDef<T>; api: GridApi<T> }) => Partial<CSSStyleDeclaration> | undefined);
   suppressHeaderKeyboardEvent?: (params: { event: KeyboardEvent; api: GridApi<T> }) => boolean;
   toolPanelClass?: string | string[] | ((params: { colDef: ColGroupDef<T>; api: GridApi<T> }) => string | string[] | undefined);
@@ -1219,6 +1227,10 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   embedFullWidthRows?: boolean;
 
   rowDragManaged?: boolean;
+  /** The text shown while dragging rows (colDef.rowDragText for one column). */
+  rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; columns?: Column<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
+  /** Your own groupHierarchy parts by name: a column definition whose valueGetter works out the part (e.g. a fiscal week). */
+  groupHierarchyConfig?: Record<string, ColDef<T>>;
   suppressMoveWhenRowDragging?: boolean;
 
   undoRedoCellEditing?: boolean;
@@ -1271,6 +1283,11 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   overlayNoRowsText?: string;
   overlayLoadingText?: string;
   /** Your own "loading" overlay. */
+  /** Loading rows (infinite / server-side) show this instead of the "Loading…" bar (colDef.loadingCellRenderer draws per cell). */
+  loadingCellRenderer?: GridComponent<Record<string, unknown>>;
+  loadingCellRendererParams?: Record<string, unknown>;
+  /** Pick the loading row component per row. */
+  loadingCellRendererSelector?: (params: { node: RowNode<T>; api: GridApi<T> }) => { component: GridComponent<Record<string, unknown>>; params?: Record<string, unknown> } | undefined;
   loadingOverlayComponent?: GridComponent<OverlayComponentParams<T>>;
   loadingOverlayComponentParams?: Record<string, unknown>;
   /** Your own "no rows" overlay. */
@@ -1569,3 +1586,38 @@ export type AutoSizeStrategy<T = any> =
   | ({ type: 'fitGridWidth' } & AutoSizeLimits)
   | ({ type: 'fitProvidedWidth'; width: number } & Pick<AutoSizeLimits, 'continuous' | 'shouldAutoSizeColumns'>)
   | ({ type: 'fitCellContents'; colIds?: string[]; skipHeader?: boolean; applyToUiActions?: boolean } & AutoSizeLimits & { _t?: T });
+
+export type GroupRowValueSetterDistribution = 'uniform' | 'percentage' | 'increment' | 'overwrite';
+export interface GroupRowValueSetterParams<T = any> {
+  api: GridApi<T>;
+  context: unknown;
+  column: Column<T>;
+  colDef: ColDef<T>;
+  oldValue: unknown;
+  newValue: unknown;
+  /** The group row being edited. */
+  node: RowNode<T>;
+  data: T | undefined;
+  eventSource: string | undefined;
+  valueChanged: boolean;
+  /** The rows aggregated into the group's value (child groups, or data rows for a leaf group). */
+  aggregatedChildren: RowNode<T>[];
+  /** Every data row under the group (Aurum). */
+  leaves: RowNode<T>[];
+  aggFunc: AggFunc | null;
+}
+export interface GroupRowValueSetterDistributionOptions<T = any> {
+  distribution?: GroupRowValueSetterDistribution | boolean | null;
+  /** Round child values (the remainder is spread so totals match); false: no rounding. */
+  precision?: number | false;
+  getValue?: (params: GroupRowValueSetterParams<T> & { groupParams: GroupRowValueSetterParams<T> }) => unknown;
+  setValue?: (params: GroupRowValueSetterParams<T> & { groupParams: GroupRowValueSetterParams<T>; value: unknown }) => boolean;
+}
+export type GroupRowValueSetterEntry<T = any> = GroupRowValueSetterDistribution | GroupRowValueSetterDistributionOptions<T> | ((params: GroupRowValueSetterParams<T>) => void | boolean | undefined) | boolean | null | undefined;
+export interface GroupRowValueSetterOptions<T = any> extends Omit<GroupRowValueSetterDistributionOptions<T>, 'distribution'> {
+  /** One strategy for every aggFunc, true (defaults), false/null (off), or a record by aggFunc name. */
+  distribution?: GroupRowValueSetterDistribution | boolean | null | Record<string, GroupRowValueSetterEntry<T>>;
+  /** For aggFuncs not in the distribution record. */
+  default?: GroupRowValueSetterEntry<T>;
+}
+

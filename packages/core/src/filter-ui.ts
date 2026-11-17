@@ -1,4 +1,5 @@
-import { h, icon } from './utils.js';
+import { h, icon, localIsoDate } from './utils.js';
+import { createComponent } from './components.js';
 import { filterKindFor, dateRangesFor } from './filters.js';
 import { translate } from './locale.js';
 import type { Column } from './column.js';
@@ -12,6 +13,37 @@ export interface FilterHost {
   t?(key: string, defaultValue: string, vars?: Array<string | number>): string;
   /** The element of a custom filter component (colDef.filter is a component). */
   customFilterGui?(col: Column): HTMLElement | null;
+}
+
+/** A date entry box: colDef.dateComponent (AG Grid IDate: getDate / setDate, onDateChanged) or a native date input. Reads and writes 'YYYY-MM-DD'. */
+export function dateEntry(col: Column, label: string, placeholder: string, location: 'filter' | 'floatingFilter', className = 'agr-input'): HTMLElement & { value: string } {
+  const comp = col.colDef.dateComponent;
+  if (!comp) return h('input', { class: className, type: 'date', 'aria-label': label, placeholder }) as HTMLInputElement;
+  const wrap = h('span', { class: 'agr-date-component', role: 'group', 'aria-label': label }) as HTMLElement & { value: string };
+  const handle = createComponent(comp, { ...col.colDef.dateComponentParams, onDateChanged: () => wrap.dispatchEvent(new Event('input', { bubbles: true })), filterParams: col.colDef.filterParams, location }, 'dateComponent');
+  const inst = handle.instance as { getDate?(): Date | null; setDate?(d: Date | null): void; setInputPlaceholder?(p: string): void; setInputAriaLabel?(l: string): void } | null;
+  inst?.setInputPlaceholder?.(placeholder);
+  inst?.setInputAriaLabel?.(label);
+  wrap.append(handle.element);
+  Object.defineProperty(wrap, 'value', {
+    get: () => {
+      const d = inst?.getDate?.();
+      return d instanceof Date && !Number.isNaN(d.getTime()) ? localIsoDate(d) : '';
+    },
+    set: (v: string) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? '');
+      inst?.setDate?.(m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null);
+    },
+  });
+  // destroyed with its popup / header row
+  const obs = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+    if (!wrap.isConnected) {
+      obs?.disconnect();
+      handle.destroy();
+    }
+  }) : null;
+  queueMicrotask(() => wrap.isConnected && obs?.observe(document.body, { childList: true, subtree: true }));
+  return wrap;
 }
 
 const TEXT_OPS: Array<[TextFilterType, string, string]> = [
@@ -162,7 +194,7 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
     const det = h('details', { class: 'agr-filter-rules' }) as HTMLDetailsElement;
     det.open = conds.length > 0 || opts.only === 'rules';
     det.append(h('summary', { text: kind === 'text' ? t('textRules', 'Text rules') : kind === 'number' ? t('numberRules', 'Number rules') : t('dateRules', 'Date rules') }));
-    const inputs: HTMLInputElement[] = [];
+    const inputs: Array<{ value: string }> = [];
     // date columns: named ranges ("Last 7 days", "This month"…) worked out from today each time the filter runs
     const ranges = kind === 'date' ? dateRangesFor(col.colDef.filterParams) : [];
     const named = (existing?.filterType === 'date' && existing.namedRange) || '';
@@ -189,8 +221,8 @@ export function buildFilterPanel(host: FilterHost, col: Column, opts: FilterPane
       const initType = (initial as { type?: string } | undefined)?.type ?? (kind === 'text' ? 'contains' : 'equals');
       const opSel = select(ops.map(([v, k, d]) => [v, t(`op_${k}`, d)]), initType, t('ruleOperator', 'Rule {0} operator', [idx + 1]));
       const inputType = kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text';
-      const a = h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleValue', 'Rule {0} value', [idx + 1]), placeholder: t('value', 'Value') });
-      const b = h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleUpperValue', 'Rule {0} upper value', [idx + 1]), placeholder: t('to', 'To') });
+      const a = kind === 'date' ? dateEntry(col, t('ruleValue', 'Rule {0} value', [idx + 1]), t('value', 'Value'), 'filter') : h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleValue', 'Rule {0} value', [idx + 1]), placeholder: t('value', 'Value') });
+      const b = kind === 'date' ? dateEntry(col, t('ruleUpperValue', 'Rule {0} upper value', [idx + 1]), t('to', 'To'), 'filter') : h('input', { class: 'agr-input', type: inputType, 'aria-label': t('ruleUpperValue', 'Rule {0} upper value', [idx + 1]), placeholder: t('to', 'To') });
       inputs.push(a, b);
       if (initial?.filterType === 'text') a.value = initial.filter ?? '';
       if (initial?.filterType === 'number') {

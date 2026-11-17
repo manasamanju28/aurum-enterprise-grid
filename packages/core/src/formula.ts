@@ -34,6 +34,14 @@ function tokenize(src: string): Tok[] {
       i = j;
       continue;
     }
+    if (c === '[') {
+      // AG Grid calculated-column reference: [colId]
+      const j = src.indexOf(']', i + 1);
+      if (j < 0) throw new FormulaError('Unterminated [reference]');
+      out.push({ t: 'id', v: src.slice(i + 1, j).trim() });
+      i = j + 1;
+      continue;
+    }
     if (c === '"') {
       const j = src.indexOf('"', i + 1);
       if (j < 0) throw new FormulaError('Unterminated string');

@@ -147,6 +147,19 @@ export const PivotModule: GridModule = {
       const cfg = st.config;
       const data = st.saved.rowData as any[];
       const byId = new Map(orig.map((c) => [c.colId, c]));
+      // colDef.groupHierarchy: a pivot column is replaced by its date parts (generated columns)
+      const hierOf = (grid as unknown as { hierarchyColumnsFor?: (c: Column) => Column[] }).hierarchyColumnsFor;
+      const pcols: string[] = cfg.columns.flatMap((id) => {
+        const c = byId.get(id);
+        if (!c || !hierOf) return [id];
+        const parts = hierOf.call(grid, c);
+        for (const h of parts) byId.set(h.colId, h);
+        return parts.map((h) => h.colId);
+      });
+      const keyLabel = (level: number, key: string) => {
+        const c = byId.get(pcols[level]) as (Column & { hierarchyPart?: string | null }) | undefined;
+        return c?.hierarchyPart === 'formattedMonth' ? key.replace(/^\d{2} /, '') : key;
+      };
       const value = (row: any, colId: string) => {
         const c = byId.get(colId);
         if (!c) return row?.[colId];
@@ -165,7 +178,7 @@ export const PivotModule: GridModule = {
       const root: KeyNode = { key: '', kids: new Map() };
       const paths: string[][] = [];
       for (const row of data) {
-        const path = cfg.columns.map((k) => keyOf(k, row));
+        const path = pcols.map((k) => keyOf(k, row));
         paths.push(path);
         let n = root;
         for (const k of path) {
@@ -175,7 +188,7 @@ export const PivotModule: GridModule = {
         }
       }
       const sortKeys = (keys: string[], level: number) => {
-        const c = byId.get(cfg.columns[level]);
+        const c = byId.get(pcols[level]);
         const cmp = c?.colDef.pivotComparator ?? ((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
         const out = [...keys].sort(cmp);
         return c?.pivotSort === 'desc' ? out.reverse() : out;
@@ -208,29 +221,29 @@ export const PivotModule: GridModule = {
         for (const key of sortKeys([...n.kids.keys()], level)) {
           const child = n.kids.get(key)!;
           const p = [...path, key];
-          if (level === cfg.columns.length - 1) {
-            if (single) out.push({ ...valueLeaf(p, values[0], key), columnGroupShow: undefined });
-            else out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: key, pivotKeys: p, children: values.map((v) => ({ ...valueLeaf(p, v, valueName(v)), columnGroupShow: undefined })) }));
+          if (level === pcols.length - 1) {
+            if (single) out.push({ ...valueLeaf(p, values[0], keyLabel(level, key)), columnGroupShow: undefined });
+            else out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: keyLabel(level, key), pivotKeys: p, children: values.map((v) => ({ ...valueLeaf(p, v, valueName(v)), columnGroupShow: undefined })) }));
           } else {
             const kids = build(child, p, level + 1);
             const children: Array<ColDef | ColGroupDef> = [...kids];
             if (groupTotals) {
               const totals = values.map((v): ColDef => {
                 leafCount++;
-                return procCol({ colId: groupTotalField(p, v), field: groupTotalField(p, v), headerName: `${key} ${values.length > 1 ? valueName(v) : ''}`.trim(), aggFunc: v.aggFunc, type: 'numericColumn', cellClass: 'agr-pivot-total', pivotKeys: p, pivotValueColumn: byId.get(v.colId) ?? null, pivotTotalColumnIds: kids.flatMap(function ids(d: ColDef | ColGroupDef): string[] { return 'children' in d ? d.children.flatMap(ids) : [d.colId!]; }) });
+                return procCol({ colId: groupTotalField(p, v), field: groupTotalField(p, v), headerName: `${keyLabel(level, key)} ${values.length > 1 ? valueName(v) : ''}`.trim(), aggFunc: v.aggFunc, type: 'numericColumn', cellClass: 'agr-pivot-total', pivotKeys: p, pivotValueColumn: byId.get(v.colId) ?? null, pivotTotalColumnIds: kids.flatMap(function ids(d: ColDef | ColGroupDef): string[] { return 'children' in d ? d.children.flatMap(ids) : [d.colId!]; }) });
               });
               if (expandable) for (const c of kids) (c as ColDef).columnGroupShow = 'open';
               if (groupTotals === 'before') children.unshift(...totals);
               else children.push(...totals);
             }
-            out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: key, pivotKeys: p, children, openByDefault: expandable && (openLevels === -1 || level < openLevels) }));
+            out.push(procGroup({ groupId: safe(`pivotGroup_${p.join('|')}`), headerName: keyLabel(level, key), pivotKeys: p, children, openByDefault: expandable && (openLevels === -1 || level < openLevels) }));
           }
         }
         return out;
       };
       let resultDefs: Array<ColDef | ColGroupDef>;
       if (st.resultDefs) resultDefs = st.resultDefs;
-      else if (cfg.columns.length) resultDefs = build(root, [], 0);
+      else if (pcols.length) resultDefs = build(root, [], 0);
       else resultDefs = values.map((v) => {
         leafCount++;
         const vc = byId.get(v.colId)!;
@@ -238,7 +251,7 @@ export const PivotModule: GridModule = {
       });
       // pivotRowTotals: one total per value across every pivot key, 'before' or 'after' the pivot columns
       const rowTotals = o().pivotRowTotals ?? (cfg.totals ? 'after' : undefined);
-      if (cfg.columns.length && rowTotals) {
+      if (pcols.length && rowTotals) {
         const totals = values.map((v): ColDef => {
           leafCount++;
           return procCol({ colId: rowTotalField(v), field: rowTotalField(v), headerName: `Total ${valueName(v)}`, aggFunc: v.aggFunc, type: 'numericColumn', cellClass: 'agr-pivot-total', pivotKeys: [], pivotValueColumn: byId.get(v.colId) ?? null });
@@ -262,7 +275,7 @@ export const PivotModule: GridModule = {
         const path = paths[i];
         for (const v of values) {
           const val = value(row, v.colId);
-          if (cfg.columns.length) {
+          if (pcols.length) {
             out[leafField(path, v)] = val;
             if (groupTotals) for (let l = 1; l < path.length; l++) out[groupTotalField(path.slice(0, l), v)] = val;
             out[rowTotalField(v)] = val;

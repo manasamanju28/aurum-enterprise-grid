@@ -164,7 +164,7 @@ describe('date grouping (groupInterval) and date pivoting', () => {
 });
 
 describe('aggregation editing (groupRowEditable)', () => {
-  it('spreads a new sum over the rows proportionally, as one undo step', () => {
+  it("a new sum is split evenly by default (AG Grid 'uniform'), as one undo step", () => {
     make({
       columnDefs: [{ field: 'region', rowGroup: true }, { field: 'id' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum', editable: true, groupRowEditable: true }],
       undoRedoCellEditing: true,
@@ -172,14 +172,28 @@ describe('aggregation editing (groupRowEditable)', () => {
     const emea = displayed()[0];
     expect(grid.isCellEditable(grid.getColumn('pnl')!, emea)).toBe(true);
     expect(grid.setCellValue(emea, 'pnl', '800', 'edit')).toBe(true);
-    expect(grid.getRowNode('1')!.data!.pnl).toBe(200);
-    expect(grid.getRowNode('2')!.data!.pnl).toBe(600);
+    expect(grid.getRowNode('1')!.data!.pnl).toBe(400);
+    expect(grid.getRowNode('2')!.data!.pnl).toBe(400);
     expect(grid.getCellValue(displayed()[0], 'pnl')).toBe(800);
     grid.undoCellEditing();
     expect(grid.getRowNode('1')!.data!.pnl).toBe(100);
     expect(grid.getRowNode('2')!.data!.pnl).toBe(300);
   });
-  it('uses your groupRowValueSetter, and is off by default', () => {
+  it('strategies: percentage, increment, overwrite, and precision with the remainder spread', () => {
+    const run = (setter: unknown, value: number) => {
+      make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'id' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum', groupRowEditable: true, groupRowValueSetter: setter as never }] });
+      grid.setCellValue(displayed()[0], 'pnl', value);
+      const out = [grid.getRowNode('1')!.data!.pnl, grid.getRowNode('2')!.data!.pnl];
+      grid.destroy();
+      return out;
+    };
+    expect(run({ distribution: 'percentage' }, 800)).toEqual([200, 600]);
+    expect(run({ distribution: 'increment' }, 500)).toEqual([150, 350]);
+    expect(run({ distribution: 'overwrite' }, 7)).toEqual([7, 7]);
+    expect(run({ distribution: 'uniform', precision: 0 }, 101)).toEqual([51, 50]);
+    expect(run(false, 999)).toEqual([100, 300]);
+  });
+  it('uses your groupRowValueSetter (AG params, or the rows to write), and is off by default', () => {
     make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'id' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum' }] });
     expect(grid.isCellEditable(grid.getColumn('pnl')!, displayed()[0])).toBe(false);
     expect(grid.setCellValue(displayed()[0], 'pnl', 5)).toBe(false);
@@ -193,12 +207,37 @@ describe('aggregation editing (groupRowEditable)', () => {
     grid.setCellValue(displayed()[0], 'pnl', 1000);
     expect(grid.getRowNode('1')!.data!.pnl).toBe(700);
     expect(grid.getRowNode('2')!.data!.pnl).toBe(300);
+    grid.destroy();
+    let seen: { aggregatedChildren: unknown[]; oldValue: unknown; newValue: unknown } | null = null;
+    make({
+      columnDefs: [{ field: 'region', rowGroup: true }, { field: 'id' }, {
+        field: 'pnl', type: 'numericColumn', aggFunc: 'sum', groupRowEditable: true,
+        groupRowValueSetter: (p) => {
+          seen = p;
+          p.aggregatedChildren[0].setDataValue('pnl', 1);
+        },
+      }],
+    });
+    grid.setCellValue(displayed()[0], 'pnl', 10);
+    expect(seen!.aggregatedChildren.length).toBe(2);
+    expect([seen!.oldValue, seen!.newValue]).toEqual([400, 10]);
+    expect(grid.getRowNode('1')!.data!.pnl).toBe(1);
   });
-  it("count can't be edited; other functions set every row", () => {
+  it('count / min / max need a strategy (AG Grid); a record enables them per aggFunc', () => {
     make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'qty', aggFunc: 'count', groupRowEditable: true }, { field: 'pnl', type: 'numericColumn', aggFunc: 'max', groupRowEditable: true }] });
     expect(grid.isCellEditable(grid.getColumn('qty')!, displayed()[0])).toBe(false);
+    expect(grid.isCellEditable(grid.getColumn('pnl')!, displayed()[0])).toBe(false);
+    grid.destroy();
+    make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'pnl', type: 'numericColumn', aggFunc: 'max', groupRowEditable: true, groupRowValueSetter: { distribution: { max: 'overwrite' } } }] });
     grid.setCellValue(displayed()[0], 'pnl', 9);
     expect([grid.getRowNode('1')!.data!.pnl, grid.getRowNode('2')!.data!.pnl]).toEqual([9, 9]);
+  });
+  it('nested groups: the edit is passed down through child groups', () => {
+    make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'desk', rowGroup: true }, { field: 'id' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum', groupRowEditable: true }], groupDefaultExpanded: -1 });
+    // APAC has one desk (FX) with rows 3 and 4: 200 → FX 200 → 100 each
+    const apac = displayed().find((n) => n.key === 'APAC')!;
+    grid.setCellValue(apac, 'pnl', 200);
+    expect([grid.getRowNode('3')!.data!.pnl, grid.getRowNode('4')!.data!.pnl]).toEqual([100, 100]);
   });
 });
 

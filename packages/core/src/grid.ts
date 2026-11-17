@@ -5,6 +5,7 @@ import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
 import { Column, clampWidth, type ColumnOwner } from './column.js';
 import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
 import { EventService } from './events.js';
+import { HIERARCHY_PARTS, hierarchyPartKey, hierarchyPartLabel, type HierarchyPart } from './group-keys.js';
 import { ClientRowModel, AUTO_GROUP_COL_ID, ROW_NUMBER_COL_ID, SELECTION_COL_ID, aggregate, type RowModelHost } from './row-model.js';
 import { InfiniteRowModel } from './infinite.js';
 import type { LazyRowModel, ServerSideModel, ServerSideModelFactory, ServerSideCacheState, ViewportModelFactory } from './lazy.js';
@@ -13,7 +14,7 @@ import { hasEnterpriseFeature } from './modules.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu, clampToViewport } from './menus.js';
 import { instantiateEditor, editorOptions } from './editors.js';
-import { buildFilterPanel } from './filter-ui.js';
+import { buildFilterPanel, dateEntry } from './filter-ui.js';
 import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive } from './filters.js';
 import { compileFormula, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
@@ -243,7 +244,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       options: this.options,
       getAllColumns: () => this.allColumnsIncludingAuto(),
       getDisplayedColumns: () => this.displayedCols,
-      getRowGroupColumns: () => this.getRowGroupColumns(),
+      getRowGroupColumns: () => this.groupingColumns(),
       getSortColumns: () => this.getSortColumns(),
       getFilterModel: () => this.filterModel,
       getColumn: (id) => this.getColumn(id),
@@ -1177,7 +1178,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (display === 'multipleColumns') {
       // one column per grouped field, each showing the group names at its level
       const prev = new Map(this.autoGroupCols.map((c) => [c.colId, c]));
-      this.autoGroupCols = this.getRowGroupColumns().map((g, i) => {
+      this.autoGroupCols = this.groupingColumns().map((g, i) => {
         const id = `${AUTO_GROUP_COL_ID}-${g.colId}`;
         const old = prev.get(id);
         if (old) {
@@ -1287,6 +1288,64 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.layoutAndRender(true);
     this.dispatch('columnResized', { finished } as Partial<GridEvent<T>>, finished ? this.options.onColumnResized : undefined);
+  }
+
+  /** The button beside a floating filter that opens the column's full filter (hidden by suppressFloatingFilterButton). */
+  private floatingFilterButton(col: Column<T>, cell: HTMLElement): HTMLElement[] {
+    const p = col.colDef.floatingFilterComponentParams as { suppressFilterButton?: boolean } | undefined;
+    if (col.colDef.suppressFloatingFilterButton || p?.suppressFilterButton) return [];
+    const btn = h('button', { type: 'button', class: 'agr-icon-btn agr-floating-filter-btn', 'aria-label': this.t('openFilterFor', 'Open filter for {0}', [col.headerName]) }, [icon('filter', 12)]);
+    btn.addEventListener('click', () => this.openFilterPopup(col, cell));
+    return [btn];
+  }
+
+  /* ---- colDef.groupHierarchy: group (or pivot) a date column by its parts ---- */
+  private hierCache = new Map<string, { sig: string; cols: Column<T>[] }>();
+  /** The columns rows are grouped by: the row group columns, each groupHierarchy column replaced by its parts. */
+  groupingColumns(): Column<T>[] {
+    return this.getRowGroupColumns().flatMap((c) => this.hierarchyColumnsFor(c));
+  }
+  /** The generated columns for a column's groupHierarchy (the column itself when it has none). */
+  hierarchyColumnsFor(col: Column<T>): Column<T>[] {
+    const parts = col.colDef.groupHierarchy;
+    if (!parts?.length) return [col];
+    const sig = parts.map((p) => (typeof p === 'string' ? p : p.colId ?? p.field ?? '?')).join('|');
+    const hit = this.hierCache.get(col.colId);
+    if (hit && hit.sig === sig) return hit.cols;
+    if (hit) for (const c of hit.cols) this.colById.delete(c.colId);
+    const src = (params: { data?: T; node?: RowNode<T> | null }) => (params.node ? this.valueOf(col, params.node) : col.colDef.field ? getPath(params.data, col.colDef.field) : undefined);
+    const cols = parts.map((p, i) => {
+      let def: ColDef<T>;
+      let part: string | null = null;
+      const custom = typeof p === 'string' && !(HIERARCHY_PARTS as readonly string[]).includes(p) ? this.options.groupHierarchyConfig?.[p] : undefined;
+      if (typeof p === 'string' && !custom) {
+        part = p;
+        const label = this.t(`hierarchy_${p}`, p === 'formattedMonth' ? 'Month' : p[0].toUpperCase() + p.slice(1));
+        def = { headerName: `${col.headerName} (${label})`, valueGetter: (vp) => hierarchyPartKey(src(vp), p as HierarchyPart), enableRowGroup: true, enablePivot: true };
+      } else def = { headerName: col.headerName, enableRowGroup: true, enablePivot: true, ...(custom ?? (p as ColDef<T>)) };
+      const id = (typeof p === 'object' && p.colId) || `ag-Grid-HierarchyColumn-${col.colId}-${typeof p === 'string' ? p : i}`;
+      const c = new Column<T>(id, { ...def, colId: id });
+      c.owner = this;
+      c.hierarchyPart = part;
+      c.hierarchySource = col;
+      c.visible = false;
+      this.colById.set(id, c);
+      return c;
+    });
+    this.hierCache.set(col.colId, { sig, cols });
+    return cols;
+  }
+
+  /** colDef.lockPosition: true / 'left' columns stay first, 'right' columns last (AG Grid). */
+  private applyLockedPositions(): void {
+    const lock = (c: Column<T>) => (c.colDef.lockPosition === 'right' ? 2 : c.colDef.lockPosition ? 0 : 1);
+    let ordered = true;
+    for (let i = 1; i < this.columns.length; i++) if (lock(this.columns[i]) < lock(this.columns[i - 1])) {
+      ordered = false;
+      break;
+    }
+    if (ordered) return;
+    this.columns = [...this.columns.filter((c) => lock(c) === 0), ...this.columns.filter((c) => lock(c) === 1), ...this.columns.filter((c) => lock(c) === 2)];
   }
 
   moveColumns(colIds: string[], toIndex: number): void {
@@ -1542,12 +1601,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const def = col.colDef;
     if (this.pending.size && !this.committedOnly) {
       const p = this.pending.get(this.pendingKey(node, col.colId));
-      if (p) return this.isFormulaText(p.value) ? this.evalCellFormula(p.value as string, node, depth) : p.value;
+      if (p) return this.isFormulaText(p.value, col) ? this.evalCellFormula(p.value as string, node, depth) : p.value;
     }
     // cellFormulas: a value such as "=price*qty" or "=SUM(C1:C10)" is worked out
-    if (this.options.cellFormulas && def.field && !def.valueGetter && !def.formula) {
+    if ((this.options.cellFormulas || def.allowFormula) && def.field && !def.valueGetter && !def.formula) {
       const raw = getPath(node.data, def.field);
-      if (this.isFormulaText(raw)) return this.evalCellFormula(raw as string, node, depth);
+      if (this.isFormulaText(raw, col)) return this.evalCellFormula(raw as string, node, depth);
     }
     // AG Grid expression strings ("data.price * data.qty", "getValue('a') + 1") run as expressions;
     // other strings ("price * qty") are Aurum formulas over field names
@@ -1562,7 +1621,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         return '#ERR';
       }
     }
-    const formula = def.formula ?? (typeof def.valueGetter === 'string' ? def.valueGetter : undefined);
+    const formula = def.formula ?? def.calculatedExpression ?? (typeof def.valueGetter === 'string' ? def.valueGetter : undefined);
     if (formula) {
       if (depth > 8) return null;
       try {
@@ -1589,21 +1648,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /* ---------------- cell formulas (gridOptions.cellFormulas) ---------------- */
 
-  private isFormulaText(v: unknown): boolean {
-    return !!this.options.cellFormulas && typeof v === 'string' && v.length > 1 && v[0] === '=';
+  private isFormulaText(v: unknown, col?: Column<T> | null): boolean {
+    return (!!this.options.cellFormulas || !!col?.colDef.allowFormula) && typeof v === 'string' && v.length > 1 && v[0] === '=';
   }
 
   /** True if the cell holds a formula (its data value starts with "="). */
   isFormulaCell(node: RowNode<T>, colId: string): boolean {
     const col = this.getColumn(colId);
-    return !!col?.colDef.field && this.isFormulaText(getPath(node.data, col.colDef.field));
+    return !!col?.colDef.field && this.isFormulaText(getPath(node.data, col.colDef.field), col);
   }
 
   /** The formula text of a cell ("=A1+B1"), or null. */
   getCellFormula(node: RowNode<T>, colId: string): string | null {
     const col = this.getColumn(colId);
     const raw = col?.colDef.field ? getPath(node.data, col.colDef.field) : undefined;
-    return this.isFormulaText(raw) ? (raw as string) : null;
+    return this.isFormulaText(raw, col) ? (raw as string) : null;
   }
 
   /** The columns A, B, C… of A1 references: the grid's columns in definition order. */
@@ -1781,9 +1840,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const walk = (list: AnyColDef<T>[]): AnyColDef<T>[] => list.map((d) => {
       if ('children' in d) return { ...d, children: walk((d as ColGroupDef<T>).children) };
       const cd = d as ColDef<T>;
-      if ((cd.colId ?? cd.field) !== colId || !cd.formula) return d;
+      if ((cd.colId ?? cd.field) !== colId || (!cd.formula && cd.calculatedExpression == null)) return d;
       found = true;
-      return { ...cd, ...(patch.headerName != null ? { headerName: patch.headerName } : {}), ...(patch.formula != null ? { formula: patch.formula } : {}) };
+      const key = cd.calculatedExpression != null ? 'calculatedExpression' : 'formula';
+      return { ...cd, ...(patch.headerName != null ? { headerName: patch.headerName } : {}), ...(patch.formula != null ? { [key]: patch.formula } : {}) };
     });
     const next = walk(this.getColumnDefs());
     if (found) {
@@ -1800,7 +1860,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       .filter((d) => {
         if ('children' in d) return true;
         const cd = d as ColDef<T>;
-        const hit = (cd.colId ?? cd.field) === colId && !!cd.calculated;
+        const hit = (cd.colId ?? cd.field) === colId && (!!cd.calculated || cd.calculatedExpression != null);
         if (hit) found = true;
         return !hit;
       })
@@ -1813,11 +1873,30 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return found;
   }
 
+  /** AG Grid: open the calculated-column dialog for a column (edit, or view when read-only). */
+  openCalculatedColumnDialog(colKey: string | Column<T>): void {
+    const col = typeof colKey === 'string' ? this.getColumn(colKey) : colKey;
+    if (!col || (!col.colDef.calculated && col.colDef.calculatedExpression == null)) return;
+    this.showCalculatedColumnEditor(col.colId);
+  }
+  /** AG Grid: open the dialog to add a calculated column. */
+  openAddCalculatedColumnDialog(): void {
+    this.showCalculatedColumnEditor();
+  }
+  /** AG Grid: work out every calculated column again (e.g. after your formulaFuncs changed). */
+  refreshCalculatedColumns(): void {
+    this.pctCache.clear();
+    this.clientModel.invalidateQuickFilter();
+    this.refreshModel();
+  }
+
   /** The "Add / edit calculated column" dialog. */
   showCalculatedColumnEditor(colId?: string, anchor?: HTMLElement): void {
     const existing = colId ? this.getColumn(colId) : undefined;
     const name = h('input', { class: 'agr-input', type: 'text', 'aria-label': this.t('columnName', 'Column name'), placeholder: this.t('columnName', 'Column name'), value: existing?.headerName ?? '' });
-    const formula = h('input', { class: 'agr-input agr-calc-formula', type: 'text', spellcheck: 'false', 'aria-label': this.t('formula', 'Formula'), placeholder: 'price * qty', value: existing?.colDef.formula ?? '' });
+    const readOnly = !!existing?.colDef.calculatedColumnReadOnly;
+    const formula = h('input', { class: 'agr-input agr-calc-formula', type: 'text', spellcheck: 'false', 'aria-label': this.t('formula', 'Formula'), placeholder: 'price * qty', value: existing?.colDef.formula ?? existing?.colDef.calculatedExpression ?? '', readonly: readOnly });
+    if (readOnly) name.readOnly = true;
     const status = h('p', { class: 'agr-calc-status', role: 'status', 'aria-live': 'polite' });
     const refs = h('p', { class: 'agr-muted agr-calc-help', text: this.t('calcHelp', 'Use column ids and + − * / ^, e.g. ROUND(price * qty, 2). Functions: {0}', [FORMULA_FUNCTIONS.map((f) => f.name).join(', ')]) });
     const save = h('button', { type: 'button', class: 'agr-btn', text: existing ? this.t('save', 'Save') : this.t('addColumn', 'Add column') });
@@ -1856,6 +1935,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     formula.addEventListener('input', check);
     const close = () => this.popups.close();
     const submit = () => {
+      if (readOnly) return close();
       if (!check()) return;
       const headerName = name.value.trim() || formula.value.trim();
       if (existing) this.updateCalculatedColumn(existing.colId, { headerName, formula: formula.value.trim() });
@@ -1870,11 +1950,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (e.key === 'Escape') close();
     });
     const content = h('div', { class: 'agr-calc-editor' }, [
-      h('div', { class: 'agr-popup-title', text: existing ? this.t('editCalculatedColumn', 'Edit calculated column') : this.t('addCalculatedColumn', 'Add calculated column') }),
+      h('div', { class: 'agr-popup-title', text: readOnly ? this.t('viewCalculatedColumn', 'View calculated column') : existing ? this.t('editCalculatedColumn', 'Edit calculated column') : this.t('addCalculatedColumn', 'Add calculated column') }),
       h('label', { class: 'agr-calc-field' }, [h('span', { text: this.t('columnName', 'Column name') }), name]),
       h('label', { class: 'agr-calc-field' }, [h('span', { text: this.t('formula', 'Formula') }), formula]),
       status, refs,
-      h('div', { class: 'agr-filter-actions' }, [cancel, save]),
+      h('div', { class: 'agr-filter-actions' }, readOnly ? [cancel] : [cancel, save]),
     ]);
     this.popups.show(anchor ?? this.eHeader, content, { label: this.t('calculatedColumn', 'Calculated column'), restoreFocus: this.eViewport });
     if (existing) check();
@@ -1884,7 +1964,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** What an editor starts with: the formula text for formula cells, otherwise the value. */
   private editValueOf(col: Column<T>, node: RowNode<T>): unknown {
     const p = this.pending.get(this.pendingKey(node, col.colId));
-    if (p && this.isFormulaText(p.value)) return p.value;
+    if (p && this.isFormulaText(p.value, col)) return p.value;
     return this.getCellFormula(node, col.colId) ?? this.valueOf(col, node);
   }
 
@@ -1896,6 +1976,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const isGroupKey = node.group && ((col.isAutoGroup && (!col.showRowGroup || col.showRowGroup === node.field)) || col.colId === node.field) && (node.data === undefined || node.filler);
     if (isGroupKey) {
       const groupCol = node.field ? this.colById.get(node.field) : null;
+      if (groupCol?.hierarchyPart && value != null) return hierarchyPartLabel(String(value), groupCol.hierarchyPart);
       if (groupCol && groupCol !== col && groupCol.colDef.valueFormatter && !groupCol.colDef.groupInterval && node.allLeafChildren[0]) {
         try {
           return callable(groupCol.colDef.valueFormatter)!({
@@ -2089,7 +2170,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   isCellEditable(col: Column<T>, node: RowNode<T>): boolean {
     if (node.group && node.data === undefined) return this.isGroupCellEditable(col, node);
-    if (node.stub || node.detail || col.isAutoGroup || col.isRowNumber || col.colDef.formula || col.masked) return false;
+    if (node.stub || node.detail || col.isAutoGroup || col.isRowNumber || col.colDef.formula || col.colDef.calculatedExpression != null || col.masked) return false;
     const e = col.colDef.editable;
     if (typeof e === 'function') return !!e({ value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this });
     return !!e;
@@ -2109,8 +2190,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private isGroupCellEditable(col: Column<T>, node: RowNode<T>): boolean {
     if (this.groupKeyColumn(col, node)) return true;
     const e = col.colDef.groupRowEditable;
-    if (!e || !col.aggFunc || col.isAutoGroup || col.masked || node.stub || this.infiniteModel) return false;
-    if (col.aggFunc === 'count') return false; // a count can't be spread over rows
+    if (!e || col.isAutoGroup || col.masked || node.stub || this.infiniteModel) return false;
+    if (!this.groupDistribution(col)) return false; // groupRowValueSetter rules (count / min / max / first / last need a strategy)
     try {
       return typeof e === 'function' ? !!e({ node, colDef: col.colDef }) : true;
     } catch {
@@ -2142,11 +2223,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     if (!this.isGroupCellEditable(col, node)) return false;
     const group = node.sibling ?? node;
-    const leaves = this.groupLeaves(group);
-    if (!leaves.length) return false;
-    const oldValue = group.aggData?.[col.colId];
+    const how = this.groupDistribution(col);
+    if (!how) return false;
+    const oldValue = this.valueOf(col, group);
     let newValue: unknown = raw;
-    if (typeof raw === 'string') {
+    if (typeof raw === 'string' && (col.isNumeric || col.aggFunc)) {
       const t = raw.replace(/,/g, '').trim();
       newValue = t === '' ? null : Number(t);
       if (newValue != null && Number.isNaN(newValue)) {
@@ -2154,28 +2235,133 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         return false;
       }
     }
-    if (this.valuesEqual(col, oldValue, newValue)) return false;
-    let changes: Array<{ node: RowNode<T>; value: unknown }> | void;
-    const custom = typeof col.colDef.groupRowValueSetter === 'function' ? col.colDef.groupRowValueSetter : null;
-    if (custom) {
+    const valueChanged = !this.valuesEqual(col, oldValue, newValue);
+    const kidsOf = (g: RowNode<T>) => (col.aggFunc
+      ? this.nodeAggregatedChildren(g, col.colId, false)
+      : g.childrenAfterFilter.filter((c) => !c.filler && !c.detail && !c.footer));
+    const params = (g: RowNode<T>, nv: unknown, ov: unknown) => ({
+      api: this as GridApi<T>, context: this.options.context, column: col, colDef: col.colDef, oldValue: ov, newValue: nv, node: g, data: g.data,
+      eventSource: source, valueChanged: !this.valuesEqual(col, ov, nv), aggregatedChildren: kidsOf(g),
+      // Aurum's earlier callback shape
+      leaves: this.groupLeaves(g), aggFunc: col.aggFunc,
+    });
+    if ('fn' in how) {
       try {
-        changes = custom({ node: group, leaves, newValue, oldValue, colDef: col.colDef, aggFunc: col.aggFunc });
+        const out = (how.fn as (p: unknown) => unknown)(params(group, newValue, oldValue));
+        if (Array.isArray(out)) {
+          if (!out.length) return false;
+          const res = this.setCellValues(out.map((c: { node: RowNode<T>; value: unknown }) => ({ node: c.node, colId: col.colId, value: c.value })), source === 'edit' ? 'aggregateEdit' : source, { ignoreEditable: true });
+          this.refreshModel();
+          return res.applied > 0;
+        }
+        this.refreshModel();
+        return out !== false;
       } catch (err) {
         console.error('Aurum Grid: groupRowValueSetter threw', err);
         return false;
       }
-    } else if (col.aggFunc === 'sum' && typeof newValue === 'number') {
-      // keep each row's share of the total; spread evenly when the old total was 0
-      const values = leaves.map((l) => Number(this.valueOf(col, l)) || 0);
-      const total = values.reduce((a, b) => a + b, 0);
-      changes = leaves.map((l, i) => ({ node: l, value: total ? (values[i] / total) * newValue : newValue / leaves.length }));
-    } else {
-      changes = leaves.map((l) => ({ node: l, value: newValue }));
     }
-    if (!changes?.length) return false;
-    const res = this.setCellValues(changes.map((c) => ({ node: c.node, colId: col.colId, value: c.value })), source === 'edit' ? 'aggregateEdit' : source, { ignoreEditable: true });
+    if (!valueChanged) return false;
+    // distribute down the tree: group children get their share and pass it on; data rows are written
+    const writes: Array<{ node: RowNode<T>; value: unknown }> = [];
+    const customWrites: Array<() => boolean> = [];
+    const readKid = (k: RowNode<T>, g: RowNode<T>) => (how.getValue ? how.getValue({ ...params(g, newValue, oldValue), node: k, groupParams: params(g, newValue, oldValue) }) : this.valueOf(col, k));
+    const spread = (g: RowNode<T>, nv: unknown, ov: unknown) => {
+      const kids = kidsOf(g);
+      if (!kids.length) return;
+      const values = this.distributeValues(how.strategy, col.aggFunc, kids.map((k) => readKid(k, g)), nv, ov, how.precision);
+      kids.forEach((k, i) => {
+        const v = values[i];
+        if (k.group && (k.data === undefined || k.filler)) spread(k, v, this.valueOf(col, k));
+        else if (how.setValue) {
+          const p = { ...params(g, nv, ov), node: k, groupParams: params(g, nv, ov), value: v };
+          customWrites.push(() => !!how.setValue!(p));
+        } else writes.push({ node: k, value: v });
+      });
+    };
+    spread(group, newValue, oldValue);
+    let applied = 0;
+    if (writes.length) applied += this.setCellValues(writes.map((c) => ({ node: c.node, colId: col.colId, value: c.value })), source === 'edit' ? 'aggregateEdit' : source, { ignoreEditable: true }).applied;
+    for (const w of customWrites) if (w()) applied++;
     this.refreshModel();
-    return res.applied > 0;
+    return applied > 0;
+  }
+
+  /**
+   * colDef.groupRowValueSetter resolved for this column's aggFunc (AG Grid rules): a strategy with its
+   * options, your function, or null when the group cell can't be edited.
+   */
+  private groupDistribution(col: Column<T>): ({ strategy: 'uniform' | 'percentage' | 'increment' | 'overwrite'; precision?: number | false; getValue?: (p: unknown) => unknown; setValue?: (p: unknown) => boolean }) | { fn: unknown } | null {
+    type Entry = unknown;
+    const agg = typeof col.aggFunc === 'string' ? col.aggFunc : col.aggFunc ? '__custom' : null;
+    const BUILT_IN = ['sum', 'avg', 'count', 'min', 'max', 'first', 'last'];
+    const builtin = (enableCustom: boolean): string | null => {
+      if (agg == null) return 'overwrite';
+      if (agg === 'sum') return 'uniform';
+      if (agg === 'avg') return 'overwrite';
+      if (BUILT_IN.includes(agg)) return null;
+      return enableCustom ? 'overwrite' : null;
+    };
+    const setter = col.colDef.groupRowValueSetter as Entry;
+    if (typeof setter === 'function') return { fn: setter };
+    if (setter === false || setter === null) return null;
+    const outer = (setter && typeof setter === 'object' ? setter : {}) as { distribution?: Entry; default?: Entry; precision?: number | false; getValue?: (p: unknown) => unknown; setValue?: (p: unknown) => boolean };
+    let entry: Entry;
+    if (setter === undefined || setter === true) entry = builtin(setter === true);
+    else {
+      const d = outer.distribution;
+      if (typeof d === 'string') entry = d;
+      else if (d === false || d === null) entry = null;
+      else if (d === true) entry = builtin(true);
+      else if (d === undefined) entry = outer.default !== undefined ? (agg && BUILT_IN.includes(agg) && builtin(false) ? builtin(false) : outer.default) : builtin(false);
+      else {
+        const rec = d as Record<string, Entry>;
+        const key = agg ?? '';
+        entry = key in rec ? rec[key] : outer.default !== undefined ? outer.default : builtin(false);
+      }
+    }
+    if (entry === true) entry = builtin(true);
+    if (entry == null || entry === false) return null;
+    if (typeof entry === 'function') return { fn: entry };
+    const inner = (typeof entry === 'object' ? entry : { distribution: entry }) as { distribution?: Entry; precision?: number | false; getValue?: (p: unknown) => unknown; setValue?: (p: unknown) => boolean };
+    let strategy = inner.distribution;
+    if (strategy === true || strategy === undefined) strategy = builtin(true);
+    if (typeof strategy !== 'string' || !['uniform', 'percentage', 'increment', 'overwrite'].includes(strategy)) return null;
+    const ep = col.colDef.cellEditorParams as { precision?: number; step?: number } | undefined;
+    const auto = ep?.precision != null ? ep.precision : ep?.step != null && Number.isInteger(ep.step) ? 0 : undefined;
+    const precision = inner.precision !== undefined ? inner.precision : outer.precision !== undefined ? outer.precision : auto;
+    return { strategy: strategy as 'uniform', precision, getValue: inner.getValue ?? outer.getValue, setValue: inner.setValue ?? outer.setValue };
+  }
+
+  /** The children's new values for one distribution step (rounded with the remainder spread so a sum still adds up). */
+  private distributeValues(strategy: string, aggFunc: unknown, current: unknown[], nv: unknown, ov: unknown, precision?: number | false): unknown[] {
+    const n = current.length;
+    if (strategy === 'overwrite' || typeof nv !== 'number') return current.map(() => nv);
+    const cur = current.map((v) => Number(v) || 0);
+    const isSum = aggFunc === 'sum';
+    const old = typeof ov === 'number' ? ov : cur.reduce((a, b) => a + b, 0);
+    let out: number[];
+    if (strategy === 'percentage') {
+      const total = isSum ? cur.reduce((a, b) => a + b, 0) : old;
+      out = total ? cur.map((v) => (v * nv) / total) : cur.map(() => (isSum ? nv / n : nv));
+    } else if (strategy === 'increment') {
+      const delta = nv - old;
+      out = cur.map((v) => v + (isSum ? delta / n : delta));
+    } else out = cur.map(() => (isSum ? nv / n : nv)); // uniform
+    if (precision === false || precision == null) return out;
+    const f = 10 ** precision;
+    if (!isSum) return out.map((v) => Math.round(v * f) / f);
+    // largest remainder: round down, then hand the missing units to the biggest fractions
+    const scaled = out.map((v) => v * f);
+    const floors = scaled.map(Math.floor);
+    let missing = Math.round(nv * f) - floors.reduce((a, b) => a + b, 0);
+    const order = scaled.map((v, i) => [v - floors[i], i] as const).sort((a, b) => b[0] - a[0]);
+    for (const [, i] of order) {
+      if (missing <= 0) break;
+      floors[i]++;
+      missing--;
+    }
+    return floors.map((v) => v / f);
   }
 
   getDistinctValues(col: Column<T>): Array<{ value: unknown; label: string }> {
@@ -2581,8 +2767,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** Height of each column group header row: groupHeaderHeight (pivotGroupHeaderHeight in pivot mode). */
   private groupHeaderRowHeight(): number {
     const o = this.options;
-    return (o.pivotMode ? o.pivotGroupHeaderHeight : undefined) ?? o.groupHeaderHeight ?? this.headerRowHeight();
+    const base = (o.pivotMode ? o.pivotGroupHeaderHeight : undefined) ?? o.groupHeaderHeight ?? this.headerRowHeight();
+    return this.measuredGroupHeaderHeight ? Math.max(base, this.measuredGroupHeaderHeight) : base;
   }
+  /** colGroupDef.autoHeaderHeight: the measured height of the group header rows (0 = normal). */
+  private measuredGroupHeaderHeight = 0;
 
   /** Height of the row with the column names: taller when autoHeaderHeight wraps a label. */
   private columnHeaderRowHeight(): number {
@@ -2601,8 +2790,20 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       cell.style.height = prev;
     }
     const want = cells.length ? max : 0;
-    if (Math.abs(want - this.measuredHeaderHeight) <= 1) return false;
+    // group header rows (colGroupDef.autoHeaderHeight)
+    const gcells = [...this.eHeader.querySelectorAll<HTMLElement>('.agr-header-group-cell.agr-header-auto-height')];
+    let gmax = 0;
+    for (const cell of gcells) {
+      const prev = cell.style.height;
+      cell.style.height = 'auto';
+      gmax = Math.max(gmax, Math.ceil(cell.getBoundingClientRect().height));
+      cell.style.height = prev;
+    }
+    const gwant = gcells.length ? gmax : 0;
+    const changed = Math.abs(want - this.measuredHeaderHeight) > 1 || Math.abs(gwant - this.measuredGroupHeaderHeight) > 1;
+    if (!changed) return false;
     this.measuredHeaderHeight = want;
+    this.measuredGroupHeaderHeight = gwant;
     return true;
   }
 
@@ -3474,7 +3675,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const oldValue = this.valueOf(col, node);
     const base = { data: node.data, node, colDef: col.colDef, column: col, api: this, oldValue };
     let value = raw;
-    if (this.isFormulaText(raw) && col.colDef.field) {
+    if (this.isFormulaText(raw, col) && col.colDef.field) {
       // a formula is stored as typed; check it parses first
       try {
         compileFormula(raw as string);
@@ -3623,7 +3824,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (structural && this.getRowGroupColumns().length && regroup) this.refreshModel();
     else if (structural && this.getRowGroupColumns().length) this.refreshRowCells(node);
     else this.refreshRowCells(node, this.options.enableCellChangeFlash ? [col.colId] : undefined);
-    if (this.options.cellFormulas) {
+    if (this.options.cellFormulas || col.colDef.allowFormula) {
       // other cells' formulas may refer to this one
       this.clientModel.invalidateQuickFilter();
       this.renderRows(true);
@@ -3915,7 +4116,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** Builds the editor control for a cell (text, number, date, select, checkbox or large text). */
   private createEditorInput(col: Column<T>, node: RowNode<T>, value: unknown, key?: string): { input: NonNullable<Editing<T>['input']>; kind: string } {
     const ce = col.colDef.cellEditor;
-    const formula = this.isFormulaText(value) || (!!this.options.cellFormulas && key === '=');
+    const formula = this.isFormulaText(value, col) || ((!!this.options.cellFormulas || !!col.colDef.allowFormula) && key === '=');
     const kind: string = formula ? 'text' : typeof ce === 'string' ? ce : col.isNumeric ? 'number' : typeof value === 'boolean' ? 'checkbox' : 'text';
     let input: NonNullable<Editing<T>['input']>;
     if (kind === 'select' || kind === 'checkbox') {
@@ -3935,7 +4136,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         inputmode: kind === 'number' ? 'decimal' : undefined,
       });
       input.value = key && key.length === 1 ? key : value == null ? '' : value instanceof Date ? localIsoDate(value) : String(value);
-      if (this.options.cellFormulas && col.colDef.field) this.attachFormulaAssist(input as HTMLInputElement, col, node);
+      if ((this.options.cellFormulas || col.colDef.allowFormula) && col.colDef.field) this.attachFormulaAssist(input as HTMLInputElement, col, node);
     }
     return { input, kind };
   }
@@ -5893,6 +6094,49 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   private tooltipComp: ComponentHandle | null = null;
 
+  /** Header (group) tooltip text: headerTooltipValueGetter (deprecated AG Grid), else headerTooltip. */
+  private headerTipText(def: { headerTooltip?: unknown; headerTooltipValueGetter?: (p: never) => unknown }, params: Record<string, unknown>, fallback: string): string | undefined {
+    if (typeof def.headerTooltipValueGetter === 'function') {
+      try {
+        const v = def.headerTooltipValueGetter(params as never);
+        return v == null || v === '' ? undefined : String(v);
+      } catch (err) {
+        console.error('Aurum Grid: headerTooltipValueGetter threw', err);
+      }
+    }
+    return tooltipText(def.headerTooltip as never, params as never, fallback);
+  }
+
+  /** A header with a tooltipComponent: shows it (location 'header' / 'headerGroup') after tooltipShowDelay. */
+  private attachHeaderTooltip(el: HTMLElement, def: { headerTooltip?: unknown; headerTooltipValueGetter?: (p: never) => unknown; tooltipComponent?: unknown; tooltipComponentParams?: Record<string, unknown> }, base: Record<string, unknown>, fallback: string): void {
+    const text = this.headerTipText(def, { ...base, data: undefined, node: null, api: this }, fallback);
+    if (!text || !def.tooltipComponent) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    el.addEventListener('mouseenter', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (!el.isConnected || this.destroyed) return;
+        this.hideTooltip();
+        const tip = h('div', { class: 'agr-tooltip agr-tooltip-custom', role: 'tooltip', id: `${this.gridId}-tooltip` });
+        this.tooltipComp = createComponent(def.tooltipComponent as GridComponent<Record<string, unknown>>, { ...def.tooltipComponentParams, ...base, value: text, valueFormatted: text, api: this as GridApi<T>, context: this.options.context }, 'tooltip component');
+        tip.append(this.tooltipComp.element);
+        this.eRoot.append(tip);
+        this.tooltipCell = el;
+        this.dispatch('tooltipShow', { tooltipGui: tip, parentGui: el, column: (base.column as Column<T>) ?? null, node: null, value: text } as Partial<GridEvent<T>>);
+        const r = el.getBoundingClientRect();
+        const p = clampToViewport(r.left, r.bottom + 4, tip.offsetWidth || 160, tip.offsetHeight || 28);
+        tip.style.left = `${Math.round(p.x)}px`;
+        tip.style.top = `${Math.round(p.y)}px`;
+      }, this.options.tooltipShowDelay ?? 600);
+    });
+    el.addEventListener('mouseleave', () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (this.tooltipCell === el) this.hideTooltip();
+    });
+  }
+
   private showTooltip(cell: HTMLElement, text: string, col?: Column<T>, node?: RowNode<T>): void {
     this.hideTooltip();
     const id = `${this.gridId}-tooltip`;
@@ -6190,6 +6434,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** Full layout (columns, header, sizes) followed by a row render. */
   layoutAndRender(forceRows = false): void {
     if (this.destroyed) return;
+    this.applyLockedPositions();
     this.computeLayout();
     const autoHeight = this.options.domLayout === 'autoHeight';
     this.eRoot.classList.toggle('agr-auto-height', autoHeight);
@@ -6320,13 +6565,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         const gdef = grp ? { ...this.options.defaultColGroupDef, ...grp.colGroupDef } as ColGroupDef<T> : null;
         const gname = grp ? this.getDisplayNameForColumnGroup(grp, 'header') : '';
         const cell = h('div', {
-          class: `agr-header-group-cell ${this.pinClass(col)} ${g?.headerClass ?? ''} ${g ? '' : 'agr-header-group-empty'} ${gdef?.suppressStickyLabel ? 'agr-header-group-no-sticky' : ''} ${gdef?.wrapHeaderText ? 'agr-header-wrap' : ''}`,
+          class: `agr-header-group-cell ${this.pinClass(col)} ${g?.headerClass ?? ''} ${g ? '' : 'agr-header-group-empty'} ${gdef?.suppressStickyLabel ? 'agr-header-group-no-sticky' : ''} ${gdef?.wrapHeaderText ? 'agr-header-wrap' : ''} ${gdef?.autoHeaderHeight ? 'agr-header-auto-height' : ''}`,
           role: 'columnheader', 'aria-colindex': String(i + 1), 'aria-colspan': String(j - i),
           'data-group-id': grp?.groupId,
           'aria-expanded': grp?.isExpandable() ? String(grp.expanded) : undefined,
-          title: gdef ? tooltipText(gdef.headerTooltip, { value: gname, data: undefined, node: null, colDef: null, column: null, location: 'headerGroup', api: this }, gname) : undefined,
+          title: gdef && !gdef.tooltipComponent ? this.headerTipText(gdef, { value: gname, data: undefined, node: null, colDef: null, column: null, columnGroup: grp, location: 'headerGroup', api: this }, gname) : undefined,
           style: `${this.xCss(this.colX.get(col.colId))};width:${width}px;height:${hh}px`,
         });
+        if (grp && gdef?.tooltipComponent) this.attachHeaderTooltip(cell, gdef, { value: gname, columnGroup: grp, colDef: gdef, location: 'headerGroup' }, gname);
         if (grp && gdef) {
           const st = typeof gdef.headerStyle === 'function' ? gdef.headerStyle({ colDef: gdef, api: this }) : gdef.headerStyle;
           if (st) Object.assign(cell.style, st);
@@ -6340,7 +6586,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
             }, 'headerGroupComponent');
             cell.append(comp.element);
           } else {
-            cell.append(h('span', { class: 'agr-header-label', text: gname }));
+            const glabel = h('span', { class: 'agr-header-label', text: gname });
+            cell.append(glabel);
+            if (gdef.headerNameEditable) glabel.addEventListener('dblclick', (e) => {
+              e.stopPropagation();
+              this.startGroupHeaderEdit(grp, glabel);
+            });
             if (grp.isExpandable()) {
               const btn = h('button', {
                 class: `agr-header-expand ${grp.expanded ? 'agr-header-expanded' : ''}`, type: 'button',
@@ -6390,10 +6641,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         'aria-colindex': String(i + 1),
         'aria-sort': col.sort === 'asc' ? 'ascending' : col.sort === 'desc' ? 'descending' : col.sortable ? 'none' : undefined,
         'data-col-id': col.colId,
-        title: tooltipText(col.colDef.headerTooltip, { value: col.headerName, data: undefined, node: null, colDef: col.colDef, column: col, location: 'header', api: this }, col.headerName),
+        title: col.colDef.tooltipComponent ? undefined : this.headerTipText(col.colDef, { value: col.headerName, data: undefined, node: null, colDef: col.colDef, column: col, location: 'header', api: this }, col.headerName),
         style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${ch}px`,
         draggable: !col.isAutoGroup && !col.isRowNumber && !col.colDef.suppressMovable && !col.colDef.lockPosition ? 'true' : undefined,
       });
+      if (col.colDef.tooltipComponent) this.attachHeaderTooltip(cell, col.colDef, { value: col.headerName, column: col, colDef: col.colDef, location: 'header' }, col.headerName);
       const hs = typeof col.colDef.headerStyle === 'function' ? col.colDef.headerStyle({ colDef: col.colDef, column: col, api: this }) : col.colDef.headerStyle;
       if (hs) Object.assign(cell.style, hs);
       // a column outside any group spans up through the group rows (AG Grid), unless suppressSpanHeaderHeight
@@ -6573,7 +6825,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
             }, 220);
           });
           input.addEventListener('keydown', (e) => e.stopPropagation());
-          cell.append(input);
+          cell.append(input, ...this.floatingFilterButton(col, cell));
+        } else if (kind === 'date') {
+          // AG Grid's date floating filter: pick a date to show rows on that day (equals)
+          const cur = this.filterModel[col.colId];
+          const entry = dateEntry(col, this.t('filterColumn', 'Filter {0}', [col.headerName]), this.t('filterEllipsis', 'Filter…'), 'floatingFilter', 'agr-input agr-floating-input');
+          if (cur && cur.filterType === 'date' && !cur.namedRange && cur.type === 'equals') entry.value = cur.dateFrom ?? '';
+          const onDate = () => {
+            this.dispatch('floatingFilterUiChanged', { column: col } as Partial<GridEvent<T>>);
+            const v = entry.value;
+            this.setColumnFilterModel(col.colId, v ? { filterType: 'date', type: 'equals', dateFrom: v } : null);
+          };
+          entry.addEventListener('input', onDate);
+          entry.addEventListener('change', onDate);
+          entry.addEventListener('keydown', (e) => e.stopPropagation());
+          cell.append(entry, ...this.floatingFilterButton(col, cell));
         } else if (kind) {
           const btn = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost agr-floating-btn', 'aria-label': this.t('openFilterFor', 'Open filter for {0}', [col.headerName]) }, [icon('filter', 12), ` ${this.isColumnFilterActive(col.colId) ? this.t('filtered', 'Filtered') : this.t('any', 'Any')}`]);
           btn.addEventListener('click', () => this.openColumnMenu(col, btn));
@@ -6590,7 +6856,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       entry.handle.destroy();
       this.headerCompCache.delete(key);
     }
-    if (this.displayedCols.some((c) => c.colDef.autoHeaderHeight) || this.measuredHeaderHeight) {
+    if (this.displayedCols.some((c) => c.colDef.autoHeaderHeight) || this.measuredHeaderHeight || this.measuredGroupHeaderHeight || this.eHeader.querySelector('.agr-header-group-cell.agr-header-auto-height')) {
       if (this.measuringHeights < 3 && this.measureHeaderHeight()) {
         this.measuringHeights++;
         try {
@@ -6634,6 +6900,36 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** editableHeader: rename a column in place (Enter saves, Escape cancels). */
+  /** colGroupDef.headerNameEditable: rename a column group in place (Enter keeps, Escape cancels). */
+  startGroupHeaderEdit(grp: ColumnGroup<T>, label?: HTMLElement): void {
+    const target = label ?? this.eHeader.querySelector<HTMLElement>(`.agr-header-group-cell[data-group-id="${cssEscape(grp.groupId)}"] .agr-header-label`);
+    if (!target) return;
+    const original = grp.colGroupDef.headerName ?? '';
+    const input = h('input', { type: 'text', class: 'agr-input agr-header-edit', 'aria-label': this.t('headerGroupEditLabel', 'Column group name'), value: original });
+    let done = false;
+    const finish = (save: boolean) => {
+      if (done) return;
+      done = true;
+      const v = input.value.trim();
+      if (save && v && v !== original) {
+        grp.colGroupDef = { ...grp.colGroupDef, headerName: v };
+        this.dispatch('columnHeaderNameChanged', { columnGroup: grp, oldValue: original, newValue: v } as Partial<GridEvent<T>>);
+      }
+      this.renderHeader();
+      this.eViewport.focus({ preventScroll: true });
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      else if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('mousedown', (e) => e.stopPropagation());
+    target.replaceChildren(input);
+    input.focus();
+    input.select();
+  }
+
   startHeaderEdit(col: Column<T>, label?: HTMLElement): void {
     const target = label ?? this.eHeader.querySelector<HTMLElement>(`.agr-header-cell[data-col-id="${cssEscape(col.colId)}"] .agr-header-label`);
     if (!target) return;
@@ -6761,7 +7057,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (!col.isAutoGroup && col.colDef.enableRowGroup !== false && !this.options.treeData) n.push(col.rowGroupActive ? 'rowUnGroup' : 'rowGroup');
     if (this.getRowGroupColumns().length || this.options.treeData) n.push('expandAll', 'contractAll');
     if ((col.colDef.editableHeader || col.colDef.headerNameEditable) && !col.isAutoGroup) n.push('editColumnName');
-    if (this.options.enableCalculatedColumns || this.options.calculatedColumns) n.push('calculatedColumn', ...(col.colDef.calculated ? ['editCalculatedColumn', 'removeCalculatedColumn'] : []));
+    if (this.options.enableCalculatedColumns || this.options.calculatedColumns) n.push('calculatedColumn', ...(col.colDef.calculated || col.colDef.calculatedExpression != null ? ['editCalculatedColumn', 'removeCalculatedColumn'] : []));
     n.push('separator', 'columnChooser', 'resetColumns');
     return n;
   }
@@ -6832,8 +7128,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       case 'columnChooser': return { name: t('chooseColumns', 'Choose columns'), icon: 'columns', action: later(() => this.showColumnChooser({ column: col })) };
       case 'editColumnName': return col ? { name: t('renameColumn', 'Rename column…'), icon: 'edit', action: later(() => this.startHeaderEdit(col)) } : null;
       case 'calculatedColumn': return { name: t('addCalculatedColumnEllipsis', 'Add calculated column…'), icon: 'sparkle', action: later(() => this.showCalculatedColumnEditor(undefined, ctx.anchor ?? undefined)) };
-      case 'editCalculatedColumn': return col?.colDef.calculated ? { name: t('editFormula', 'Edit formula…'), icon: 'edit', disabled: !!col.colDef.calculatedColumnReadOnly, action: later(() => this.showCalculatedColumnEditor(col.colId, ctx.anchor ?? undefined)) } : null;
-      case 'removeCalculatedColumn': return col?.colDef.calculated ? { name: t('removeColumn', 'Remove column'), icon: 'trash', disabled: !!col.colDef.calculatedColumnReadOnly, action: () => this.removeCalculatedColumn(col.colId) } : null;
+      case 'editCalculatedColumn': return col && (col.colDef.calculated || col.colDef.calculatedExpression != null) ? { name: col.colDef.calculatedColumnReadOnly ? t('viewCalculatedColumnEllipsis', 'View calculated column…') : t('editFormula', 'Edit formula…'), icon: 'edit', action: later(() => this.showCalculatedColumnEditor(col.colId, ctx.anchor ?? undefined)) } : null;
+      case 'removeCalculatedColumn': return col && (col.colDef.calculated || col.colDef.calculatedExpression != null) ? { name: t('removeColumn', 'Remove column'), icon: 'trash', disabled: !!col.colDef.calculatedColumnReadOnly, action: () => this.removeCalculatedColumn(col.colId) } : null;
       case 'copy': return { name: t('copy', 'Copy'), icon: 'copy', shortcut: 'Ctrl+C', action: () => void this.copyToClipboard() };
       case 'copyWithHeaders': return { name: t('copyWithHeaders', 'Copy with headers'), icon: 'table', action: () => void this.copySelectedRangeToClipboard({ includeHeaders: true }) };
       case 'copyWithGroupHeaders': return { name: t('copyWithGroupHeaders', 'Copy with group headers'), action: () => void this.copySelectedRangeToClipboard({ includeHeaders: true, includeGroupHeaders: true }) };
@@ -7641,6 +7937,41 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     if (node.stub) {
       this.destroyRowCells(r);
+      // colDef.loadingCellRenderer / loadingCellRendererSelector: each cell shows its own loading content
+      const perCell = !node.failed && visCols.some((c) => c.colDef.loadingCellRenderer || c.colDef.loadingCellRendererSelector);
+      if (perCell) {
+        const cells: HTMLElement[] = [];
+        for (const col of visCols) {
+          const cell = h('div', { class: `agr-cell agr-loading-cell ${this.pinClass(col)}`, role: 'gridcell' });
+          cell.dataset.colId = col.colId;
+          this.placeX(cell, this.colX.get(col.colId));
+          cell.style.width = `${col.actualWidth}px`;
+          const base = { node, column: col, colDef: col.colDef, api: this as GridApi<T>, context: this.options.context, rowIndex: index };
+          const picked = col.colDef.loadingCellRendererSelector?.({ ...base } as never);
+          const comp = picked?.component ?? col.colDef.loadingCellRenderer;
+          if (comp) {
+            const handle = createComponent(comp, { ...base, ...col.colDef.loadingCellRendererParams, ...picked?.params } as Record<string, unknown>, 'loadingCellRenderer');
+            cell.append(handle.element);
+            this.cellDestroyers.set(cell, () => handle.destroy());
+          } else cell.append(h('span', { class: 'agr-skeleton', 'aria-hidden': 'true' }));
+          cells.push(cell);
+          r.cells.set(col.colId, cell);
+        }
+        r.el.replaceChildren(...cells);
+        return;
+      }
+      // gridOptions.loadingCellRenderer: your loading row
+      const rowPick = !node.failed ? this.options.loadingCellRendererSelector?.({ node, api: this as GridApi<T> }) : undefined;
+      const rowComp = !node.failed ? rowPick?.component ?? this.options.loadingCellRenderer : undefined;
+      if (rowComp) {
+        const inner = h('div', { class: 'agr-stub-cell', role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) });
+        const handle = createComponent(rowComp, { node, api: this as GridApi<T>, context: this.options.context, rowIndex: index, ...this.options.loadingCellRendererParams, ...rowPick?.params } as Record<string, unknown>, 'loadingCellRenderer');
+        inner.append(handle.element);
+        this.cellDestroyers.set(inner, () => handle.destroy());
+        r.el.replaceChildren(inner);
+        r.cells.set('__stub__', inner);
+        return;
+      }
       const msg = node.failed ? (this.loadError ? this.t('loadRowsFailedReason', "Couldn't load rows: {0}.", [this.loadError]) : this.t('loadRowsFailed', "Couldn't load rows.")) : this.t('loadingOoo', 'Loading…');
       const inner = h('div', { class: 'agr-stub-cell', role: 'gridcell', 'aria-colspan': String(this.displayedCols.length) }, [
         h('span', { class: node.failed ? 'agr-stub-error' : 'agr-skeleton', text: msg }),
@@ -7655,9 +7986,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return;
     }
     if (r.cells.has('__stub__')) {
+      this.destroyCell(r.cells.get('__stub__')!);
       r.cells.get('__stub__')!.remove();
       r.cells.delete('__stub__');
     }
+    if (r.cells.size && r.cells.values().next().value?.classList.contains('agr-loading-cell')) this.destroyRowCells(r);
 
     const covered = this.coveredBySpan(node);
     const visIds = new Set(visCols.filter((c) => !covered.has(c.colId)).map((c) => c.colId));
@@ -7826,7 +8159,20 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     cell.style.height = '';
     cell.removeAttribute('aria-rowspan');
     cell.removeAttribute('aria-hidden');
-    if (!sp) return;
+    if (!sp) {
+      // colDef.rowSpan (AG Grid): this cell grows down over the next rows (style overlapped cells as you like)
+      if (col.colDef.rowSpan && !this.options.enableCellSpan) {
+        const node = this.getDisplayedRowAtIndex(index);
+        const n = node ? Math.min(this.rowSpanFor(col, node), this.getDisplayedRowCount() - index) : 1;
+        if (n > 1) {
+          cell.classList.add('agr-cell-span', 'agr-cell-row-span');
+          cell.style.height = `${this.offsets[index + n] - this.offsets[index]}px`;
+          cell.setAttribute('aria-rowspan', String(n));
+          cell.parentElement?.classList.add('agr-row-has-span');
+        }
+      }
+      return;
+    }
     if (sp.start === index) {
       cell.classList.add('agr-cell-span');
       cell.style.height = `${this.offsets[sp.end + 1] - this.offsets[sp.start]}px`;
@@ -7918,7 +8264,27 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const kids: Node[] = [];
 
     // prefixes
-    if (this.flagFor(def.rowDrag, params) && !node.group) kids.push(this.rowDrag.createHandle(node));
+    if (this.flagFor(def.rowDrag, params) && !node.group) kids.push(this.rowDrag.createHandle(node, col));
+    // colDef.dndSource: a native drag handle (drag the row to anywhere on the page)
+    if (!node.group && col.isDndSource(node)) {
+      const grip = h('span', { class: 'agr-dnd-source', draggable: 'true', role: 'button', tabindex: '-1', 'aria-label': this.t('dragRow', 'Drag row') }, [icon('grip', 14)]);
+      grip.addEventListener('dragstart', (e) => {
+        const fn = def.dndSourceOnRowDrag;
+        if (fn) {
+          try {
+            fn({ rowNode: node, dragEvent: e } as never);
+          } catch (err) {
+            console.error('Aurum Grid: dndSourceOnRowDrag threw', err);
+          }
+          return;
+        }
+        const json = JSON.stringify(node.data ?? null);
+        e.dataTransfer?.setData('application/json', json);
+        e.dataTransfer?.setData('text/plain', json);
+      });
+      grip.addEventListener('pointerdown', (e) => e.stopPropagation());
+      kids.push(grip);
+    }
     const wantsBox = (this.flagFor(def.checkboxSelection, params) || (col.isAutoGroup && this.checkboxesInAutoGroup() && this.flagFor(this.selObj()!.checkboxes as never, params)))
       && this.selMode() && !node.detail && !(this.selObj()?.hideDisabledCheckboxes && !this.canSelect(node));
     if (wantsBox) {

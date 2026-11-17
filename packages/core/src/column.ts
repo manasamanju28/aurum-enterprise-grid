@@ -62,6 +62,9 @@ export class Column<T = any> {
   /** Value columns (aggregation) — set by the column state and the tools panel. */
   valueActive = false;
   private readonly instanceId = ++columnInstances;
+  /** @internal groupHierarchy: the date part this generated column groups by, and the column it comes from. */
+  hierarchyPart: string | null = null;
+  hierarchySource: Column<T> | null = null;
   private listeners = new Map<string, Set<(e: { type: string; column: Column<T>; source?: string }) => void>>();
   /** The row-number column (gridOptions.rowNumbers). */
   isRowNumber = false;

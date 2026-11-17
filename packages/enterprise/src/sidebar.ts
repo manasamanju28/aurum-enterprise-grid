@@ -221,7 +221,7 @@ export const SideBarModule: GridModule = {
         if (!params.suppressValues && filterKindFor(c) === 'number') {
           const sel = h('select', { class: 'agr-input agr-tool-agg', 'aria-label': grid.t('aggregationFor', 'Aggregation for {0}', [c.headerName]) });
           sel.append(h('option', { value: '', text: grid.t('noAgg', 'No agg') }));
-          for (const a of AGGS) sel.append(h('option', { value: a, text: a, selected: c.aggFunc === a }));
+          for (const a of (c.colDef.allowedAggFuncs as AggFuncName[] | undefined) ?? AGGS) sel.append(h('option', { value: a, text: grid.t(`agg_${a}`, a), selected: c.aggFunc === a }));
           sel.addEventListener('change', () => grid.applyColumnState({ state: [{ colId: c.colId, aggFunc: (sel.value || null) as AggFuncName | null }] }));
           items.push(sel);
         }
@@ -230,7 +230,7 @@ export const SideBarModule: GridModule = {
         const row = h('div', { class: ['agr-tool-item', ...extra].join(' '), role: 'listitem', 'data-col-id': c.colId, draggable: dragOn && !c.colDef.suppressMovable ? 'true' : undefined }, items);
         if (depth) row.style.paddingInlineStart = `${depth * 14}px`;
         if (dragOn) row.addEventListener('dragstart', (e) => {
-          e.dataTransfer?.setData('application/x-agr-col', c.colId);
+          e.dataTransfer?.setData('application/x-agr-panel-col', c.colId);
           e.dataTransfer?.setData('text/plain', c.headerName);
           if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
         });
@@ -430,12 +430,12 @@ export const SideBarModule: GridModule = {
 
     /* ---- allowDragFromColumnsToolPanel: drop a panel column onto the header ---- */
     const onDragOver = (e: DragEvent) => {
-      if (!grid.options.allowDragFromColumnsToolPanel || !e.dataTransfer?.types.includes('application/x-agr-col')) return;
+      if (!grid.options.allowDragFromColumnsToolPanel || !e.dataTransfer?.types.includes('application/x-agr-panel-col')) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
     };
     const onDrop = (e: DragEvent) => {
-      const colId = e.dataTransfer?.getData('application/x-agr-col');
+      const colId = e.dataTransfer?.getData('application/x-agr-panel-col');
       if (!grid.options.allowDragFromColumnsToolPanel || !colId) return;
       e.preventDefault();
       const cells = Array.from(grid.eHeader.querySelectorAll<HTMLElement>('.agr-header-cell[data-col-id]')).filter((c) => !c.closest('.agr-header-group-row'));

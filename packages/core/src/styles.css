@@ -121,7 +121,10 @@
 .agr-resizing, .agr-resizing * { cursor: col-resize !important; user-select: none; }
 .agr-header-drop { box-shadow: inset 3px 0 0 var(--agr-accent); }
 .agr-floating-cell { padding: 3px 6px; font-weight: 400; border-top: 1px solid var(--agr-border); }
-.agr-floating-input { width: 100%; height: 100%; }
+.agr-floating-input { width: 100%; height: 100%; min-width: 0; flex: 1 1 auto; }
+.agr-floating-cell:has(.agr-floating-filter-btn) { display: flex; align-items: center; gap: 2px; }
+.agr-floating-filter-btn { flex: none; width: 22px; height: 22px; }
+.agr-date-component { display: inline-flex; min-width: 0; }
 .agr-floating-btn { width: 100%; height: 100%; justify-content: flex-start; }
 
 /* ---------- body ---------- */
@@ -233,6 +236,7 @@
 @keyframes agr-flash-down { from { background-color: color-mix(in srgb, var(--agr-danger) 6%, transparent); box-shadow: inset 3px 0 0 var(--agr-danger); } }
 
 /* ---------- row dragging ---------- */
+.agr-dnd-source { display: inline-flex; align-items: center; cursor: grab; color: var(--agr-muted, currentColor); margin-right: 4px; }
 .agr-row-drag-handle {
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
   width: 18px; height: 24px; margin-left: -4px; color: var(--agr-muted); cursor: grab; touch-action: none; border-radius: 4px;

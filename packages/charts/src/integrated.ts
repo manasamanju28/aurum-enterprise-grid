@@ -72,7 +72,15 @@ function headerOf(grid: IntegratedGrid, colId: string): string {
   return c?.colDef.headerName ?? c?.colDef.field ?? colId;
 }
 
+/** colDef.chartDataType (AG Grid): 'category' | 'time' | 'series' | 'excluded'. */
+function chartTypeOf(grid: IntegratedGrid, colId: string): string | undefined {
+  return (grid.getColumn(colId)?.colDef as { chartDataType?: string } | undefined)?.chartDataType;
+}
+
 function isNumericCol(grid: IntegratedGrid, colId: string, nodes: any[]): boolean {
+  const ct = chartTypeOf(grid, colId);
+  if (ct === 'series') return true;
+  if (ct === 'category' || ct === 'time' || ct === 'excluded') return false;
   const t = grid.getColumn(colId)?.colDef.type;
   if (t === 'numericColumn' || (Array.isArray(t) && t.includes('numericColumn'))) return true;
   let nums = 0;
@@ -137,15 +145,16 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     return { nodes, label, rangeCols };
   };
 
-  const columns = () => grid.getAllDisplayedColumns().filter((c) => !c.colDef.checkboxSelection || c.colDef.field);
+  const columns = () => grid.getAllDisplayedColumns().filter((c) => (!c.colDef.checkboxSelection || c.colDef.field) && chartTypeOf(grid, c.colId) !== 'excluded');
   const pickDefaults = (nodes: any[], rangeCols: string[]) => {
-    const pool = (rangeCols.length ? rangeCols : columns().map((c) => c.colId)).filter((id) => grid.getColumn(id));
+    const pool = (rangeCols.length ? rangeCols : columns().map((c) => c.colId)).filter((id) => grid.getColumn(id) && chartTypeOf(grid, id) !== 'excluded');
     const numeric = pool.filter((id) => isNumericCol(grid, id, nodes));
     const text = pool.filter((id) => !numeric.includes(id) && !Array.isArray(grid.getCellValue(nodes[0], id)));
     if (!cfg.categoryColId || !grid.getColumn(cfg.categoryColId)) {
-      // prefer a column with repeated values (desk, region) over a unique id
+      // a column marked chartDataType 'category' / 'time' wins; otherwise prefer a column with repeated values (desk, region) over a unique id
       const repeated = text.find((id) => new Set(nodes.slice(0, 200).map((n) => String(grid.getCellValue(n, id)))).size < Math.min(nodes.length, 200) * 0.6);
-      cfg.categoryColId = repeated ?? text[0] ?? pool[0];
+      const marked = pool.find((id) => chartTypeOf(grid, id) === 'category' || chartTypeOf(grid, id) === 'time');
+      cfg.categoryColId = marked ?? repeated ?? text[0] ?? pool[0];
     }
     if (!cfg.valueColIds?.length) {
       const pnl = numeric.find((id) => /p&?n?l|profit/i.test(id));
