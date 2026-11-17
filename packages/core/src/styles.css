@@ -98,6 +98,8 @@
 .agr-has-filter-btn .agr-header-menu-btn { right: calc(var(--agr-cell-px) + 26px); }
 .agr-header-right.agr-has-filter-btn .agr-header-menu-btn { right: auto; left: calc(var(--agr-cell-px) + 26px); }
 .agr-header-cell:not(:hover):not(:focus-within):not(.agr-cell-focus) .agr-header-menu-btn { visibility: hidden; }
+.agr-menu-always .agr-header-cell .agr-header-menu-btn { visibility: visible; opacity: 1; }
+.agr-popup-layer { display: contents; }
 @media (hover: none) { .agr-header-cell .agr-header-menu-btn, .agr-header-cell .agr-header-filter-btn { display: inline-flex !important; } }
 /* Funnel button: quiet until hovered; solid accent when the column is filtered. */
 .agr-header-filter-btn {

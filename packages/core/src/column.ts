@@ -66,7 +66,7 @@ export class Column<T = any> {
   showRowGroup: string | null = null;
   groupLevel = 0;
   /** Show the value as a percentage (colDef.showValuesAs, or chosen in the column menu). */
-  showValuesAs: import('./types.js').ShowValuesAs | null = null;
+  showValuesAs: import('./types.js').ShowValuesAs | { type: import('./types.js').ShowValuesAs; params?: unknown; precision?: number } | null = null;
 
   constructor(colId: string, colDef: ColDef<T>) {
     this.colId = colId;
@@ -185,10 +185,13 @@ export class Column<T = any> {
     return this.aggFunc;
   }
   getShowValuesAs(): string | null {
-    return this.showValuesAs;
+    const v = this.showValuesAs;
+    const t = v == null ? null : typeof v === 'object' ? v.type : v;
+    return t === 'percentOfParentTotal' ? 'percentOfParentRowTotal' : t;
   }
   getShowValuesAsDef(): { type: string } | null {
-    return this.showValuesAs ? { type: this.showValuesAs } : null;
+    const v = this.showValuesAs;
+    return v ? (typeof v === 'object' ? v : { type: v }) : null;
   }
   isFilterActive(): boolean {
     return this.owner ? this.owner.isColumnFilterActive(this.colId) : false;

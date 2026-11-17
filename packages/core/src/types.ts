@@ -227,7 +227,8 @@ export interface ColDef<T = any> {
   /** How an edit on a group row is spread over its rows (default: proportional for sum, the same value for the others). */
   groupRowValueSetter?: boolean | ((params: { node: RowNode<T>; leaves: RowNode<T>[]; newValue: unknown; oldValue: unknown; colDef: ColDef<T>; aggFunc: AggFunc | null }) => Array<{ node: RowNode<T>; value: unknown }> | void);
   /** Show the value as a percentage: of the grand total, of its parent group, or of its row (pivot). */
-  showValuesAs?: ShowValuesAs;
+  /** Show the values as a share of a total: a mode name, or { type, params, precision }. */
+  showValuesAs?: ShowValuesAs | { type: ShowValuesAs; params?: unknown; precision?: number } | null;
   /** Set on columns made with the calculated-column editor (they can be edited and removed there). */
   calculated?: boolean;
 
@@ -319,8 +320,9 @@ export interface ColDef<T = any> {
   defaultAggFunc?: string;
   /** The aggregations users may pick for this column. */
   allowedAggFuncs?: string[];
-  initialShowValuesAs?: ShowValuesAs;
-  showValuesAsDef?: { type: ShowValuesAs } & Record<string, unknown>;
+  initialShowValuesAs?: ShowValuesAs | { type: ShowValuesAs; params?: unknown; precision?: number } | null;
+  /** Show Values As settings: precision (default 2), suppressHeaderIndicator, and your own modes. */
+  showValuesAsDef?: import('./show-values-as.js').ShowValuesAsDef | null;
   /** Users can choose Show Values As for this column (column menu). */
   enableShowValuesAs?: boolean;
   /** Group by parts of a date column: ['year', 'month'] (or your own column definitions). */
@@ -500,7 +502,7 @@ export interface ColumnState {
   flex?: number | null;
   aggFunc?: AggFuncName | (string & {}) | null;
   /** Show Values As (percent of total, parent or row); absent shows the values. */
-  showValuesAs?: ShowValuesAs | null;
+  showValuesAs?: ShowValuesAs | { type: ShowValuesAs; params?: unknown; precision?: number } | null;
   /** 'absolute' when sorted by absolute value. */
   sortType?: 'default' | 'absolute' | null;
   valueIndex?: number | null;
@@ -687,17 +689,32 @@ export interface MenuItemDef {
   subMenu?: MenuItemDef[];
   /** Separator line */
   separator?: boolean;
-  /** Icon name from the built-in set (shown in the leading column) */
-  icon?: string;
+  /** Icon: a built-in icon name, or an element */
+  icon?: string | HTMLElement;
   cssClasses?: string[];
+  /** Tooltip text for the item. */
+  tooltip?: string;
+  /** Keep the menu open after this item is chosen. */
+  suppressCloseOnSelect?: boolean;
 }
+
+/** AG Grid's built-in menu item names (column menu, context menu, toolbar menus). */
+export type DefaultMenuItem =
+  | 'moveLeft' | 'moveRight' | 'pinSubMenu' | 'pinLeft' | 'pinRight' | 'clearPinned'
+  | 'pinRowSubMenu' | 'pinTop' | 'pinBottom' | 'unpinRow' | 'valueAggSubMenu' | 'showValuesAsSubMenu'
+  | 'autoSizeThis' | 'autoSizeAll' | 'rowGroup' | 'rowUnGroup' | 'resetColumns' | 'expandAll' | 'contractAll'
+  | 'copy' | 'copyWithHeaders' | 'copyWithGroupHeaders' | 'cut' | 'paste' | 'note' | 'export' | 'csvExport'
+  | 'excelExport' | 'pdfExport' | 'separator' | 'pivotChart' | 'chartRange' | 'columnFilter' | 'columnChooser'
+  | 'calculatedColumn' | 'editCalculatedColumn' | 'removeCalculatedColumn' | 'editColumnName'
+  | 'sortAscending' | 'sortDescending' | 'sortAbsoluteAscending' | 'sortAbsoluteDescending' | 'sortUnSort';
 
 export interface GetContextMenuItemsParams<T = any> {
   node: RowNode<T> | null;
   column: Column<T> | null;
   value: unknown;
   api: GridApi<T>;
-  defaultItems: MenuItemDef[];
+  /** The default items: AG Grid item names (and any MenuItemDefs modules add). */
+  defaultItems: Array<string | MenuItemDef>;
 }
 
 export interface ThemeTokens {
@@ -890,6 +907,16 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   isGroupOpenByDefault?: (params: { rowNode: RowNode<T>; rowGroupColumn: Column<T> | undefined; level: number; field: string; key: string }) => boolean;
   /** Backspace starts editing with an empty value (instead of clearing the cell). */
   enableCellEditingOnBackspace?: boolean;
+  /** Aggregation functions can't be changed from the menus and tool panels. */
+  functionsReadOnly?: boolean;
+  /** Calculated columns on (AG Grid name; same as enableCalculatedColumns). */
+  calculatedColumns?: boolean;
+  /** Turn off CSV export (menus and api). */
+  suppressCsvExport?: boolean;
+  /** Turn off Excel export (menus and api). */
+  suppressExcelExport?: boolean;
+  /** Turn off PDF export (menus and api). */
+  suppressPdfExport?: boolean;
   /** Your own aggregation functions by name (colDef.aggFunc: 'myFunc'). */
   aggFuncs?: Record<string, (params: AggFuncParams<T>) => unknown>;
   /** Pivot mode: rows grouped by the row group columns, columns made from the pivot columns' values. */
@@ -1214,7 +1241,25 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   getRowClass?: (params: { node: RowNode<T>; data: T | undefined; rowIndex: number }) => string | string[] | undefined;
   rowClassRules?: Record<string, (params: { node: RowNode<T>; data: T | undefined }) => boolean>;
 
-  getContextMenuItems?: (params: GetContextMenuItemsParams<T>) => MenuItemDef[];
+  getContextMenuItems?: (params: GetContextMenuItemsParams<T>) => Array<string | MenuItemDef>;
+  /** The column menu items for a column: names of built-in items and your own (AG Grid getMainMenuItems). */
+  getMainMenuItems?: (params: { column: Column<T>; defaultItems: string[]; api: GridApi<T>; context?: unknown }) => Array<string | MenuItemDef>;
+  /** Same as getMainMenuItems (AG Grid's new column menu name). */
+  getColumnMenuItems?: (params: { column: Column<T>; defaultItems: string[]; api: GridApi<T>; context?: unknown }) => Array<string | MenuItemDef>;
+  /** Menu of a chip in the row group / pivot panels. */
+  getColumnDropZoneMenuItems?: (params: { column: Column<T>; defaultItems: string[]; api: GridApi<T>; context?: unknown }) => Array<string | MenuItemDef>;
+  /** 'new' (default) column menu, or 'legacy' with tabs (colDef.menuTabs). */
+  columnMenu?: 'new' | 'legacy';
+  /** Always show the header menu buttons (not only on hover). */
+  suppressMenuHide?: boolean;
+  /** Where popups (menus, filters) are put in the page (default the grid). */
+  popupParent?: HTMLElement | null;
+  /** Change a popup after it is placed (position, classes). */
+  postProcessPopup?: (params: { type: 'columnMenu' | 'contextMenu' | 'filter' | 'columnChooser' | string; ePopup: HTMLElement; column?: Column<T> | null; rowNode?: RowNode<T> | null; eventSource?: HTMLElement | null; mouseEvent?: MouseEvent | null; api: GridApi<T> }) => void;
+  /** With suppressContextMenu, also stop the browser's own menu. */
+  preventDefaultOnContextMenu?: boolean;
+  /** Show the grid's context menu even when Ctrl is held. */
+  allowContextMenuWithControlKey?: boolean;
   suppressContextMenu?: boolean;
 
   /** A built-in theme name, theme tokens, or a theme object (themeLight.withParams({ accentColor: '#e11d48' })). */
@@ -1403,7 +1448,8 @@ export interface FullWidthCellRendererParams<T = any> {
 }
 
 export type GroupInterval = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour';
-export type ShowValuesAs = 'value' | 'percentOfGrandTotal' | 'percentOfParentTotal' | 'percentOfRowTotal';
+/** Show Values As modes: AG Grid's built-ins, 'value' (off), the older 'percentOfParentTotal', or your own mode names. */
+export type ShowValuesAs = 'value' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal' | 'percentOfParentRowTotal' | 'percentOfParentColumnTotal' | 'percentOfParentTotal' | (string & {});
 
 export type QuickAccessBuiltIn = 'undo' | 'redo' | 'copy' | 'find' | 'clearFilters' | 'clearSort' | 'autosize' | 'exportCsv' | 'calculatedColumn' | 'density';
 export interface QuickAccessItem<T = any> {

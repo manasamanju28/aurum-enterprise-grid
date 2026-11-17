@@ -223,13 +223,14 @@ describe('row group dragging (rowDragRegroup)', () => {
 });
 
 describe('Show Values As', () => {
+  // AG Grid shows Show Values As with 2 decimals by default (showValuesAsDef.precision)
   it('shows percentages of the grand total and of the parent group', () => {
     make({ columnDefs: [{ field: 'region', rowGroup: true }, { field: 'id' }, { field: 'pnl', type: 'numericColumn', aggFunc: 'sum', showValuesAs: 'percentOfGrandTotal' }] });
     const fmt = (n: RowNode<Row>) => grid.getCellFormatted(n, 'pnl');
-    expect(fmt(displayed()[0])).toBe((80).toLocaleString(undefined, { minimumFractionDigits: 1 }) + '%'); // EMEA 400 / 500
-    expect(fmt(grid.getRowNode('1')!)).toBe((20).toLocaleString(undefined, { minimumFractionDigits: 1 }) + '%');
+    expect(fmt(displayed()[0])).toBe((80).toLocaleString(undefined, { minimumFractionDigits: 2 }) + '%'); // EMEA 400 / 500
+    expect(fmt(grid.getRowNode('1')!)).toBe((20).toLocaleString(undefined, { minimumFractionDigits: 2 }) + '%');
     grid.setColumnShowValuesAs('pnl', 'percentOfParentTotal');
-    expect(fmt(grid.getRowNode('1')!)).toBe((25).toLocaleString(undefined, { minimumFractionDigits: 1 }) + '%'); // 100 of EMEA's 400
+    expect(fmt(grid.getRowNode('1')!)).toBe((25).toLocaleString(undefined, { minimumFractionDigits: 2 }) + '%'); // 100 of EMEA's 400
     expect(grid.getColumnState().find((s) => s.colId === 'pnl')!.showValuesAs).toBe('percentOfParentTotal');
     grid.setColumnShowValuesAs('pnl', 'value');
     expect(fmt(grid.getRowNode('1')!)).toBe('100');
@@ -237,7 +238,7 @@ describe('Show Values As', () => {
   });
   it('percent of row total across the chosen columns', () => {
     make({ columnDefs: [{ field: 'id' }, { field: 'pnl', type: 'numericColumn', showValuesAs: 'percentOfRowTotal' }, { field: 'qty', type: 'numericColumn', showValuesAs: 'percentOfRowTotal' }], groupDefaultExpanded: 0 });
-    expect(grid.getCellFormatted(grid.getRowNode('1')!, 'qty')).toBe((1 / 101 * 100).toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + '%');
+    expect(grid.getCellFormatted(grid.getRowNode('1')!, 'qty')).toBe((1 / 101 * 100).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + '%');
   });
   it('the column menu offers it for number columns', () => {
     make();

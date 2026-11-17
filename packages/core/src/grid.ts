@@ -1,3 +1,4 @@
+import { BUILT_IN_SVA_MODES, normaliseShowValuesAs, resolveModes, modeLabel, type ShowValuesAsDef } from './show-values-as.js';
 import { ColumnGroup } from './column-group.js';
 import { callable, classString, compileExpression, isAgExpression, tooltipText } from './expressions.js';
 import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
@@ -51,6 +52,10 @@ export interface GridHooks<T> {
   copyText: Set<(includeHeaders?: boolean) => string | null>;
   /** Cells a cut clears (the cell range module answers with its cells). */
   cutCells: Set<() => Array<{ node: RowNode<any>; col: Column<any> }> | null>;
+  /** Modules answer for their own menu item names (charts: chartRange, pivotChart). */
+  menuItemByName: Set<(name: string, ctx: { col?: Column<any> | null; node?: RowNode<any> | null }) => MenuItemDef | null>;
+  /** Modules add item names to the default context menu. */
+  contextMenuNames: Set<(params: { node: RowNode<any> | null; column: Column<any> | null }) => string[]>;
   /** After setGridOption / updateGridOptions (modules react to their options). */
   optionsChanged: Set<(patch: Record<string, unknown>) => void>;
   /** Paste handlers (e.g. range selection). Return a count of cells written to take over the paste, or null to let the grid handle it. */
@@ -105,7 +110,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
-    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(),
+    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(), menuItemByName: new Set(), contextMenuNames: new Set(),
     paste: new Set(), afterRender: new Set(),
     audit: new Set(),
   };
@@ -269,7 +274,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.applyRtl();
     if (this.options.enableCellTextSelection) this.eRoot.classList.add('agr-text-selectable');
     container.append(this.eRoot);
-    this.popups = new PopupManager(this.eRoot);
+    this.popups = new PopupManager(() => this.popupHost());
     this.rowDrag = new RowDragController<T>(this);
     applyThemeVars(this.eRoot, this.theme);
 
@@ -417,7 +422,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     const relayout: Array<keyof GridOptions<T>> = [
       'rowHeight', 'headerHeight', 'rowSelection', 'selectionColumnDef', 'groupHeaderHeight', 'pivotHeaderHeight', 'pivotGroupHeaderHeight', 'pagination', 'paginationPageSize', 'treeData', 'getDataPath', 'masterDetail',
-      'rowGroupPanelShow', 'statusBar', 'zebraRows', 'groupDefaultExpanded', 'rowSelection', 'rowDragManaged',
+      'rowGroupPanelShow', 'statusBar', 'zebraRows', 'suppressMenuHide', 'groupDefaultExpanded', 'rowSelection', 'rowDragManaged',
       'getRowHeight', 'domLayout', 'rowNumbers', 'isFullWidthRow', 'fullWidthCellRenderer',
       'pinnedTopRowData', 'pinnedBottomRowData', 'enableRowPinning', 'localeText', 'getLocaleText', 'groupTotalRow',
       'groupDisplayType', 'groupHideOpenParents', 'cellFormulas', 'columnSelection', 'cellNotes',
@@ -1440,7 +1445,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (s.rowGroupIndex !== undefined) c.rowGroupIndex = s.rowGroupIndex;
     if (s.flex !== undefined) c.flex = s.flex;
     if (s.aggFunc !== undefined) c.aggFunc = s.aggFunc;
-    if (s.showValuesAs !== undefined) c.showValuesAs = s.showValuesAs && s.showValuesAs !== 'value' ? s.showValuesAs : null;
+    if (s.showValuesAs !== undefined) c.showValuesAs = s.showValuesAs == null || s.showValuesAs === 'value' ? null : (s.showValuesAs as ShowValuesAs);
     if (s.sortType !== undefined) c.sortType = s.sortType === 'absolute' ? 'absolute' : 'default';
     if (s.valueIndex !== undefined) c.valueIndex = s.valueIndex;
     if (s.pivot !== undefined && s.pivot !== null) c.pivotActive = !!s.pivot;
@@ -1873,36 +1878,59 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /* ---- Show Values As ---- */
 
+  /** Show Values As: the transformed, formatted text for a cell (null to show the value as usual). */
   private percentOf(col: Column<T>, node: RowNode<T>, value: number): string | null {
-    let total: number | null = null;
+    const sel = normaliseShowValuesAs(col.showValuesAs);
+    if (!sel) return null;
+    const def = { ...(this.options.defaultColDef?.showValuesAsDef ?? {}), ...(col.colDef.showValuesAsDef ?? {}) } as ShowValuesAsDef;
+    const mode = resolveModes(def)[sel.type];
+    if (!mode) return null;
     const sumOf = (key: string, compute: () => number) => {
       let v = this.pctCache.get(key);
       if (v === undefined) this.pctCache.set(key, (v = compute()));
       return v;
     };
     const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'bigint' ? Number(v) : 0);
-    const leafTotal = (nodes: RowNode<T>[]) => nodes.reduce((sum, n) => sum + (n.data !== undefined && !n.filler ? num(this.rawValue(col, n)) : 0), 0);
-    switch (col.showValuesAs) {
-      case 'percentOfGrandTotal':
-        total = sumOf(`g\u0000${col.colId}`, () => (this.clientModel.root.aggData && col.colId in this.clientModel.root.aggData && col.aggFunc === 'sum'
-          ? num(this.clientModel.root.aggData[col.colId])
-          : leafTotal(this.getFilteredSortedLeaves())));
-        break;
-      case 'percentOfParentTotal': {
-        const parent = node.parent ?? null;
-        if (!parent || !parent.group) total = sumOf(`g\u0000${col.colId}`, () => leafTotal(this.getFilteredSortedLeaves()));
-        else total = sumOf(`p\u0000${col.colId}\u0000${parent.id}`, () => (parent.aggData && col.colId in parent.aggData ? num(parent.aggData[col.colId]) : leafTotal(parent.allLeafChildren)));
-        break;
-      }
-      case 'percentOfRowTotal':
-        total = this.displayedCols.filter((c) => c.showValuesAs === 'percentOfRowTotal').reduce((sum, c) => sum + num(this.valueOf(c, node)), 0);
-        break;
-      default:
-        return null;
+    const leafTotal = (c: Column<T>, nodes: RowNode<T>[]) => nodes.reduce((sum, n) => sum + (n.data !== undefined && !n.filler ? num(this.rawValue(c, n)) : 0), 0);
+    const root = this.clientModel.root;
+    const colTotal = (c: Column<T>) => sumOf(`c\u0000${c.colId}`, () => (root.aggData && c.colId in root.aggData && c.aggFunc === 'sum' ? num(root.aggData[c.colId]) : leafTotal(c, this.getFilteredSortedLeaves())));
+    // pivot result columns of the same value column (same row): row and parent-column totals
+    const vc = (col.colDef.pivotValueColumn as Column<T> | null | undefined)?.colId;
+    const pivotSiblings = (prefix: string[] | null) => this.columns.filter((c) => c.visible && !c.colDef.pivotTotalColumnIds && c.colDef.pivotKeys && (c.colDef.pivotValueColumn as Column<T> | null)?.colId === vc
+      && (!prefix || prefix.every((k, i) => c.colDef.pivotKeys![i] === k)) && c.colDef.pivotKeys.length > 0);
+    const rowVal = (c: Column<T>) => num(this.valueOf(c, node));
+    const totals = {
+      grandTotal: () => (vc ? sumOf(`gp\u0000${vc}`, () => pivotSiblings(null).reduce((s, c) => s + colTotal(c), 0)) : colTotal(col)),
+      columnTotal: () => colTotal(col),
+      rowTotal: () => (vc ? pivotSiblings(null).reduce((s, c) => s + rowVal(c), 0) : this.displayedCols.filter((c) => normaliseShowValuesAs(c.showValuesAs)?.type === sel.type).reduce((s, c) => s + rowVal(c), 0)),
+      parentTotal: () => {
+        const parent = node.parent;
+        if (!parent || !parent.group) return colTotal(col);
+        return sumOf(`p\u0000${col.colId}\u0000${parent.id}`, () => (parent.aggData && col.colId in parent.aggData ? num(parent.aggData[col.colId]) : leafTotal(col, parent.allLeafChildren)));
+      },
+      parentColumnTotal: () => {
+        const keys = col.colDef.pivotKeys;
+        if (!vc || !keys || keys.length < 2) return totals.rowTotal();
+        return pivotSiblings(keys.slice(0, -1)).reduce((s, c) => s + rowVal(c), 0);
+      },
+    };
+    let out: unknown;
+    try {
+      out = mode.transform ? mode.transform({ ...totals, rawValue: value, aggValue: value, node, column: col, params: sel.params ?? mode.params, api: this, context: this.options.context }) : value;
+    } catch (err) {
+      console.error('Aurum Grid: showValuesAs transform threw', err);
+      return null;
     }
-    if (!total) return '';
-    const pct = (value / total) * 100;
-    return `${pct.toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`;
+    const precision = sel.precision ?? def.precision ?? 2;
+    if (mode.formatter) {
+      return mode.formatter({ value: out, showValuesAsType: sel.type, rawValue: value, aggValue: value, precision, notApplicable: out == null, node, column: col, colDef: col.colDef, data: node.data, api: this });
+    }
+    if (out == null) return '';
+    if (typeof out === 'number') {
+      const isShare = BUILT_IN_SVA_MODES[sel.type as keyof typeof BUILT_IN_SVA_MODES] != null || mode.transformedDataType === 'number';
+      return isShare ? `${(out * 100).toLocaleString(undefined, { maximumFractionDigits: precision, minimumFractionDigits: precision })}%` : out.toLocaleString(undefined, { maximumFractionDigits: precision });
+    }
+    return String(out);
   }
 
   /** The value without Show Values As (for totals). */
@@ -1910,11 +1938,36 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return this.valueOf(col, node);
   }
 
+  private popupLayer: HTMLElement | null = null;
+  /** Where popups go: inside the grid, or under gridOptions.popupParent (in a layer that keeps the grid's theme). */
+  private popupHost(): HTMLElement {
+    const parent = this.options.popupParent;
+    if (!parent) {
+      this.popupLayer?.remove();
+      this.popupLayer = null;
+      return this.eRoot;
+    }
+    if (!this.popupLayer) this.popupLayer = h('div', {});
+    this.popupLayer.className = `${this.eRoot.className} agr-popup-layer`;
+    for (const k of Array.from(this.eRoot.style)) if (k.startsWith('--')) this.popupLayer.style.setProperty(k, this.eRoot.style.getPropertyValue(k));
+    if (this.popupLayer.parentElement !== parent) parent.append(this.popupLayer);
+    return this.popupLayer;
+  }
+  /** Context-menu gate shared by body, pinned rows and full-width rows: true when the grid's menu should open. */
+  private contextMenuAllowed(e: MouseEvent): boolean {
+    if (this.options.allowContextMenuWithControlKey && (e.ctrlKey || e.metaKey)) return false; // browser menu
+    if (this.options.suppressContextMenu) {
+      if (this.options.preventDefaultOnContextMenu) e.preventDefault();
+      return false;
+    }
+    return true;
+  }
+
   /** Show a column's values as a percentage ('value' or null shows the values themselves). */
-  setColumnShowValuesAs(colId: string, mode: ShowValuesAs | null): void {
+  setColumnShowValuesAs(colId: string, mode: ShowValuesAs | { type: string; params?: unknown; precision?: number } | null): void {
     const col = this.getColumn(colId);
     if (!col) return;
-    col.showValuesAs = mode && mode !== 'value' ? mode : null;
+    col.showValuesAs = mode == null || mode === 'value' || (typeof mode === 'object' && mode.type === 'value') ? null : (mode as ShowValuesAs);
     this.pctCache.clear();
     this.renderRows(true);
     this.renderTotalRow();
@@ -6002,6 +6055,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const autoHeight = this.options.domLayout === 'autoHeight';
     this.eRoot.classList.toggle('agr-auto-height', autoHeight);
     this.eRoot.classList.toggle('agr-zebra', this.options.zebraRows !== false);
+    this.eRoot.classList.toggle('agr-menu-always', !!this.options.suppressMenuHide);
     this.eViewport.setAttribute('role', this.options.treeData || this.getRowGroupColumns().length ? 'treegrid' : 'grid');
     this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount + (this.totalRowPosition() ? 1 : 0)));
     this.renderTotalRow();
@@ -6168,7 +6222,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
               toggle();
             }
           });
-          if (gdef.suppressHeaderContextMenu) cell.addEventListener('contextmenu', (e) => e.stopPropagation());
+          cell.addEventListener('contextmenu', (e) => {
+            e.stopPropagation();
+            if (gdef.suppressHeaderContextMenu) return;
+            e.preventDefault();
+            this.openColumnGroupMenu(grp, { x: e.clientX, y: e.clientY });
+          });
         }
         row.append(cell);
         i = j;
@@ -6549,95 +6608,351 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     target.addEventListener('pointercancel', up);
   }
 
-  openColumnMenu(col: Column<T>, anchor: HTMLElement): void {
-    const groupCols = this.getRowGroupColumns().map((c) => c.colId);
+  /* ---- menus: AG Grid item names (DefaultMenuItem), getMainMenuItems / getContextMenuItems, colDef menu items ---- */
+
+  /** The default column menu, as AG Grid item names (our extras appended). */
+  private defaultColumnMenuNames(col: Column<T>): string[] {
+    const n: string[] = [];
+    if (col.sortable) n.push('sortAscending', 'sortDescending', ...(col.isNumeric ? ['sortAbsoluteAscending', 'sortAbsoluteDescending'] : []), 'sortUnSort', 'separator');
+    if (filterKindFor(col) && !col.isAutoGroup) n.push('columnFilter', 'separator');
+    n.push('pinSubMenu', 'separator');
+    if (col.isNumeric && !col.isAutoGroup && !col.isRowNumber && !col.masked && (this.getRowGroupColumns().length || col.aggFunc)) n.push('valueAggSubMenu');
+    if (col.isNumeric && !col.isAutoGroup && !col.isRowNumber && !col.masked && col.colDef.enableShowValuesAs !== false) n.push('showValuesAsSubMenu');
+    n.push('autoSizeThis', 'autoSizeAll', 'separator');
+    if (!col.isAutoGroup && col.colDef.enableRowGroup !== false && !this.options.treeData) n.push(col.rowGroupActive ? 'rowUnGroup' : 'rowGroup');
+    if (this.getRowGroupColumns().length || this.options.treeData) n.push('expandAll', 'contractAll');
+    if ((col.colDef.editableHeader || col.colDef.headerNameEditable) && !col.isAutoGroup) n.push('editColumnName');
+    if (this.options.enableCalculatedColumns || this.options.calculatedColumns) n.push('calculatedColumn', ...(col.colDef.calculated ? ['editCalculatedColumn', 'removeCalculatedColumn'] : []));
+    n.push('separator', 'columnChooser', 'resetColumns');
+    return n;
+  }
+
+  /** One built-in menu item by its AG Grid name (null when it doesn't apply). */
+  menuItemByName(name: string, ctx: { col?: Column<T> | null; node?: RowNode<T> | null; anchor?: HTMLElement | null; mouse?: { x: number; y: number } | null }): MenuItemDef | null {
     const t = this.t.bind(this);
-    const items: MenuItemDef[] = [];
-    if (col.sortable) {
-      items.push(
-        { name: t('sortAscending', 'Sort ascending'), checked: col.sort === 'asc', shortcut: 'Enter', action: () => this.setSortModel([{ colId: col.colId, sort: 'asc' }]) },
-        { name: t('sortDescending', 'Sort descending'), checked: col.sort === 'desc', action: () => this.setSortModel([{ colId: col.colId, sort: 'desc' }]) },
-        { name: t('clearSort', 'Clear sort'), disabled: !col.sort, action: () => this.setSortModel(this.getSortModel().filter((m) => m.colId !== col.colId)) },
-        { name: '', separator: true },
-      );
-    }
-    items.push({
-      name: t('pinColumn', 'Pin column'), icon: 'pin',
-      subMenu: [
-        { name: t('pinLeft', 'Pin left'), checked: col.pinned === 'left', action: () => this.setColumnsPinned([col.colId], 'left') },
-        { name: t('pinRight', 'Pin right'), checked: col.pinned === 'right', action: () => this.setColumnsPinned([col.colId], 'right') },
-        { name: t('noPin', 'No pin'), checked: !col.pinned, action: () => this.setColumnsPinned([col.colId], null) },
-      ],
-    });
-    if (!col.isAutoGroup && col.colDef.enableRowGroup !== false && !this.options.treeData) {
-      items.push(
-        groupCols.includes(col.colId)
-          ? { name: t('ungroupBy', 'Un-group by {0}', [col.headerName]), action: () => this.removeRowGroupColumn(col.colId) }
-          : { name: t('groupBy', 'Group by {0}', [col.headerName]), action: () => this.addRowGroupColumn(col.colId) },
-      );
-    }
-    if (this.getRowGroupColumns().length || this.options.treeData) {
-      items.push({ name: t('expandAll', 'Expand all'), action: () => this.expandAll() }, { name: t('collapseAll', 'Collapse all'), action: () => this.collapseAll() });
-    }
-    if (filterKindFor(col) && !col.isAutoGroup) items.push({ name: t('filterEllipsis', 'Filter…'), icon: 'filter', action: () => setTimeout(() => this.openFilterPopup(col), 0) });
-    if (col.colDef.editableHeader && !col.isAutoGroup) items.push({ name: t('renameColumn', 'Rename column…'), icon: 'edit', action: () => setTimeout(() => this.startHeaderEdit(col), 0) });
-    if (this.options.enableCalculatedColumns) {
-      items.push({ name: t('addCalculatedColumnEllipsis', 'Add calculated column…'), icon: 'sparkle', action: () => setTimeout(() => this.showCalculatedColumnEditor(undefined, anchor), 0) });
-      if (col.colDef.calculated) {
-        items.push(
-          { name: t('editFormula', 'Edit formula…'), icon: 'edit', action: () => setTimeout(() => this.showCalculatedColumnEditor(col.colId, anchor), 0) },
-          { name: t('removeColumn', 'Remove column'), icon: 'trash', action: () => this.removeCalculatedColumn(col.colId) },
+    const col = ctx.col ?? null;
+    const node = ctx.node ?? null;
+    const later = (fn: () => void) => () => setTimeout(fn, 0);
+    switch (name) {
+      case 'separator': return { name: '', separator: true };
+      case 'sortAscending': return col?.sortable ? { name: t('sortAscending', 'Sort ascending'), checked: col.sort === 'asc' && col.sortType !== 'absolute', action: () => this.applySort(col, 'asc', 'default') } : null;
+      case 'sortDescending': return col?.sortable ? { name: t('sortDescending', 'Sort descending'), checked: col.sort === 'desc' && col.sortType !== 'absolute', action: () => this.applySort(col, 'desc', 'default') } : null;
+      case 'sortAbsoluteAscending': return col?.sortable ? { name: t('sortAbsoluteAscending', 'Sort absolute ascending'), checked: col.sort === 'asc' && col.sortType === 'absolute', action: () => this.applySort(col, 'asc', 'absolute') } : null;
+      case 'sortAbsoluteDescending': return col?.sortable ? { name: t('sortAbsoluteDescending', 'Sort absolute descending'), checked: col.sort === 'desc' && col.sortType === 'absolute', action: () => this.applySort(col, 'desc', 'absolute') } : null;
+      case 'sortUnSort': return col?.sortable ? { name: t('clearSort', 'Clear sort'), disabled: !col.sort, action: () => this.setSortModel(this.getSortModel().filter((m) => m.colId !== col.colId)) } : null;
+      case 'columnFilter': return col && filterKindFor(col) ? { name: t('filterEllipsis', 'Filter…'), icon: 'filter', action: later(() => this.openFilterPopup(col)) } : null;
+      case 'pinSubMenu':
+        return col ? { name: t('pinColumn', 'Pin column'), icon: 'pin', disabled: !!col.colDef.lockPinned, subMenu: [this.menuItemByName('pinLeft', ctx)!, this.menuItemByName('pinRight', ctx)!, this.menuItemByName('clearPinned', ctx)!] } : null;
+      case 'pinLeft': return col ? { name: t('pinLeft', 'Pin left'), checked: col.pinned === 'left', disabled: !!col.colDef.lockPinned, action: () => this.setColumnsPinned([col.colId], 'left') } : null;
+      case 'pinRight': return col ? { name: t('pinRight', 'Pin right'), checked: col.pinned === 'right', disabled: !!col.colDef.lockPinned, action: () => this.setColumnsPinned([col.colId], 'right') } : null;
+      case 'clearPinned': return col ? { name: t('noPin', 'No pin'), checked: !col.pinned, disabled: !!col.colDef.lockPinned, action: () => this.setColumnsPinned([col.colId], null) } : null;
+      case 'moveLeft':
+      case 'moveRight': {
+        if (!col) return null;
+        const i = this.columns.indexOf(col);
+        const to = name === 'moveLeft' ? i - 1 : i + 1;
+        const locked = !!col.colDef.lockPosition || !!col.colDef.suppressMovable || to < 0 || to >= this.columns.length;
+        return { name: name === 'moveLeft' ? t('moveLeft', 'Move left') : t('moveRight', 'Move right'), disabled: locked, action: () => this.moveColumns([col.colId], to) };
+      }
+      case 'valueAggSubMenu': {
+        if (!col) return null;
+        const allowed = col.colDef.allowedAggFuncs ?? ['sum', 'min', 'max', 'count', 'avg', 'first', 'last', ...Object.keys(this.options.aggFuncs ?? {})];
+        return {
+          name: t('valueAggregation', 'Value aggregation'), icon: 'sum', disabled: !!this.options.functionsReadOnly,
+          subMenu: [
+            { name: t('noAgg', 'No agg'), checked: !col.aggFunc, action: () => this.setColumnAggFunc(col, null) },
+            ...allowed.map((a) => ({ name: this.t(`agg_${a}`, a), checked: col.aggFunc === a, action: () => this.setColumnAggFunc(col, a as AggFunc) })),
+          ],
+        };
+      }
+      case 'showValuesAsSubMenu': {
+        if (!col) return null;
+        const current = normaliseShowValuesAs(col.showValuesAs)?.type ?? 'value';
+        const def = { ...(this.options.defaultColDef?.showValuesAsDef ?? {}), ...(col.colDef.showValuesAsDef ?? {}) } as ShowValuesAsDef;
+        const modes = resolveModes(def);
+        const labels: Record<string, string> = {
+          percentOfGrandTotal: t('showValuesAsGrandTotal', '% of grand total'), percentOfColumnTotal: t('showValuesAsColumnTotal', '% of column total'),
+          percentOfRowTotal: t('showValuesAsRowTotal', '% of row total'), percentOfParentRowTotal: t('showValuesAsParentTotal', '% of parent group total'),
+          percentOfParentColumnTotal: t('showValuesAsParentColumnTotal', '% of parent column total'),
+        };
+        const sub: MenuItemDef[] = [{ name: t('showValuesAsValue', 'Values'), checked: current === 'value', action: () => this.setColumnShowValuesAs(col.colId, null) }];
+        for (const [name, m] of Object.entries(modes)) {
+          const app = typeof m.applicability === 'function' ? m.applicability({ column: col, rowGroupActive: this.getRowGroupColumns().length > 0, treeData: !!this.options.treeData, pivotActive: !!this.options.pivotMode, api: this }) : m.applicability;
+          if (app === 'hide') continue;
+          sub.push({ name: labels[name] ?? modeLabel(name, m), checked: current === name, disabled: app === false || app === 'disabled' || app === 'inapplicable', action: () => this.setColumnShowValuesAs(col.colId, name as ShowValuesAs) });
+        }
+        return { name: t('showValuesAs', 'Show values as'), icon: 'chart', subMenu: sub };
+      }
+      case 'autoSizeThis': return col ? { name: t('autosizeThisColumn', 'Autosize this column'), icon: 'expand', disabled: !!col.colDef.suppressAutoSize, action: () => this.autoSizeColumns([col.colId]) } : null;
+      case 'autoSizeAll': return { name: t('autosizeAllColumns', 'Autosize all columns'), action: () => this.autoSizeAllColumns() };
+      case 'rowGroup': return col && !col.rowGroupActive ? { name: t('groupBy', 'Group by {0}', [col.headerName]), icon: 'group', action: () => this.addRowGroupColumn(col.colId) } : null;
+      case 'rowUnGroup': return col && col.rowGroupActive ? { name: t('ungroupBy', 'Un-group by {0}', [col.headerName]), action: () => this.removeRowGroupColumn(col.colId) } : null;
+      case 'resetColumns': return { name: t('resetColumns', 'Reset columns'), action: () => this.resetColumnState() };
+      case 'expandAll': return { name: t('expandAll', 'Expand all'), action: () => this.expandAll() };
+      case 'contractAll': return { name: t('collapseAll', 'Collapse all'), action: () => this.collapseAll() };
+      case 'columnChooser': return { name: t('chooseColumns', 'Choose columns'), icon: 'columns', action: later(() => this.showColumnChooser({ column: col })) };
+      case 'editColumnName': return col ? { name: t('renameColumn', 'Rename column…'), icon: 'edit', action: later(() => this.startHeaderEdit(col)) } : null;
+      case 'calculatedColumn': return { name: t('addCalculatedColumnEllipsis', 'Add calculated column…'), icon: 'sparkle', action: later(() => this.showCalculatedColumnEditor(undefined, ctx.anchor ?? undefined)) };
+      case 'editCalculatedColumn': return col?.colDef.calculated ? { name: t('editFormula', 'Edit formula…'), icon: 'edit', disabled: !!col.colDef.calculatedColumnReadOnly, action: later(() => this.showCalculatedColumnEditor(col.colId, ctx.anchor ?? undefined)) } : null;
+      case 'removeCalculatedColumn': return col?.colDef.calculated ? { name: t('removeColumn', 'Remove column'), icon: 'trash', disabled: !!col.colDef.calculatedColumnReadOnly, action: () => this.removeCalculatedColumn(col.colId) } : null;
+      case 'copy': return { name: t('copy', 'Copy'), icon: 'copy', shortcut: 'Ctrl+C', action: () => void this.copyToClipboard() };
+      case 'copyWithHeaders': return { name: t('copyWithHeaders', 'Copy with headers'), icon: 'table', action: () => void this.copySelectedRangeToClipboard({ includeHeaders: true }) };
+      case 'copyWithGroupHeaders': return { name: t('copyWithGroupHeaders', 'Copy with group headers'), action: () => void this.copySelectedRangeToClipboard({ includeHeaders: true, includeGroupHeaders: true }) };
+      case 'cut': return this.options.suppressCutToClipboard ? null : { name: t('cut', 'Cut'), icon: 'cut', shortcut: 'Ctrl+X', action: () => void this.cutToClipboard() };
+      case 'paste': return this.options.suppressClipboardPaste ? null : { name: t('paste', 'Paste'), icon: 'paste', shortcut: 'Ctrl+V', action: () => void this.pasteFromClipboard() };
+      case 'csvExport': return this.options.suppressCsvExport ? null : { name: 'CSV (.csv)', action: () => this.exportDataAsCsv() };
+      case 'excelExport': return this.options.suppressExcelExport || typeof (this as unknown as { exportDataAsExcel?: unknown }).exportDataAsExcel !== 'function' ? null : { name: t('excelXlsx', 'Excel (.xlsx)'), action: () => (this as unknown as { exportDataAsExcel(): void }).exportDataAsExcel() };
+      case 'pdfExport': return this.options.suppressPdfExport || typeof (this as unknown as { exportDataAsPdf?: unknown }).exportDataAsPdf !== 'function' ? null : { name: t('printPdf', 'Print / Save as PDF'), action: () => (this as unknown as { exportDataAsPdf(): void }).exportDataAsPdf() };
+      case 'export': {
+        const sub = ['csvExport', 'excelExport', 'pdfExport'].map((k) => this.menuItemByName(k, ctx)).filter(Boolean) as MenuItemDef[];
+        sub.push(
+          { name: 'JSON (.json)', action: () => downloadText('aurum-grid-export.json', this.getDataAsJson(), 'application/json') },
+          { name: 'XML (.xml)', action: () => downloadText('aurum-grid-export.xml', this.getDataAsXml(), 'application/xml') },
         );
+        return { name: t('export', 'Export'), key: 'export', icon: 'download', subMenu: sub };
+      }
+      case 'pinRowSubMenu': {
+        if (!node || !this.canPinRow(node)) return null;
+        const sub = ['pinTop', 'pinBottom', 'unpinRow'].map((k) => this.menuItemByName(k, ctx)).filter(Boolean) as MenuItemDef[];
+        return sub.length ? { name: t('pinRow', 'Pin row'), icon: 'pin', subMenu: sub } : null;
+      }
+      case 'pinTop': return node && this.canPinRow(node) && this.isRowPinned(node) !== 'top' && this.options.enableRowPinning !== 'bottom' ? { name: t('pinRowTop', 'Pin row to top'), icon: 'pin', action: () => this.setRowPinned(node, 'top') } : null;
+      case 'pinBottom': return node && this.canPinRow(node) && this.isRowPinned(node) !== 'bottom' && this.options.enableRowPinning !== 'top' ? { name: t('pinRowBottom', 'Pin row to bottom'), icon: 'pin', action: () => this.setRowPinned(node, 'bottom') } : null;
+      case 'unpinRow': return node && this.isRowPinned(node) ? { name: t('unpinRow', 'Unpin row'), action: () => this.setRowPinned(node, null) } : null;
+      case 'note': {
+        if (!(this.options.cellNotes || this.options.notesDataSource) || !node || !col || node.data === undefined || node.group || col.isRowNumber || node.rowPinned) return null;
+        if (this.flagFor(col.colDef.suppressNoteActions, { value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this })) return null;
+        const note = this.getCellNote(node.id, col.colId);
+        const ro = (typeof this.options.cellNotes === 'object' && this.options.cellNotes.readOnly) || !!note?.readOnly;
+        if (ro) return null;
+        return { name: note ? t('editNoteEllipsis', 'Edit note…') : t('addNoteEllipsis', 'Add note…'), icon: 'edit', action: later(() => this.showCellNoteEditor(node, col.colId)) };
+      }
+      case 'deleteNote': {
+        // Aurum Grid: next to 'note' when the cell has a note
+        const n = this.menuItemByName('note', ctx);
+        return n && node && col && this.getCellNote(node.id, col.colId) ? { name: t('deleteNote', 'Delete note'), icon: 'trash', action: () => this.setCellNote(node, col.colId, null) } : null;
+      }
+      default: {
+        // modules (charts: chartRange / pivotChart) answer for their own names
+        for (const hook of this.hooks.menuItemByName) {
+          const item = hook(name, ctx as never);
+          if (item) return item;
+        }
+        return null;
       }
     }
-    if (this.options.columnSelection && !col.isAutoGroup) {
-      const sel = this.selectedColumns.has(col.colId);
-      items.push({ name: sel ? t('deselectColumn', 'Deselect column') : t('selectColumn', 'Select column'), shortcut: 'Ctrl+Space', action: () => this.setColumnsSelected([col.colId], !sel, !sel) });
-    }
-    if (col.isNumeric && !col.isAutoGroup && !col.isRowNumber && !col.masked) {
-      const mode = col.showValuesAs ?? 'value';
-      const opt = (m: ShowValuesAs, label: string): MenuItemDef => ({ name: label, checked: mode === m, action: () => this.setColumnShowValuesAs(col.colId, m) });
-      items.push({
-        name: t('showValuesAs', 'Show values as'), icon: 'chart',
-        subMenu: [
-          opt('value', t('showValuesAsValue', 'Values')),
-          opt('percentOfGrandTotal', t('showValuesAsGrandTotal', '% of grand total')),
-          opt('percentOfParentTotal', t('showValuesAsParentTotal', '% of parent group total')),
-          opt('percentOfRowTotal', t('showValuesAsRowTotal', '% of row total')),
-        ],
-      });
-    }
-    items.push(
-      { name: t('autosizeThisColumn', 'Autosize this column'), icon: 'expand', action: () => this.autoSizeColumns([col.colId]) },
-      { name: t('autosizeAllColumns', 'Autosize all columns'), action: () => this.autoSizeAllColumns() },
-      {
-        name: t('chooseColumns', 'Choose columns'), icon: 'columns',
-        subMenu: this.columns.map((c) => ({
-          name: c.headerName,
-          checked: c.visible,
-          action: () => this.setColumnsVisible([c.colId], !c.visible),
-        })),
-      },
-    );
-    if (!col.isAutoGroup) items.push({ name: t('hideColumn', 'Hide column'), action: () => this.setColumnsVisible([col.colId], false) });
-    items.push({ name: t('resetColumns', 'Reset columns'), action: () => this.resetColumnState() });
-    for (const provider of this.hooks.columnMenuItems) items.push(...provider(col));
+  }
 
+  /** Names and MenuItemDefs → MenuItemDefs (unknown names and empty runs of separators are dropped). */
+  resolveMenuItems(list: Array<string | MenuItemDef>, ctx: { col?: Column<T> | null; node?: RowNode<T> | null; anchor?: HTMLElement | null }): MenuItemDef[] {
+    const out: MenuItemDef[] = [];
+    for (const it of list) {
+      const item = typeof it === 'string' ? this.menuItemByName(it, ctx) : it.subMenu ? { ...it, subMenu: this.resolveMenuItems(it.subMenu as Array<string | MenuItemDef>, ctx) } : it;
+      if (!item) continue;
+      if (item.separator && (!out.length || out[out.length - 1].separator)) continue;
+      out.push(item);
+    }
+    while (out.length && out[out.length - 1].separator) out.pop();
+    return out;
+  }
+
+  private applySort(col: Column<T>, dir: 'asc' | 'desc', type: 'default' | 'absolute'): void {
+    col.sortType = type;
+    this.setSortModel([{ colId: col.colId, sort: dir }]);
+  }
+
+  /** The items of a column's menu: colDef.mainMenuItems / columnMenuItems, getMainMenuItems / getColumnMenuItems, or the defaults. */
+  private columnMenuList(col: Column<T>): MenuItemDef[] {
+    const defaults = this.defaultColumnMenuNames(col);
+    const p = { column: col, defaultItems: defaults, api: this, context: this.options.context };
+    const fromDef = col.colDef.mainMenuItems ?? col.colDef.columnMenuItems;
+    let list: Array<string | MenuItemDef> = defaults;
+    if (fromDef) list = typeof fromDef === 'function' ? fromDef(p) : fromDef;
+    else if (this.options.getMainMenuItems) list = this.options.getMainMenuItems(p);
+    else if (this.options.getColumnMenuItems) list = this.options.getColumnMenuItems(p);
+    const items = this.resolveMenuItems(list, { col });
+    if (!fromDef && !this.options.getMainMenuItems && !this.options.getColumnMenuItems) {
+      if (this.options.columnSelection && !col.isAutoGroup) {
+        const sel = this.selectedColumns.has(col.colId);
+        items.push({ name: sel ? this.t('deselectColumn', 'Deselect column') : this.t('selectColumn', 'Select column'), shortcut: 'Ctrl+Space', action: () => this.setColumnsSelected([col.colId], !sel, !sel) });
+      }
+      if (!col.isAutoGroup && !col.colDef.lockVisible) items.push({ name: this.t('hideColumn', 'Hide column'), action: () => this.setColumnsVisible([col.colId], false) });
+      for (const provider of this.hooks.columnMenuItems) items.push(...provider(col));
+    }
+    return items;
+  }
+
+  /** A column group's menu (right-click on a group header): colGroupDef.mainMenuItems / columnMenuItems, getMainMenuItems, or the defaults. */
+  private columnGroupMenuList(grp: ColumnGroup<T>): MenuItemDef[] {
+    const gdef = (grp.getColGroupDef() ?? {}) as ColGroupDef<T>;
+    const defaults = ['pinSubMenu', 'separator', 'autoSizeThis', 'autoSizeAll', 'separator', 'columnChooser', 'resetColumns'];
+    const p = { column: null, columnGroup: grp, defaultItems: defaults, api: this, context: this.options.context };
+    const fromDef = gdef.mainMenuItems ?? gdef.columnMenuItems;
+    let list: Array<string | MenuItemDef> = defaults;
+    if (fromDef) list = typeof fromDef === 'function' ? fromDef(p) : fromDef;
+    else if (this.options.getMainMenuItems) list = this.options.getMainMenuItems(p as never);
+    else if (this.options.getColumnMenuItems) list = this.options.getColumnMenuItems(p as never);
+    const ids = () => grp.getLeafColumns().map((c) => c.colId);
+    const locked = grp.getLeafColumns().some((c) => c.colDef.lockPinned);
+    const t = this.t.bind(this);
+    const pin = (side: 'left' | 'right' | null) => () => this.setColumnsPinned(ids(), side);
+    const pinnedAs = (side: 'left' | 'right' | null) => grp.getLeafColumns().every((c) => (c.pinned ?? null) === side);
+    const byName = (name: string): string | MenuItemDef | null => {
+      switch (name) {
+        case 'pinLeft': return { name: t('pinLeft', 'Pin left'), checked: pinnedAs('left'), disabled: locked, action: pin('left') };
+        case 'pinRight': return { name: t('pinRight', 'Pin right'), checked: pinnedAs('right'), disabled: locked, action: pin('right') };
+        case 'clearPinned': return { name: t('noPin', 'No pin'), checked: pinnedAs(null), disabled: locked, action: pin(null) };
+        case 'pinSubMenu': return { name: t('pinColumn', 'Pin column'), icon: 'pin', disabled: locked, subMenu: [byName('pinLeft') as MenuItemDef, byName('pinRight') as MenuItemDef, byName('clearPinned') as MenuItemDef] };
+        case 'autoSizeThis': return { name: t('autosizeThisColumn', 'Autosize this column'), icon: 'expand', action: () => this.autoSizeColumns(ids()) };
+        default: return name;
+      }
+    };
+    const mapped = list.map((it) => (typeof it === 'string' ? byName(it) : it)).filter((x): x is string | MenuItemDef => x != null);
+    return this.resolveMenuItems(mapped, { col: null });
+  }
+
+  /** Open a column group's menu at its header. */
+  private openColumnGroupMenu(grp: ColumnGroup<T>, at: HTMLElement | { x: number; y: number }): void {
+    const items = this.columnGroupMenuList(grp);
+    if (!items.length) return;
+    const label = this.t('columnMenu', 'Column menu');
+    const handle = this.popups.show(at, buildMenu(items, () => this.popups.close(), label), { label, restoreFocus: this.eViewport, role: 'presentation' });
+    this.postPopup('columnMenu', handle.el, { eventSource: at instanceof HTMLElement ? at : null });
+  }
+
+  openColumnMenu(col: Column<T>, anchorEl?: HTMLElement): void {
+    const anchor = anchorEl ?? this.eHeader.querySelector<HTMLElement>(`.agr-header-cell[data-col-id="${cssEscape(col.colId)}"]`) ?? this.eHeader;
+    const t = this.t.bind(this);
     const close = () => this.popups.close();
     const label = t('columnMenuFor', '{0} column menu', [col.headerName]);
-    const content = h('div', { class: 'agr-column-menu' }, [
-      h('div', { class: 'agr-popup-title', text: col.headerName }),
-      buildMenu(items, close, label),
-    ]);
+    let content: HTMLElement;
+    if (this.options.columnMenu === 'legacy') {
+      // the tabbed column menu: colDef.menuTabs picks the tabs ('generalMenuTab', 'filterMenuTab', 'columnsMenuTab')
+      const tabs = (col.colDef.menuTabs ?? ['generalMenuTab', 'filterMenuTab', 'columnsMenuTab']).filter((k) => k !== 'filterMenuTab' || filterKindFor(col));
+      const body = h('div', { class: 'agr-menu-tab-body' });
+      const strip = h('div', { class: 'agr-menu-tabs', role: 'tablist' });
+      const show = (k: string) => {
+        strip.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === k)));
+        if (k === 'generalMenuTab') body.replaceChildren(buildMenu(this.columnMenuList(col), close, label));
+        else if (k === 'filterMenuTab') body.replaceChildren(buildFilterPanel(this, col, { onDone: close }));
+        else body.replaceChildren(this.columnChooserList(col.colDef.columnChooserParams));
+      };
+      for (const k of tabs) {
+        const b = h('button', { type: 'button', role: 'tab', class: 'agr-menu-tab', 'data-tab': k, 'aria-label': k === 'generalMenuTab' ? t('generalTab', 'General') : k === 'filterMenuTab' ? t('filterTab', 'Filter') : t('columnsTab', 'Columns') }, [icon(k === 'generalMenuTab' ? 'menu' : k === 'filterMenuTab' ? 'filter' : 'columns', 14)]);
+        b.addEventListener('click', () => show(k));
+        strip.append(b);
+      }
+      content = h('div', { class: 'agr-column-menu agr-column-menu-legacy' }, [strip, body]);
+      if (tabs.length) show(tabs[0]);
+    } else {
+      content = h('div', { class: 'agr-column-menu' }, [h('div', { class: 'agr-popup-title', text: col.headerName }), buildMenu(this.columnMenuList(col), close, label)]);
+    }
     this.menuColId = col.colId;
     this.dispatch('columnMenuVisibleChanged', { visible: true, switchingTab: false, key: 'columnMenu', column: col } as Partial<GridEvent<T>>);
-    this.popups.show(anchor, content, {
+    const handle = this.popups.show(anchor, content, {
       label, restoreFocus: this.eViewport,
       onClose: () => {
         this.menuColId = null;
         this.dispatch('columnMenuVisibleChanged', { visible: false, switchingTab: false, key: 'columnMenu', column: col } as Partial<GridEvent<T>>);
       },
     });
+    this.postPopup('columnMenu', handle.el, { column: col, eventSource: anchor });
+  }
+
+  /** gridOptions.postProcessPopup after a popup is placed. */
+  private postPopup(type: string, ePopup: HTMLElement, extra: { column?: Column<T> | null; rowNode?: RowNode<T> | null; eventSource?: HTMLElement | null; mouseEvent?: MouseEvent | null } = {}): void {
+    try {
+      this.options.postProcessPopup?.({ type, ePopup, api: this, ...extra });
+    } catch (err) {
+      console.error('Aurum Grid: postProcessPopup threw', err);
+    }
+  }
+
+  /* ---- column chooser (AG Grid showColumnChooser) ---- */
+
+  private columnChooserList(params: ColDef<T>['columnChooserParams'] = {}): HTMLElement {
+    const p = params ?? {};
+    const wrap = h('div', { class: 'agr-column-chooser' });
+    const cols = () => this.columns.filter((c) => !c.colDef.suppressColumnsToolPanel);
+    const list = h('div', { class: 'agr-chooser-list', role: 'list' });
+    let q = '';
+    const render = () => {
+      list.replaceChildren(...cols().filter((c) => c.headerName.toLowerCase().includes(q)).map((c) => {
+        const cb = h('input', { type: 'checkbox', checked: c.visible, disabled: !!c.colDef.lockVisible, 'aria-label': this.t('showColumn', 'Show {0}', [c.headerName]) });
+        cb.addEventListener('change', () => this.setColumnsVisible([c.colId], cb.checked));
+        return h('label', { class: 'agr-chooser-item', role: 'listitem' }, [cb, h('span', { text: c.headerName })]);
+      }));
+    };
+    if (!p.suppressColumnSelectAll) {
+      const all = h('input', { type: 'checkbox', 'aria-label': this.t('selectAllColumns', 'Select all columns') });
+      const sync = () => {
+        const cs = cols().filter((c) => !c.colDef.lockVisible);
+        all.checked = cs.every((c) => c.visible);
+        all.indeterminate = !all.checked && cs.some((c) => c.visible);
+      };
+      sync();
+      all.addEventListener('change', () => {
+        this.setColumnsVisible(cols().filter((c) => !c.colDef.lockVisible).map((c) => c.colId), all.checked);
+        render();
+      });
+      wrap.append(h('label', { class: 'agr-chooser-all' }, [all, h('span', { text: this.t('selectAll', 'Select all') })]));
+    }
+    if (!p.suppressColumnFilter) {
+      const search = h('input', { type: 'search', class: 'agr-input', placeholder: this.t('searchColumnsEllipsis', 'Search columns…'), 'aria-label': this.t('searchColumns', 'Search columns') });
+      search.addEventListener('input', () => {
+        q = search.value.toLowerCase();
+        render();
+      });
+      wrap.append(search);
+    }
+    render();
+    wrap.append(list);
+    return wrap;
+  }
+
+  /** Open the column chooser: tick columns to show or hide them. */
+  showColumnChooser(params: { column?: Column<T> | null; columnChooserParams?: ColDef<T>['columnChooserParams'] } = {}): void {
+    const content = h('div', { class: 'agr-column-chooser-popup' }, [
+      h('div', { class: 'agr-popup-title', text: this.t('chooseColumns', 'Choose columns') }),
+      this.columnChooserList(params.columnChooserParams ?? params.column?.colDef.columnChooserParams),
+    ]);
+    const anchor = params.column ? this.eHeader.querySelector<HTMLElement>(`.agr-header-cell[data-col-id="${cssEscape(params.column.colId)}"]`) ?? this.eHeader : this.eHeader;
+    const handle = this.popups.show(anchor, content, { label: this.t('chooseColumns', 'Choose columns'), restoreFocus: this.eViewport, className: 'agr-chooser-popup' });
+    this.chooserOpen = true;
+    const prev = handle.close;
+    handle.close = () => {
+      this.chooserOpen = false;
+      prev();
+    };
+    this.postPopup('columnChooser', handle.el, { column: params.column ?? null });
+  }
+
+  private chooserOpen = false;
+
+  hideColumnChooser(): void {
+    if (this.chooserOpen) this.popups.close();
+  }
+
+  /** Open the context menu from code (at a row / column, or at a mouse position). */
+  showContextMenu(params: { rowNode?: RowNode<T> | null; column?: Column<T> | string | null; value?: unknown; x?: number; y?: number; mouseEvent?: MouseEvent; touchEvent?: TouchEvent } = {}): void {
+    const col = typeof params.column === 'string' ? this.getColumn(params.column) ?? null : params.column ?? null;
+    const node = params.rowNode ?? null;
+    const items = this.contextMenuItems(node, col);
+    if (!items.length) return;
+    let at: { x: number; y: number };
+    if (params.mouseEvent) at = { x: params.mouseEvent.clientX, y: params.mouseEvent.clientY };
+    else if (params.x != null && params.y != null) at = { x: params.x, y: params.y };
+    else {
+      const cell = node && col ? this.renderedRows.get(node.id)?.cells.get(col.colId) : null;
+      const r = (cell ?? this.eViewport).getBoundingClientRect();
+      at = { x: r.left + 8, y: r.top + r.height / 2 };
+    }
+    const handle = this.popups.show(at, buildMenu(items, () => this.popups.close(), this.t('cellActions', 'Cell actions')), {
+      label: this.t('contextMenu', 'Context menu'), role: 'presentation', restoreFocus: this.eViewport, className: 'agr-context-popup',
+      onClose: () => this.dispatch('contextMenuVisibleChanged', { visible: false, source: 'api' } as Partial<GridEvent<T>>),
+    });
+    this.dispatch('contextMenuVisibleChanged', { visible: true, source: 'api' } as Partial<GridEvent<T>>);
+    this.postPopup('contextMenu', handle.el, { column: col, rowNode: node, mouseEvent: params.mouseEvent ?? null });
   }
 
   /** Excel-style filter popup for one column (search, select all, value checkboxes, optional rules). */
@@ -6872,7 +7187,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const hit = cellFrom(e);
       if (!hit) return;
       this.dispatch('cellContextMenu', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.colId ?? undefined, rowIndex: hit.index, event: e });
-      if (this.options.suppressContextMenu) return;
+      if (!this.contextMenuAllowed(e)) return;
       const items = this.contextMenuItems(hit.node, hit.col);
       if (!items.length) return;
       e.preventDefault();
@@ -6894,7 +7209,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       });
       on(box, 'contextmenu', (e) => {
         const hit = this.pinnedHit(e);
-        if (!hit || this.options.suppressContextMenu) return;
+        if (!hit || !this.contextMenuAllowed(e)) return;
         const items = this.contextMenuItems(hit.node, hit.col);
         if (!items.length) return;
         e.preventDefault();
@@ -6933,42 +7248,31 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   contextMenuItems(node: RowNode<T> | null, col: Column<T> | null): MenuItemDef[] {
-    const defaults: MenuItemDef[] = [
-      { name: this.t('copy', 'Copy'), icon: 'copy', shortcut: 'Ctrl+C', action: () => void this.copyFocusedCellToClipboard() },
-      { name: this.t('copyRowsWithHeaders', 'Copy rows with headers'), icon: 'table', disabled: !this.getSelectedNodes().length, action: () => void this.copySelectedRowsToClipboard({ includeHeaders: true }) },
-      { name: '', separator: true },
-      {
-        name: this.t('export', 'Export'), key: 'export', icon: 'download',
-        subMenu: [
-          { name: 'CSV (.csv)', action: () => this.exportDataAsCsv() },
-          { name: 'JSON (.json)', action: () => downloadText('aurum-grid-export.json', this.getDataAsJson(), 'application/json') },
-          { name: 'XML (.xml)', action: () => downloadText('aurum-grid-export.xml', this.getDataAsXml(), 'application/xml') },
-        ],
-      },
-    ];
-    const params: GetContextMenuItemsParams<T> = { node, column: col, value: node && col ? this.valueOf(col, node) : undefined, api: this, defaultItems: defaults };
+    // AG Grid default context menu, as item names
+    const names: string[] = ['copy', 'copyWithHeaders'];
+    if (col?.groupPath.length) names.push('copyWithGroupHeaders');
+    if (!this.options.suppressCutToClipboard && this.hooks.cutCells.size) names.push('cut');
+    names.push('paste', 'separator', 'export');
+    const feature: string[] = [];
+    if (node && this.canPinRow(node)) feature.push('separator', 'pinTop', 'pinBottom', 'unpinRow');
+    if (node && col && (this.options.cellNotes || this.options.notesDataSource)) feature.push('separator', 'note', 'deleteNote');
+    for (const hookName of this.hooks.contextMenuNames) feature.push(...hookName({ node, column: col }));
+    const featureItems = this.resolveMenuItems(feature, { col, node });
+    names.push(...feature);
+    const params: GetContextMenuItemsParams<T> = { node, column: col, value: node && col ? this.valueOf(col, node) : undefined, api: this, defaultItems: names };
     let extra: MenuItemDef[] = [];
-    if (node && this.canPinRow(node)) {
-      const where = this.isRowPinned(node);
-      const allow = this.options.enableRowPinning;
-      const pin: MenuItemDef[] = [];
-      if (where !== 'top' && allow !== 'bottom') pin.push({ name: this.t('pinRowTop', 'Pin row to top'), icon: 'pin', action: () => this.setRowPinned(node, 'top') });
-      if (where !== 'bottom' && allow !== 'top') pin.push({ name: this.t('pinRowBottom', 'Pin row to bottom'), icon: 'pin', action: () => this.setRowPinned(node, 'bottom') });
-      if (where) pin.push({ name: this.t('unpinRow', 'Unpin row'), action: () => this.setRowPinned(node, null) });
-      extra = extra.concat([{ name: '', separator: true }, ...pin]);
-    }
-    if ((this.options.cellNotes || this.options.notesDataSource) && node && col && node.data !== undefined && !node.group && !col.isRowNumber && !node.rowPinned
-      && !this.flagFor(col.colDef.suppressNoteActions, { value: this.valueOf(col, node), data: node.data, node, colDef: col.colDef, column: col, api: this })) {
-      const note = this.getCellNote(node.id, col.colId);
-      const ro = (typeof this.options.cellNotes === 'object' && this.options.cellNotes.readOnly) || !!note?.readOnly;
-      if (!ro) {
-        extra.push({ name: '', separator: true }, { name: note ? this.t('editNoteEllipsis', 'Edit note…') : this.t('addNoteEllipsis', 'Add note…'), icon: 'edit', action: () => setTimeout(() => this.showCellNoteEditor(node, col.colId), 0) });
-        if (note) extra.push({ name: this.t('deleteNote', 'Delete note'), icon: 'trash', action: () => this.setCellNote(node, col.colId, null) });
-      }
-    }
     for (const p of this.hooks.contextMenuItems) extra = extra.concat(p(params));
-    if (this.options.getContextMenuItems) return this.options.getContextMenuItems({ ...params, defaultItems: [...defaults, ...extra] });
-    return extra.length ? [...defaults, ...extra] : [];
+    // colDef.contextMenuItems (per column), then gridOptions.getContextMenuItems, then the defaults
+    const fromDef = col?.colDef.contextMenuItems;
+    let list: Array<string | MenuItemDef>;
+    if (fromDef) list = typeof fromDef === 'function' ? fromDef({ ...params, defaultItems: [...names, ...extra] }) : fromDef;
+    else if (this.options.getContextMenuItems) list = this.options.getContextMenuItems({ ...params, defaultItems: [...names, ...extra] });
+    else {
+      // the context menu comes with features that add to it (Enterprise menu, charts, row pinning, notes); a plain grid has none
+      if (!extra.length && !featureItems.some((i) => !i.separator)) return [];
+      list = [...names, ...extra];
+    }
+    return this.resolveMenuItems(list, { col, node });
   }
 
   /** Render (or recycle) the rows within the visible window. */
@@ -7876,6 +8180,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.events.clear();
     for (const set of Object.values(this.hooks)) (set as Set<unknown>).clear();
     this.eRoot.remove();
+    this.popupLayer?.remove();
   }
 
   /** Listener count — exposed for leak tests. */

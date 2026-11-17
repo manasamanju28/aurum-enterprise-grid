@@ -24,7 +24,11 @@ export class PopupManager {
   private current: PopupHandle | null = null;
   private cleanup: Array<() => void> = [];
 
-  constructor(private host: HTMLElement) {}
+  constructor(private hostRef: HTMLElement | (() => HTMLElement)) {}
+
+  private get host(): HTMLElement {
+    return typeof this.hostRef === 'function' ? this.hostRef() : this.hostRef;
+  }
 
   isOpen(): boolean {
     return !!this.current;
@@ -137,7 +141,7 @@ class MenuView {
       }
       const lead = item.checked != null
         ? (item.checked ? icon('check', 13) : null)
-        : item.icon ? icon(item.icon, 14) : null;
+        : item.icon instanceof HTMLElement ? item.icon : item.icon ? icon(item.icon, 14) : null;
       const btn = h(
         'button',
         {
@@ -147,6 +151,7 @@ class MenuView {
           'aria-checked': item.checked != null ? String(item.checked) : undefined,
           'aria-disabled': item.disabled ? 'true' : undefined,
           disabled: item.disabled,
+          title: item.tooltip,
           tabindex: '-1',
         },
         [
@@ -169,8 +174,14 @@ class MenuView {
       } else {
         btn.addEventListener('click', () => {
           if (item.disabled) return;
-          this.root().onAction();
+          // suppressCloseOnSelect: the menu stays open (e.g. toggles)
+          if (!item.suppressCloseOnSelect) this.root().onAction();
           item.action?.();
+          if (item.suppressCloseOnSelect && item.checked != null) {
+            item.checked = !item.checked;
+            btn.setAttribute('aria-checked', String(item.checked));
+            btn.querySelector('.agr-menu-lead')!.replaceChildren(...(item.checked ? [icon('check', 13)] : []));
+          }
         });
         btn.addEventListener('pointerenter', () => {
           if (this.openChild) this.schedule(() => this.closeSub(false), HOVER_CLOSE_MS);

@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 268 | 0 | 0 | 180 |
-| Column properties (ColDef) | 150 | 115 | 0 | 0 | 35 |
-| Column group properties (ColGroupDef) | 28 | 19 | 0 | 0 | 9 |
-| Grid API | 265 | 216 | 0 | 0 | 49 |
+| Grid options | 448 | 282 | 0 | 0 | 166 |
+| Column properties (ColDef) | 150 | 124 | 0 | 0 | 26 |
+| Column group properties (ColGroupDef) | 28 | 21 | 0 | 0 | 7 |
+| Grid API | 265 | 219 | 0 | 0 | 46 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
 | Events | 114 | 108 | 0 | 0 | 6 |
@@ -21,10 +21,10 @@ Every public option, column property, API method, row-node member, column method
 | `statusBar` | ✓ |  |
 | `sideBar` | ✗ not working yet | Typed, not working yet: string and string[] forms, AG tool panel ids / components |
 | `suppressContextMenu` | ✓ |  |
-| `preventDefaultOnContextMenu` | ✗ missing |  |
-| `allowContextMenuWithControlKey` | ✗ missing |  |
-| `columnMenu` | ✗ missing |  |
-| `suppressMenuHide` | ✗ missing |  |
+| `preventDefaultOnContextMenu` | ✓ |  |
+| `allowContextMenuWithControlKey` | ✓ |  |
+| `columnMenu` | ✓ |  |
+| `suppressMenuHide` | ✓ |  |
 | `enableBrowserTooltips` | ✓ |  |
 | `tooltipTrigger` | ✓ |  |
 | `tooltipShowDelay` | ✓ |  |
@@ -33,7 +33,7 @@ Every public option, column property, API method, row-node member, column method
 | `tooltipMouseTrack` | ✓ |  |
 | `tooltipShowMode` | ✓ |  |
 | `tooltipInteraction` | ✓ |  |
-| `popupParent` | ✗ missing |  |
+| `popupParent` | ✓ |  |
 | `copyHeadersToClipboard` | ✓ |  |
 | `copyGroupHeadersToClipboard` | ✓ |  |
 | `clipboardDelimiter` | ✓ |  |
@@ -48,7 +48,7 @@ Every public option, column property, API method, row-node member, column method
 | `defaultColGroupDef` | ✓ |  |
 | `columnTypes` | ✓ |  |
 | `dataTypeDefinitions` | ✗ missing |  |
-| `calculatedColumns` | ✗ missing |  |
+| `calculatedColumns` | ✓ |  |
 | `columnHeaderEdit` | ✓ |  |
 | `maintainColumnOrder` | ✗ missing |  |
 | `enableStrictPivotColumnOrder` | ✓ |  |
@@ -88,11 +88,11 @@ Every public option, column property, API method, row-node member, column method
 | `undoRedoCellEditing` | ✓ |  |
 | `undoRedoCellEditingLimit` | ✓ |  |
 | `defaultCsvExportParams` | ✗ missing |  |
-| `suppressCsvExport` | ✗ missing |  |
+| `suppressCsvExport` | ✓ |  |
 | `defaultExcelExportParams` | ✗ missing |  |
-| `suppressExcelExport` | ✗ missing |  |
+| `suppressExcelExport` | ✓ |  |
 | `defaultPdfExportParams` | ✗ missing |  |
-| `suppressPdfExport` | ✗ missing |  |
+| `suppressPdfExport` | ✓ |  |
 | `excelStyles` | ✗ missing |  |
 | `findSearchValue` | ✓ |  |
 | `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail counts matches in detail grids; Next / Previous do not step into them yet |
@@ -178,7 +178,7 @@ Every public option, column property, API method, row-node member, column method
 | `pivotRowTotals` | ✓ |  |
 | `pivotSuppressAutoColumn` | ✓ |  |
 | `suppressExpandablePivotGroups` | ✓ |  |
-| `functionsReadOnly` | ✗ missing |  |
+| `functionsReadOnly` | ✓ |  |
 | `aggFuncs` | ✓ |  |
 | `formulaDataSource` | ✗ missing |  |
 | `notesDataSource` | ✓ |  |
@@ -331,10 +331,10 @@ Every public option, column property, API method, row-node member, column method
 | `styleNonce` | ✗ missing |  |
 | `themeStyleContainer` | ✗ missing |  |
 | `getContextMenuItems` | ✓ |  |
-| `getMainMenuItems` | ✗ missing |  |
-| `getColumnMenuItems` | ✗ missing |  |
-| `getColumnDropZoneMenuItems` | ✗ missing |  |
-| `postProcessPopup` | ✗ missing |  |
+| `getMainMenuItems` | ✓ |  |
+| `getColumnMenuItems` | ✓ |  |
+| `getColumnDropZoneMenuItems` | ✓ |  |
+| `postProcessPopup` | ✓ |  |
 | `processUnpinnedColumns` | ✗ missing |  |
 | `processCellForClipboard` | ✓ |  |
 | `processHeaderForClipboard` | ✓ |  |
@@ -558,13 +558,13 @@ Every public option, column property, API method, row-node member, column method
 | `getFindText` | ✓ |  |
 | `headerComponent` | ✓ |  |
 | `headerComponentParams` | ✓ |  |
-| `menuTabs` | ✗ not working yet | Typed, not working yet |
-| `columnChooserParams` | ✗ not working yet | Typed, not working yet |
+| `menuTabs` | ✓ |  |
+| `columnChooserParams` | ✓ |  |
 | `suppressHeaderMenuButton` | ✓ |  |
 | `suppressHeaderFilterButton` | ✓ |  |
-| `mainMenuItems` | ✗ not working yet | Typed, not working yet |
-| `columnMenuItems` | ✗ not working yet | Typed, not working yet |
-| `contextMenuItems` | ✗ not working yet | Typed, not working yet |
+| `mainMenuItems` | ✓ |  |
+| `columnMenuItems` | ✓ |  |
+| `contextMenuItems` | ✓ |  |
 | `headerCheckboxSelection` (deprecated) | ✓ |  |
 | `headerCheckboxSelectionFilteredOnly` (deprecated) | ✗ missing |  |
 | `headerCheckboxSelectionCurrentPageOnly` (deprecated) | ✗ missing |  |
@@ -608,10 +608,10 @@ Every public option, column property, API method, row-node member, column method
 | `initialValueIndex` | ✓ |  |
 | `defaultAggFunc` | ✓ |  |
 | `allowedAggFuncs` | ✗ not working yet | Typed, not working yet |
-| `showValuesAs` | ✗ not working yet | Typed, not working yet: AG modes (percentOfColumnTotal, percentOfParentRowTotal / ColumnTotal), { type, params, precision } form, custom modes |
-| `initialShowValuesAs` | ✗ not working yet | Typed, not working yet: same as showValuesAs |
-| `showValuesAsDef` | ✗ not working yet | Typed, not working yet |
-| `enableShowValuesAs` | ✗ not working yet | Typed, not working yet |
+| `showValuesAs` | ✓ |  |
+| `initialShowValuesAs` | ✓ |  |
+| `showValuesAsDef` | ✓ |  |
+| `enableShowValuesAs` | ✓ |  |
 | `rowGroupingHierarchy` (deprecated) | ✗ missing |  |
 | `groupHierarchy` | ✗ not working yet | Typed, not working yet |
 | `showRowGroup` | ✓ |  |
@@ -674,8 +674,8 @@ Every public option, column property, API method, row-node member, column method
 | `suppressStickyLabel` | ✓ |  |
 | `headerGroupComponent` | ✓ |  |
 | `headerGroupComponentParams` | ✓ |  |
-| `mainMenuItems` | ✗ not working yet | Typed, not working yet |
-| `columnMenuItems` | ✗ not working yet | Typed, not working yet |
+| `mainMenuItems` | ✓ |  |
+| `columnMenuItems` | ✓ |  |
 | `headerName` | ✓ |  |
 | `headerNameEditable` | ✗ not working yet | Typed, not working yet |
 | `headerValueGetter` | ✓ |  |
@@ -929,9 +929,9 @@ Every public option, column property, API method, row-node member, column method
 | `flushServerSideAsyncTransactions` | ✗ missing |  |
 | `refreshServerSide` | ✓ |  |
 | `getServerSideGroupLevelState` | ✗ missing |  |
-| `showContextMenu` | ✗ missing |  |
-| `showColumnChooser` | ✗ missing |  |
-| `hideColumnChooser` | ✗ missing |  |
+| `showContextMenu` | ✓ |  |
+| `showColumnChooser` | ✓ |  |
+| `hideColumnChooser` | ✓ |  |
 | `addDetailGridInfo` | ✓ |  |
 | `removeDetailGridInfo` | ✓ |  |
 | `getDetailGridInfo` | ✓ |  |

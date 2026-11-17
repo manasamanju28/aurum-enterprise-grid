@@ -32,14 +32,9 @@ declare module '@aurum-grid/core' {
 export const ContextMenuModule: GridModule = {
   name: 'ContextMenuModule',
   install(grid: Grid<any>) {
-    const provider = (params: { defaultItems: MenuItemDef[] }): MenuItemDef[] => {
+    const provider = (): MenuItemDef[] => {
       const g = grid as any;
-      // Excel and PDF join the core "Export" submenu so related actions stay together.
-      const exportMenu = params.defaultItems.find((i) => (i.key === 'export' || i.name === 'Export') && i.subMenu);
-      if (exportMenu?.subMenu) {
-        if (typeof g.exportDataAsExcel === 'function') exportMenu.subMenu.splice(1, 0, { name: grid.t('excelXlsx', 'Excel (.xlsx)'), action: () => g.exportDataAsExcel() });
-        if (typeof g.exportDataAsPdf === 'function') exportMenu.subMenu.push({ name: '', separator: true }, { name: grid.t('printPdf', 'Print / Save as PDF'), action: () => g.exportDataAsPdf() });
-      }
+      // Excel and PDF are in the built-in "Export" submenu (AG Grid excelExport / pdfExport items)
       const items: MenuItemDef[] = [];
       if (grid.options.onChartRequest) {
         const ranged = typeof g.getCellRanges === 'function' && g.getCellRanges().some((r: { startRow: number; endRow: number; columns: string[] }) => r.endRow !== r.startRow || r.columns.length > 1);
