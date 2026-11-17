@@ -22,10 +22,14 @@ export interface ColumnOwner<T = any> {
   rowSpanFor(col: Column<T>, node: RowNode<T>): number;
   displayNameFor(col: Column<T>, location?: string | null): string;
   autoHeaderHeightFor(col: Column<T>): number;
+  primeColumnSnapshot?(col: Column<T>): void;
+  isColumnHovered?(col: Column<T>): boolean;
 }
 
 /** Events a column fires (column.addEventListener), as in AG Grid. */
 export type ColumnEventName = 'widthChanged' | 'leftChanged' | 'visibleChanged' | 'sortChanged' | 'filterActiveChanged' | 'filterChanged' | 'pinnedChanged' | 'firstRightPinnedChanged' | 'lastLeftPinnedChanged' | 'columnRowGroupChanged' | 'columnPivotChanged' | 'columnValueChanged' | 'menuVisibleChanged' | 'movingChanged' | 'displayedChanged' | 'colDefChanged';
+
+let columnInstances = 0;
 
 export class Column<T = any> {
   readonly colId: string;
@@ -57,6 +61,7 @@ export class Column<T = any> {
   pivotSort: SortDirection = null;
   /** Value columns (aggregation) — set by the column state and the tools panel. */
   valueActive = false;
+  private readonly instanceId = ++columnInstances;
   private listeners = new Map<string, Set<(e: { type: string; column: Column<T>; source?: string }) => void>>();
   /** The row-number column (gridOptions.rowNumbers). */
   isRowNumber = false;
@@ -303,6 +308,7 @@ export class Column<T = any> {
     let set = this.listeners.get(type);
     if (!set) this.listeners.set(type, (set = new Set()));
     set.add(fn);
+    this.owner?.primeColumnSnapshot?.(this);
   }
   removeEventListener(type: ColumnEventName, fn: (e: { type: string; column: Column<T>; source?: string }) => void): void {
     this.listeners.get(type)?.delete(fn);
@@ -323,6 +329,54 @@ export class Column<T = any> {
   hasListeners(): boolean {
     for (const s of this.listeners.values()) if (s.size) return true;
     return false;
+  }
+  /** @deprecated AG Grid: colDef.field has a '.' path. */
+  isFieldContainsDots(): boolean {
+    return !!this.colDef.field?.includes('.');
+  }
+  /** @deprecated AG Grid: colDef.tooltipField has a '.' path. */
+  isTooltipFieldContainsDots(): boolean {
+    return !!(this.colDef as { tooltipField?: string }).tooltipField?.includes('.');
+  }
+  /** @deprecated AG Grid: use getSort(). */
+  isSortAscending(): boolean {
+    return this.sort === 'asc';
+  }
+  /** @deprecated AG Grid: use getSort(). */
+  isSortDescending(): boolean {
+    return this.sort === 'desc';
+  }
+  /** @deprecated AG Grid: use getSort(). */
+  isSortNone(): boolean {
+    return !this.sort;
+  }
+  /** @deprecated AG Grid: use getSort(). */
+  isSorting(): boolean {
+    return !!this.sort;
+  }
+  /** @deprecated AG Grid: left + width. */
+  getRight(): number {
+    return this.getLeft() + this.actualWidth;
+  }
+  /** @deprecated AG Grid: true while the mouse is over this column's header. */
+  isHovered(): boolean {
+    return !!this.owner?.isColumnHovered?.(this);
+  }
+  /** @deprecated AG Grid: would this width exceed maxWidth? */
+  isGreaterThanMax(width: number): boolean {
+    return this.colDef.maxWidth != null && width > this.colDef.maxWidth;
+  }
+  /** @deprecated AG Grid: grouped, pivoted or aggregated. */
+  isAnyFunctionActive(): boolean {
+    return this.isPivotActive() || this.isRowGroupActive() || this.isValueActive();
+  }
+  /** @deprecated AG Grid: can be grouped, pivoted or aggregated. */
+  isAnyFunctionAllowed(): boolean {
+    return this.isAllowPivot() || this.isAllowRowGroup() || this.isAllowValue();
+  }
+  /** @deprecated AG Grid: a number unique to this column object. */
+  getInstanceId(): number {
+    return this.instanceId;
   }
   getColDef(): ColDef<T> {
     return this.colDef;

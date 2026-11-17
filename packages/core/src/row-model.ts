@@ -129,8 +129,10 @@ export class ClientRowModel<T = any> {
   }
 
   invalidateQuickFilter(node?: RowNode<T>): void {
-    if (node) this.quickCache.delete(node);
-    else this.quickCache = new WeakMap();
+    if (node) {
+      this.quickCache.delete(node);
+      node.quickFilterAggregateText = null;
+    } else this.quickCache = new WeakMap();
   }
 
   addRows(rows: T[], index?: number): RowNode<T>[] {
@@ -299,7 +301,9 @@ export class ClientRowModel<T = any> {
       if (quickTerms.length) {
         let text = this.quickCache.get(node);
         if (text === undefined) {
-          text = cols.map((c) => (this.host.getQuickFilterText ? this.host.getQuickFilterText(c, node) : this.host.getFormatted(c, node))).join('\u0001').toLowerCase();
+          const parts = cols.map((c) => (this.host.getQuickFilterText ? this.host.getQuickFilterText(c, node) : this.host.getFormatted(c, node)));
+          node.quickFilterAggregateText = parts.join(' ');
+          text = parts.join('\u0001').toLowerCase();
           this.quickCache.set(node, text);
         }
         for (const t of quickTerms) if (!text.includes(t)) return false;

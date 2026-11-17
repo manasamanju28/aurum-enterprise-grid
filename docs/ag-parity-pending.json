@@ -37,9 +37,6 @@
   },
   "GridApi": {},
   "IRowNode": {},
-  "Column": {
-    "addEventListener": "the grid does not fire column events yet",
-    "removeEventListener": "the grid does not fire column events yet"
-  },
+  "Column": {},
   "events": {}
 }

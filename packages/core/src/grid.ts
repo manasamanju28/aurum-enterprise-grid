@@ -93,6 +93,17 @@ const raf: (cb: () => void) => number =
 const caf: (id: number) => void =
   typeof cancelAnimationFrame === 'function' ? (id) => cancelAnimationFrame(id) : (id) => clearTimeout(id);
 
+interface ColumnSnapshot {
+  width: number; left: number; visible: boolean; pinned: string | null; sort: string | null; sortIndex: number | null; filterActive: boolean; filter: string;
+  rowGroup: boolean; pivot: boolean; value: boolean; displayed: boolean; firstRight: boolean; lastLeft: boolean; colDef: unknown; moving: boolean;
+}
+/** Grid events after which columns compare themselves with their last state. */
+const COLUMN_EVENT_TRIGGERS = new Set<string>([
+  'columnResized', 'columnVisible', 'columnPinned', 'columnMoved', 'sortChanged', 'filterChanged', 'filterModified', 'columnRowGroupChanged', 'columnPivotChanged',
+  'columnValueChanged', 'displayedColumnsChanged', 'columnEverythingChanged', 'newColumnsLoaded', 'gridColumnsChanged', 'columnMenuVisibleChanged', 'columnHeaderMouseOver',
+  'dragStarted', 'dragStopped', 'columnGroupOpened', 'pivotModeChanged',
+]);
+
 export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T> {
   /** Column groups from columnDefs, by groupId (they keep their open / closed state across rebuilds). */
   private columnGroups = new Map<string, ColumnGroup<T>>();
@@ -311,11 +322,56 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    * Events & options
    * ==================================================================== */
 
+  /* ---- column.addEventListener: per-column events, worked out by comparing each column with its last state ---- */
+  private colSnaps = new WeakMap<Column<T>, ColumnSnapshot>();
+  private snapOf(c: Column<T>): ColumnSnapshot {
+    const fm = this.filterModel?.[c.colId];
+    return {
+      width: c.actualWidth, left: c.getLeft(), visible: c.visible, pinned: c.pinned ?? null, sort: c.sort ?? null, sortIndex: c.sortIndex,
+      filterActive: c.isFilterActive(), filter: fm ? JSON.stringify(fm) : '', rowGroup: c.rowGroupActive, pivot: c.pivotActive, value: c.isValueActive(),
+      displayed: this.displayedCols.includes(c), firstRight: c.isFirstRightPinned(), lastLeft: c.isLastLeftPinned(), colDef: c.colDef, moving: c.isMoving(),
+    };
+  }
+  private fireColumnEvents(type: GridEventType, event: GridEvent<T>): void {
+    const source = (event as { source?: string }).source ?? 'api';
+    for (const c of this.columns) {
+      if (!c.hasListeners()) {
+        this.colSnaps.delete(c);
+        continue;
+      }
+      const now = this.snapOf(c);
+      const was = this.colSnaps.get(c);
+      this.colSnaps.set(c, now);
+      if (type === 'columnMenuVisibleChanged' && (event as { column?: Column<T> }).column === c) c.fire('menuVisibleChanged', source);
+      if (!was) continue;
+      if (was.width !== now.width) c.fire('widthChanged', source);
+      if (was.left !== now.left) c.fire('leftChanged', source);
+      if (was.visible !== now.visible) c.fire('visibleChanged', source);
+      if (was.sort !== now.sort || was.sortIndex !== now.sortIndex) c.fire('sortChanged', source);
+      if (was.filterActive !== now.filterActive) c.fire('filterActiveChanged', source);
+      if (was.filter !== now.filter) c.fire('filterChanged', source);
+      if (was.pinned !== now.pinned) c.fire('pinnedChanged', source);
+      if (was.firstRight !== now.firstRight) c.fire('firstRightPinnedChanged', source);
+      if (was.lastLeft !== now.lastLeft) c.fire('lastLeftPinnedChanged', source);
+      if (was.rowGroup !== now.rowGroup) c.fire('columnRowGroupChanged', source);
+      if (was.pivot !== now.pivot) c.fire('columnPivotChanged', source);
+      if (was.value !== now.value) c.fire('columnValueChanged', source);
+      if (was.displayed !== now.displayed) c.fire('displayedChanged', source);
+      if (was.moving !== now.moving) c.fire('movingChanged', source);
+      if (was.colDef !== now.colDef) c.fire('colDefChanged', source);
+    }
+  }
+  /** @internal Columns call this when a listener is added, so changes are measured from that moment. */
+  primeColumnSnapshot(c: Column<T>): void {
+    if (!this.colSnaps.has(c)) this.colSnaps.set(c, this.snapOf(c));
+  }
+
   dispatch(type: GridEventType, extra: Partial<GridEvent<T>> = {}, callback?: GridEventListener<T>): void {
     if (this.destroyed && type !== 'gridPreDestroyed') return;
     // gridOptions.on<Event> runs for every event, as in AG Grid
     const cb = callback ?? (this.options as Record<string, unknown>)[`on${type[0].toUpperCase()}${type.slice(1)}`];
     const event = { type, api: this, context: this.options.context, ...extra } as GridEvent<T>;
+    if (COLUMN_EVENT_TRIGGERS.has(type)) this.fireColumnEvents(type, event);
     this.events.dispatch(event, typeof cb === 'function' ? (cb as GridEventListener<T>) : undefined);
     for (const g of this.globalListeners) {
       try {
@@ -1471,6 +1527,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return `${node.id}\u0001${colId}`;
   }
 
+  /** Set while reading committed values (node.getDataValue(col, 'data')): pending batch edits are ignored. */
+  private committedOnly = false;
   valueOf(col: Column<T>, node: RowNode<T>, depth = 0): unknown {
     if (node.stub) return undefined;
     if (col.isRowNumber) return node.rowPinned || node.rowIndex == null ? null : this.rowNumberOf(node.rowIndex);
@@ -1482,7 +1540,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (col.showRowGroup) return this.openParentAt(node, col)?.key ?? undefined;
     if (col.isAutoGroup || (col.displaysGroups && node.group)) return node.key ?? undefined;
     const def = col.colDef;
-    if (this.pending.size) {
+    if (this.pending.size && !this.committedOnly) {
       const p = this.pending.get(this.pendingKey(node, col.colId));
       if (p) return this.isFormulaText(p.value) ? this.evalCellFormula(p.value as string, node, depth) : p.value;
     }
@@ -2009,6 +2067,23 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const col = typeof p.colKey === 'string' ? this.getColumn(p.colKey) : p.colKey;
     if (!col || !p.rowNode) return undefined;
     if (p.useFormatter || col.masked) return this.formattedOf(col, p.rowNode);
+    const from = (p as { from?: string }).from;
+    if (from === 'edit' || from === 'batch') {
+      // 'edit': the open editor's value first; both: a pending (batch) edit, else the committed value
+      const ed = this.editing;
+      if (from === 'edit' && ed && ed.node === p.rowNode && ed.col === col) {
+        try {
+          const raw = ed.comp ? ed.comp.getValue() : ed.input?.value;
+          if (ed.comp) return raw;
+          const r = this.prepareValue(p.rowNode, col, raw);
+          return r.ok ? r.value : raw;
+        } catch {
+          /* fall through to the committed value */
+        }
+      }
+      const pend = this.pending.get(this.pendingKey(p.rowNode, col.colId));
+      if (pend) return pend.value;
+    }
     return this.valueOf(col, p.rowNode);
   }
 
@@ -2336,6 +2411,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.destroyed) return;
     this.pctCache.clear();
     if (!this.infiniteModel) {
+      const before = this.displayed;
       this.clientModel.refresh();
       const flat = this.clientModel.flat;
       const size = this.pageSize();
@@ -2346,6 +2422,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       } else {
         this.displayed = flat;
       }
+      const now = new Set(this.displayed);
+      for (const n of before) if (!now.has(n)) n.rowIndex = null; // left the displayed rows (AG Grid: displayed = false)
       this.displayed.forEach((n, i) => (n.rowIndex = i));
     }
     this.computeRowOffsets();
@@ -2684,6 +2762,66 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** isRowSelectable for a row node (AG Grid node.selectable). */
   isNodeSelectable(node: RowNode<T>): boolean {
     return this.canSelect(node);
+  }
+
+  /** @internal RowNodeOwner hooks behind the AG Grid IRowNode members. */
+  isNodeFullWidth(node: RowNode<T>): boolean {
+    return this.isFullWidth(node);
+  }
+  private hoveredNode: RowNode<T> | null = null;
+  isNodeHovered(node: RowNode<T>): boolean {
+    return this.hoveredNode === node;
+  }
+  /** @internal */
+  setHoveredNode(node: RowNode<T> | null, event?: MouseEvent): void {
+    const was = this.hoveredNode;
+    if (was === node) return;
+    this.hoveredNode = node;
+    was?.dispatchNodeEvent('mouseLeave', { event });
+    node?.dispatchNodeEvent('mouseEnter', { event });
+  }
+  nodeDataValue(node: RowNode<T>, colKey: string, from: 'value' | 'data' | 'data-raw' | 'edit' | 'batch'): unknown {
+    const col = this.getColumn(colKey);
+    if (!col) return (node.data as Record<string, unknown> | undefined)?.[colKey];
+    if (from === 'data-raw') {
+      const f = col.colDef.field;
+      if (!f || node.data === undefined) return undefined;
+      return getPath(node.data, f);
+    }
+    if (from === 'edit' || from === 'batch') return this.getCellValue({ rowNode: node, colKey: col, from });
+    this.committedOnly = true;
+    try {
+      return this.valueOf(col, node);
+    } finally {
+      this.committedOnly = false;
+    }
+  }
+  nodeAggregatedChildren(node: RowNode<T>, colKey: string, recursive: boolean): RowNode<T>[] {
+    const col = this.getColumn(colKey);
+    if (!node.group || !col || !col.aggFunc) return [];
+    const all = !!this.options.suppressAggFilteredOnly;
+    const kidsOf = (n: RowNode<T>) => (all ? n.childrenAfterGroup : n.childrenAfterFilter).filter((c) => !c.filler && !c.detail && !c.footer);
+    if (!recursive) return kidsOf(node);
+    const out: RowNode<T>[] = [];
+    const walk = (n: RowNode<T>) => {
+      for (const c of kidsOf(n)) {
+        if (c.data !== undefined) out.push(c);
+        if ((all ? c.childrenAfterGroup : c.childrenAfterFilter).length) walk(c);
+      }
+    };
+    walk(node);
+    return out;
+  }
+  nodeGroupInfo(node: RowNode<T>): { column: Column<T> | null; index: number; groupData: Record<string, unknown> } | null {
+    if (!node.group) return null;
+    const groups = this.getRowGroupColumns();
+    const column = node.field ? this.getColumn(node.field) ?? null : null;
+    const index = column ? groups.indexOf(column) : node.level;
+    const autoId = this.autoGroupCols.length > 1 && column ? `${AUTO_GROUP_COL_ID}-${column.colId}` : this.autoGroupCols[0]?.colId ?? AUTO_GROUP_COL_ID;
+    return { column, index, groupData: { [autoId]: node.key } };
+  }
+  resetNodeQuickFilterText(node: RowNode<T>): void {
+    this.clientModel.invalidateQuickFilter(node);
   }
 
   /** @internal RowNodeOwner: is this node one of this grid's rows? */
@@ -3469,6 +3607,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   private afterValueChange(node: RowNode<T>, col: Column<T>, oldValue: unknown, newValue: unknown, source: string): void {
+    node.dispatchNodeEvent('cellChanged', { column: col, newValue, oldValue, source });
     if (node.rowPinned) {
       // a pinned row: repaint the pinned areas (and the body row it mirrors)
       this.renderPinnedRows();
@@ -7123,6 +7262,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     });
     on(this.eBody, 'mouseover', (e) => {
       const hit = cellFrom(e);
+      this.setHoveredNode(hit?.node ?? null, e as MouseEvent);
       if (!hit || !hit.colId) return;
       const from = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
       if (hit.col && hit.cellEl !== from) this.dispatch('cellMouseOver', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.colId, rowIndex: hit.index, value: this.valueOf(hit.col, hit.node), event: e });
@@ -7130,6 +7270,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     });
     on(this.eBody, 'mouseout', (e) => {
       const hit = cellFrom(e);
+      if (!this.eBody.contains((e as MouseEvent).relatedTarget as Node | null)) this.setHoveredNode(null, e as MouseEvent);
       if (!hit?.col) return;
       const to = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
       if (to !== hit.cellEl) this.dispatch('cellMouseOut', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.col.colId, rowIndex: hit.index, value: this.valueOf(hit.col, hit.node), event: e });

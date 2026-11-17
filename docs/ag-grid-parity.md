@@ -9,8 +9,8 @@ Every public option, column property, API method, row-node member, column method
 | Column properties (ColDef) | 150 | 128 | 0 | 0 | 22 |
 | Column group properties (ColGroupDef) | 28 | 24 | 0 | 0 | 4 |
 | Grid API | 265 | 225 | 0 | 0 | 40 |
-| Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
-| Column (Column) | 62 | 60 | 0 | 0 | 2 |
+| Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
+| Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 109 | 0 | 0 | 5 |
 
 ## Grid options
@@ -978,59 +978,59 @@ Every public option, column property, API method, row-node member, column method
 
 | AG Grid | Aurum Grid | Note |
 | --- | --- | --- |
-| `primaryRow` | ✗ missing |  |
+| `primaryRow` | ✓ |  |
 | `setSelected` | ✓ |  |
 | `isSelected` | ✓ |  |
-| `isRowPinned` | ✗ missing |  |
+| `isRowPinned` | ✓ |  |
 | `isExpandable` | ✓ |  |
 | `setExpanded` | ✓ |  |
-| `isFullWidthCell` (deprecated) | ✗ missing |  |
-| `isHovered` | ✗ missing |  |
-| `addEventListener` | ✗ missing |  |
-| `removeEventListener` | ✗ missing |  |
-| `resetQuickFilterAggregateText` | ✗ missing |  |
-| `depthFirstSearch` | ✗ missing |  |
+| `isFullWidthCell` (deprecated) | ✓ |  |
+| `isHovered` | ✓ |  |
+| `addEventListener` | ✓ |  |
+| `removeEventListener` | ✓ |  |
+| `resetQuickFilterAggregateText` | ✓ |  |
+| `depthFirstSearch` | ✓ |  |
 | `setRowHeight` | ✓ |  |
 | `setData` | ✓ |  |
 | `updateData` | ✓ |  |
 | `setDataValue` | ✓ |  |
-| `getDataValue` | ✗ missing |  |
-| `getRoute` | ✗ missing |  |
-| `getAggregatedChildren` | ✗ missing |  |
-| `destroyed` | ✗ missing |  |
+| `getDataValue` | ✓ |  |
+| `getRoute` | ✓ |  |
+| `getAggregatedChildren` | ✓ |  |
+| `destroyed` | ✓ |  |
 | `id` | ✓ |  |
 | `data` | ✓ |  |
-| `displayed` | ✗ missing |  |
+| `displayed` | ✓ |  |
 | `rowPinned` | ✓ |  |
-| `selectable` | ✗ missing |  |
+| `selectable` | ✓ |  |
 | `rowHeight` | ✓ |  |
 | `rowTop` | ✓ |  |
 | `group` | ✓ |  |
-| `firstChild` (deprecated) | ✗ missing |  |
-| `lastChild` (deprecated) | ✗ missing |  |
-| `childIndex` (deprecated) | ✗ missing |  |
+| `firstChild` (deprecated) | ✓ |  |
+| `lastChild` (deprecated) | ✓ |  |
+| `childIndex` (deprecated) | ✓ |  |
 | `level` | ✓ |  |
-| `uiLevel` | ✗ missing |  |
+| `uiLevel` | ✓ |  |
 | `parent` | ✓ |  |
 | `stub` | ✓ |  |
-| `failedLoad` | ✗ missing |  |
-| `sourceRowIndex` | ✗ missing |  |
+| `failedLoad` | ✓ |  |
+| `sourceRowIndex` | ✓ |  |
 | `rowIndex` | ✓ |  |
-| `quickFilterAggregateText` | ✗ missing |  |
+| `quickFilterAggregateText` | ✓ |  |
 | `master` | ✓ |  |
 | `detail` | ✓ |  |
 | `field` | ✓ |  |
 | `key` | ✓ |  |
-| `groupData` | ✗ missing |  |
+| `groupData` | ✓ |  |
 | `aggData` | ✓ |  |
-| `rowGroupColumn` | ✗ missing |  |
-| `rowGroupIndex` | ✗ missing |  |
+| `rowGroupColumn` | ✓ |  |
+| `rowGroupIndex` | ✓ |  |
 | `expanded` | ✓ |  |
 | `leafGroup` | ✓ |  |
 | `allLeafChildren` | ✓ |  |
-| `allChildrenCount` | ✗ missing |  |
+| `allChildrenCount` | ✓ |  |
 | `childrenAfterGroup` | ✓ |  |
-| `childrenAfterSort` | ✗ missing |  |
+| `childrenAfterSort` | ✓ |  |
 | `childrenAfterFilter` | ✓ |  |
 | `footer` | ✓ |  |
 | `sibling` | ✓ |  |
@@ -1043,11 +1043,11 @@ Every public option, column property, API method, row-node member, column method
 | `isRowGroupDisplayed` | ✓ |  |
 | `isPrimary` | ✓ |  |
 | `isFilterAllowed` | ✓ |  |
-| `isFieldContainsDots` (deprecated) | ✗ missing |  |
+| `isFieldContainsDots` (deprecated) | ✓ |  |
 | `isTooltipEnabled` | ✓ |  |
-| `isTooltipFieldContainsDots` (deprecated) | ✗ missing |  |
-| `addEventListener` | ✗ not working yet | Typed, not working yet: the grid does not fire column events yet |
-| `removeEventListener` | ✗ not working yet | Typed, not working yet: the grid does not fire column events yet |
+| `isTooltipFieldContainsDots` (deprecated) | ✓ |  |
+| `addEventListener` | ✓ |  |
+| `removeEventListener` | ✓ |  |
 | `isSuppressNavigable` | ✓ |  |
 | `isCellEditable` | ✓ |  |
 | `isSuppressFillHandle` | ✓ |  |
@@ -1061,17 +1061,17 @@ Every public option, column property, API method, row-node member, column method
 | `getSort` | ✓ |  |
 | `getSortDef` | ✓ |  |
 | `isSortable` | ✓ |  |
-| `isSortAscending` (deprecated) | ✗ missing |  |
-| `isSortDescending` (deprecated) | ✗ missing |  |
-| `isSortNone` (deprecated) | ✗ missing |  |
-| `isSorting` (deprecated) | ✗ missing |  |
+| `isSortAscending` (deprecated) | ✓ |  |
+| `isSortDescending` (deprecated) | ✓ |  |
+| `isSortNone` (deprecated) | ✓ |  |
+| `isSorting` (deprecated) | ✓ |  |
 | `getSortIndex` | ✓ |  |
 | `getAggFunc` | ✓ |  |
 | `getShowValuesAs` | ✓ |  |
 | `getShowValuesAsDef` | ✓ |  |
-| `getRight` (deprecated) | ✗ missing |  |
+| `getRight` (deprecated) | ✓ |  |
 | `isFilterActive` | ✓ |  |
-| `isHovered` (deprecated) | ✗ missing |  |
+| `isHovered` (deprecated) | ✓ |  |
 | `isFirstRightPinned` | ✓ |  |
 | `isLastLeftPinned` | ✓ |  |
 | `isPinned` | ✓ |  |
@@ -1085,13 +1085,13 @@ Every public option, column property, API method, row-node member, column method
 | `getAutoHeaderHeight` | ✓ |  |
 | `getColSpan` | ✓ |  |
 | `getRowSpan` | ✓ |  |
-| `isGreaterThanMax` (deprecated) | ✗ missing |  |
+| `isGreaterThanMax` (deprecated) | ✓ |  |
 | `getMaxWidth` | ✓ |  |
 | `getFlex` | ✓ |  |
 | `isRowGroupActive` | ✓ |  |
 | `isPivotActive` | ✓ |  |
-| `isAnyFunctionActive` (deprecated) | ✗ missing |  |
-| `isAnyFunctionAllowed` (deprecated) | ✗ missing |  |
+| `isAnyFunctionActive` (deprecated) | ✓ |  |
+| `isAnyFunctionAllowed` (deprecated) | ✓ |  |
 | `isValueActive` | ✓ |  |
 | `isAllowPivot` | ✓ |  |
 | `isAllowValue` | ✓ |  |
@@ -1110,7 +1110,7 @@ Every public option, column property, API method, row-node member, column method
 | `isMoving` | ✓ |  |
 | `getPinned` | ✓ |  |
 | `isVisible` | ✓ |  |
-| `getInstanceId` (deprecated) | ✗ missing |  |
+| `getInstanceId` (deprecated) | ✓ |  |
 | `getOriginalParent` | ✓ |  |
 | `getId` | ✓ |  |
 

@@ -2,6 +2,7 @@ export { Grid, createGrid } from './grid.js';
 export type { GridHooks } from './grid.js';
 export type { GridApi, CsvExportParams, AuditEntry } from './api.js';
 export { RowNode } from './row-node.js';
+export type { RowNodeEventType, RowNodeEvent } from './row-node.js';
 export { Column, humanize } from './column.js';
 export { ColumnGroup } from './column-group.js';
 export type { ColumnOwner, ColumnEventName, HeaderGroupInfo } from './column.js';

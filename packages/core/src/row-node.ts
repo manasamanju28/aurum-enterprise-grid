@@ -7,6 +7,25 @@ export interface RowNodeOwner<T = any> {
   setRowNodeExpanded(node: RowNode<T>, expanded: boolean): void;
   replaceNodeData(node: RowNode<T>, data: T): void;
   setNodeRowHeight?(node: RowNode<T>, height: number | null | undefined): void;
+  isNodeSelectable?(node: RowNode<T>): boolean;
+  isNodeFullWidth?(node: RowNode<T>): boolean;
+  isNodeHovered?(node: RowNode<T>): boolean;
+  nodeDataValue?(node: RowNode<T>, colKey: string, from: 'value' | 'data' | 'data-raw' | 'edit' | 'batch'): unknown;
+  nodeAggregatedChildren?(node: RowNode<T>, colKey: string, recursive: boolean): RowNode<T>[];
+  nodeGroupInfo?(node: RowNode<T>): { column: unknown; index: number; groupData: Record<string, unknown> } | null;
+  nodeUiLevel?(node: RowNode<T>): number;
+  resetNodeQuickFilterText?(node: RowNode<T>): void;
+}
+
+/** Events a row node fires to its own listeners (node.addEventListener). */
+export type RowNodeEventType =
+  | 'rowSelected' | 'selectableChanged' | 'displayedChanged' | 'dataChanged' | 'cellChanged' | 'masterChanged' | 'groupChanged'
+  | 'heightChanged' | 'topChanged' | 'firstChildChanged' | 'lastChildChanged' | 'childIndexChanged' | 'rowIndexChanged'
+  | 'expandedChanged' | 'hasChildrenChanged' | 'uiLevelChanged' | 'rowHighlightChanged' | 'mouseEnter' | 'mouseLeave' | 'draggingChanged' | 'rowPinned';
+export interface RowNodeEvent<T = any> {
+  type: RowNodeEventType;
+  node: RowNode<T>;
+  [key: string]: unknown;
 }
 
 const liveOwners = new Set<RowNodeOwner>();
@@ -20,7 +39,6 @@ export function registerRowNodeOwner(owner: RowNodeOwner, on: boolean): void {
 
 export class RowNode<T = any> {
   id: string;
-  data: T | undefined;
   /** Nesting depth: 0 for top level. */
   level = 0;
   group = false;
@@ -28,18 +46,18 @@ export class RowNode<T = any> {
   key: string | null = null;
   /** colId of the column grouped on (group rows only) */
   field: string | null = null;
-  expanded = false;
-  selected = false;
+  private _expanded = false;
+  private _selected = false;
   parent: RowNode<T> | null = null;
   childrenAfterGroup: RowNode<T>[] = [];
   childrenAfterFilter: RowNode<T>[] = [];
   allLeafChildren: RowNode<T>[] = [];
   aggData: Record<string, unknown> | null = null;
-  rowIndex: number | null = null;
-  rowTop = 0;
-  rowHeight = 0;
+  private _rowIndex: number | null = null;
+  private _rowTop = 0;
+  private _rowHeight = 0;
   /** Master/detail */
-  master = false;
+  private _master = false;
   detail = false;
   detailOf: RowNode<T> | null = null;
   /** Infinite row model states */
@@ -63,9 +81,224 @@ export class RowNode<T = any> {
   /** Group subtotal row shown under the group's children (groupTotalRow). */
   sibling: RowNode<T> | null = null;
 
+  /** The quick filter text worked out for this row (cached; resetQuickFilterAggregateText clears it). */
+  quickFilterAggregateText: string | null = null;
+  private _data: T | undefined;
+  private listeners: Map<string, Set<(e: RowNodeEvent<T>) => void>> | null = null;
+
   constructor(id: string, data?: T) {
     this.id = id;
-    this.data = data;
+    this._data = data;
+  }
+
+  /* ---- node events (AG Grid IRowNode.addEventListener) ---- */
+  addEventListener(eventType: RowNodeEventType, listener: (e: RowNodeEvent<T>) => void): void {
+    if (!this.listeners) this.listeners = new Map();
+    let set = this.listeners.get(eventType);
+    if (!set) this.listeners.set(eventType, (set = new Set()));
+    set.add(listener);
+  }
+  removeEventListener(eventType: RowNodeEventType, listener: (e: RowNodeEvent<T>) => void): void {
+    this.listeners?.get(eventType)?.delete(listener);
+  }
+  /** @internal Fire a node event to this node's listeners. */
+  dispatchNodeEvent(type: RowNodeEventType, extra: Record<string, unknown> = {}): void {
+    const set = this.listeners?.get(type);
+    if (!set?.size) return;
+    const e = { ...extra, type, node: this } as RowNodeEvent<T>;
+    for (const fn of [...set]) {
+      try {
+        fn(e);
+      } catch (err) {
+        console.error(`Aurum Grid: row node ${type} listener threw`, err);
+      }
+    }
+  }
+  private hasListeners(): boolean {
+    return !!this.listeners?.size;
+  }
+
+  get data(): T | undefined {
+    return this._data;
+  }
+  set data(v: T | undefined) {
+    const old = this._data;
+    this._data = v;
+    if (old !== v && this.hasListeners()) this.dispatchNodeEvent('dataChanged', { oldData: old, newData: v, update: old !== undefined && v !== undefined });
+  }
+  get selected(): boolean {
+    return this._selected;
+  }
+  set selected(v: boolean) {
+    if (this._selected === v) return;
+    this._selected = v;
+    if (this.hasListeners()) this.dispatchNodeEvent('rowSelected');
+  }
+  get expanded(): boolean {
+    return this._expanded;
+  }
+  set expanded(v: boolean) {
+    if (this._expanded === v) return;
+    this._expanded = v;
+    if (this.hasListeners()) this.dispatchNodeEvent('expandedChanged');
+  }
+  get rowIndex(): number | null {
+    return this._rowIndex;
+  }
+  set rowIndex(v: number | null) {
+    const old = this._rowIndex;
+    if (old === v) return;
+    this._rowIndex = v;
+    if (!this.hasListeners()) return;
+    this.dispatchNodeEvent('rowIndexChanged');
+    if ((old == null) !== (v == null)) this.dispatchNodeEvent('displayedChanged');
+  }
+  get rowTop(): number {
+    return this._rowTop;
+  }
+  set rowTop(v: number) {
+    if (this._rowTop === v) return;
+    this._rowTop = v;
+    if (this.hasListeners()) this.dispatchNodeEvent('topChanged');
+  }
+  get rowHeight(): number {
+    return this._rowHeight;
+  }
+  set rowHeight(v: number) {
+    if (this._rowHeight === v) return;
+    this._rowHeight = v;
+    if (this.hasListeners()) this.dispatchNodeEvent('heightChanged');
+  }
+  get master(): boolean {
+    return this._master;
+  }
+  set master(v: boolean) {
+    if (this._master === v) return;
+    this._master = v;
+    if (this.hasListeners()) this.dispatchNodeEvent('masterChanged');
+  }
+
+  /* ---- AG Grid IRowNode members ---- */
+  /** The grid this node belongs to, or null (no error). */
+  private liveOwner(): RowNodeOwner<T> | null {
+    try {
+      return this.owner();
+    } catch {
+      return null;
+    }
+  }
+  /** True once the row has left the grid (removed, replaced by new rowData, or the grid destroyed). */
+  get destroyed(): boolean {
+    const o = this.liveOwner();
+    return !o || !o.ownsNode(this);
+  }
+  /** True while the row is in the displayed rows. */
+  get displayed(): boolean {
+    return this._rowIndex != null;
+  }
+  /** Whether the row can be selected (isRowSelectable). */
+  get selectable(): boolean {
+    const o = this.liveOwner();
+    return o?.isNodeSelectable ? o.isNodeSelectable(this) : !this.stub && !this.detail;
+  }
+  /** For a copy of a row in the pinned area: the body row it shows (otherwise this row). */
+  get primaryRow(): RowNode<T> {
+    return this.pinnedSource ?? this;
+  }
+  /** Same as `failed` (infinite / server-side load failed). */
+  get failedLoad(): boolean {
+    return this.failed;
+  }
+  /** Position in rowData. */
+  get sourceRowIndex(): number {
+    return this.sourceIndex;
+  }
+  /** Children after filtering and sorting. */
+  get childrenAfterSort(): RowNode<T>[] {
+    return this.childrenAfterFilter;
+  }
+  /** Leaf rows under a group after filtering (null for non-group rows). */
+  get allChildrenCount(): number | null {
+    return this.group ? this.childCount : null;
+  }
+  /** Indentation level as drawn (differs from level when groupHideOpenParents / single-child groups are removed). */
+  get uiLevel(): number {
+    const o = this.liveOwner();
+    return o?.nodeUiLevel ? o.nodeUiLevel(this) : this.level;
+  }
+  /** Group rows: the column grouped on at this level. */
+  get rowGroupColumn(): unknown {
+    return this.group ? this.liveOwner()?.nodeGroupInfo?.(this)?.column ?? null : null;
+  }
+  /** Group rows: the index of rowGroupColumn among the row group columns. */
+  get rowGroupIndex(): number | null {
+    if (!this.group) return null;
+    const info = this.liveOwner()?.nodeGroupInfo?.(this);
+    return info ? info.index : null;
+  }
+  /** Group rows: the group value keyed by the group column's id. */
+  get groupData(): Record<string, unknown> | null {
+    if (!this.group) return null;
+    return this.liveOwner()?.nodeGroupInfo?.(this)?.groupData ?? null;
+  }
+  private siblingsList(): RowNode<T>[] | null {
+    return this.parent ? this.parent.childrenAfterFilter : null;
+  }
+  /** @deprecated AG Grid: first among its displayed siblings. */
+  get firstChild(): boolean {
+    const l = this.siblingsList();
+    return l ? l[0] === this : this.rowIndex === 0;
+  }
+  /** @deprecated AG Grid: last among its displayed siblings. */
+  get lastChild(): boolean {
+    const l = this.siblingsList();
+    return l ? l[l.length - 1] === this : false;
+  }
+  /** @deprecated AG Grid: index among its displayed siblings. */
+  get childIndex(): number {
+    const l = this.siblingsList();
+    return l ? l.indexOf(this) : this.rowIndex ?? -1;
+  }
+  isRowPinned(): boolean {
+    return !!this.rowPinned;
+  }
+  /** True when the row is drawn full width (isFullWidthRow, or group rows with groupDisplayType 'groupRows'). */
+  isFullWidthCell(): boolean {
+    return !!this.liveOwner()?.isNodeFullWidth?.(this);
+  }
+  /** True while the mouse is over the row. */
+  isHovered(): boolean {
+    return !!this.liveOwner()?.isNodeHovered?.(this);
+  }
+  resetQuickFilterAggregateText(): void {
+    this.quickFilterAggregateText = null;
+    this.liveOwner()?.resetNodeQuickFilterText?.(this);
+  }
+  /** Visit this row's children (all levels) and then the row itself. */
+  depthFirstSearch(callback: (node: RowNode<T>) => void): void {
+    for (const c of this.childrenAfterGroup) c.depthFirstSearch(callback);
+    callback(this);
+  }
+  /**
+   * A cell value. from: 'data' (default) / 'value' — through the valueGetter; 'data-raw' — the raw
+   * field value; 'edit' — the value in the open editor or a pending edit; 'batch' — a pending batch edit.
+   */
+  getDataValue(colKey: string | { colId: string }, from: 'value' | 'data' | 'data-raw' | 'edit' | 'batch' = 'data'): unknown {
+    const id = typeof colKey === 'string' ? colKey : colKey.colId;
+    const o = this.liveOwner();
+    if (o?.nodeDataValue) return o.nodeDataValue(this, id, from);
+    return (this._data as Record<string, unknown> | undefined)?.[id];
+  }
+  /** The route of keys from the top level to this row (undefined when the row has no key). */
+  getRoute(): string[] | undefined {
+    return this.key == null ? undefined : this.route;
+  }
+  /** The rows aggregated into this group row's value for a column (recursive: down to the leaves). */
+  getAggregatedChildren(colKey: string | { colId: string }, recursive = false): RowNode<T>[] {
+    const id = typeof colKey === 'string' ? colKey : colKey.colId;
+    const o = this.liveOwner();
+    if (o?.nodeAggregatedChildren) return o.nodeAggregatedChildren(this, id, recursive);
+    return recursive ? this.allLeafChildren : this.childrenAfterFilter;
   }
 
   private owner(): RowNodeOwner<T> {
