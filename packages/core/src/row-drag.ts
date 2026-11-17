@@ -15,6 +15,8 @@ interface DragSession<T> {
   ghostStatus: HTMLElement | null;
   indicator: HTMLElement | null;
   insertion: number | null;
+  outside?: boolean;
+  lastX?: number;
   valid: boolean;
   reason: string;
   lastClientY: number;
@@ -140,6 +142,7 @@ export class RowDragController<T> {
     const s = this.session;
     if (!s) return;
     s.lastClientY = e.clientY;
+    s.lastX = e.clientX;
     if (!s.started) {
       if (Math.abs(e.clientY - s.startY) < 4) return;
       this.begin(e);
@@ -161,6 +164,13 @@ export class RowDragController<T> {
     const rect = g.eBody.getBoundingClientRect();
     const count = g.getDisplayedRowCount();
     const y = clientY - rect.top;
+    // rowDragLeave / rowDragEnter as the pointer leaves and comes back over the grid
+    const root = g.eRoot.getBoundingClientRect();
+    const outside = root.width > 0 && (clientY < root.top || clientY > root.bottom || (s.lastX != null && (s.lastX < root.left || s.lastX > root.right)));
+    if (outside !== !!s.outside) {
+      s.outside = outside;
+      g.dispatch(outside ? 'rowDragLeave' : 'rowDragEnter', { node: s.nodes[0], nodes: s.nodes } as never);
+    }
     let idx = g.rowIndexAtY(Math.max(0, y));
     const top = g.rowTop(idx);
     const bottom = g.rowTop(idx + 1);

@@ -178,13 +178,20 @@ export const SideBarModule: GridModule = {
     const api = {
       getToolPanelInstance: (id: string) => customs.get(id)?.instance ?? null,
       openToolPanel(id: ToolPanelId | string) {
+        const was = open;
         open = id;
         visible = true;
         render();
+        if (was !== id) {
+          if (was) grid.dispatch('toolPanelVisibleChanged' as never, { key: was, visible: false, source: 'api' } as never);
+          grid.dispatch('toolPanelVisibleChanged' as never, { key: id, visible: true, source: 'api', switchingToolPanel: !!was } as never);
+        }
       },
       closeToolPanel() {
+        const was = open;
         open = null;
         render();
+        if (was) grid.dispatch('toolPanelVisibleChanged' as never, { key: was, visible: false, source: 'api' } as never);
       },
       getOpenedToolPanel: () => open,
       setSideBarVisible(v: boolean) {

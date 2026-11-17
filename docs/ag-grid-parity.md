@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 235 | 0 | 0 | 213 |
+| Grid options | 448 | 266 | 0 | 0 | 182 |
 | Column properties (ColDef) | 150 | 111 | 0 | 0 | 39 |
 | Column group properties (ColGroupDef) | 28 | 18 | 0 | 0 | 10 |
 | Grid API | 265 | 216 | 0 | 0 | 49 |
 | Row node (IRowNode) | 52 | 30 | 0 | 0 | 22 |
 | Column (Column) | 62 | 60 | 0 | 0 | 2 |
-| Events | 114 | 76 | 0 | 0 | 38 |
+| Events | 114 | 109 | 0 | 0 | 5 |
 
 ## Grid options
 
@@ -383,19 +383,19 @@ Every public option, column property, API method, row-node member, column method
 | `getRowClass` | ✓ |  |
 | `getRowHeight` | ✓ |  |
 | `isFullWidthRow` | ✓ |  |
-| `onToolPanelVisibleChanged` | ✗ missing |  |
-| `onToolPanelSizeChanged` | ✗ missing |  |
-| `onColumnMenuVisibleChanged` | ✗ missing |  |
-| `onContextMenuVisibleChanged` | ✗ missing |  |
+| `onToolPanelVisibleChanged` | ✓ |  |
+| `onToolPanelSizeChanged` | ✓ |  |
+| `onColumnMenuVisibleChanged` | ✓ |  |
+| `onContextMenuVisibleChanged` | ✓ |  |
 | `onCutStart` | ✓ |  |
 | `onCutEnd` | ✓ |  |
 | `onPasteStart` | ✓ |  |
 | `onPasteEnd` | ✓ |  |
-| `onCalculatedColumnCreated` | ✗ missing |  |
-| `onCalculatedColumnChanged` | ✗ missing |  |
-| `onCalculatedColumnExpressionChanged` (deprecated) | ✗ missing |  |
-| `onCalculatedColumnRemoved` | ✗ missing |  |
-| `onCalculatedColumnValidationStateChanged` | ✗ missing |  |
+| `onCalculatedColumnCreated` | ✓ |  |
+| `onCalculatedColumnChanged` | ✓ |  |
+| `onCalculatedColumnExpressionChanged` (deprecated) | ✓ |  |
+| `onCalculatedColumnRemoved` | ✓ |  |
+| `onCalculatedColumnValidationStateChanged` | ✓ |  |
 | `onColumnVisible` | ✓ |  |
 | `onColumnPinned` | ✓ |  |
 | `onColumnHeaderNameChanged` | ✓ |  |
@@ -405,17 +405,17 @@ Every public option, column property, API method, row-node member, column method
 | `onColumnPivotModeChanged` | ✓ |  |
 | `onColumnPivotChanged` | ✓ |  |
 | `onColumnGroupOpened` | ✓ |  |
-| `onNewColumnsLoaded` | ✗ missing |  |
-| `onGridColumnsChanged` | ✗ missing |  |
+| `onNewColumnsLoaded` | ✓ |  |
+| `onGridColumnsChanged` | ✓ |  |
 | `onDisplayedColumnsChanged` | ✓ |  |
-| `onVirtualColumnsChanged` | ✗ missing |  |
-| `onColumnEverythingChanged` (deprecated) | ✗ missing |  |
-| `onColumnsReset` | ✗ missing |  |
+| `onVirtualColumnsChanged` | ✓ |  |
+| `onColumnEverythingChanged` (deprecated) | ✓ |  |
+| `onColumnsReset` | ✓ |  |
 | `onColumnHeaderMouseOver` | ✓ |  |
 | `onColumnHeaderMouseLeave` | ✓ |  |
 | `onColumnHeaderClicked` | ✓ |  |
 | `onColumnHeaderContextMenu` | ✓ |  |
-| `onComponentStateChanged` | ✗ missing |  |
+| `onComponentStateChanged` | ✓ |  |
 | `onCellValueChanged` | ✓ |  |
 | `onCellEditRequest` | ✓ |  |
 | `onRowValueChanged` | ✓ |  |
@@ -437,11 +437,11 @@ Every public option, column property, API method, row-node member, column method
 | `onRangeDeleteEnd` (deprecated) | ✓ |  |
 | `onFillStart` | ✓ |  |
 | `onFillEnd` | ✓ |  |
-| `onFilterOpened` | ✗ missing |  |
+| `onFilterOpened` | ✓ |  |
 | `onFilterChanged` | ✓ |  |
-| `onFilterModified` | ✗ missing |  |
-| `onFilterUiChanged` | ✗ missing |  |
-| `onFloatingFilterUiChanged` | ✗ missing |  |
+| `onFilterModified` | ✓ |  |
+| `onFilterUiChanged` | ✓ |  |
+| `onFloatingFilterUiChanged` | ✓ |  |
 | `onAdvancedFilterBuilderVisibleChanged` | ✗ missing |  |
 | `onFindChanged` | ✓ |  |
 | `onChartCreated` | ✗ missing |  |
@@ -451,37 +451,37 @@ Every public option, column property, API method, row-node member, column method
 | `onCellKeyDown` | ✓ |  |
 | `onGridReady` | ✓ |  |
 | `onGridPreDestroyed` | ✓ |  |
-| `onFirstDataRendered` | ✗ missing |  |
-| `onGridSizeChanged` | ✗ missing |  |
+| `onFirstDataRendered` | ✓ |  |
+| `onGridSizeChanged` | ✓ |  |
 | `onModelUpdated` | ✓ |  |
 | `onVirtualRowRemoved` | ✓ |  |
 | `onViewportChanged` | ✓ |  |
 | `onBodyScroll` | ✓ |  |
-| `onBodyScrollEnd` | ✗ missing |  |
-| `onDragStarted` | ✗ missing |  |
-| `onDragStopped` | ✗ missing |  |
-| `onDragCancelled` | ✗ missing |  |
+| `onBodyScrollEnd` | ✓ |  |
+| `onDragStarted` | ✓ |  |
+| `onDragStopped` | ✓ |  |
+| `onDragCancelled` | ✓ |  |
 | `onStateUpdated` | ✓ |  |
-| `onIssueRaised` | ✗ missing |  |
+| `onIssueRaised` | ✓ |  |
 | `onPaginationChanged` | ✓ |  |
 | `onRowDragEnter` | ✓ |  |
 | `onRowDragMove` | ✓ |  |
-| `onRowDragLeave` | ✗ missing |  |
+| `onRowDragLeave` | ✓ |  |
 | `onRowDragEnd` | ✓ |  |
 | `onRowDragCancel` | ✓ |  |
 | `isRowValidDropPosition` | ✗ missing |  |
-| `onRowResizeStarted` | ✗ missing |  |
-| `onRowResizeEnded` | ✗ missing |  |
+| `onRowResizeStarted` | ✓ |  |
+| `onRowResizeEnded` | ✓ |  |
 | `onColumnRowGroupChanged` | ✓ |  |
 | `onRowGroupOpened` | ✓ |  |
 | `onExpandOrCollapseAll` | ✓ |  |
 | `onPivotMaxColumnsExceeded` | ✓ |  |
 | `onPinnedRowDataChanged` | ✓ |  |
-| `onPinnedRowsChanged` | ✗ missing |  |
+| `onPinnedRowsChanged` | ✓ |  |
 | `onRowDataUpdated` | ✓ |  |
-| `onAsyncTransactionsFlushed` | ✗ missing |  |
-| `onStoreRefreshed` | ✗ missing |  |
-| `onHeaderFocused` | ✗ missing |  |
+| `onAsyncTransactionsFlushed` | ✓ |  |
+| `onStoreRefreshed` | ✓ |  |
+| `onHeaderFocused` | ✓ |  |
 | `onCellClicked` | ✓ |  |
 | `onCellDoubleClicked` | ✓ |  |
 | `onCellFocused` | ✓ |  |
@@ -1118,14 +1118,14 @@ Every public option, column property, API method, row-node member, column method
 
 | AG Grid | Aurum Grid | Note |
 | --- | --- | --- |
-| `columnEverythingChanged` | ✗ missing |  |
-| `newColumnsLoaded` | ✗ missing |  |
+| `columnEverythingChanged` | ✓ |  |
+| `newColumnsLoaded` | ✓ |  |
 | `columnPivotModeChanged` | ✓ |  |
 | `pivotMaxColumnsExceeded` | ✓ |  |
 | `columnRowGroupChanged` | ✓ |  |
 | `expandOrCollapseAll` | ✓ |  |
 | `columnPivotChanged` | ✓ |  |
-| `gridColumnsChanged` | ✗ missing |  |
+| `gridColumnsChanged` | ✓ |  |
 | `columnValueChanged` | ✓ |  |
 | `columnMoved` | ✓ |  |
 | `columnVisible` | ✓ |  |
@@ -1134,34 +1134,34 @@ Every public option, column property, API method, row-node member, column method
 | `columnGroupOpened` | ✓ |  |
 | `columnResized` | ✓ |  |
 | `displayedColumnsChanged` | ✓ |  |
-| `virtualColumnsChanged` | ✗ missing |  |
+| `virtualColumnsChanged` | ✓ |  |
 | `columnHeaderMouseOver` | ✓ |  |
 | `columnHeaderMouseLeave` | ✓ |  |
 | `columnHeaderClicked` | ✓ |  |
 | `columnHeaderContextMenu` | ✓ |  |
-| `asyncTransactionsFlushed` | ✗ missing |  |
+| `asyncTransactionsFlushed` | ✓ |  |
 | `rowGroupOpened` | ✓ |  |
 | `rowDataUpdated` | ✓ |  |
 | `pinnedRowDataChanged` | ✓ |  |
-| `pinnedRowsChanged` | ✗ missing |  |
+| `pinnedRowsChanged` | ✓ |  |
 | `rangeSelectionChanged` | ✓ |  |
 | `cellSelectionChanged` | ✓ |  |
 | `chartCreated` | ✗ missing |  |
 | `chartRangeSelectionChanged` | ✗ missing |  |
 | `chartOptionsChanged` | ✗ missing |  |
 | `chartDestroyed` | ✗ missing |  |
-| `toolPanelVisibleChanged` | ✗ missing |  |
-| `toolPanelSizeChanged` | ✗ missing |  |
+| `toolPanelVisibleChanged` | ✓ |  |
+| `toolPanelSizeChanged` | ✓ |  |
 | `modelUpdated` | ✓ |  |
 | `cutStart` | ✓ |  |
 | `cutEnd` | ✓ |  |
 | `pasteStart` | ✓ |  |
 | `pasteEnd` | ✓ |  |
-| `calculatedColumnCreated` | ✗ missing |  |
-| `calculatedColumnChanged` | ✗ missing |  |
-| `calculatedColumnExpressionChanged` | ✗ missing |  |
-| `calculatedColumnRemoved` | ✗ missing |  |
-| `calculatedColumnValidationStateChanged` | ✗ missing |  |
+| `calculatedColumnCreated` | ✓ |  |
+| `calculatedColumnChanged` | ✓ |  |
+| `calculatedColumnExpressionChanged` | ✓ |  |
+| `calculatedColumnRemoved` | ✓ |  |
+| `calculatedColumnValidationStateChanged` | ✓ |  |
 | `fillStart` | ✓ |  |
 | `fillEnd` | ✓ |  |
 | `cellSelectionDeleteStart` | ✓ |  |
@@ -1179,7 +1179,7 @@ Every public option, column property, API method, row-node member, column method
 | `cellValueChanged` | ✓ |  |
 | `cellEditRequest` | ✓ |  |
 | `rowValueChanged` | ✓ |  |
-| `headerFocused` | ✗ missing |  |
+| `headerFocused` | ✓ |  |
 | `cellFocused` | ✓ |  |
 | `rowSelected` | ✓ |  |
 | `selectionChanged` | ✓ |  |
@@ -1189,10 +1189,10 @@ Every public option, column property, API method, row-node member, column method
 | `cellMouseOver` | ✓ |  |
 | `cellMouseOut` | ✓ |  |
 | `filterChanged` | ✓ |  |
-| `filterModified` | ✗ missing |  |
-| `filterUiChanged` | ✗ missing |  |
-| `filterOpened` | ✗ missing |  |
-| `floatingFilterUiChanged` | ✗ missing |  |
+| `filterModified` | ✓ |  |
+| `filterUiChanged` | ✓ |  |
+| `filterOpened` | ✓ |  |
+| `floatingFilterUiChanged` | ✓ |  |
 | `advancedFilterBuilderVisibleChanged` | ✗ missing |  |
 | `sortChanged` | ✓ |  |
 | `virtualRowRemoved` | ✓ |  |
@@ -1200,35 +1200,35 @@ Every public option, column property, API method, row-node member, column method
 | `rowDoubleClicked` | ✓ |  |
 | `gridReady` | ✓ |  |
 | `gridPreDestroyed` | ✓ |  |
-| `gridSizeChanged` | ✗ missing |  |
+| `gridSizeChanged` | ✓ |  |
 | `viewportChanged` | ✓ |  |
-| `firstDataRendered` | ✗ missing |  |
-| `dragStarted` | ✗ missing |  |
-| `dragStopped` | ✗ missing |  |
-| `dragCancelled` | ✗ missing |  |
+| `firstDataRendered` | ✓ |  |
+| `dragStarted` | ✓ |  |
+| `dragStopped` | ✓ |  |
+| `dragCancelled` | ✓ |  |
 | `rowEditingStarted` | ✓ |  |
 | `rowEditingStopped` | ✓ |  |
 | `cellEditingStarted` | ✓ |  |
 | `cellEditingStopped` | ✓ |  |
 | `bodyScroll` | ✓ |  |
-| `bodyScrollEnd` | ✗ missing |  |
+| `bodyScrollEnd` | ✓ |  |
 | `paginationChanged` | ✓ |  |
-| `componentStateChanged` | ✗ missing |  |
-| `storeRefreshed` | ✗ missing |  |
+| `componentStateChanged` | ✓ |  |
+| `storeRefreshed` | ✓ |  |
 | `stateUpdated` | ✓ |  |
-| `columnMenuVisibleChanged` | ✗ missing |  |
-| `contextMenuVisibleChanged` | ✗ missing |  |
+| `columnMenuVisibleChanged` | ✓ |  |
+| `contextMenuVisibleChanged` | ✓ |  |
 | `rowDragEnter` | ✓ |  |
 | `rowDragMove` | ✓ |  |
-| `rowDragLeave` | ✗ missing |  |
+| `rowDragLeave` | ✓ |  |
 | `rowDragEnd` | ✓ |  |
 | `rowDragCancel` | ✓ |  |
 | `findChanged` | ✓ |  |
-| `rowResizeStarted` | ✗ missing |  |
-| `rowResizeEnded` | ✗ missing |  |
-| `columnsReset` | ✗ missing |  |
+| `rowResizeStarted` | ✓ |  |
+| `rowResizeEnded` | ✓ |  |
+| `columnsReset` | ✓ |  |
 | `bulkEditingStarted` | ✓ |  |
 | `bulkEditingStopped` | ✓ |  |
 | `batchEditingStarted` | ✓ |  |
 | `batchEditingStopped` | ✓ |  |
-| `issueRaised` | ✗ missing |  |
+| `issueRaised` | ✓ |  |

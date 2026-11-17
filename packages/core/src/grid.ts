@@ -94,6 +94,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** The column whose menu is open, and the one being dragged. */
   private menuColId: string | null = null;
   private hoveredColId: string | null = null;
+  private scrollEndTimer: ReturnType<typeof setTimeout> | null = null;
+  private firstDataRendered = false;
   private movingColId: string | null = null;
   /** gridOptions.gridId, or a generated id. */
   readonly gridId: string;
@@ -347,6 +349,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   updateGridOptions(patch: Partial<GridOptions<T>>): void {
     this.applyOptionPatch(patch);
     for (const hook of this.hooks.optionsChanged) hook(patch as Record<string, unknown>);
+    // componentStateChanged: which options changed (for framework wrappers)
+    const changes = Object.fromEntries(Object.keys(patch).map((k) => [k, { currentValue: (patch as Record<string, unknown>)[k] }]));
+    this.dispatch('componentStateChanged', changes as Partial<GridEvent<T>>);
   }
 
   private applyOptionPatch(patch: Partial<GridOptions<T>>): void {
@@ -804,6 +809,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     [...this.detailGrids.values()].forEach(callback);
   }
 
+  /** A warning about how the grid is set up: logged, and fired as issueRaised. */
+  raiseIssue(id: string, message: string, level: 'warning' | 'error' = 'warning'): void {
+    (level === 'error' ? console.error : console.warn)(`Aurum Grid: ${message}`);
+    this.dispatch('issueRaised', { issue: { id, message, level } } as Partial<GridEvent<T>>);
+  }
+
   /* ---- column groups (AG Grid column group API) ---- */
 
   private groupOf(ref: ColumnGroup<T> | string | null | undefined): ColumnGroup<T> | null {
@@ -886,7 +897,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     for (const t of types) {
       const custom = this.options.columnTypes?.[t];
       if (custom) out = { ...out, ...custom };
-      else if (t !== 'numericColumn' && t !== 'rightAligned' && t !== 'dateColumn') console.warn(`Aurum Grid: column type '${t}' is not in gridOptions.columnTypes`);
+      else if (t !== 'numericColumn' && t !== 'rightAligned' && t !== 'dateColumn') this.raiseIssue('columnType', `column type '${t}' is not in gridOptions.columnTypes`);
     }
     return { ...out, ...def, type: def.type ?? out.type };
   }
@@ -949,6 +960,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   private buildColumns(defs: AnyColDef<T>[]): void {
+    this.buildColumnsInner(defs);
+    // AG Grid column lifecycle events
+    this.dispatch('newColumnsLoaded', { source: 'api' } as Partial<GridEvent<T>>);
+    this.dispatch('gridColumnsChanged', { source: 'api' } as Partial<GridEvent<T>>);
+    this.dispatch('columnEverythingChanged', { source: 'api' } as Partial<GridEvent<T>>);
+  }
+
+  private buildColumnsInner(defs: AnyColDef<T>[]): void {
     const prevState = this.columns.length ? new Map(this.getColumnState().map((s) => [s.colId, s])) : null;
     this.columns = [];
     this.colById.clear();
@@ -1380,6 +1399,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   resetColumnState(): void {
     this.buildColumns(this.options.columnDefs ?? this.inferredDefs ?? []);
     this.applyColumnState({ state: this.initialColumnState, applyOrder: true });
+    this.dispatch('columnsReset', { source: 'api' } as Partial<GridEvent<T>>);
   }
 
   /* ======================================================================
@@ -1631,6 +1651,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const colDef: ColDef<T> = { colId, headerName: def.headerName, formula: def.formula, calculated: true, type: def.type ?? 'numericColumn', valueFormatter: def.valueFormatter };
     this.setColumnDefs([...this.getColumnDefs(), colDef]);
     this.logAudit({ action: 'edit', colId, detail: `calculated column: ${def.formula}` });
+    this.dispatch('calculatedColumnCreated', { column: this.getColumn(colId), colId, expression: def.formula, source: 'api' } as Partial<GridEvent<T>>);
     return colId;
   }
 
@@ -1646,7 +1667,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return { ...cd, ...(patch.headerName != null ? { headerName: patch.headerName } : {}), ...(patch.formula != null ? { formula: patch.formula } : {}) };
     });
     const next = walk(this.getColumnDefs());
-    if (found) this.setColumnDefs(next);
+    if (found) {
+      this.setColumnDefs(next);
+      this.dispatch('calculatedColumnChanged', { column: this.getColumn(colId), colId, source: 'api' } as Partial<GridEvent<T>>);
+      if (patch.formula != null) this.dispatch('calculatedColumnExpressionChanged', { column: this.getColumn(colId), colId, expression: patch.formula, source: 'api' } as Partial<GridEvent<T>>);
+    }
     return found;
   }
 
@@ -1662,7 +1687,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       })
       .map((d) => ('children' in d ? { ...d, children: walk((d as ColGroupDef<T>).children) } : d));
     const next = walk(this.getColumnDefs());
-    if (found) this.setColumnDefs(next);
+    if (found) {
+      this.setColumnDefs(next);
+      this.dispatch('calculatedColumnRemoved', { colId, source: 'api' } as Partial<GridEvent<T>>);
+    }
     return found;
   }
 
@@ -1697,10 +1725,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           .filter((id) => !FORMULA_FUNCTIONS.some((fn2) => fn2.name === id.toUpperCase()) && !this.colById.has(id) && !(first?.data !== undefined && getPath(first.data, id) !== undefined));
         status.textContent = unknown.length ? this.t('unknownNames', 'Unknown names: {0}', [unknown.join(', ')]) : preview || this.t('formulaOk', 'Formula looks good');
         status.className = `agr-calc-status ${unknown.length ? 'is-warning' : 'is-ok'}`;
+        this.dispatch('calculatedColumnValidationStateChanged', { colId: existing?.colId ?? null, valid: true, errors: unknown.length ? [status.textContent] : [] } as Partial<GridEvent<T>>);
         return true;
       } catch (err) {
         status.textContent = this.t('formulaError', 'Formula error: {0}', [(err as Error).message]);
         status.className = 'agr-calc-status is-error';
+        this.dispatch('calculatedColumnValidationStateChanged', { colId: existing?.colId ?? null, valid: false, errors: [status.textContent] } as Partial<GridEvent<T>>);
         return false;
       }
     };
@@ -2485,6 +2515,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     const res = this.applyTransaction(merged);
     for (const { cb } of queue) cb?.(res);
+    this.dispatch('asyncTransactionsFlushed', { results: queue.map(() => res) } as Partial<GridEvent<T>>);
   }
 
   getRowNode(id: string): RowNode<T> | undefined {
@@ -3979,6 +4010,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.paintFocus(prev);
     if (!prev || prev.rowIndex !== r || prev.colId !== colKey) {
+      if (r < 0) this.dispatch('headerFocused', { column: this.getColumn(colKey) ?? null } as Partial<GridEvent<T>>);
       const node = r >= 0 ? this.getDisplayedRowAtIndex(r) : null;
       this.dispatch('cellFocused', { rowIndex: r, colId: colKey, node, column: this.getColumn(colKey) ?? null }, this.options.onCellFocused);
     }
@@ -5667,6 +5699,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     else this.userPinned.delete(src.id);
     this.layoutAndRender(true);
     this.dispatch('pinnedRowDataChanged', { node: src, data: src.data, oldValue: before, newValue: where });
+    this.dispatch('pinnedRowsChanged', { node: src, pinned: where, source: 'api' } as Partial<GridEvent<T>>);
   }
 
   /** Where a row is pinned by the user, or null. */
@@ -5902,7 +5935,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (this.destroyed) return;
       this.updateScrollVars();
       this.renderRows(false);
-      this.dispatch('bodyScroll', { top: this.eViewport.scrollTop, left: this.eViewport.scrollLeft } as Partial<GridEvent<T>>);
+      const pos = { top: this.eViewport.scrollTop, left: this.eViewport.scrollLeft, direction: 'vertical' } as Partial<GridEvent<T>>;
+      this.dispatch('bodyScroll', pos);
+      // bodyScrollEnd: once scrolling has stopped
+      if (this.scrollEndTimer) clearTimeout(this.scrollEndTimer);
+      this.scrollEndTimer = setTimeout(() => {
+        this.scrollEndTimer = null;
+        if (!this.destroyed) this.dispatch('bodyScrollEnd', { top: this.eViewport.scrollTop, left: this.eViewport.scrollLeft } as Partial<GridEvent<T>>);
+      }, 100);
     });
   }
 
@@ -6112,11 +6152,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         this.eRoot.classList.add('agr-col-dragging');
         this.movingColId = col.colId;
         col.fire('movingChanged');
+        this.dispatch('dragStarted', { target: cell, column: col } as Partial<GridEvent<T>>);
       });
-      cell.addEventListener('dragend', () => {
+      cell.addEventListener('dragend', (de) => {
         this.eRoot.classList.remove('agr-col-dragging');
         this.movingColId = null;
         col.fire('movingChanged');
+        // dropEffect 'none': the drag was cancelled (Escape or dropped outside)
+        this.dispatch(de.dataTransfer?.dropEffect === 'none' ? 'dragCancelled' : 'dragStopped', { target: cell, column: col } as Partial<GridEvent<T>>);
       });
       cell.addEventListener('dragover', (e) => {
         if (!e.dataTransfer?.types.includes('application/x-agr-col')) return;
@@ -6166,6 +6209,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           if (cur && cur.filterType === 'number') input.value = `${opSymbol(cur.type)}${cur.filter ?? ''}`;
           let t: ReturnType<typeof setTimeout>;
           input.addEventListener('input', () => {
+            this.dispatch('floatingFilterUiChanged', { column: col } as Partial<GridEvent<T>>);
             clearTimeout(t);
             t = setTimeout(() => {
               const v = input.value.trim();
@@ -6308,6 +6352,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       /* jsdom */
     }
     this.eRoot.classList.add('agr-resizing');
+    this.dispatch('dragStarted', { target, column: col } as Partial<GridEvent<T>>);
     const move = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) * (col.pinned === 'right' ? -1 : 1) * (this.rtl ? -1 : 1);
       col.actualWidth = clampWidth(startW + dx, col.colDef);
@@ -6321,6 +6366,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       this.eRoot.classList.remove('agr-resizing');
       this.userResizedColumn = true; // the user's widths win over autoSizeStrategy from now on
       this.dispatch('columnResized', { column: col, finished: true } as Partial<GridEvent<T>>, this.options.onColumnResized);
+      this.dispatch('dragStopped', { target, column: col } as Partial<GridEvent<T>>);
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
@@ -6407,7 +6453,15 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       h('div', { class: 'agr-popup-title', text: col.headerName }),
       buildMenu(items, close, label),
     ]);
-    this.popups.show(anchor, content, { label, restoreFocus: this.eViewport });
+    this.menuColId = col.colId;
+    this.dispatch('columnMenuVisibleChanged', { visible: true, switchingTab: false, key: 'columnMenu', column: col } as Partial<GridEvent<T>>);
+    this.popups.show(anchor, content, {
+      label, restoreFocus: this.eViewport,
+      onClose: () => {
+        this.menuColId = null;
+        this.dispatch('columnMenuVisibleChanged', { visible: false, switchingTab: false, key: 'columnMenu', column: col } as Partial<GridEvent<T>>);
+      },
+    });
   }
 
   /** Excel-style filter popup for one column (search, select all, value checkboxes, optional rules). */
@@ -6421,6 +6475,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       buildFilterPanel(this, col, { onDone: close }),
     ]);
     this.popups.show(at, content, { label: this.t('filterColumn', 'Filter {0}', [col.headerName]), restoreFocus: this.eViewport });
+    this.dispatch('filterOpened', { column: col, source: 'COLUMN_MENU', eGui: content } as Partial<GridEvent<T>>);
+    // filterUiChanged / filterModified: the user changed something in the filter (before or as it applies)
+    const uiChanged = () => {
+      this.dispatch('filterUiChanged', { column: col } as Partial<GridEvent<T>>);
+      this.dispatch('filterModified', { column: col } as Partial<GridEvent<T>>);
+    };
+    content.addEventListener('input', uiChanged);
+    content.addEventListener('change', uiChanged);
     (content.querySelector('input[type="search"], .agr-filter-custom input, .agr-filter-rules select') as HTMLInputElement | null)?.focus();
   }
 
@@ -6639,7 +6701,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (!items.length) return;
       e.preventDefault();
       if (hit.colId) this.setFocusedCell(hit.index, hit.colId, false);
-      this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close(), this.t('cellActions', 'Cell actions')), { label: this.t('contextMenu', 'Context menu'), role: 'presentation', restoreFocus: vp, className: 'agr-context-popup' });
+      this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close(), this.t('cellActions', 'Cell actions')), { label: this.t('contextMenu', 'Context menu'), role: 'presentation', restoreFocus: vp, className: 'agr-context-popup', onClose: () => this.dispatch('contextMenuVisibleChanged', { visible: false, source: 'ui' } as Partial<GridEvent<T>>) });
+      this.dispatch('contextMenuVisibleChanged', { visible: true, source: 'ui' } as Partial<GridEvent<T>>);
     });
     // pinned rows: click / double-click events and the context menu (to unpin)
     for (const box of [this.ePinnedTop, this.ePinnedBottom]) {
@@ -6659,7 +6722,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         const items = this.contextMenuItems(hit.node, hit.col);
         if (!items.length) return;
         e.preventDefault();
-        this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close(), this.t('cellActions', 'Cell actions')), { label: this.t('contextMenu', 'Context menu'), role: 'presentation', restoreFocus: vp, className: 'agr-context-popup' });
+        this.popups.show({ x: e.clientX, y: e.clientY }, buildMenu(items, () => this.popups.close(), this.t('cellActions', 'Cell actions')), { label: this.t('contextMenu', 'Context menu'), role: 'presentation', restoreFocus: vp, className: 'agr-context-popup', onClose: () => this.dispatch('contextMenuVisibleChanged', { visible: false, source: 'ui' } as Partial<GridEvent<T>>) });
+      this.dispatch('contextMenuVisibleChanged', { visible: true, source: 'ui' } as Partial<GridEvent<T>>);
       });
     }
     // group panel drop target
@@ -6686,6 +6750,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         last = sig;
         this.layoutAndRender(true);
         this.applyAutoSizeStrategy();
+        this.dispatch('gridSizeChanged', { clientWidth: this.eRoot.clientWidth, clientHeight: this.eRoot.clientHeight } as Partial<GridEvent<T>>);
       });
       this.resizeObserver.observe(this.eViewport);
     }
@@ -6765,8 +6830,16 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return x + c.actualWidth >= sl + this.leftWidth - colBuffer && x <= sl + vw - this.rightWidth + colBuffer;
     });
     const visIds = new Set(visCols.map((c) => c.colId));
+    if (!this.firstDataRendered && this.getDisplayedRowCount() > 0) {
+      this.firstDataRendered = true;
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        this.dispatch('firstDataRendered', { firstRow: this.renderedRange.first, lastRow: this.renderedRange.last } as Partial<GridEvent<T>>);
+      });
+    }
     const colsChanged = visIds.size !== this.visibleColIds.size || [...visIds].some((id) => !this.visibleColIds.has(id));
     this.visibleColIds = visIds;
+    if (colsChanged) queueMicrotask(() => !this.destroyed && this.dispatch('virtualColumnsChanged', { afterScroll: true } as Partial<GridEvent<T>>));
 
     const keep = new Set<string>();
     for (let i = first; i <= last; i++) {
@@ -7007,6 +7080,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private startRowResize(e: PointerEvent, node: RowNode<T>): void {
     e.preventDefault();
     e.stopPropagation();
+    this.dispatch('rowResizeStarted', { node, data: node.data, event: e } as Partial<GridEvent<T>>);
     const startY = e.clientY;
     const startH = node.rowHeight || this.rowHeightFor(node);
     const grip = e.currentTarget as HTMLElement;
@@ -7030,6 +7104,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (frame != null) caf(frame);
       this.onRowHeightChanged();
       this.dispatch('rowHeightChanged', { node, data: node.data, newValue: node.rowHeight, oldValue: startH });
+      this.dispatch('rowResizeEnded', { node, data: node.data } as Partial<GridEvent<T>>);
     };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);

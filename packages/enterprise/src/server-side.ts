@@ -28,6 +28,8 @@ class Store<T> {
   generation = 0;
   lastRow: number | null = null;
   maxLoaded = 0;
+  /** refreshServerSide is waiting on this store: storeRefreshed fires when its blocks are loaded */
+  refreshing = false;
 
   constructor(
     readonly id: string,
@@ -362,6 +364,10 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
           else if (rowData.length < this.blockSize) store.lastRow = startRow + rowData.length;
           this.invalidate();
           this.host.onBlockLoaded();
+          if (store.refreshing && ![...store.blocks.values()].some((bl) => bl.state === 'loading')) {
+            store.refreshing = false;
+            (this.host.api as { dispatch?: (t: string, e: unknown) => void } | undefined)?.dispatch?.('storeRefreshed', { route: store.groupKeys, success: true });
+          }
         },
         fail: () => fail(new Error('Server-side datasource failed to load rows')),
       });
@@ -567,6 +573,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
       }
     } else targets.push(...this.stores.values());
     for (const s of targets) {
+      s.refreshing = true;
       if (params.purge) {
         s.purge();
         continue;
