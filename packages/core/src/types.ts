@@ -950,6 +950,14 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   calculatedColumns?: boolean;
   /** Turn off CSV export (menus and api). */
   suppressCsvExport?: boolean;
+  /** Params every CSV export starts from (the params you pass win). */
+  defaultCsvExportParams?: import('./api.js').CsvExportParams<T>;
+  /** Params every Excel export starts from (the params you pass win). */
+  defaultExcelExportParams?: Record<string, unknown>;
+  /** Params every PDF export starts from (the params you pass win). */
+  defaultPdfExportParams?: Record<string, unknown>;
+  /** Excel export styles: an id matching a cell's cellClass (or 'header' / 'headerGroup') styles that cell. */
+  excelStyles?: Array<Record<string, unknown> & { id: string }>;
   /** Turn off Excel export (menus and api). */
   suppressExcelExport?: boolean;
   /** Turn off PDF export (menus and api). */

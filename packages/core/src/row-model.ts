@@ -598,7 +598,8 @@ export class ClientRowModel<T = any> {
     return opt;
   }
 
-  private footerOf(n: RowNode<T>): RowNode<T> {
+  /** The total row of a group (one node per group, kept). */
+  footerOf(n: RowNode<T>): RowNode<T> {
     let f = this.footerCache.get(n.id);
     if (!f) {
       f = new RowNode<T>(`footer_${n.id}`);

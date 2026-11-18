@@ -2,6 +2,7 @@ import { ModuleRegistry, type GridModule } from '@aurum-grid/core';
 import { PivotModule } from './pivot.js';
 import { RangeSelectionModule } from './range.js';
 import { ExcelExportModule } from './excel.js';
+import { PdfExportModule } from './pdf.js';
 import { AdvancedFilterModule } from './advanced-filter.js';
 import { SideBarModule } from './sidebar.js';
 import { ContextMenuModule, SavedViewsModule } from './extras.js';
@@ -13,6 +14,8 @@ import { LicenseModule, LicenseManager } from './licensing.js';
 export * from './pivot.js';
 export * from './range.js';
 export * from './excel.js';
+export * from './excel-writer.js';
+export * from './pdf.js';
 export * from './advanced-filter.js';
 export * from './sidebar.js';
 export * from './extras.js';
@@ -42,6 +45,7 @@ export const AllEnterpriseModules: GridModule[] = [
   BulkUpdateModule,
   RangeSelectionModule,
   ExcelExportModule,
+  PdfExportModule,
   AdvancedFilterModule,
   PivotModule,
   SideBarModule,

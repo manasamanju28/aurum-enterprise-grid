@@ -352,7 +352,7 @@ function ExportExample() {
         {typeof api?.exportDataAsExcel === 'function' && (
           <Btn onClick={() => api.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
         )}
-        <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ title: 'Trades' })}>Print / PDF</Btn>
+        <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ documentTitle: 'Trades', fileName: 'trades.pdf' })}>Download PDF</Btn>
       </>
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
       <div className="cols-2">

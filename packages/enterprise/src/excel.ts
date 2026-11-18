@@ -1,4 +1,5 @@
-import { downloadBlob, localIsoDate, type Grid, type GridModule } from '@aurum-grid/core';
+import { downloadBlob, localIsoDate, type Grid, type GridModule, type BaseExportParams, type Column, type RowNode, type ExportCustomCell } from '@aurum-grid/core';
+import { buildStyledXlsx, type ExcelStyle, type ExcelDataType, type XCell, type XRow, type XSheet } from './excel-writer.js';
 
 /* ---------------- minimal ZIP (store) writer & reader ---------------- */
 
@@ -348,44 +349,272 @@ export async function readXlsx(input: ArrayBuffer | Uint8Array): Promise<{ heade
 
 declare module '@aurum-grid/core' {
   interface Grid<T> {
-    getDataAsExcel(params?: ExcelExportParams): Uint8Array;
+    /** The workbook as a Blob (AG Grid getDataAsExcel). */
+    getDataAsExcel(params?: ExcelExportParams): Blob;
     exportDataAsExcel(params?: ExcelExportParams): Uint8Array;
+    /** One sheet's data, to combine with others in getMultipleSheetsAsExcel / exportMultipleSheetsAsExcel. */
+    getSheetDataForExcel(params?: ExcelExportParams): string;
+    getMultipleSheetsAsExcel(params: ExcelExportMultipleSheetParams): Blob;
+    exportMultipleSheetsAsExcel(params: ExcelExportMultipleSheetParams): void;
     importExcel(file: Blob | ArrayBuffer, params?: { mode?: 'replace' | 'append' }): Promise<number>;
-    exportDataAsPdf(params?: { title?: string }): void;
   }
 }
 
-export interface ExcelExportParams {
-  fileName?: string;
-  sheetName?: string;
-  onlySelected?: boolean;
-  columnKeys?: string[];
+/** A row of custom content (AG Grid ExcelRow). */
+export interface ExcelRow {
+  cells: Array<{ data?: { type?: ExcelDataType; value: string | null }; styleId?: string | string[]; mergeAcross?: number }>;
+  height?: number;
+  outlineLevel?: number;
+  collapsed?: boolean;
+  hidden?: boolean;
 }
+
+export interface ExcelHeaderFooterContent {
+  value: string;
+  position?: 'Left' | 'Center' | 'Right';
+  font?: { bold?: boolean; italic?: boolean; underline?: 'Single' | 'Double'; strikeThrough?: boolean; fontName?: string; size?: number; color?: string };
+}
+
+/** AG Grid ExcelExportParams. */
+export interface ExcelExportParams extends BaseExportParams {
+  author?: string;
+  sheetName?: string | ((params: { api: unknown; context: unknown }) => string);
+  /** Pixels, or a function of { column, index }. Default: the column's width in the grid. */
+  columnWidth?: number | ((params: { column: Column | null; index: number }) => number);
+  /** Pixels, or a function of { rowIndex }. */
+  rowHeight?: number | ((params: { rowIndex: number }) => number | undefined);
+  headerRowHeight?: number | ((params: { rowIndex: number }) => number | undefined);
+  /** Write the rows as an Excel table. */
+  exportAsExcelTable?: boolean | { name?: string; showFilterButton?: boolean; showRowStripes?: boolean; showColumnStripes?: boolean; highlightFirstColumn?: boolean; highlightLastColumn?: boolean };
+  /** 'headers', a count, or a function of { node } (rows stay frozen while it returns true). */
+  freezeRows?: 'headers' | number | ((params: { node: RowNode }) => boolean);
+  /** 'pinned', a count, or a function of { column }. */
+  freezeColumns?: 'pinned' | number | ((params: { column: Column }) => boolean);
+  /** Default font size (points). */
+  fontSize?: number;
+  margins?: { top?: number; right?: number; bottom?: number; left?: number; header?: number; footer?: number };
+  pageSetup?: { orientation?: 'Portrait' | 'Landscape'; pageSize?: string };
+  headerFooterConfig?: { all?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] }; first?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] }; even?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] } };
+  /** Don't group rows into an outline (row groups). */
+  suppressRowOutline?: boolean;
+  /** Don't outline the columns shown only when their group is open. */
+  suppressColumnOutline?: boolean;
+  /** 'expanded' (default), 'collapsed', or 'match' the grid. */
+  rowGroupExpandState?: 'expanded' | 'collapsed' | 'match';
+  /** Cells whose text starts with '=' become formulas. */
+  autoConvertFormulas?: boolean;
+  /** Kept for AG Grid compatibility (text is always written safely). */
+  suppressTextAsCDATA?: boolean;
+  mimeType?: string;
+  prependContent?: ExcelRow[];
+  appendContent?: ExcelRow[];
+  getCustomContentBelowRow?: (params: { node: RowNode; api: unknown; context: unknown }) => ExcelRow[] | undefined;
+}
+
+export interface ExcelExportMultipleSheetParams {
+  /** Sheets from getSheetDataForExcel. */
+  data: string[];
+  fileName?: string;
+  author?: string;
+  fontSize?: number;
+  mimeType?: string;
+}
+
+const SHEET_MARK = 'aurum-xlsx-sheet:';
+
+/** A Blob's bytes (Blob.arrayBuffer, or FileReader where it is missing). */
+export function blobBytes(b: Blob): Promise<ArrayBuffer> {
+  if (typeof b.arrayBuffer === 'function') return b.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as ArrayBuffer);
+    r.onerror = () => reject(r.error);
+    r.readAsArrayBuffer(b);
+  });
+}
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Deep merge of excel styles (later wins). */
+function mergeStyles(list: ExcelStyle[]): ExcelStyle | null {
+  if (!list.length) return null;
+  const out: Record<string, unknown> = {};
+  for (const st of list) {
+    for (const [k, v] of Object.entries(st)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const prev = (out[k] as Record<string, unknown> | undefined) ?? {};
+        out[k] = k === 'borders' ? { ...prev, ...(v as object) } : { ...prev, ...(v as object) };
+      } else out[k] = v;
+    }
+  }
+  return out as unknown as ExcelStyle;
+}
+
+const classList = (v: unknown): string[] => (Array.isArray(v) ? v.flatMap(classList) : typeof v === 'string' ? v.split(/\s+/).filter(Boolean) : []);
 
 export const ExcelExportModule: GridModule = {
   name: 'ExcelExportModule',
   install(grid: Grid<any>) {
-    const build = (p: ExcelExportParams = {}) => {
-      const m = grid.getExportMatrix({ onlySelected: p.onlySelected, columnKeys: p.columnKeys, useFormatted: false });
-      const rows = m.nodes.map((n) => m.columns.map((c) => {
-        if (c.masked) return grid.getCellFormatted(n, c.colId); // masked columns never export raw values
-        const v = grid.getCellValue(n, c.colId);
-        if (n.group && n.data === undefined && !c.isAutoGroup && v == null) return null;
-        return typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? '' : c.colDef.valueFormatter ? grid.getCellFormatted(n, c.colId) : v instanceof Date ? v : String(v);
-      }));
-      const widths = m.columns.map((c) => Math.round(c.actualWidth / 7));
-      return buildXlsx([{ name: p.sheetName ?? 'Aurum Grid', header: m.header, rows, widths }]);
+    const params = (p: ExcelExportParams = {}): ExcelExportParams => ({ ...(grid.options.defaultExcelExportParams as ExcelExportParams | undefined), ...p });
+    /** One sheet: the grid's export rows, styled with excelStyles. */
+    const sheetFor = (p: ExcelExportParams): XSheet => {
+      const ctx = { api: grid, context: grid.options.context };
+      const styles = (grid.options.excelStyles ?? []) as ExcelStyle[];
+      const styleFor = (ids: string[]) => mergeStyles(styles.filter((st) => ids.includes(st.id)));
+      const sheet = grid.buildExport(p as never, 'excel');
+      const cols = sheet.columns;
+      const rows: XRow[] = [];
+      const px = (v: number | undefined) => (v == null ? undefined : Math.round(v * 0.75 * 100) / 100);
+      const customRows = (content: unknown) => {
+        if (typeof content === 'string') {
+          rows.push({ cells: [{ type: 'String', value: content, style: null }] });
+          return;
+        }
+        if (!Array.isArray(content)) return;
+        for (const r of content as Array<ExcelRow | ExportCustomCell[]>) {
+          const er: ExcelRow = Array.isArray(r) ? { cells: r as ExcelRow['cells'] } : r;
+          const cells: Array<XCell | null> = [];
+          for (const c of er.cells ?? []) {
+            const ids = classList(c.styleId);
+            cells.push({ type: (c.data?.type as ExcelDataType) ?? 'String', value: c.data?.value ?? '', style: styleFor(ids), mergeAcross: c.mergeAcross });
+            for (let k = 0; k < (c.mergeAcross ?? 0); k++) cells.push(null);
+          }
+          rows.push({ cells, height: er.height, outlineLevel: er.outlineLevel, collapsed: er.collapsed, hidden: er.hidden });
+        }
+      };
+      let headerRows = 0;
+      let bodyStart = -1;
+      let headerRowIndex = -1;
+      let lastBody = -1;
+      const expand = p.rowGroupExpandState ?? 'expanded';
+      const hiddenByGrid = (n: RowNode) => {
+        for (let q = n.footer ? n.sibling?.parent ?? null : n.parent; q; q = q.parent) if (!q.expanded) return true;
+        return false;
+      };
+      for (const row of sheet.rows) {
+        if (row.kind === 'custom') {
+          customRows(row.custom);
+          continue;
+        }
+        if (row.kind === 'groupHeader' || row.kind === 'header') {
+          const idx = rows.length;
+          const cells: Array<XCell | null> = row.cells.map((c) => {
+            if (c.covered) return null;
+            const ids = row.kind === 'header'
+              ? ['header', ...classList(typeof c.column?.colDef.headerClass === 'function' ? (c.column.colDef.headerClass as (p: unknown) => unknown)({ colDef: c.column.colDef, column: c.column, ...ctx }) : c.column?.colDef.headerClass)]
+              : ['headerGroup', ...classList(c.headerClass)];
+            return { type: 'String', value: c.text, style: styleFor(ids), mergeAcross: c.mergeAcross };
+          });
+          const hh = typeof p.headerRowHeight === 'function' ? p.headerRowHeight({ rowIndex: idx }) : p.headerRowHeight;
+          rows.push({ cells, height: px(hh) });
+          headerRows = rows.length;
+          if (row.kind === 'header') headerRowIndex = idx;
+          continue;
+        }
+        // body row
+        const node = row.node!;
+        if (bodyStart < 0) bodyStart = rows.length;
+        const rowIndex = rows.length;
+        const cells: XCell[] = row.cells.map((c) => {
+          const col = c.column!;
+          const cp = { value: c.value, data: node.data, node, colDef: col.colDef, column: col, rowIndex: node.rowIndex ?? rowIndex, ...ctx };
+          const ids = ['cell', ...classList(typeof col.colDef.cellClass === 'function' ? (col.colDef.cellClass as (p: unknown) => unknown)(cp) : col.colDef.cellClass)];
+          for (const [name, fn] of Object.entries(col.colDef.cellClassRules ?? {})) {
+            try {
+              if ((fn as (p: unknown) => boolean)(cp)) ids.push(name);
+            } catch {
+              /* a failing rule adds nothing */
+            }
+          }
+          const style = styleFor(ids);
+          const raw = c.value;
+          const formatted = c.text;
+          if (p.autoConvertFormulas && typeof formatted === 'string' && formatted.startsWith('=')) return { type: 'Formula', value: formatted, style };
+          if (style?.dataType === 'dateTime') return { type: 'DateTime', value: raw instanceof Date ? raw : formatted || raw, style };
+          // a value with its own text (valueFormatter, a group cell, processCellCallback, masked) is written as text
+          const isGroupCell = node.group && node.data === undefined && (col.isAutoGroup || col.colId === node.field);
+          const usesText = c.processed || col.masked || isGroupCell || node.footer && col.isAutoGroup
+            || (!!col.colDef.valueFormatter && col.colDef.useValueFormatterForExport !== false);
+          if (!usesText && typeof raw === 'number' && Number.isFinite(raw)) return { type: 'Number', value: raw, style };
+          if (!usesText && typeof raw === 'boolean') return { type: 'Boolean', value: raw, style };
+          if (!usesText && typeof raw === 'bigint') return { type: 'Number', value: Number(raw), style };
+          if (style?.dataType === 'number') return { type: 'Number', value: raw ?? formatted, style };
+          return { type: 'String', value: formatted, style };
+        });
+        const outline = p.suppressRowOutline ? 0 : row.outlineLevel ?? 0;
+        const hidden = outline > 0 && (expand === 'collapsed' || (expand === 'match' && hiddenByGrid(node)));
+        const rh = typeof p.rowHeight === 'function' ? p.rowHeight({ rowIndex }) : p.rowHeight;
+        rows.push({ cells, outlineLevel: outline || undefined, hidden, height: px(rh) });
+        lastBody = rows.length - 1;
+      }
+      // column widths (pixels → Excel character units)
+      const widths = cols.map((column, index) => {
+        const w = typeof p.columnWidth === 'function' ? p.columnWidth({ column, index }) : p.columnWidth ?? column.actualWidth;
+        return Math.max(1, (w ?? 100) / 7);
+      });
+      // freeze panes
+      let freezeRows = 0;
+      if (p.freezeRows === 'headers') freezeRows = headerRows;
+      else if (typeof p.freezeRows === 'number') freezeRows = p.freezeRows;
+      else if (typeof p.freezeRows === 'function') {
+        freezeRows = headerRows;
+        for (const row of sheet.rows) {
+          if (row.kind !== 'body') continue;
+          if (!p.freezeRows({ node: row.node! })) break;
+          freezeRows++;
+        }
+      }
+      let freezeColumns = 0;
+      if (p.freezeColumns === 'pinned') freezeColumns = cols.filter((c) => c.pinned === 'left').length;
+      else if (typeof p.freezeColumns === 'number') freezeColumns = p.freezeColumns;
+      else if (typeof p.freezeColumns === 'function') {
+        for (const c of cols) {
+          if (!p.freezeColumns({ column: c })) break;
+          freezeColumns++;
+        }
+      }
+      const name = typeof p.sheetName === 'function' ? p.sheetName(ctx) : p.sheetName ?? 'ag-grid';
+      const tbl = p.exportAsExcelTable;
+      const table = tbl && headerRowIndex >= 0
+        ? {
+            name: (typeof tbl === 'object' && tbl.name) || 'Table1', headerRow: headerRowIndex, firstRow: headerRowIndex + 1, lastRow: Math.max(lastBody, headerRowIndex + 1),
+            columns: rows[headerRowIndex].cells.map((c) => String(c?.value ?? '')),
+            ...(typeof tbl === 'object' ? tbl : {}),
+          }
+        : undefined;
+      const columnOutline = p.suppressColumnOutline ? undefined : cols.map((c) => (c.colDef.columnGroupShow === 'open' ? 1 : 0));
+      return {
+        name, rows, widths, freezeRows, freezeColumns, table, columnOutline, fontSize: p.fontSize,
+        margins: p.margins, pageSetup: p.pageSetup, headerFooter: p.headerFooterConfig as XSheet['headerFooter'], rightToLeft: !!grid.options.enableRtl,
+      };
+    };
+    const build = (p: ExcelExportParams) => buildStyledXlsx([sheetFor(p)], { author: p.author, fontSize: p.fontSize });
+    const fromSheets = (m: ExcelExportMultipleSheetParams) => {
+      const sheets = (m.data ?? []).map((d) => {
+        if (typeof d !== 'string' || !d.startsWith(SHEET_MARK)) throw new Error('Aurum Grid: getMultipleSheetsAsExcel takes the strings getSheetDataForExcel returns.');
+        return JSON.parse(d.slice(SHEET_MARK.length)) as XSheet;
+      });
+      return buildStyledXlsx(sheets, { author: m.author, fontSize: m.fontSize });
     };
     const api = {
-      getDataAsExcel: (p?: ExcelExportParams) => build(p),
+      getDataAsExcel: (p?: ExcelExportParams) => {
+        const q = params(p);
+        return new Blob([build(q)], { type: q.mimeType ?? XLSX_MIME });
+      },
       exportDataAsExcel(p: ExcelExportParams = {}) {
-        const bytes = grid.withExportingOverlay(() => build(p));
-        downloadBlob(p.fileName ?? 'aurum-grid-export.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        const q = params(p);
+        const bytes = grid.withExportingOverlay(() => build(q));
+        downloadBlob(grid.exportFileName(q.fileName, 'aurum-grid-export.xlsx'), new Blob([bytes], { type: q.mimeType ?? XLSX_MIME }));
         grid.announce(grid.t('excelExportReady', 'Excel export ready'));
         return bytes;
       },
+      getSheetDataForExcel: (p?: ExcelExportParams) => SHEET_MARK + JSON.stringify(sheetFor(params(p))),
+      getMultipleSheetsAsExcel: (m: ExcelExportMultipleSheetParams) => new Blob([fromSheets(m)], { type: m.mimeType ?? XLSX_MIME }),
+      exportMultipleSheetsAsExcel(m: ExcelExportMultipleSheetParams) {
+        const bytes = grid.withExportingOverlay(() => fromSheets(m));
+        downloadBlob(m.fileName ?? 'aurum-grid-export.xlsx', new Blob([bytes], { type: m.mimeType ?? XLSX_MIME }));
+      },
       async importExcel(file: Blob | ArrayBuffer, p: { mode?: 'replace' | 'append' } = {}) {
-        const buf = file instanceof Blob ? await (typeof file.arrayBuffer === 'function' ? file.arrayBuffer() : new Response(file).arrayBuffer()) : file;
+        const buf = file instanceof Blob ? await blobBytes(file) : file;
         const { header, rows } = await readXlsx(buf);
         const cols = grid.getColumns();
         const map = header.map((h) => cols.find((c) => c.headerName === h || c.colDef.field === h || c.colId === h));
@@ -400,56 +629,6 @@ export const ExcelExportModule: GridModule = {
         if (p.mode === 'append') grid.applyTransaction({ add: data });
         else grid.setRowData(data);
         return data.length;
-      },
-      exportDataAsPdf(p: { title?: string } = {}) {
-        // Uses the browser's print dialog ("Save as PDF"). Text is inserted with textContent only.
-        const m = grid.getExportMatrix({});
-        const iframe = document.createElement('iframe');
-        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-        document.body.append(iframe);
-        const doc = iframe.contentDocument;
-        if (!doc) return;
-        const css = 'body{font:11px system-ui,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#f3ecdb}td.n{text-align:right}@page{size:landscape;margin:12mm}';
-        // A constructable stylesheet is CSSOM, so it works under a strict CSP (no 'unsafe-inline').
-        const win = doc.defaultView as (Window & { CSSStyleSheet: typeof CSSStyleSheet }) | null;
-        try {
-          const sheet = new win!.CSSStyleSheet();
-          sheet.replaceSync(css);
-          doc.adoptedStyleSheets = [sheet];
-        } catch {
-          const style = doc.createElement('style');
-          style.textContent = css;
-          doc.head.append(style);
-        }
-        const h1 = doc.createElement('h1');
-        h1.textContent = p.title ?? 'Aurum Grid export';
-        const table = doc.createElement('table');
-        const thead = doc.createElement('thead');
-        const trh = doc.createElement('tr');
-        for (const hd of m.header) {
-          const th = doc.createElement('th');
-          th.textContent = hd;
-          trh.append(th);
-        }
-        thead.append(trh);
-        const tbody = doc.createElement('tbody');
-        m.rows.slice(0, 5000).forEach((r) => {
-          const tr = doc.createElement('tr');
-          r.forEach((v, i) => {
-            const td = doc.createElement('td');
-            td.textContent = v;
-            if (m.columns[i].isNumeric) td.className = 'n';
-            tr.append(td);
-          });
-          tbody.append(tr);
-        });
-        table.append(thead, tbody);
-        doc.body.append(h1, table);
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          setTimeout(() => iframe.remove(), 1000);
-        }, 50);
       },
     };
     Object.assign(grid, api);

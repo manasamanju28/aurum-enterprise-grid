@@ -156,7 +156,7 @@ describe('editable header (Column Header Edit)', () => {
     expect(label().textContent).toBe('Fruit');
     expect(grid.getColumn('name')!.headerName).toBe('Fruit');
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(grid.getDataAsCsv().split(/\r?\n/)[0]).toBe('Fruit,Qty');
+    expect(grid.getDataAsCsv().split(/\r?\n/)[0]).toBe('"Fruit","Qty"');
     expect(grid.getAuditLog().some((a) => a.action === 'rename' && a.newValue === 'Fruit')).toBe(true);
     label().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     input = host.querySelector<HTMLInputElement>('.agr-header-edit')!;

@@ -363,8 +363,10 @@ describe('grid basics', () => {
     make();
     grid.applyTransaction({ update: [{ ...rows()[0], ccy: '=HYPERLINK("x")' }] });
     const csv = grid.getDataAsCsv({ columnKeys: ['id', 'ccy', 'qty'] });
-    expect(csv.split('\r\n')[0]).toBe('Id,Ccy,Qty');
-    expect(csv).toContain(`T1,"'=HYPERLINK(""x"")",100`);
+    // AG Grid quotes every value (suppressQuotes turns it off)
+    expect(csv.split('\r\n')[0]).toBe('"Id","Ccy","Qty"');
+    expect(csv).toContain(`"T1","'=HYPERLINK(""x"")","100"`);
+    expect(grid.getDataAsCsv({ columnKeys: ['id', 'qty'], suppressQuotes: true }).split('\r\n')[1]).toBe('T1,100');
     expect(csvEscape('-12.5')).toBe('-12.5');
     const json = JSON.parse(grid.getDataAsJson());
     expect(json[1]).toMatchObject({ id: 'T2', qty: 50, notional: 500 });

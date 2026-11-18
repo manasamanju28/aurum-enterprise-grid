@@ -102,9 +102,10 @@ describe('excel', () => {
     expect(crc32(new TextEncoder().encode('hello'))).toBe(0x3610a686);
   });
   it('exports grid data and imports it back', async () => {
-    const bytes = grid.getDataAsExcel();
+    const blob = grid.getDataAsExcel();
+    expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     grid.setRowData([]);
-    const n = await grid.importExcel(bytes.buffer as ArrayBuffer);
+    const n = await grid.importExcel(blob);
     expect(n).toBe(5);
     expect(grid.getRowData()[2]).toMatchObject({ id: '3', region: 'APAC', pnl: 70 });
   });
@@ -193,7 +194,7 @@ describe('side bar & context menu', () => {
     const items = grid.contextMenuItems(grid.getRowNode('1')!, grid.getColumn('pnl')!);
     expect(items.map((i) => i.name)).toEqual(expect.arrayContaining(['Copy', 'Export', 'View']));
     const exp = items.find((i) => i.name === 'Export')!;
-    expect(exp.subMenu!.map((i) => i.name)).toEqual(expect.arrayContaining(['CSV (.csv)', 'Excel (.xlsx)', 'Print / Save as PDF']));
+    expect(exp.subMenu!.map((i) => i.name)).toEqual(expect.arrayContaining(['CSV (.csv)', 'Excel (.xlsx)', 'PDF (.pdf)']));
   });
 });
 

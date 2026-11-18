@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { createGrid, type Grid } from '@aurum-grid/core';
-import { registerEnterprise, createAuditTrail, verifyAuditChain, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies, readXlsx } from '../src/index';
+import { registerEnterprise, createAuditTrail, verifyAuditChain, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies, readXlsx, blobBytes } from '../src/index';
 
 interface Row { id: string; desk: string; amount: number; iban?: string }
 let grid: Grid<Row> | null = null;
@@ -81,7 +81,7 @@ describe('masked columns in Excel export', () => {
     const g = make(base());
     const api = g as unknown as { getDataAsExcel: (p?: object) => Uint8Array | Blob };
     const out = api.getDataAsExcel({});
-    const bytes = out instanceof Uint8Array ? out : new Uint8Array(await (out as Blob).arrayBuffer());
+    const bytes = out instanceof Uint8Array ? out : new Uint8Array(await blobBytes(out as Blob));
     const sheets = await readXlsx(bytes);
     const cells = JSON.stringify(sheets);
     expect(cells).toContain('•••• ');

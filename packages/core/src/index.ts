@@ -1,6 +1,6 @@
 export { Grid, createGrid } from './grid.js';
-export type { GridHooks } from './grid.js';
-export type { GridApi, CsvExportParams, AuditEntry } from './api.js';
+export type { GridHooks, ExportCell, ExportSheet } from './grid.js';
+export type { GridApi, CsvExportParams, BaseExportParams, ExportCustomCell, AuditEntry } from './api.js';
 export { RowNode } from './row-node.js';
 export type { RowNodeEventType, RowNodeEvent } from './row-node.js';
 export { Column, humanize } from './column.js';

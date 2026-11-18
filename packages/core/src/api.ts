@@ -21,13 +21,69 @@ import type {
   ThemeTokens,
 } from './types.js';
 
-export interface CsvExportParams {
-  fileName?: string;
-  columnKeys?: string[];
+/** A custom cell (AG Grid CsvCell / ExcelCell shape: { data: { value, type }, mergeAcross }). */
+export interface ExportCustomCell {
+  data: { value: string | null; type?: string };
+  mergeAcross?: number;
+  styleId?: string | string[];
+}
+
+/** What every export takes (AG Grid BaseExportParams + ExportParams). */
+export interface BaseExportParams<T = any> {
+  /** The file name, or a function returning it. */
+  fileName?: string | ((params: { api: GridApi<T>; context: unknown }) => string);
+  /** Export every column, hidden ones too (default: the columns shown). */
+  allColumns?: boolean;
+  /** Only these columns, in this order. */
+  columnKeys?: Array<string | Column<T>>;
+  /** Only these rows (AG Grid rowPositions: { rowIndex, rowPinned }). */
+  rowPositions?: Array<{ rowIndex: number; rowPinned?: 'top' | 'bottom' | null }>;
+  /** Only selected rows (that pass the filters). */
   onlySelected?: boolean;
+  /** Only selected rows, on every page, filtered out or not. */
+  onlySelectedAllPages?: boolean;
+  skipPinnedTop?: boolean;
+  skipPinnedBottom?: boolean;
+  /** Return true to leave a row out. */
+  shouldRowBeSkipped?: (params: { node: RowNode<T>; api: GridApi<T>; context: unknown }) => boolean;
+  /** 'filteredAndSorted' (default) or 'all' rows, in data order. */
+  exportedRows?: 'all' | 'filteredAndSorted';
+  /** Export the row number column too. */
+  exportRowNumbers?: boolean;
+  skipColumnGroupHeaders?: boolean;
+  skipColumnHeaders?: boolean;
+  /** Leave out group rows. */
+  skipRowGroups?: boolean;
+  /** Rows to put before / after the data. */
+  prependContent?: ExportCustomCell[][] | string | unknown;
+  appendContent?: ExportCustomCell[][] | string | unknown;
+  /** Rows to put under a row. */
+  getCustomContentBelowRow?: (params: { node: RowNode<T>; api: GridApi<T>; context: unknown }) => ExportCustomCell[][] | string | unknown;
+  /** The text of a cell. */
+  processCellCallback?: (params: {
+    value: unknown; accumulatedRowIndex: number; node: RowNode<T>; column: Column<T>; type: string;
+    parseValue: (v: string) => unknown; formatValue: (v: unknown) => string; api: GridApi<T>; context: unknown;
+  }) => string;
+  /** The text of a column header. */
+  processHeaderCallback?: (params: { column: Column<T>; api: GridApi<T>; context: unknown }) => string;
+  /** The text of a column group header. */
+  processGroupHeaderCallback?: (params: { columnGroup: { groupId: string; headerName: string }; api: GridApi<T>; context: unknown }) => string;
+  /** The text of a group row's group cell. */
+  processRowGroupCallback?: (params: { node: RowNode<T>; column: Column<T>; api: GridApi<T>; context: unknown }) => string;
+}
+
+export interface CsvExportParams<T = any> extends BaseExportParams<T> {
+  /** Column separator (default ','). */
+  columnSeparator?: string;
+  /** Don't put values in quotes. */
+  suppressQuotes?: boolean;
+  /** Aurum: keep cells starting with = + - @ as they are (by default they get a leading ' so spreadsheets don't run them). */
+  suppressFormulaEscape?: boolean;
+  /** @deprecated use skipColumnHeaders */
   skipHeader?: boolean;
   /** Use valueFormatter output instead of raw values. Default true. */
   useFormatted?: boolean;
+  /** @deprecated use columnSeparator */
   separator?: string;
   /** Return the string instead of triggering a download. */
   returnOnly?: boolean;

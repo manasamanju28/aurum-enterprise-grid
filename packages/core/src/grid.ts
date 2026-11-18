@@ -1,7 +1,7 @@
 import { BUILT_IN_SVA_MODES, normaliseShowValuesAs, resolveModes, modeLabel, type ShowValuesAsDef } from './show-values-as.js';
 import { ColumnGroup } from './column-group.js';
 import { callable, classString, compileExpression, isAgExpression, tooltipText } from './expressions.js';
-import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
+import type { GridApi, AuditEntry, CsvExportParams, BaseExportParams, ExportCustomCell } from './api.js';
 import type { ValueGetterParams } from './types.js';
 import { Column, clampWidth, type ColumnOwner } from './column.js';
 import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
@@ -26,7 +26,7 @@ import { createComponent, type ComponentHandle } from './components.js';
 import { translate } from './locale.js';
 import { inferColumnDefs } from './auto-columns.js';
 import { RowDragController, type RowDropZoneParams } from './row-drag.js';
-import { toCsv, toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
+import { toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
 import {
   h, icon, iconFromMarkup, templateFromMarkup, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
   localIsoDate,
@@ -44,6 +44,31 @@ import type {
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
 
 /** Extension points used by enterprise modules. */
+/** One cell of an export (see Grid.buildExport). */
+export interface ExportCell<T = any> {
+  /** The text written for the cell (CSV) or used when the value isn't a number / boolean / date. */
+  text: string;
+  /** The cell's value (processCellCallback's result when it ran). */
+  value: unknown;
+  column?: Column<T>;
+  node?: RowNode<T>;
+  /** Columns this cell spans beyond its own (column group headers). */
+  mergeAcross?: number;
+  /** Covered by the cell to its left (mergeAcross). */
+  covered?: boolean;
+  /** Column group header cells: the group id and its headerClass. */
+  groupId?: string;
+  headerClass?: string;
+  /** processCellCallback produced the text. */
+  processed?: boolean;
+}
+
+/** An export's rows: column group headers, the header, body rows and custom content. */
+export interface ExportSheet<T = any> {
+  columns: Column<T>[];
+  rows: Array<{ kind: 'groupHeader' | 'header' | 'body' | 'custom'; cells: ExportCell<T>[]; node?: RowNode<T>; outlineLevel?: number; custom?: unknown }>;
+}
+
 export interface GridHooks<T> {
   cellMouseDown: Set<CellHook<T>>;
   cellMouseOver: Set<CellHook<T>>;
@@ -2356,8 +2381,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return this.getCellFormula(node, col.colId) ?? this.valueOf(col, node);
   }
 
-  formattedOf(col: Column<T>, node: RowNode<T>): string {
-    const value = this.valueOf(col, node);
+  formattedOf(col: Column<T>, node: RowNode<T>, override?: { value: unknown }): string {
+    const value = override ? override.value : this.valueOf(col, node);
     // groupHideOpenParents: this row also shows the name of a hidden open group above it
     const hiddenParent = col.showRowGroup && !(node.group && node.field === col.showRowGroup) ? this.openParentAt(node, col) : null;
     if (hiddenParent) return this.formattedOf(col, hiddenParent);
@@ -6144,18 +6169,259 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return out;
   }
 
-  getDataAsCsv(params: CsvExportParams = {}): string {
-    const m = this.getExportMatrix(params);
-    const sep = params.separator ?? ',';
-    return toCsv(params.skipHeader ? m.rows : [m.header, ...m.rows], sep);
+  /* ---- export (AG Grid's grid serializer: columns, header rows, group rows, pinned rows, custom content) ---- */
+
+  /** The columns an export uses (AG Grid getColumnsToExport). */
+  exportColumnsFor(params: BaseExportParams<T>): Column<T>[] {
+    const special = (c: Column<T>) => !c.isSelectionColumn && (!c.isRowNumber || !!params.exportRowNumbers)
+      && !(c.colDef.checkboxSelection && !c.colDef.field && !c.colDef.valueGetter);
+    if (params.columnKeys?.length) {
+      return params.columnKeys.map((k) => (typeof k === 'string' ? this.getColumn(k) : k)).filter((c): c is Column<T> => !!c && special(c));
+    }
+    const base = params.allColumns && !this.options.pivotMode ? this.allColumnsIncludingAuto() : this.displayedCols;
+    return base.filter((c) => special(c) && !(params.skipRowGroups && !this.options.treeData && c.isAutoGroup));
   }
 
-  exportDataAsCsv(params: CsvExportParams = {}): string {
+  /** The body rows an export walks, in order (filters / skips are applied by the caller). */
+  private exportBodyRows(params: BaseExportParams<T>): RowNode<T>[] {
+    if (params.rowPositions) {
+      return params.rowPositions.filter((p) => p.rowPinned == null).sort((a, b) => a.rowIndex - b.rowIndex)
+        .map((p) => this.getDisplayedRowAtIndex(p.rowIndex)).filter((n): n is RowNode<T> => !!n);
+    }
+    if (this.infiniteModel) {
+      if (params.onlySelected || params.onlySelectedAllPages) return this.getSelectedNodes();
+      return this.infiniteModel.getLoadedNodes();
+    }
+    if (params.onlySelectedAllPages) {
+      return this.getSelectedNodes().slice().sort((a, b) => (a.rowIndex ?? a.sourceIndex) - (b.rowIndex ?? b.sourceIndex));
+    }
+    const out: RowNode<T>[] = [];
+    const all = params.exportedRows === 'all';
+    const walk = (list: RowNode<T>[]) => {
+      for (const n of list) {
+        out.push(n);
+        const kids = all ? n.childrenAfterGroup : n.childrenAfterFilter;
+        if (kids.length && !(n.leafGroup && this.options.pivotMode && n.data === undefined && !kids.some((k) => k.group))) walk(kids);
+        if (!all && n.group && n.data === undefined && !n.leafGroup && this.groupTotalBelow(n)) out.push(this.clientModel.footerOf(n));
+      }
+    };
+    // exportedRows 'all' without grouping: every row in data order, filtered out or not
+    const grouped = this.getRowGroupColumns().length > 0 || !!this.options.treeData;
+    if (all && !grouped) return this.clientModel.leaves.slice();
+    walk(all ? this.clientModel.root.childrenAfterGroup : this.clientModel.root.childrenAfterFilter);
+    // grand total rows in the body
+    const gt = this.options.grandTotalRow;
+    if (!all && (gt === 'top' || gt === 'bottom')) {
+      const f = this.displayed.find((n) => n.grandTotal);
+      if (f) {
+        if (gt === 'top') out.unshift(f);
+        else out.push(f);
+      }
+    }
+    return out;
+  }
+
+  /** The grand total row pinned at the top / bottom, as a row an export can write. */
+  private exportPinnedTotal(where: 'top' | 'bottom'): RowNode<T> | null {
+    if (this.infiniteModel || this.totalRowPosition() !== where) return null;
+    const root = this.clientModel.root;
+    if (!root.aggData) return null;
+    const f = this.clientModel.footerOf(root);
+    f.grandTotal = true;
+    f.level = -1;
+    return f;
+  }
+
+  /**
+   * Build an export: header rows, rows and custom content, as AG Grid does. Each body cell has the raw value and
+   * the text written for it. The CSV export writes this; the Excel and PDF exports style and write it too.
+   */
+  buildExport(params: BaseExportParams<T> = {}, type: 'csv' | 'excel' | 'pdf' = 'csv'): ExportSheet<T> {
+    const cols = this.exportColumnsFor(params);
+    const rows: ExportSheet<T>['rows'] = [];
+    const ctx = { api: this as GridApi<T>, context: this.options.context };
+    const custom = (content: unknown) => {
+      if (content == null || content === '') return;
+      rows.push({ kind: 'custom', cells: [], custom: content });
+    };
+    custom(params.prependContent);
+    // column group header rows, then the header row
+    if (!params.skipColumnGroupHeaders) {
+      const depth = Math.max(0, ...cols.map((c) => c.groupPath?.length ?? 0));
+      for (let level = 0; level < depth; level++) {
+        const cells: ExportCell<T>[] = [];
+        for (let i = 0; i < cols.length; i++) {
+          const g = cols[i].groupPath?.[level];
+          let span = 1;
+          while (g && i + span < cols.length && cols[i + span].groupPath?.[level]?.groupId === g.groupId) span++;
+          let text = '';
+          if (g) {
+            const columnGroup = { groupId: g.groupId, headerName: g.headerName, group: g.group };
+            text = params.processGroupHeaderCallback ? String(params.processGroupHeaderCallback({ columnGroup, ...ctx }) ?? '') : g.headerName ?? '';
+          }
+          cells.push({ text, value: text, mergeAcross: span - 1, groupId: g?.groupId, headerClass: g?.headerClass });
+          for (let k = 1; k < span; k++) cells.push({ text: '', value: '', covered: true });
+          i += span - 1;
+        }
+        rows.push({ kind: 'groupHeader', cells });
+      }
+    }
+    const skipHeaders = params.skipColumnHeaders ?? (params as CsvExportParams<T>).skipHeader;
+    if (!skipHeaders) {
+      rows.push({
+        kind: 'header',
+        cells: cols.map((column) => {
+          const text = params.processHeaderCallback ? String(params.processHeaderCallback({ column, ...ctx }) ?? '') : column.getDisplayName(type);
+          return { text, value: text, column };
+        }),
+      });
+    }
+    const explicit = !!params.rowPositions || !!params.onlySelected;
+    const hideOpen = !!this.options.groupHideOpenParents && !explicit;
+    const single = this.options.groupHideParentOfSingleChild ?? (this.options.groupRemoveSingleChildren ? true : this.options.groupRemoveLowestSingleChildren ? 'leafGroupsOnly' : false);
+    let accumulated = 0;
+    const useFormatted = (params as CsvExportParams<T>).useFormatted !== false;
+    const writeRow = (node: RowNode<T> | null | undefined) => {
+      if (!node) return;
+      const isLeaf = this.options.pivotMode ? !!node.leafGroup || !node.group : !node.group || !!node.footer;
+      const hiddenSingle = !!single && node.group && node.data === undefined && node.childrenAfterFilter.length === 1
+        && (single === true || !(node.childrenAfterFilter[0].group && node.childrenAfterFilter[0].data === undefined));
+      if (!isLeaf && !node.footer && (params.skipRowGroups || hiddenSingle || hideOpen)) return;
+      if (params.onlySelected && !node.selected && !params.onlySelectedAllPages) return;
+      if (params.skipPinnedTop && node.rowPinned === 'top') return;
+      if (params.skipPinnedBottom && node.rowPinned === 'bottom') return;
+      if (node.stub || node.detail) return;
+      if (params.shouldRowBeSkipped?.({ node, ...ctx })) return;
+      accumulated++;
+      const cells = cols.map((column, i) => this.exportCell(params, column, node, i, accumulated, type, useFormatted, cols));
+      rows.push({ kind: 'body', cells, node, outlineLevel: node.footer ? node.level + 1 : node.group && node.data === undefined ? node.level : Math.max(0, node.level) });
+      const below = params.getCustomContentBelowRow?.({ node, ...ctx });
+      if (below) custom(below);
+    };
+    if (!params.skipPinnedTop) {
+      if (params.rowPositions) params.rowPositions.filter((p) => p.rowPinned === 'top').sort((a, b) => a.rowIndex - b.rowIndex).forEach((p) => writeRow(this.pinnedTopNodes[p.rowIndex]));
+      else {
+        this.pinnedTopNodes.forEach(writeRow);
+        writeRow(this.exportPinnedTotal('top'));
+      }
+    }
+    for (const n of this.exportBodyRows(params)) writeRow(n);
+    if (!params.skipPinnedBottom) {
+      if (params.rowPositions) params.rowPositions.filter((p) => p.rowPinned === 'bottom').sort((a, b) => a.rowIndex - b.rowIndex).forEach((p) => writeRow(this.pinnedBottomNodes[p.rowIndex]));
+      else {
+        this.pinnedBottomNodes.forEach(writeRow);
+        writeRow(this.exportPinnedTotal('bottom'));
+      }
+    }
+    custom(params.appendContent);
+    return { columns: cols, rows };
+  }
+
+  /** One exported cell (AG Grid extractRowCellValue). */
+  private exportCell(params: BaseExportParams<T>, column: Column<T>, node: RowNode<T>, index: number, accumulatedRowIndex: number, type: string, useFormatted: boolean, cols: Column<T>[]): ExportCell<T> {
+    const ctx = { api: this as GridApi<T>, context: this.options.context };
+    const isFullWidthGroup = index === 0 && this.isGroupRowFullWidth(node);
+    const showsThisGroup = column.isAutoGroup ? !column.showRowGroup || column.showRowGroup === node.field : column.colId === node.field || column.colDef.showRowGroup === true;
+    if (params.processRowGroupCallback && (this.options.treeData || node.group) && !node.footer && (showsThisGroup || isFullWidthGroup)) {
+      const text = String(params.processRowGroupCallback({ node, column, ...ctx }) ?? '');
+      return { text, value: text, column, node };
+    }
+    const raw = this.valueOf(column, node);
+    if (params.processCellCallback) {
+      const text = params.processCellCallback({
+        value: raw, accumulatedRowIndex, node, column, type,
+        parseValue: (v: string) => {
+          const r = this.prepareValue(node, column, v, 'export');
+          return r.ok ? r.value : v;
+        },
+        formatValue: (v: unknown) => this.formattedOf(column, node, { value: v }),
+        ...ctx,
+      });
+      return { text: text == null ? '' : String(text), value: text, column, node, processed: true };
+    }
+    // a group row's group cell: " -> parent -> group" (not the grand total row)
+    const autoSingle = column.isAutoGroup && !column.showRowGroup;
+    if (!node.grandTotal && !node.footer && (isFullWidthGroup || (autoSingle && (node.group || !!this.options.treeData)))) {
+      let text = '';
+      for (let p: RowNode<T> | null = node; p && p.level !== -1; p = p.parent) {
+        const part = isFullWidthGroup ? String(p.key ?? '') : this.formattedOf(column, p);
+        text = ` -> ${part}${text}`;
+        if (!p.parent) break;
+      }
+      return { text, value: text, column, node };
+    }
+    if (column.masked) {
+      const t = this.formattedOf(column, node);
+      return { text: t, value: t, column, node };
+    }
+    const fmt = (useFormatted && column.colDef.useValueFormatterForExport !== false) || (node.group && node.data === undefined && showsThisGroup);
+    const text = fmt ? this.formattedOf(column, node) : raw == null ? '' : raw instanceof Date ? raw.toISOString() : String(raw);
+    void cols;
+    return { text, value: raw, column, node };
+  }
+
+  /** gridOptions.defaultCsvExportParams under the params given. */
+  private csvParams(params: CsvExportParams<T>): CsvExportParams<T> {
+    return { ...(this.options.defaultCsvExportParams as CsvExportParams<T> | undefined), ...params };
+  }
+
+  /** The theme colours in use (for exports that follow the theme). */
+  getThemeTokens(): ThemeTokens {
+    return { ...this.theme };
+  }
+
+  /** The export file name: params.fileName (a string or a function) or the default. */
+  exportFileName(fileName: BaseExportParams<T>['fileName'], fallback: string): string {
+    if (typeof fileName === 'function') {
+      try {
+        return fileName({ api: this as GridApi<T>, context: this.options.context }) || fallback;
+      } catch (err) {
+        console.error('Aurum Grid: fileName threw', err);
+      }
+      return fallback;
+    }
+    return fileName || fallback;
+  }
+
+  getDataAsCsv(params: CsvExportParams<T> = {}): string {
+    const p = this.csvParams(params);
+    const sep = p.columnSeparator ?? p.separator ?? ',';
+    const quote = (v: string) => {
+      // formula injection guard: =, +, -, @ at the start get a leading ' (suppressFormulaEscape keeps them)
+      let t = v;
+      if (!p.suppressFormulaEscape && /^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = `'${t}`;
+      return p.suppressQuotes ? t : `"${t.replace(/"/g, '""')}"`;
+    };
+    const lines: string[] = [];
+    const customLines = (content: unknown) => {
+      if (typeof content === 'string') {
+        lines.push(content.replace(/\r?\n/g, '\r\n'));
+        return;
+      }
+      if (!Array.isArray(content)) return;
+      for (const row of content as ExportCustomCell[][]) {
+        const out: string[] = [];
+        for (const cell of row ?? []) {
+          out.push(quote(String(cell?.data?.value ?? '')));
+          for (let k = 0; k < (cell?.mergeAcross ?? 0); k++) out.push(quote(''));
+        }
+        lines.push(out.join(sep));
+      }
+    };
+    for (const row of this.buildExport(p, 'csv').rows) {
+      if (row.kind === 'custom') customLines(row.custom);
+      else lines.push(row.cells.map((c) => quote(c.text)).join(sep));
+    }
+    return lines.join('\r\n');
+  }
+
+  exportDataAsCsv(params: CsvExportParams<T> = {}): string {
     return this.withExportingOverlay(() => this.exportDataAsCsvInner(params));
   }
-  private exportDataAsCsvInner(params: CsvExportParams = {}): string {
+  private exportDataAsCsvInner(params: CsvExportParams<T> = {}): string {
+    const p = this.csvParams(params);
     const csv = this.getDataAsCsv(params);
-    if (!params.returnOnly) downloadText(params.fileName ?? 'aurum-grid-export.csv', '\ufeff' + csv, 'text/csv');
+    if (!p.returnOnly) downloadText(this.exportFileName(p.fileName, 'aurum-grid-export.csv'), '\ufeff' + csv, 'text/csv');
     this.announce(this.t('csvExportReady', 'CSV export ready'));
     return csv;
   }
@@ -8300,7 +8566,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       case 'paste': return this.options.suppressClipboardPaste ? null : { name: t('paste', 'Paste'), icon: 'paste', shortcut: 'Ctrl+V', action: () => void this.pasteFromClipboard() };
       case 'csvExport': return this.options.suppressCsvExport ? null : { name: 'CSV (.csv)', action: () => this.exportDataAsCsv() };
       case 'excelExport': return this.options.suppressExcelExport || typeof (this as unknown as { exportDataAsExcel?: unknown }).exportDataAsExcel !== 'function' ? null : { name: t('excelXlsx', 'Excel (.xlsx)'), action: () => (this as unknown as { exportDataAsExcel(): void }).exportDataAsExcel() };
-      case 'pdfExport': return this.options.suppressPdfExport || typeof (this as unknown as { exportDataAsPdf?: unknown }).exportDataAsPdf !== 'function' ? null : { name: t('printPdf', 'Print / Save as PDF'), action: () => (this as unknown as { exportDataAsPdf(): void }).exportDataAsPdf() };
+      case 'pdfExport': return this.options.suppressPdfExport || typeof (this as unknown as { exportDataAsPdf?: unknown }).exportDataAsPdf !== 'function' ? null : { name: t('pdfFile', 'PDF (.pdf)'), action: () => (this as unknown as { exportDataAsPdf(): void }).exportDataAsPdf() };
       case 'export': {
         const sub = ['csvExport', 'excelExport', 'pdfExport'].map((k) => this.menuItemByName(k, ctx)).filter(Boolean) as MenuItemDef[];
         sub.push(

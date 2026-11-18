@@ -37,7 +37,7 @@ describe('row numbers', () => {
     expect(cellText('a', ROW_NUMBER_COL_ID)).toBe('1');
     expect(cellText('c', ROW_NUMBER_COL_ID)).toBe('3');
     expect(grid.getDataAsCsv()).not.toContain('#');
-    expect(grid.getDataAsCsv().split(/\r?\n/)[0]).toBe('Name,Qty,Price');
+    expect(grid.getDataAsCsv().split(/\r?\n/)[0]).toBe('"Name","Qty","Price"');
     // not part of the user's columns or column state
     expect(grid.getColumns().some((c) => c.colId === ROW_NUMBER_COL_ID)).toBe(false);
     expect(grid.getColumnState().some((s) => s.colId === ROW_NUMBER_COL_ID)).toBe(false);
@@ -177,8 +177,9 @@ describe('pinned rows', () => {
     grid.setColumnFilterModel('name', { filterType: 'text', type: 'equals', filter: 'Apple' });
     expect(grid.getDisplayedRowCount()).toBe(1);
     expect(top.querySelector('[data-col-id="name"]')!.textContent).toBe('Target');
-    // pinned rows are not in exports of body rows or the row count
-    expect(grid.getDataAsCsv()).not.toContain('Target');
+    // pinned rows are exported (AG Grid) unless skipPinnedTop / skipPinnedBottom
+    expect(grid.getDataAsCsv().split('\r\n')[1]).toContain('Target');
+    expect(grid.getDataAsCsv({ skipPinnedTop: true })).not.toContain('Target');
     grid.setGridOption('pinnedTopRowData', []);
     expect(top.hidden).toBe(true);
   });
