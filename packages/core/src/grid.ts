@@ -100,6 +100,8 @@ interface ColumnSnapshot {
   width: number; left: number; visible: boolean; pinned: string | null; sort: string | null; sortIndex: number | null; filterActive: boolean; filter: string;
   rowGroup: boolean; pivot: boolean; value: boolean; displayed: boolean; firstRight: boolean; lastLeft: boolean; colDef: unknown; moving: boolean;
 }
+/** Column changes that aligned grids copy. */
+const ALIGN_TRIGGERS = new Set<string>(['columnResized', 'columnVisible', 'columnPinned', 'columnMoved', 'columnGroupOpened']);
 /** Grid events after which columns compare themselves with their last state. */
 const COLUMN_EVENT_TRIGGERS = new Set<string>([
   'columnResized', 'columnVisible', 'columnPinned', 'columnMoved', 'sortChanged', 'filterChanged', 'filterModified', 'columnRowGroupChanged', 'columnPivotChanged',
@@ -393,6 +395,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const cb = callback ?? (this.options as Record<string, unknown>)[`on${type[0].toUpperCase()}${type.slice(1)}`];
     const event = { type, api: this, context: this.options.context, ...extra } as GridEvent<T>;
     if (COLUMN_EVENT_TRIGGERS.has(type)) this.fireColumnEvents(type, event);
+    if (this.options.alignedGrids && ALIGN_TRIGGERS.has(type) && !Grid.aligning) queueMicrotask(() => !this.destroyed && this.alignColumns());
     this.events.dispatch(event, typeof cb === 'function' ? (cb as GridEventListener<T>) : undefined);
     for (const g of this.globalListeners) {
       try {
@@ -1238,7 +1241,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const hadFocus = typeof document !== 'undefined' && this.eRoot.contains(document.activeElement);
     if (this.editing) this.stopEditing(true); // the editor's column is about to be replaced
     this.options.columnDefs = defs;
+    const prevOrder = this.options.maintainColumnOrder ? this.columns.map((c) => c.colId) : null;
     this.buildColumns(defs);
+    // maintainColumnOrder: columns that were there keep their order; new ones go after them
+    if (prevOrder) {
+      const at = new Map(prevOrder.map((id, i) => [id, i]));
+      const kept = this.columns.filter((c) => at.has(c.colId)).sort((a, b) => at.get(a.colId)! - at.get(b.colId)!);
+      this.columns = [...kept, ...this.columns.filter((c) => !at.has(c.colId))];
+    }
     this.clientModel.invalidateQuickFilter();
     this.refreshModel();
     this.fitBaseWidths.clear();
@@ -1298,6 +1308,59 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.layoutAndRender(true);
     this.dispatch('columnPinned', { pinned } as Partial<GridEvent<T>>);
+    if (pinned) this.keepPinnedColumnsNarrowerThanViewport();
+  }
+
+  /**
+   * AG Grid: pinned columns wider than the viewport (less 50px for the centre) are un-pinned, right side
+   * first then left, skipping lockPinned; processUnpinnedColumns can change the list.
+   */
+  private keepPinnedColumnsNarrowerThanViewport(): void {
+    if (this.options.domLayout === 'print') return;
+    const bodyWidth = this.eViewport.clientWidth;
+    if (bodyWidth <= 50) return;
+    const room = bodyWidth - 50;
+    const left = this.displayedCols.filter((c) => c.pinned === 'left' && !c.isRowNumber);
+    const right = this.displayedCols.filter((c) => c.pinned === 'right');
+    const total = [...left, ...right].reduce((s, c) => s + c.actualWidth, 0);
+    if (total < room) return;
+    let need = total - room;
+    let li = 0;
+    let ri = 0;
+    let locked = false;
+    let remove: Column<T>[] = [];
+    while ((li < left.length || ri < right.length) && need > 0) {
+      if (ri < right.length) {
+        const c = right[ri++];
+        if (c.colDef.lockPinned) locked = true;
+        else {
+          need -= c.actualWidth;
+          remove.push(c);
+        }
+      }
+      if (li < left.length && need > 0) {
+        const c = left[li++];
+        if (c.colDef.lockPinned) locked = true;
+        else {
+          need -= c.actualWidth;
+          remove.push(c);
+        }
+      }
+    }
+    if (!remove.length && !locked) return;
+    if (this.options.processUnpinnedColumns) {
+      try {
+        remove = this.options.processUnpinnedColumns({ columns: remove, viewportWidth: bodyWidth, api: this as GridApi<T>, context: this.options.context }) ?? [];
+      } catch (err) {
+        console.error('Aurum Grid: processUnpinnedColumns threw', err);
+        return;
+      }
+    }
+    const ids = remove.filter((c) => !c.isRowNumber && c.pinned).map((c) => c.colId);
+    if (!ids.length) return;
+    for (const id of ids) this.getColumn(id)!.pinned = null;
+    this.layoutAndRender(true);
+    this.dispatch('columnPinned', { pinned: null, columns: ids.map((id) => this.getColumn(id)), source: 'viewportSizeFeature' } as Partial<GridEvent<T>>);
   }
 
   setColumnWidths(widths: Array<{ key: string; newWidth: number }>, finished = true): void {
@@ -1482,6 +1545,106 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.hoverColHighlight = colId;
     if (!colId) return;
     this.eRoot.querySelectorAll(`.agr-cell[data-col-id="${cssEscape(colId)}"], .agr-header-cell[data-col-id="${cssEscape(colId)}"]`).forEach((el) => el.classList.add('agr-column-hover'));
+  }
+
+  /* ---- column dragging in the header ---- */
+  private colDragCleanup: (() => void) | null = null;
+  /** The header may be redrawn while a column is dragged (it moves live), so the drag is also ended from the document. */
+  private armColumnDragCleanup(col: Column<T>): void {
+    this.colDragCleanup?.();
+    const doc = this.getGridDocument();
+    const end = (e: Event) => this.endColumnDrag(col, e as DragEvent, null);
+    doc.addEventListener('dragend', end, true);
+    doc.addEventListener('drop', end, true);
+    this.colDragCleanup = () => {
+      doc.removeEventListener('dragend', end, true);
+      doc.removeEventListener('drop', end, true);
+      this.colDragCleanup = null;
+    };
+  }
+  private endColumnDrag(col: Column<T>, de: DragEvent, cell: HTMLElement | null): void {
+    if (this.movingColId !== col.colId) return;
+    this.colDragCleanup?.();
+    this.eRoot.classList.remove('agr-col-dragging', 'agr-column-moving');
+    this.movingColId = null;
+    col.fire('movingChanged');
+    const cancelled = de.type === 'dragend' && de.dataTransfer?.dropEffect === 'none';
+    // dragged out of the grid: the column is hidden (suppressDragLeaveHidesColumns keeps it)
+    if (cancelled && !this.options.suppressDragLeaveHidesColumns && !col.colDef.lockVisible && de.clientX != null && (de.clientX || de.clientY)) {
+      const r = this.eRoot.getBoundingClientRect();
+      const outside = de.clientX < r.left || de.clientX > r.right || de.clientY < r.top || de.clientY > r.bottom;
+      if (outside && r.width) {
+        this.setColumnsVisible([col.colId], false);
+        this.dispatch('dragStopped', { target: cell, column: col } as Partial<GridEvent<T>>);
+        return;
+      }
+    }
+    this.dispatch(cancelled ? 'dragCancelled' : 'dragStopped', { target: cell, column: col } as Partial<GridEvent<T>>);
+  }
+
+  /* ---- grouping from the UI: the column hides when grouped and shows when un-grouped (suppressGroupChangesColumnVisibility) ---- */
+  private groupHides(): boolean {
+    const o = this.options.suppressGroupChangesColumnVisibility;
+    return !(o === true || o === 'suppressHideOnGroup' || this.options.suppressRowGroupHidesColumns);
+  }
+  private ungroupShows(): boolean {
+    const o = this.options.suppressGroupChangesColumnVisibility;
+    return !(o === true || o === 'suppressShowOnUngroup' || this.options.suppressMakeColumnVisibleAfterUnGroup);
+  }
+  /** Group by a column from the UI (menu, group panel, tool panel). */
+  uiGroupBy(colId: string): void {
+    this.addRowGroupColumn(colId);
+    const col = this.getColumn(colId);
+    if (col && this.groupHides() && col.visible && !col.colDef.lockVisible) this.setColumnsVisible([colId], false);
+  }
+  /** Un-group a column from the UI. */
+  uiUngroup(colId: string): void {
+    this.removeRowGroupColumn(colId);
+    const col = this.getColumn(colId);
+    if (col && this.ungroupShows() && !col.visible) this.setColumnsVisible([colId], true);
+  }
+
+  /* ---- alignedGrids: columns (order, width, visibility, pinning, groups) and horizontal scroll kept in step ---- */
+  private static aligning = false;
+  private alignedTargets(): Grid<T>[] {
+    const a = this.options.alignedGrids;
+    if (!a) return [];
+    let list: unknown[];
+    try {
+      list = typeof a === 'function' ? a() ?? [] : a;
+    } catch (err) {
+      console.error('Aurum Grid: alignedGrids threw', err);
+      return [];
+    }
+    return list
+      .map((x) => (x && typeof x === 'object' && 'api' in (x as object) ? (x as { api: unknown }).api : x))
+      .filter((g): g is Grid<T> => g instanceof Grid && g !== this && !g.isDestroyed());
+  }
+  private alignColumns(): void {
+    if (Grid.aligning) return;
+    const targets = this.alignedTargets();
+    if (!targets.length) return;
+    const state = this.getColumnState().map((st) => ({ colId: st.colId, width: st.width, hide: st.hide, pinned: st.pinned, flex: st.flex }));
+    const groups = this.getColumnGroupState();
+    Grid.aligning = true;
+    try {
+      for (const g of targets) {
+        g.applyColumnState({ state: state.filter((x) => g.getColumn(x.colId)), applyOrder: true });
+        g.setColumnGroupState(groups.filter((x) => g.getColumnGroup(x.groupId)));
+      }
+    } finally {
+      Grid.aligning = false;
+    }
+  }
+  private alignScroll(): void {
+    if (Grid.aligning || !this.options.alignedGrids) return;
+    const left = this.eViewport.scrollLeft;
+    Grid.aligning = true;
+    try {
+      for (const g of this.alignedTargets()) if (g.eViewport.scrollLeft !== left) g.eViewport.scrollLeft = left;
+    } finally {
+      Grid.aligning = false;
+    }
   }
 
   /** colDef.lockPosition: true / 'left' columns stay first, 'right' columns last (AG Grid). */
@@ -5241,7 +5404,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
   /** Column group header rows above the column row. */
   private columnGroupDepth(): number {
-    return Math.max(0, ...this.displayedCols.map((c) => c.groupPath.length));
+    return this.headerGroupDepth();
+  }
+  /** Column group header rows: as deep as the deepest column (AG Grid), or only the shown columns with hidePaddedHeaderRows. */
+  private headerGroupDepth(): number {
+    const cols = this.options.hidePaddedHeaderRows ? this.displayedCols : this.columns;
+    return Math.max(0, ...cols.map((c) => c.groupPath.length));
   }
   private headerPos(colId: string): { headerRowIndex: number; column: Column<T> } | null {
     const column = this.getColumn(colId);
@@ -6899,7 +7067,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     for (const c of center) this.colX.set(c.colId, this.leftWidth + c.left);
     for (const c of right) this.colX.set(c.colId, this.leftWidth + this.centerWidth + c.left);
 
-    const depth = Math.max(0, ...this.displayedCols.map((c) => c.groupPath.length));
+    const depth = this.headerGroupDepth();
     const floating = this.displayedCols.some((c) => c.colDef.floatingFilter);
     this.headerRowCount = depth + 1 + (floating ? 1 : 0);
     const hh = this.headerRowHeight();
@@ -6920,6 +7088,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.eRoot.classList.toggle('agr-zebra', this.options.zebraRows !== false);
     this.eRoot.classList.toggle('agr-menu-always', !!this.options.suppressMenuHide);
     this.eRoot.classList.toggle('agr-no-row-hover', !!this.options.suppressRowHoverHighlight);
+    this.eRoot.classList.toggle('agr-animate-col-resize', !!this.options.animateColumnResizing);
     this.eViewport.setAttribute('role', this.options.treeData || this.getRowGroupColumns().length ? 'treegrid' : 'grid');
     this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount + (this.totalRowPosition() ? 1 : 0)));
     this.renderTotalRow();
@@ -7031,7 +7200,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   renderHeader(): void {
     const hh = this.groupHeaderRowHeight();
-    const depth = Math.max(0, ...this.displayedCols.map((c) => c.groupPath.length));
+    const depth = this.headerGroupDepth();
     const frag = document.createDocumentFragment();
     // column-group rows
     for (let level = 0; level < depth; level++) {
@@ -7125,7 +7294,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         'data-col-id': col.colId,
         title: col.colDef.tooltipComponent ? undefined : this.headerTipText(col.colDef, { value: col.headerName, data: undefined, node: null, colDef: col.colDef, column: col, location: 'header', api: this }, col.headerName),
         style: `${this.xCss(this.colX.get(col.colId))};width:${col.actualWidth}px;height:${ch}px`,
-        draggable: !col.isAutoGroup && !col.isRowNumber && !col.colDef.suppressMovable && !col.colDef.lockPosition ? 'true' : undefined,
+        draggable: !col.isAutoGroup && !col.isRowNumber && !col.colDef.suppressMovable && !col.colDef.lockPosition && !this.options.suppressMovableColumns ? 'true' : undefined,
       });
       if (col.colDef.tooltipComponent) this.attachHeaderTooltip(cell, col.colDef, { value: col.headerName, column: col, colDef: col.colDef, location: 'header' }, col.headerName);
       const hs = typeof col.colDef.headerStyle === 'function' ? col.colDef.headerStyle({ colDef: col.colDef, column: col, api: this }) : col.colDef.headerStyle;
@@ -7210,6 +7379,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         grip.addEventListener('pointerdown', (e) => this.startColumnResize(e, col));
         grip.addEventListener('dblclick', (e) => {
           e.stopPropagation();
+          if (this.options.suppressAutoSize || col.colDef.suppressAutoSize) return;
           this.autoSizeColumns([col.colId]);
         });
         grip.addEventListener('click', (e) => e.stopPropagation());
@@ -7233,21 +7403,26 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         e.dataTransfer?.setData('text/plain', col.headerName);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
         this.eRoot.classList.add('agr-col-dragging');
+        // agr-column-moving drives the move animation (suppressColumnMoveAnimation turns it off)
+        if (!this.options.suppressColumnMoveAnimation) this.eRoot.classList.add('agr-column-moving');
+        this.armColumnDragCleanup(col);
         this.movingColId = col.colId;
         col.fire('movingChanged');
         this.dispatch('dragStarted', { target: cell, column: col } as Partial<GridEvent<T>>);
       });
-      cell.addEventListener('dragend', (de) => {
-        this.eRoot.classList.remove('agr-col-dragging');
-        this.movingColId = null;
-        col.fire('movingChanged');
-        // dropEffect 'none': the drag was cancelled (Escape or dropped outside)
-        this.dispatch(de.dataTransfer?.dropEffect === 'none' ? 'dragCancelled' : 'dragStopped', { target: cell, column: col } as Partial<GridEvent<T>>);
-      });
+      cell.addEventListener('dragend', (de) => this.endColumnDrag(col, de, cell));
       cell.addEventListener('dragover', (e) => {
         if (!e.dataTransfer?.types.includes('application/x-agr-col')) return;
         e.preventDefault();
         cell.classList.add('agr-header-drop');
+        // AG Grid moves the column while you drag (suppressMoveWhenColumnDragging: only on drop)
+        const moving = this.movingColId;
+        if (!moving || moving === col.colId || this.options.suppressMoveWhenColumnDragging) return;
+        const r = cell.getBoundingClientRect();
+        const from = this.columns.findIndex((c) => c.colId === moving);
+        const to = this.columns.indexOf(col);
+        const pastHalf = r.width ? (from < to ? e.clientX > r.left + r.width / 2 : e.clientX < r.left + r.width / 2) : true;
+        if (from >= 0 && to >= 0 && pastHalf) this.moveColumns([moving], to);
       });
       cell.addEventListener('dragleave', () => cell.classList.remove('agr-header-drop'));
       cell.addEventListener('drop', (e) => {
@@ -7506,9 +7681,22 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.eRoot.classList.add('agr-resizing');
     this.dispatch('dragStarted', { target, column: col } as Partial<GridEvent<T>>);
+    // Shift (or colResizeDefault 'shift'): the next column gives or takes the width, so the total stays the same
+    const shift = e.shiftKey || this.options.colResizeDefault === 'shift';
+    const idx = this.displayedCols.indexOf(col);
+    const neighbour = shift ? this.displayedCols.slice(idx + 1).find((c) => c.resizable && c.pinned === col.pinned) ?? null : null;
+    const startN = neighbour?.actualWidth ?? 0;
     const move = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) * (col.pinned === 'right' ? -1 : 1) * (this.rtl ? -1 : 1);
-      col.actualWidth = clampWidth(startW + dx, col.colDef);
+      if (neighbour) {
+        // keep both within their min / max
+        const w = clampWidth(startW + dx, col.colDef);
+        const nw = clampWidth(startN - (w - startW), neighbour.colDef);
+        const applied = startN - nw;
+        col.actualWidth = startW + applied;
+        neighbour.actualWidth = nw;
+        neighbour.flex = null;
+      } else col.actualWidth = clampWidth(startW + dx, col.colDef);
       col.flex = null;
       this.layoutAndRender(false);
     };
@@ -7603,8 +7791,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
       case 'autoSizeThis': return col ? { name: t('autosizeThisColumn', 'Autosize this column'), icon: 'expand', disabled: !!col.colDef.suppressAutoSize, action: () => this.autoSizeColumns([col.colId]) } : null;
       case 'autoSizeAll': return { name: t('autosizeAllColumns', 'Autosize all columns'), action: () => this.autoSizeAllColumns() };
-      case 'rowGroup': return col && !col.rowGroupActive ? { name: t('groupBy', 'Group by {0}', [col.headerName]), icon: 'group', action: () => this.addRowGroupColumn(col.colId) } : null;
-      case 'rowUnGroup': return col && col.rowGroupActive ? { name: t('ungroupBy', 'Un-group by {0}', [col.headerName]), action: () => this.removeRowGroupColumn(col.colId) } : null;
+      case 'rowGroup': return col && !col.rowGroupActive ? { name: t('groupBy', 'Group by {0}', [col.headerName]), icon: 'group', action: () => this.uiGroupBy(col.colId) } : null;
+      case 'rowUnGroup': return col && col.rowGroupActive ? { name: t('ungroupBy', 'Un-group by {0}', [col.headerName]), action: () => this.uiUngroup(col.colId) } : null;
       case 'resetColumns': return { name: t('resetColumns', 'Reset columns'), action: () => this.resetColumnState() };
       case 'expandAll': return { name: t('expandAll', 'Expand all'), action: () => this.expandAll() };
       case 'contractAll': return { name: t('collapseAll', 'Collapse all'), action: () => this.collapseAll() };
@@ -7908,7 +8096,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const remove = h('button', { type: 'button', class: 'agr-chip-remove', 'aria-label': this.t('removeGroupingBy', 'Remove grouping by {0}', [c.headerName]) }, [icon('close', 11)]);
       remove.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.removeRowGroupColumn(c.colId);
+        this.uiUngroup(c.colId);
       });
       if (i > 0) kids.push(h('span', { class: 'agr-chip-sep', 'aria-hidden': 'true', text: '›' }));
       const parts: Node[] = [h('span', { text: c.headerName })];
@@ -7945,7 +8133,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       el.addEventListener(type, fn as EventListener);
       this.disposers.push(() => el.removeEventListener(type, fn as EventListener));
     };
-    on(vp, 'scroll', () => this.onScroll());
+    on(vp, 'scroll', () => {
+      this.onScroll();
+      this.alignScroll();
+    });
     // tooltips: only when a column asks for them (or the whenTruncated mode is on)
     const wantsTips = () => this.options.tooltipShowMode === 'whenTruncated' || this.columns.some((c) => c.colDef.tooltipField || c.colDef.tooltipValueGetter || c.colDef.tooltipComponent || c.colDef.tooltipComponentSelector || (c.colDef.tooltip != null && c.colDef.tooltip !== false)) || this.notesOn();
     on(this.eBody, 'mousemove', (e) => {
@@ -8168,7 +8359,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const col = id ? this.getColumn(id) : undefined;
       if (col && col.colDef.enableRowGroup !== false) {
         e.preventDefault();
-        this.addRowGroupColumn(col.colId);
+        this.uiGroupBy(col.colId);
       }
     });
     if (typeof ResizeObserver === 'function') {

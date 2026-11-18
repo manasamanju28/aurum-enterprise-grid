@@ -1233,6 +1233,35 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   groupHierarchyConfig?: Record<string, ColDef<T>>;
   /** Your cell data types, or changes to the pre-defined ones ('text', 'number', 'bigint', 'boolean', 'date', 'dateString', 'dateTime', 'dateTimeString', 'object'). */
   dataTypeDefinitions?: import('./data-types.js').DataTypeDefinitions;
+  /* ---- columns (AG Grid) ---- */
+  /** After new columnDefs, columns that were there keep their order (new ones go last). */
+  maintainColumnOrder?: boolean;
+  /** Count group header rows from the shown columns only (no rows of empty padding when deep columns are hidden). */
+  hidePaddedHeaderRows?: boolean;
+  /** Columns can't be moved by dragging (the API can still move them). */
+  suppressMovableColumns?: boolean;
+  /** No agr-column-moving class (and so no animation) while a column is dragged. */
+  suppressColumnMoveAnimation?: boolean;
+  /** Move the column only on drop (by default it moves while you drag). */
+  suppressMoveWhenColumnDragging?: boolean;
+  /** Dragging a column out of the grid doesn't hide it. */
+  suppressDragLeaveHidesColumns?: boolean;
+  /** Grouping / un-grouping from the UI doesn't hide / show the column ('suppressHideOnGroup', 'suppressShowOnUngroup' for one side). */
+  suppressGroupChangesColumnVisibility?: boolean | 'suppressHideOnGroup' | 'suppressShowOnUngroup';
+  /** @deprecated AG Grid v33: use suppressGroupChangesColumnVisibility: 'suppressShowOnUngroup'. */
+  suppressMakeColumnVisibleAfterUnGroup?: boolean;
+  /** @deprecated AG Grid v33: use suppressGroupChangesColumnVisibility: 'suppressHideOnGroup'. */
+  suppressRowGroupHidesColumns?: boolean;
+  /** 'shift': resizing takes the width from the next column (as holding Shift does). */
+  colResizeDefault?: 'shift';
+  /** Double-clicking a header edge doesn't auto-size the column. */
+  suppressAutoSize?: boolean;
+  /** Animate column width changes (auto-size, flex, show / hide, column state). */
+  animateColumnResizing?: boolean;
+  /** Pinned columns too wide for the viewport are un-pinned: change the list (params.columns) or return []. */
+  processUnpinnedColumns?: (params: { columns: Column<T>[]; viewportWidth: number; api: GridApi<T>; context: unknown }) => Column<T>[];
+  /** Grids whose columns and horizontal scroll follow this grid's (pass the grids / apis, or a function returning them). */
+  alignedGrids?: Array<GridApi<any> | { api: GridApi<any> }> | (() => Array<GridApi<any> | { api: GridApi<any> }>);
   /* ---- rows, sorting & rendering (AG Grid) ---- */
   /** Style for every row (CSS properties, camelCase or kebab-case). */
   rowStyle?: Record<string, string | number>;

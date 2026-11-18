@@ -5,7 +5,7 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 335 | 0 | 0 | 113 |
+| Grid options | 448 | 347 | 0 | 0 | 101 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
 | Grid API | 265 | 232 | 0 | 0 | 33 |
@@ -50,7 +50,7 @@ Every public option, column property, API method, row-node member, column method
 | `dataTypeDefinitions` | ✓ |  |
 | `calculatedColumns` | ✓ |  |
 | `columnHeaderEdit` | ✓ |  |
-| `maintainColumnOrder` | ✗ missing |  |
+| `maintainColumnOrder` | ✓ |  |
 | `enableStrictPivotColumnOrder` | ✓ |  |
 | `suppressFieldDotNotation` | ✓ |  |
 | `headerHeight` | ✓ |  |
@@ -58,21 +58,21 @@ Every public option, column property, API method, row-node member, column method
 | `floatingFiltersHeight` | ✓ |  |
 | `pivotHeaderHeight` | ✓ |  |
 | `pivotGroupHeaderHeight` | ✓ |  |
-| `hidePaddedHeaderRows` | ✗ missing |  |
+| `hidePaddedHeaderRows` | ✓ |  |
 | `allowDragFromColumnsToolPanel` | ✓ |  |
-| `suppressMovableColumns` | ✗ missing |  |
-| `suppressColumnMoveAnimation` | ✗ missing |  |
-| `suppressMoveWhenColumnDragging` | ✗ missing |  |
-| `suppressDragLeaveHidesColumns` | ✗ missing |  |
-| `suppressGroupChangesColumnVisibility` | ✗ missing |  |
-| `suppressMakeColumnVisibleAfterUnGroup` (deprecated) | ✗ missing |  |
-| `suppressRowGroupHidesColumns` (deprecated) | ✗ missing |  |
-| `colResizeDefault` | ✗ missing |  |
-| `suppressAutoSize` | ✗ missing |  |
+| `suppressMovableColumns` | ✓ |  |
+| `suppressColumnMoveAnimation` | ✓ |  |
+| `suppressMoveWhenColumnDragging` | ✓ |  |
+| `suppressDragLeaveHidesColumns` | ✓ |  |
+| `suppressGroupChangesColumnVisibility` | ✓ |  |
+| `suppressMakeColumnVisibleAfterUnGroup` (deprecated) | ✓ |  |
+| `suppressRowGroupHidesColumns` (deprecated) | ✓ |  |
+| `colResizeDefault` | ✓ |  |
+| `suppressAutoSize` | ✓ |  |
 | `autoSizePadding` | ✓ |  |
 | `skipHeaderOnAutoSize` | ✓ |  |
 | `autoSizeStrategy` | ✓ |  |
-| `animateColumnResizing` | ✗ missing |  |
+| `animateColumnResizing` | ✓ |  |
 | `components` | ✓ |  |
 | `editType` | ✓ |  |
 | `suppressStartEditOnTab` | ✓ |  |
@@ -132,7 +132,7 @@ Every public option, column property, API method, row-node member, column method
 | `detailRowHeight` | ✓ |  |
 | `detailRowAutoHeight` | ✓ |  |
 | `context` | ✓ |  |
-| `alignedGrids` | ✗ missing |  |
+| `alignedGrids` | ✓ |  |
 | `tabIndex` | ✓ |  |
 | `suppressInputClearButton` | ✗ missing |  |
 | `enableInputAutoComplete` | ✗ missing |  |
@@ -335,7 +335,7 @@ Every public option, column property, API method, row-node member, column method
 | `getColumnMenuItems` | ✓ |  |
 | `getColumnDropZoneMenuItems` | ✓ |  |
 | `postProcessPopup` | ✓ |  |
-| `processUnpinnedColumns` | ✗ missing |  |
+| `processUnpinnedColumns` | ✓ |  |
 | `processCellForClipboard` | ✓ |  |
 | `processHeaderForClipboard` | ✓ |  |
 | `processGroupHeaderForClipboard` | ✓ |  |

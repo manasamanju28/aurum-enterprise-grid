@@ -215,7 +215,7 @@ export const SideBarModule: GridModule = {
             'aria-label': grouped ? grid.t('ungroupBy', 'Un-group by {0}', [c.headerName]) : grid.t('groupBy', 'Group by {0}', [c.headerName]),
             disabled: c.colDef.enableRowGroup === false || !!grid.options.treeData,
           }, [icon('group', 14)]);
-          groupBtn.addEventListener('click', () => (grouped ? grid.removeRowGroupColumn(c.colId) : grid.addRowGroupColumn(c.colId)));
+          groupBtn.addEventListener('click', () => (grouped ? grid.uiUngroup(c.colId) : grid.uiGroupBy(c.colId)));
           items.push(groupBtn);
         }
         if (!params.suppressValues && filterKindFor(c) === 'number') {
@@ -287,7 +287,7 @@ export const SideBarModule: GridModule = {
         wrap.append(h('div', { class: 'agr-tool-section', text: grid.t('rowGroups', 'Row groups') }),
           groupCols.length ? h('div', { class: 'agr-tool-chips' }, groupCols.map((c) => {
             const x = h('button', { type: 'button', class: 'agr-chip-remove', 'aria-label': grid.t('removeGrouping', 'Remove {0} grouping', [c.headerName]) }, [icon('close', 11)]);
-            x.addEventListener('click', () => grid.removeRowGroupColumn(c.colId));
+            x.addEventListener('click', () => grid.uiUngroup(c.colId));
             return h('span', { class: 'agr-chip' }, [h('span', { text: c.headerName }), x]);
           })) : h('p', { class: 'agr-muted agr-tool-note', text: grid.t('useGroupButton', 'Use the group button next to a column.') }));
       }
