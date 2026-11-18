@@ -160,6 +160,7 @@ export const LOCALE_ES: Record<string, string> = {
   dropAtEnd: 'Soltar al final',
   dropBefore: 'Soltar antes de {0}',
   dropFileHere: 'Suelta un archivo aquí o examina',
+  dropNotAllowed: 'Esta posición no está permitida',
   editCalculatedColumn: 'Editar columna calculada',
   editColumn: 'Editar {0}',
   editColumnValue: 'Editar {0}: {1}',

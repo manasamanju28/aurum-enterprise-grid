@@ -161,6 +161,7 @@ export const LOCALE_EN: Record<string, string> = {
   dropAtEnd: "Drop at the end",
   dropBefore: "Drop before {0}",
   dropFileHere: "Drop a file here, or browse",
+  dropNotAllowed: "This position is not allowed",
   editCalculatedColumn: "Edit calculated column",
   editColumn: "Edit {0}",
   editColumnValue: "Edit {0}: {1}",

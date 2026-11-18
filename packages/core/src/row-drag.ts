@@ -2,6 +2,7 @@ import type { Grid } from './grid.js';
 import type { RowNode } from './row-node.js';
 import type { Column } from './column.js';
 import { h, icon } from './utils.js';
+import { createComponent, type ComponentHandle } from './components.js';
 
 /** Internal marker: the drop would leave the row where it is. */
 const CURRENT = '\u0000current';
@@ -24,6 +25,47 @@ interface DragSession<T> {
   scrollRaf: number | null;
   handle: HTMLElement;
   column?: Column<T> | null;
+  /** The leaf order before the drag, to put back when a live move is cancelled. */
+  originalOrder?: RowNode<T>[];
+  /** Rows were moved while dragging (managed, suppressMoveWhenRowDragging off). */
+  movedLive?: boolean;
+  /** The drop zone (api.addRowDropZone) the pointer is over. */
+  zone?: RowDropZoneParams | null;
+  /** Custom drag image (gridOptions.dragAndDropImageComponent). */
+  image?: ComponentHandle | null;
+  /** Started from anywhere on the row (rowDragEntireRow). */
+  entireRow?: boolean;
+  /** isRowValidDropPosition: the drop position it chose. */
+  position?: 'above' | 'below' | 'inside' | 'none';
+  dropTarget?: RowNode<T> | null;
+  highlight?: boolean;
+}
+
+/** A drop zone outside the grid (AG Grid RowDropZoneParams). */
+export interface RowDropZoneParams {
+  getContainer: () => HTMLElement;
+  onDragEnter?: (e: RowDragZoneEvent) => void;
+  onDragLeave?: (e: RowDragZoneEvent) => void;
+  onDragging?: (e: RowDragZoneEvent) => void;
+  onDragStop?: (e: RowDragZoneEvent) => void;
+  onDragCancel?: (e: RowDragZoneEvent) => void;
+}
+
+/** What a drop zone's callbacks receive. */
+export interface RowDragZoneEvent {
+  type: 'rowDragEnter' | 'rowDragLeave' | 'rowDragMove' | 'rowDragEnd' | 'rowDragCancel';
+  node: RowNode;
+  nodes: RowNode[];
+  event: PointerEvent | MouseEvent | null;
+  x: number;
+  y: number;
+  vDirection: 'up' | 'down' | null;
+  overIndex: number;
+  overNode: RowNode | undefined;
+  api: unknown;
+  context: unknown;
+  /** The grid the rows come from. */
+  sourceApi: unknown;
 }
 
 /**
@@ -37,8 +79,49 @@ interface DragSession<T> {
 export class RowDragController<T> {
   private session: DragSession<T> | null = null;
   private cleanup: Array<() => void> = [];
+  private zones: RowDropZoneParams[] = [];
 
   constructor(private grid: Grid<T>) {}
+
+  /** api.addRowDropZone: rows dragged from this grid can be dropped on this element. */
+  addZone(params: RowDropZoneParams): void {
+    if (!params || typeof params.getContainer !== 'function') return;
+    // one zone per container: adding the same container again replaces it
+    const el = params.getContainer();
+    this.zones = this.zones.filter((z) => z !== params && z.getContainer() !== el);
+    this.zones.push(params);
+  }
+
+  /** api.removeRowDropZone: by the params object, or any params with the same container. */
+  removeZone(params: RowDropZoneParams | { getContainer: () => HTMLElement }): void {
+    const el = params?.getContainer?.();
+    this.zones = this.zones.filter((z) => z !== params && z.getContainer() !== el);
+  }
+
+  /** api.getRowDropZoneParams: this grid as a drop zone for rows dragged from another grid. */
+  zoneParamsForThisGrid(events: Partial<Omit<RowDropZoneParams, 'getContainer'>> = {}): RowDropZoneParams {
+    const g = this.grid;
+    const local = (e: RowDragZoneEvent): RowDragZoneEvent => {
+      const rect = g.eBody.getBoundingClientRect();
+      const y = (e.event ? e.event.clientY : rect.top) - rect.top;
+      const count = g.getDisplayedRowCount();
+      const overIndex = y < 0 || y > g.rowTop(count) ? -1 : Math.min(g.rowIndexAtY(Math.max(0, y)), count - 1);
+      return { ...e, y, overIndex, overNode: overIndex >= 0 ? g.getDisplayedRowAtIndex(overIndex) ?? undefined : undefined, api: g, context: g.options.context };
+    };
+    const relay = (type: RowDragZoneEvent['type'], cb?: (e: RowDragZoneEvent) => void) => (e: RowDragZoneEvent) => {
+      const ev = local(e);
+      g.dispatch(type, ev as never);
+      cb?.(ev);
+    };
+    return {
+      getContainer: () => g.eRoot,
+      onDragEnter: relay('rowDragEnter', events.onDragEnter),
+      onDragLeave: relay('rowDragLeave', events.onDragLeave),
+      onDragging: relay('rowDragMove', events.onDragging),
+      onDragStop: relay('rowDragEnd', events.onDragStop),
+      onDragCancel: relay('rowDragCancel', events.onDragCancel),
+    };
+  }
 
   isDragging(node?: RowNode<T>): boolean {
     if (!this.session?.started) return false;
@@ -69,21 +152,31 @@ export class RowDragController<T> {
     return btn;
   }
 
-  private onPointerDown(e: PointerEvent, node: RowNode<T>, handle: HTMLElement, column: Column<T> | null = null): void {
-    if (e.button !== 0 || this.grid.ignoresTouch(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
+  /** rowDragEntireRow: a press anywhere on the row can start a drag (after the pointer moves). */
+  startFromRow(e: PointerEvent, node: RowNode<T>, rowEl: HTMLElement): void {
+    this.onPointerDown(e, node, rowEl, null, true);
+  }
+
+  private onPointerDown(e: PointerEvent, node: RowNode<T>, handle: HTMLElement, column: Column<T> | null = null, entireRow = false): void {
+    if (e.button !== 0 || this.grid.ignoresTouch(e) || this.grid.options.suppressRowDrag) return;
+    if (!entireRow) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     const g = this.grid;
     const selected = g.getSelectedNodes();
-    const nodes = node.selected && selected.length > 1 ? [...selected].sort((a, b) => (a.rowIndex ?? 0) - (b.rowIndex ?? 0)) : [node];
+    // rowDragMultiRow: dragging a selected row takes the other selected rows with it
+    const nodes = g.options.rowDragMultiRow && node.selected && selected.length > 1 ? [...selected].sort((a, b) => (a.rowIndex ?? 0) - (b.rowIndex ?? 0)) : [node];
     this.session = {
       nodes, fromIndex: node.rowIndex ?? 0, pointerId: e.pointerId, startY: e.clientY, started: false,
-      ghost: null, ghostStatus: null, indicator: null, insertion: null, valid: false, reason: '', lastClientY: e.clientY, scrollRaf: null, handle, column,
+      ghost: null, ghostStatus: null, indicator: null, insertion: null, valid: false, reason: '', lastClientY: e.clientY, scrollRaf: null, handle, column, entireRow,
     };
-    try {
-      handle.setPointerCapture(e.pointerId);
-    } catch {
-      /* not supported */
+    if (!entireRow) {
+      try {
+        handle.setPointerCapture(e.pointerId);
+      } catch {
+        /* not supported */
+      }
     }
     const move = (ev: PointerEvent) => this.onPointerMove(ev);
     const up = (ev: PointerEvent) => this.finish(ev.type === 'pointercancel');
@@ -147,11 +240,27 @@ export class RowDragController<T> {
       h('div', { class: 'agr-ghost-fields' }, chips),
       s.ghostStatus,
     ]);
+    // dragAndDropImageComponent: your drag image instead of the built-in one (setIcon / setLabel are called as it moves)
+    const imageComp = g.options.dragAndDropImageComponent;
+    if (imageComp) {
+      const dragItemName = customText ?? defaultTextValue;
+      s.image = createComponent(imageComp as never, {
+        ...(g.options.dragAndDropImageComponentParams as object | undefined),
+        dragSource: { type: 'RowDrag', eElement: s.handle, dragItemName, getDragItem: () => ({ rowNode: lead, rowNodes: s.nodes, columns: s.column ? [s.column] : [] }) },
+        api: g,
+        context: g.options.context,
+      }, 'dragAndDropImageComponent');
+      const inst = s.image.instance as { setLabel?(l: string): void } | null;
+      inst?.setLabel?.(dragItemName);
+      s.ghost = h('div', { class: 'agr-drag-ghost agr-drag-ghost-custom', role: 'presentation', 'data-testid': 'row-drag-ghost' }, [s.image.element]);
+      s.ghostStatus = null;
+    }
     g.eRoot.append(s.ghost);
+    if (g.options.rowDragManaged && !g.options.suppressMoveWhenRowDragging) s.originalOrder = g.clientModel.leafOrder();
     s.indicator = h('div', { class: 'agr-drop-indicator', 'data-testid': 'row-drop-indicator', 'aria-hidden': 'true' }, [h('span', { class: 'agr-drop-label' })]);
     g.eBody.append(s.indicator);
     for (const n of s.nodes) g.refreshRowCells(n);
-    g.dispatch('rowDragEnter', { node: lead, rowIndex: s.fromIndex, event: e });
+    g.dispatch('rowDragEnter', { node: lead, nodes: s.nodes, rowIndex: s.fromIndex, overIndex: s.fromIndex, overNode: lead, event: e, y: e.clientY - g.eBody.getBoundingClientRect().top, vDirection: null } as never);
     g.announce(g.t('pickedUp', 'Picked up {0}. Move the pointer to choose a position, release to drop, Escape to cancel.', [title]));
   }
 
@@ -162,11 +271,56 @@ export class RowDragController<T> {
     s.lastX = e.clientX;
     if (!s.started) {
       if (Math.abs(e.clientY - s.startY) < 4) return;
+      // a drag from anywhere on the row: don't select text or extend a selection while it moves
+      if (s.entireRow) this.grid.getGridDocument().getSelection?.()?.removeAllRanges();
       this.begin(e);
     }
     this.positionGhost(e.clientX, e.clientY);
-    this.updateTarget(e.clientY);
+    if (this.updateZones(e)) return;
+    this.updateTarget(e.clientY, e);
     this.autoScroll();
+  }
+
+  /** The drop zone under the pointer: enter / leave / dragging callbacks. Returns true while over one. */
+  private updateZones(e: PointerEvent | null): boolean {
+    const s = this.session!;
+    const g = this.grid;
+    const x = e?.clientX ?? s.lastX ?? 0;
+    const y = e?.clientY ?? s.lastClientY;
+    const over = this.zones.find((z) => {
+      const r = z.getContainer().getBoundingClientRect();
+      return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }) ?? null;
+    const ev = (type: RowDragZoneEvent['type']): RowDragZoneEvent => ({
+      type, node: s.nodes[0], nodes: s.nodes, event: e, x, y, vDirection: y < s.lastClientY ? 'up' : y > s.lastClientY ? 'down' : null,
+      overIndex: -1, overNode: undefined, api: g, context: g.options.context, sourceApi: g,
+    });
+    if (over !== (s.zone ?? null)) {
+      if (s.zone) s.zone.onDragLeave?.(ev('rowDragLeave'));
+      s.zone = over;
+      if (over) over.onDragEnter?.(ev('rowDragEnter'));
+    }
+    if (!over) {
+      s.indicator?.classList.remove('agr-drop-hidden-zone');
+      return false;
+    }
+    over.onDragging?.(ev('rowDragMove'));
+    s.indicator?.classList.add('agr-drop-hidden-zone');
+    return true;
+  }
+
+  /** Where the drop lands, for api.getRowDropPositionIndicator. */
+  private setHighlight(): void {
+    const s = this.session;
+    const g = this.grid;
+    if (!s || !s.started || !s.valid && !s.highlight) {
+      g.setRowDropPositionIndicator({ row: null, dropIndicatorPosition: 'none' });
+      return;
+    }
+    const count = g.getDisplayedRowCount();
+    if (s.position && s.dropTarget) g.setRowDropPositionIndicator({ row: s.dropTarget, dropIndicatorPosition: s.position });
+    else if (s.insertion != null && s.insertion >= count) g.setRowDropPositionIndicator({ row: g.getDisplayedRowAtIndex(count - 1) ?? null, dropIndicatorPosition: 'below' });
+    else if (s.insertion != null) g.setRowDropPositionIndicator({ row: g.getDisplayedRowAtIndex(s.insertion) ?? null, dropIndicatorPosition: 'above' });
   }
 
   private positionGhost(x: number, y: number): void {
@@ -175,7 +329,7 @@ export class RowDragController<T> {
     ghost.style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y - 18)}px)`;
   }
 
-  private updateTarget(clientY: number): void {
+  private updateTarget(clientY: number, pointerEvent: PointerEvent | null = null): void {
     const s = this.session!;
     const g = this.grid;
     const rect = g.eBody.getBoundingClientRect();
@@ -196,11 +350,73 @@ export class RowDragController<T> {
     if (y > g.rowTop(count)) insertion = count;
     idx = Math.min(idx, count - 1);
     s.insertion = insertion;
-    const reason = this.blockedReason();
-    const sameSpot = s.nodes.length === 1 && (insertion === s.fromIndex || insertion === s.fromIndex + 1);
+    let reason = this.blockedReason();
+    let sameSpot = s.nodes.length === 1 && (insertion === s.fromIndex || insertion === s.fromIndex + 1);
+    // gridOptions.isRowValidDropPosition: refuse the drop, or choose the rows, target and position
+    s.position = undefined;
+    s.dropTarget = null;
+    s.highlight = false;
+    const check = g.options.isRowValidDropPosition;
+    if (check && !reason) {
+      const overNode = count && y >= 0 && y <= g.rowTop(count) ? g.getDisplayedRowAtIndex(idx) ?? undefined : undefined;
+      const atEnd = insertion >= count;
+      const target = atEnd ? g.getDisplayedRowAtIndex(count - 1) ?? null : g.getDisplayedRowAtIndex(insertion) ?? null;
+      const position: 'above' | 'below' = atEnd ? 'below' : 'above';
+      const overTop = overNode ? g.rowTop(idx) : 0;
+      const overH = overNode ? g.rowTop(idx + 1) - overTop : 0;
+      const pointerPos = !overNode ? 'none' : y - overTop < overH / 2 ? 'above' : 'below';
+      let res: unknown;
+      try {
+        res = check({
+          draggingEvent: pointerEvent ? { event: pointerEvent, x: (s.lastX ?? 0) - rect.left, y, vDirection: null, hDirection: null } : null,
+          rowDragManaged: !!g.options.rowDragManaged,
+          suppressMoveWhenRowDragging: !!g.options.suppressMoveWhenRowDragging,
+          sameGrid: true,
+          withinGrid: true,
+          rootNode: g.clientModel.root,
+          y,
+          moved: !sameSpot,
+          overNode,
+          overIndex: overNode ? idx : -1,
+          pointerPos,
+          position,
+          source: s.nodes[0],
+          target,
+          newParent: target?.parent ?? null,
+          rows: s.nodes,
+          allowed: !sameSpot,
+          api: g,
+          context: g.options.context,
+        } as never);
+      } catch (err) {
+        console.error('Aurum Grid: isRowValidDropPosition threw', err);
+      }
+      if (res === false || (res && typeof res === 'object' && ((res as { allowed?: boolean }).allowed === false || (res as { position?: string }).position === 'none' || ((res as { rows?: unknown[] }).rows && !(res as { rows: unknown[] }).rows.length)))) {
+        reason = g.t('dropNotAllowed', 'This position is not allowed');
+        s.highlight = !!(res && typeof res === 'object' && (res as { highlight?: boolean }).highlight);
+      } else if (res && typeof res === 'object') {
+        const r = res as { rows?: RowNode<T>[] | null; position?: 'above' | 'below' | 'inside'; target?: RowNode<T> | null; highlight?: boolean };
+        if (r.rows?.length) s.nodes = r.rows;
+        const t = r.target ?? target;
+        if (r.position && t) {
+          s.position = r.position;
+          s.dropTarget = t;
+          const ti = t.rowIndex ?? insertion;
+          if (r.position === 'above') insertion = ti;
+          else if (r.position === 'below') insertion = ti + 1;
+          s.insertion = insertion;
+        }
+        s.highlight = !!r.highlight;
+        sameSpot = s.nodes.length === 1 && (insertion === s.fromIndex || insertion === s.fromIndex + 1) && s.position !== 'inside';
+      }
+    }
     s.valid = !reason && !sameSpot;
     s.reason = reason ?? (sameSpot ? CURRENT : '');
+    this.setHighlight();
     const ind = s.indicator!;
+    // unmanaged dragging shows no drop line unless isRowValidDropPosition asks for one (highlight)
+    ind.classList.toggle('agr-drop-hidden', !g.options.rowDragManaged && !s.highlight);
+    ind.classList.toggle('agr-drop-inside', s.position === 'inside');
     ind.style.top = `${g.rowTop(insertion) - 2}px`;
     ind.classList.toggle('agr-drop-invalid', !!reason);
     ind.classList.toggle('agr-drop-neutral', !reason && sameSpot);
@@ -220,7 +436,20 @@ export class RowDragController<T> {
     }
     s.ghost?.classList.toggle('agr-ghost-invalid', !!reason);
     g.eRoot.classList.toggle('agr-drop-not-allowed', !!reason);
-    g.dispatch('rowDragMove', { node: s.nodes[0], overIndex: insertion, valid: s.valid } as never);
+    const img = s.image?.instance as { setIcon?(name: string | null, shake: boolean): void } | null | undefined;
+    img?.setIcon?.(reason ? 'notAllowed' : 'move', false);
+    const overNode = g.getDisplayedRowAtIndex(Math.min(insertion, count - 1)) ?? undefined;
+    g.dispatch('rowDragMove', { node: s.nodes[0], nodes: s.nodes, overIndex: insertion, overNode, y, vDirection: null, valid: s.valid, event: pointerEvent } as never);
+    // managed dragging moves the rows as the pointer moves (unless suppressMoveWhenRowDragging)
+    if (s.valid && g.options.rowDragManaged && !g.options.suppressMoveWhenRowDragging && s.position !== 'inside' && !(g.getRowGroupColumns().length && g.options.rowDragRegroup)) {
+      this.moveNodes(s.nodes, insertion, s.fromIndex, true);
+      s.movedLive = true;
+      s.fromIndex = s.nodes[0].rowIndex ?? s.fromIndex;
+      s.valid = false;
+      s.reason = CURRENT;
+      ind.classList.add('agr-drop-neutral');
+      (ind.firstElementChild as HTMLElement).textContent = g.t('currentPosition', 'Current position');
+    }
   }
 
   private autoScroll(): void {
@@ -255,19 +484,40 @@ export class RowDragController<T> {
     }
     if (s.scrollRaf != null) cancelAnimationFrame(s.scrollRaf);
     s.ghost?.remove();
+    s.image?.destroy();
     s.indicator?.remove();
     const g = this.grid;
     g.eRoot.classList.remove('agr-row-dragging-active', 'agr-drop-not-allowed');
     this.session = null;
     if (!s.started) return;
+    g.setRowDropPositionIndicator({ row: null, dropIndicatorPosition: 'none' });
     for (const n of s.nodes) g.refreshRowCells(n);
+    const zoneEvent = (type: RowDragZoneEvent['type']): RowDragZoneEvent => ({
+      type, node: s.nodes[0], nodes: s.nodes, event: null, x: s.lastX ?? 0, y: s.lastClientY, vDirection: null,
+      overIndex: -1, overNode: undefined, api: g, context: g.options.context, sourceApi: g,
+    });
+    if (s.zone) {
+      // dropped on (or cancelled over) a drop zone outside the grid
+      if (cancel) s.zone.onDragCancel?.(zoneEvent('rowDragCancel'));
+      else s.zone.onDragStop?.(zoneEvent('rowDragEnd'));
+      if (s.movedLive && s.originalOrder) this.restoreOrder(s.originalOrder);
+      return;
+    }
     if (cancel || s.insertion == null) {
-      g.dispatch('rowDragCancel', { node: s.nodes[0] });
+      if (s.movedLive && s.originalOrder) this.restoreOrder(s.originalOrder);
+      g.dispatch('rowDragCancel', { node: s.nodes[0], nodes: s.nodes });
       g.announce(g.t('moveCancelled', 'Move cancelled'));
       return;
     }
     if (!g.options.rowDragManaged) {
-      g.dispatch('rowDragEnd', { node: s.nodes[0], nodes: s.nodes, overIndex: s.insertion, fromIndex: s.fromIndex } as never, g.options.onRowDragEnd);
+      const overNode = g.getDisplayedRowAtIndex(Math.min(s.insertion, g.getDisplayedRowCount() - 1)) ?? undefined;
+      g.dispatch('rowDragEnd', { node: s.nodes[0], nodes: s.nodes, overIndex: s.insertion, overNode, fromIndex: s.fromIndex } as never, g.options.onRowDragEnd);
+      return;
+    }
+    if (s.movedLive) {
+      const at = s.nodes[0].rowIndex ?? s.fromIndex;
+      g.dispatch('rowDragEnd', { node: s.nodes[0], nodes: s.nodes, overIndex: at, overNode: s.nodes[0], toIndex: at } as never, g.options.onRowDragEnd);
+      g.announce(g.t('movedToPosition', 'Moved to position {0}', [at + 1]));
       return;
     }
     if (!s.valid) {
@@ -321,10 +571,16 @@ export class RowDragController<T> {
     return true;
   }
 
-  /** Move nodes so they land before displayed row `insertion`. */
-  moveNodes(nodes: RowNode<T>[], insertion: number, fromIndex: number): void {
+  /** Put the rows back in the order they had before a live move (Escape, or a drop outside). */
+  private restoreOrder(order: RowNode<T>[]): void {
+    this.grid.clientModel.setLeafOrder(order);
+    this.grid.refreshModel();
+  }
+
+  /** Move nodes so they land before displayed row `insertion`. `quiet`: a live move while dragging (no event yet). */
+  moveNodes(nodes: RowNode<T>[], insertion: number, fromIndex: number, quiet = false): void {
     const g = this.grid;
-    if (g.getRowGroupColumns().length && g.options.rowDragRegroup && this.regroup(nodes, insertion)) return;
+    if (!quiet && g.getRowGroupColumns().length && g.options.rowDragRegroup && this.regroup(nodes, insertion)) return;
     const pageOffset = g.options.pagination ? g.paginationGetCurrentPage() * g.paginationGetPageSize() : 0;
     const target = pageOffset + insertion;
     const before = nodes.filter((n) => n.sourceIndex < target).length;
@@ -332,6 +588,7 @@ export class RowDragController<T> {
     g.clientModel.moveLeaves(nodes, toIndex);
     g.logAudit({ action: 'rowMove', rowId: nodes[0].id, detail: `${fromIndex} → ${toIndex - pageOffset}` });
     g.refreshModel();
+    if (quiet) return;
     const newIndex = nodes[0].rowIndex ?? toIndex - pageOffset;
     const focus = g.getFocusedCell();
     if (focus) g.setFocusedCell(newIndex, focus.colId);
@@ -345,7 +602,7 @@ export class RowDragController<T> {
     if (!(e.altKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))) return false;
     const f = g.getFocusedCell();
     const hasHandle = g.getAllDisplayedColumns().some((c) => c.colDef.rowDrag);
-    if (!f || f.rowIndex < 0 || !hasHandle || !g.options.rowDragManaged) return false;
+    if (!f || f.rowIndex < 0 || !hasHandle || !g.options.rowDragManaged || g.options.suppressRowDrag) return false;
     e.preventDefault();
     const reason = this.blockedReason();
     if (reason) {

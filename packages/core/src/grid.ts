@@ -25,7 +25,7 @@ import { applyThemeVars, resolveTheme, themeToCssVars, type GridTheme } from './
 import { createComponent, type ComponentHandle } from './components.js';
 import { translate } from './locale.js';
 import { inferColumnDefs } from './auto-columns.js';
-import { RowDragController } from './row-drag.js';
+import { RowDragController, type RowDropZoneParams } from './row-drag.js';
 import { toCsv, toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } from './export.js';
 import {
   h, icon, iconFromMarkup, templateFromMarkup, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
@@ -38,7 +38,7 @@ import type {
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
   HeaderComponentParams, IFilter, FilterComponentParams, GridComponent, StatusPanelDef, ShowValuesAs,
   QuickAccessItem, QuickAccessBuiltIn, CellNote, Note, DetailGridInfo, AggFuncParams, RowSelectionOptions,
-  ColumnFilterDef, FilterHandler, FilterHandlerParams, FilterAction,
+  ColumnFilterDef, FilterHandler, FilterHandlerParams, FilterAction, RowDropPositionIndicator,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -3872,6 +3872,38 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       },
       getModelAsString: (m) => (m ? describeFilter(col.headerName, m as ColumnFilterModel) : ''),
     };
+  }
+
+  /* ---- row drop zones and the drop position indicator (AG Grid) ---- */
+
+  private dropIndicator: RowDropPositionIndicator<T> = { row: null, dropIndicatorPosition: 'none' };
+
+  /** Rows dragged from this grid can be dropped on another element (or grid: pass its getRowDropZoneParams()). */
+  addRowDropZone(params: RowDropZoneParams): void {
+    this.rowDrag.addZone(params);
+  }
+  removeRowDropZone(params: RowDropZoneParams): void {
+    this.rowDrag.removeZone(params);
+  }
+  /** Params that make this grid a drop zone for rows dragged from another grid. */
+  getRowDropZoneParams(events?: Partial<Omit<RowDropZoneParams, 'getContainer'>>): RowDropZoneParams {
+    return this.rowDrag.zoneParamsForThisGrid(events);
+  }
+  /** The row and position the drop indicator shows. */
+  getRowDropPositionIndicator(): RowDropPositionIndicator<T> {
+    return { ...this.dropIndicator };
+  }
+  /** Show the drop indicator above, below or inside a row ('none', null or false clears it). */
+  setRowDropPositionIndicator(params: { row: RowNode<T> | null | undefined; dropIndicatorPosition: RowDropPositionIndicator<T>['dropIndicatorPosition'] | null | false }): void {
+    const prev = this.dropIndicator.row;
+    const pos = params.dropIndicatorPosition;
+    this.dropIndicator = params.row && pos && pos !== 'none' ? { row: params.row, dropIndicatorPosition: pos } : { row: null, dropIndicatorPosition: 'none' };
+    if (prev && prev !== this.dropIndicator.row) this.refreshRowClass(prev);
+    if (this.dropIndicator.row) this.refreshRowClass(this.dropIndicator.row);
+  }
+  private refreshRowClass(node: RowNode<T>): void {
+    const r = this.renderedRows.get(node.id);
+    if (r) r.el.className = this.rowClasses(node, r.index);
   }
 
   /** Filter models changed in a filter with an Apply button, not applied yet. */
@@ -8573,6 +8605,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         vp.focus({ preventScroll: true });
       }
       this.setFocusedCell(hit.index, hit.colId, false);
+      // rowDragEntireRow: the press may become a row drag once the pointer moves (not with cell selection)
+      const o = this.options;
+      if (o.rowDragEntireRow && !o.suppressRowDrag && !o.cellSelection && !hit.node.group && !hit.node.detail
+        && !(e.target as HTMLElement).closest('input,select,button,textarea,a,.agr-row-drag-handle')) {
+        const rowEl = (e.target as HTMLElement).closest<HTMLElement>('.agr-row');
+        if (rowEl) this.rowDrag.startFromRow(e as PointerEvent, hit.node, rowEl);
+      }
     });
     on(this.eBody, 'mouseover', (e) => {
       const hit = cellFrom(e);
@@ -8893,6 +8932,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (node.detail) cls.push('agr-row-detail');
     if (this.userPinned.has(node.id)) cls.push('agr-row-pinned-source');
     if (this.rowDrag.isDragging(node)) cls.push('agr-row-drag-source');
+    if (this.dropIndicator.row === node && this.dropIndicator.dropIndicatorPosition !== 'none') cls.push(`agr-row-drop-${this.dropIndicator.dropIndicatorPosition}`);
     if (this.focused?.rowIndex === i) cls.push('agr-row-focus');
     const rc = this.options.rowClass;
     if (rc) cls.push(...(Array.isArray(rc) ? rc : [rc]));
@@ -9349,7 +9389,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const kids: Node[] = [];
 
     // prefixes
-    if (this.flagFor(def.rowDrag, params) && !node.group) kids.push(this.rowDrag.createHandle(node, col));
+    if (this.flagFor(def.rowDrag, params) && !node.group && !this.options.suppressRowDrag) kids.push(this.rowDrag.createHandle(node, col));
     // colDef.dndSource: a native drag handle (drag the row to anywhere on the page)
     if (!node.group && col.isDndSource(node)) {
       const grip = h('span', { class: 'agr-dnd-source', draggable: 'true', role: 'button', tabindex: '-1', 'aria-label': this.t('dragRow', 'Drag row') }, [icon('grip', 14)]);

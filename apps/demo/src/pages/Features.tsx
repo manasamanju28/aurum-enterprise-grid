@@ -150,7 +150,7 @@ function RowDragExample() {
     <Example title="Row dragging" controls={<Btn onClick={() => api?.setSortModel([{ colId: 'points', sort: 'desc' }])}>Sort by points (blocks dragging)</Btn>}
       note="Grab ⋮⋮ and drag: a solid preview follows the pointer and a labelled line shows where the row will land. While sorted, the drop target turns red and explains why. Keyboard: focus a row and press Alt+Shift+↑/↓. Escape cancels a drag.">
       <div style={{ height: 300 }}>
-        <GridView<Item> autoSizeStrategy={FIT} height="100%" rowData={rows} getRowId={({ data }) => data.id} rowDragManaged onReady={setApi}
+        <GridView<Item> autoSizeStrategy={FIT} height="100%" rowData={rows} getRowId={({ data }) => data.id} rowDragManaged suppressMoveWhenRowDragging onReady={setApi}
           columnDefs={[{ field: 'task', rowDrag: true, width: 260 }, { field: 'owner', width: 120 }, { field: 'points', type: 'numericColumn', width: 110 }]}
           onRowDragEnd={(e) => setOrder(e.api.getRowData().map((r) => r.id))} />
       </div>

@@ -233,6 +233,12 @@ export interface GridApi<T = any> {
   // custom filters, localisation, headers
   /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
   getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
+  // row drop zones and the drop indicator
+  addRowDropZone(params: import('./row-drag.js').RowDropZoneParams): void;
+  removeRowDropZone(params: import('./row-drag.js').RowDropZoneParams): void;
+  getRowDropZoneParams(events?: Partial<Omit<import('./row-drag.js').RowDropZoneParams, 'getContainer'>>): import('./row-drag.js').RowDropZoneParams;
+  getRowDropPositionIndicator(): import('./types.js').RowDropPositionIndicator<T>;
+  setRowDropPositionIndicator(params: { row: RowNode<T> | null | undefined; dropIndicatorPosition: import('./types.js').RowDropPosition | null | false }): void;
   /** The column's filter handler: yours (colDef.filter = { handler | doesFilterPass }) or one wrapping a built-in filter. */
   getColumnFilterHandler(colKey: string | import('./column.js').Column<T>): import('./types.js').FilterHandler<T> | undefined;
   /** Run a filter button's action ('apply', 'clear', 'reset', 'cancel') for one, some or all columns. */

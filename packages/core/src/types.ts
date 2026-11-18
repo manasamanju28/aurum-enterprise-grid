@@ -1268,6 +1268,20 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   embedFullWidthRows?: boolean;
 
   rowDragManaged?: boolean;
+  /** Turn row dragging off (handles are not shown). */
+  suppressRowDrag?: boolean;
+  /** Drag a row from anywhere on it, not only the handle (not with cell selection). */
+  rowDragEntireRow?: boolean;
+  /** Dragging a selected row drags all the selected rows. */
+  rowDragMultiRow?: boolean;
+  /** Your drag image component: given { dragSource, api, context }; setIcon(name, shake) and setLabel(text) are called as it moves. */
+  dragAndDropImageComponent?: GridComponent<Record<string, unknown>>;
+  dragAndDropImageComponentParams?: Record<string, unknown>;
+  /**
+   * Decide where dragged rows may drop: return false to refuse, or { allowed, rows, position ('above' | 'below' | 'inside' | 'none'),
+   * target, newParent, highlight }.
+   */
+  isRowValidDropPosition?: (params: IsRowValidDropPositionParams<T>) => boolean | IsRowValidDropPositionResult<T> | null;
   /** The text shown while dragging rows (colDef.rowDragText for one column). */
   rowDragText?: (params: { rowNode: RowNode<T>; rowNodes?: RowNode<T>[]; columns?: Column<T>[]; defaultTextValue: string }, dragItemCount: number) => string;
   /** Your own groupHierarchy parts by name: a column definition whose valueGetter works out the part (e.g. a fiscal week). */
@@ -1656,6 +1670,47 @@ export interface StatusPanelDef {
 }
 
 /** Options for a column's filter. */
+export type RowDropPosition = 'above' | 'below' | 'inside' | 'none';
+
+export interface IsRowValidDropPositionParams<T = any> {
+  draggingEvent: { event: MouseEvent; x: number; y: number; vDirection: 'up' | 'down' | null; hDirection: 'left' | 'right' | null } | null;
+  rowDragManaged: boolean;
+  suppressMoveWhenRowDragging: boolean;
+  sameGrid: boolean;
+  withinGrid: boolean;
+  rootNode: RowNode<T>;
+  /** Pixels from the top of the first row. */
+  y: number;
+  moved: boolean;
+  overNode: RowNode<T> | undefined;
+  overIndex: number;
+  pointerPos: RowDropPosition;
+  position: RowDropPosition;
+  source: RowNode<T>;
+  target: RowNode<T> | null;
+  newParent: RowNode<T> | null;
+  rows: RowNode<T>[];
+  allowed: boolean;
+  api: import('./api.js').GridApi<T>;
+  context: unknown;
+}
+
+export interface IsRowValidDropPositionResult<T = any> {
+  rows?: RowNode<T>[] | null;
+  position?: RowDropPosition;
+  newParent?: RowNode<T> | null;
+  target?: RowNode<T> | null;
+  allowed?: boolean;
+  highlight?: boolean;
+  changed?: boolean;
+}
+
+/** api.get/setRowDropPositionIndicator. */
+export interface RowDropPositionIndicator<T = any> {
+  row: RowNode<T> | null;
+  dropIndicatorPosition: RowDropPosition;
+}
+
 /** Filter buttons and actions (filterParams.buttons, api.doFilterAction). */
 export type FilterAction = 'apply' | 'clear' | 'reset' | 'cancel';
 

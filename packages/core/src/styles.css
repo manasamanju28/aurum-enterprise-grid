@@ -311,6 +311,11 @@
 .agr-drop-invalid { background: repeating-linear-gradient(90deg, var(--agr-danger) 0 10px, transparent 10px 16px); }
 .agr-drop-neutral, .agr-drop-neutral::before { background: var(--agr-muted); }
 .agr-drop-neutral .agr-drop-label { background: var(--agr-muted); color: var(--agr-bg); }
+.agr-drop-indicator.agr-drop-hidden, .agr-drop-indicator.agr-drop-hidden-zone { display: none; }
+.agr-row.agr-row-drop-above { box-shadow: inset 0 2px 0 var(--agr-accent); }
+.agr-row.agr-row-drop-below { box-shadow: inset 0 -2px 0 var(--agr-accent); }
+.agr-row.agr-row-drop-inside { box-shadow: inset 0 0 0 2px var(--agr-accent); }
+.agr-drag-ghost-custom { padding: 0; background: none; border: 0; box-shadow: none; }
 
 /* ---------- panels ---------- */
 .agr-group-panel {

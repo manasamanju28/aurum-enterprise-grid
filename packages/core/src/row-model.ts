@@ -219,6 +219,20 @@ export class ClientRowModel<T = any> {
     this.reindexSource();
   }
 
+  /** The leaf rows in their current order (a copy). */
+  leafOrder(): RowNode<T>[] {
+    return this.leaves.slice();
+  }
+
+  /** Put leaf rows back in a saved order; rows added since keep their place at the end. */
+  setLeafOrder(order: RowNode<T>[]): void {
+    const live = new Set(this.leaves);
+    const kept = order.filter((n) => live.has(n));
+    const seen = new Set(kept);
+    this.leaves = [...kept, ...this.leaves.filter((n) => !seen.has(n))];
+    this.reindexSource();
+  }
+
   private reindexSource(): void {
     this.leaves.forEach((n, i) => (n.sourceIndex = i));
   }

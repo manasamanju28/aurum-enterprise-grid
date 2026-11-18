@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 389 | 0 | 0 | 59 |
+| Grid options | 448 | 395 | 0 | 0 | 53 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 235 | 0 | 0 | 30 |
+| Grid API | 265 | 240 | 0 | 0 | 25 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 110 | 0 | 0 | 4 |
@@ -205,13 +205,13 @@ Every public option, column property, API method, row-node member, column method
 | `rowDragManaged` | ✓ |  |
 | `refreshAfterGroupEdit` | ✓ |  |
 | `rowDragInsertDelay` | ✗ missing |  |
-| `suppressRowDrag` | ✗ missing |  |
+| `suppressRowDrag` | ✓ |  |
 | `suppressMoveWhenRowDragging` | ✓ |  |
-| `rowDragEntireRow` | ✗ missing |  |
-| `rowDragMultiRow` | ✗ missing |  |
+| `rowDragEntireRow` | ✓ |  |
+| `rowDragMultiRow` | ✓ |  |
 | `rowDragText` | ✓ |  |
-| `dragAndDropImageComponent` | ✗ missing |  |
-| `dragAndDropImageComponentParams` | ✗ missing |  |
+| `dragAndDropImageComponent` | ✓ |  |
+| `dragAndDropImageComponentParams` | ✓ |  |
 | `fullWidthCellRenderer` | ✓ |  |
 | `fullWidthCellRendererParams` | ✓ |  |
 | `embedFullWidthRows` | ✓ |  |
@@ -469,7 +469,7 @@ Every public option, column property, API method, row-node member, column method
 | `onRowDragLeave` | ✓ |  |
 | `onRowDragEnd` | ✓ |  |
 | `onRowDragCancel` | ✓ |  |
-| `isRowValidDropPosition` | ✗ missing |  |
+| `isRowValidDropPosition` | ✓ |  |
 | `onRowResizeStarted` | ✓ |  |
 | `onRowResizeEnded` | ✓ |  |
 | `onColumnRowGroupChanged` | ✓ |  |
@@ -767,11 +767,11 @@ Every public option, column property, API method, row-node member, column method
 | `getSizesForCurrentTheme` | ✓ |  |
 | `getCellRendererInstances` | ✓ |  |
 | `flashCells` | ✓ |  |
-| `addRowDropZone` | ✗ missing |  |
-| `removeRowDropZone` | ✗ missing |  |
-| `getRowDropZoneParams` | ✗ missing |  |
-| `getRowDropPositionIndicator` | ✗ missing |  |
-| `setRowDropPositionIndicator` | ✗ missing |  |
+| `addRowDropZone` | ✓ |  |
+| `removeRowDropZone` | ✓ |  |
+| `getRowDropZoneParams` | ✓ |  |
+| `getRowDropPositionIndicator` | ✓ |  |
+| `setRowDropPositionIndicator` | ✓ |  |
 | `sizeColumnsToFit` | ✓ |  |
 | `autoSizeColumns` | ✓ |  |
 | `autoSizeAllColumns` | ✓ |  |
