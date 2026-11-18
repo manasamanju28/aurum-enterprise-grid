@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 416 | 0 | 0 | 32 |
+| Grid options | 448 | 428 | 0 | 0 | 20 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 240 | 0 | 0 | 25 |
+| Grid API | 265 | 247 | 0 | 0 | 18 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 110 | 0 | 0 | 4 |
@@ -259,17 +259,17 @@ Every public option, column property, API method, row-node member, column method
 | `datasource` | ✓ |  |
 | `cacheOverflowSize` | ✓ |  |
 | `infiniteInitialRowCount` | ✓ |  |
-| `serverSideInitialRowCount` | ✗ missing |  |
-| `suppressServerSideFullWidthLoadingRow` | ✗ missing |  |
+| `serverSideInitialRowCount` | ✓ |  |
+| `suppressServerSideFullWidthLoadingRow` | ✓ |  |
 | `cacheBlockSize` | ✓ |  |
-| `maxBlocksInCache` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
-| `maxConcurrentDatasourceRequests` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
-| `blockLoadDebounceMillis` | ✗ not working yet | Typed, not working yet: works for the infinite row model; server-side row model still to do |
-| `purgeClosedRowNodes` | ✗ missing |  |
+| `maxBlocksInCache` | ✓ |  |
+| `maxConcurrentDatasourceRequests` | ✓ |  |
+| `blockLoadDebounceMillis` | ✓ |  |
+| `purgeClosedRowNodes` | ✓ |  |
 | `serverSideDatasource` | ✓ |  |
-| `serverSideSortAllLevels` | ✗ missing |  |
-| `serverSideEnableClientSideSort` | ✗ missing |  |
-| `serverSideOnlyRefreshFilteredGroups` | ✗ missing |  |
+| `serverSideSortAllLevels` | ✓ |  |
+| `serverSideEnableClientSideSort` | ✓ |  |
+| `serverSideOnlyRefreshFilteredGroups` | ✓ |  |
 | `serverSidePivotResultFieldSeparator` | ✓ |  |
 | `viewportDatasource` | ✓ |  |
 | `viewportRowModelPageSize` | ✓ |  |
@@ -358,15 +358,15 @@ Every public option, column property, API method, row-node member, column method
 | `getGroupRowAgg` | ✓ |  |
 | `isGroupOpenByDefault` | ✓ |  |
 | `isMasterOpenByDefault` | ✓ |  |
-| `ssrmExpandAllAffectsAllRows` | ✗ missing |  |
+| `ssrmExpandAllAffectsAllRows` | ✓ |  |
 | `initialGroupOrderComparator` | ✓ |  |
 | `processPivotResultColDef` | ✓ |  |
 | `processPivotResultColGroupDef` | ✓ |  |
 | `getDataPath` | ✓ |  |
 | `getChildCount` | ✓ |  |
-| `getServerSideGroupLevelParams` | ✗ missing |  |
+| `getServerSideGroupLevelParams` | ✓ |  |
 | `isServerSideGroupOpenByDefault` | ✓ |  |
-| `isApplyServerSideTransaction` | ✗ missing |  |
+| `isApplyServerSideTransaction` | ✓ |  |
 | `isServerSideGroup` | ✓ |  |
 | `getServerSideGroupKey` | ✓ |  |
 | `getBusinessKeyForNode` | ✓ |  |
@@ -716,9 +716,9 @@ Every public option, column property, API method, row-node member, column method
 | `selectAll` | ✓ |  |
 | `deselectAll` | ✓ |  |
 | `selectAllFiltered` (deprecated) | ✓ |  |
-| `deselectAllFiltered` (deprecated) | ✗ missing |  |
-| `selectAllOnCurrentPage` (deprecated) | ✗ missing |  |
-| `deselectAllOnCurrentPage` (deprecated) | ✗ missing |  |
+| `deselectAllFiltered` (deprecated) | ✓ |  |
+| `selectAllOnCurrentPage` (deprecated) | ✓ |  |
+| `deselectAllOnCurrentPage` (deprecated) | ✓ |  |
 | `getSelectedNodes` | ✓ |  |
 | `getSelectedRows` | ✓ |  |
 | `redrawRows` | ✓ |  |
@@ -877,7 +877,7 @@ Every public option, column property, API method, row-node member, column method
 | `applyTransaction` | ✓ |  |
 | `applyTransactionAsync` | ✓ |  |
 | `flushAsyncTransactions` | ✓ |  |
-| `getBestCostNodeSelection` | ✗ missing |  |
+| `getBestCostNodeSelection` | ✓ |  |
 | `isRowDataEmpty` | ✓ |  |
 | `isSideBarVisible` | ✓ |  |
 | `setSideBarVisible` | ✓ |  |
@@ -893,7 +893,7 @@ Every public option, column property, API method, row-node member, column method
 | `getStatusPanel` | ✓ |  |
 | `refreshInfiniteCache` | ✓ |  |
 | `purgeInfiniteCache` | ✓ |  |
-| `getInfiniteRowCount` (deprecated) | ✗ missing |  |
+| `getInfiniteRowCount` (deprecated) | ✓ |  |
 | `getDataAsCsv` | ✓ |  |
 | `exportDataAsCsv` | ✓ |  |
 | `setRowGroupColumns` | ✓ |  |
@@ -920,15 +920,15 @@ Every public option, column property, API method, row-node member, column method
 | `addCellRange` | ✓ |  |
 | `clearRangeSelection` (deprecated) | ✓ |  |
 | `clearCellSelection` | ✓ |  |
-| `getServerSideSelectionState` | ✗ missing |  |
-| `setServerSideSelectionState` | ✗ missing |  |
+| `getServerSideSelectionState` | ✓ |  |
+| `setServerSideSelectionState` | ✓ |  |
 | `applyServerSideTransaction` | ✓ |  |
 | `applyServerSideTransactionAsync` | ✓ |  |
-| `applyServerSideRowData` | ✗ missing |  |
-| `retryServerSideLoads` | ✗ missing |  |
-| `flushServerSideAsyncTransactions` | ✗ missing |  |
+| `applyServerSideRowData` | ✓ |  |
+| `retryServerSideLoads` | ✓ |  |
+| `flushServerSideAsyncTransactions` | ✓ |  |
 | `refreshServerSide` | ✓ |  |
-| `getServerSideGroupLevelState` | ✗ missing |  |
+| `getServerSideGroupLevelState` | ✓ |  |
 | `showContextMenu` | ✓ |  |
 | `showColumnChooser` | ✓ |  |
 | `hideColumnChooser` | ✓ |  |

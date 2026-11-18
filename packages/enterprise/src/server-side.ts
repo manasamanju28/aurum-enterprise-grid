@@ -3,6 +3,7 @@
  */
 import {
   RowNode,
+  defaultCompare,
   type ColumnVO,
   type GridModule,
   type IServerSideDatasource,
@@ -19,6 +20,8 @@ interface Block<T> {
   /** Set while a loaded block is being reloaded in place: old rows stay on screen. */
   reloading?: boolean;
   error?: unknown;
+  /** When the block was last shown (maxBlocksInCache drops the least recently shown). */
+  lastAccess?: number;
 }
 
 /** One block cache: the top level, or the children of one expanded group. */
@@ -31,20 +34,29 @@ class Store<T> {
   /** refreshServerSide is waiting on this store: storeRefreshed fires when its blocks are loaded */
   refreshing = false;
 
+  /** groupLevelInfo the server sent with this level's rows. */
+  info: unknown = undefined;
+  /** Rows to show before the first load (serverSideInitialRowCount at the top level). */
+  initialCount: number | null = null;
+
   constructor(
     readonly id: string,
     readonly level: number,
     readonly groupKeys: string[],
     readonly parentNode: RowNode<T>,
+    /** cacheBlockSize, or getServerSideGroupLevelParams().cacheBlockSize for this level */
+    readonly blockSize: number,
+    /** maxBlocksInCache for this level (undefined: no limit) */
+    readonly maxBlocks: number | undefined,
   ) {}
 
-  rowCount(blockSize: number): number {
+  rowCount(blockSize: number = this.blockSize): number {
     if (this.lastRow != null) return this.lastRow;
-    if (this.maxLoaded === 0) return this.level === 0 ? blockSize : 1;
+    if (this.maxLoaded === 0) return this.initialCount ?? (this.level === 0 ? blockSize : 1);
     return this.maxLoaded + blockSize;
   }
 
-  loadedNode(index: number, blockSize: number): RowNode<T> | undefined {
+  loadedNode(index: number, blockSize: number = this.blockSize): RowNode<T> | undefined {
     const b = Math.floor(index / blockSize);
     const block = this.blocks.get(b);
     if (!block || (block.state !== 'loaded' && !block.reloading)) return undefined;
@@ -97,8 +109,22 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
   private total = 0;
   private inFlight = 0;
   private queue: Array<{ store: Store<T>; block: number }> = [];
-  private maxConcurrent = 2;
   private epoch = 0;
+  private tick = 0;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** expandAll / collapseAll with ssrmExpandAllAffectsAllRows: the state groups loaded later take. */
+  private expandAllState: boolean | null = null;
+  /** Groups the user closed (they stay closed when expandAllState / isServerSideGroupOpenByDefault would open them). */
+  private collapsedIds = new Set<string>();
+  /** The sort and filter the rows were last loaded with (to work out which levels a change affects). */
+  private lastSort: Array<{ colId: string; sort: string }> = [];
+  private lastFilter: Record<string, unknown> = {};
+
+  /** maxConcurrentDatasourceRequests (default 2; -1: no limit). */
+  private get maxConcurrent(): number {
+    const m = this.host.options.maxConcurrentDatasourceRequests ?? 2;
+    return m < 0 ? Number.POSITIVE_INFINITY : Math.max(1, m);
+  }
 
   constructor(private host: ServerSideHost<T>) {
     this.root = this.makeRoot();
@@ -108,9 +134,31 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     const top = new RowNode<T>('ROOT_NODE_ID');
     top.level = -1;
     top.expanded = true;
-    const s = new Store<T>('', 0, [], top);
+    const p = this.levelParams(0, undefined);
+    const s = new Store<T>('', 0, [], top, p.cacheBlockSize, p.maxBlocksInCache);
+    // serverSideInitialRowCount: loading rows shown at the top level before the first block arrives
+    const init = this.host.options.serverSideInitialRowCount;
+    if (init != null && init >= 0) s.initialCount = init;
     this.stores.set('', s);
     return s;
+  }
+
+  /** cacheBlockSize and maxBlocksInCache for a level: gridOptions, or getServerSideGroupLevelParams. */
+  private levelParams(level: number, parentRowNode: RowNode<T> | undefined): { cacheBlockSize: number; maxBlocksInCache: number | undefined } {
+    const o = this.host.options;
+    let p: { cacheBlockSize?: number; maxBlocksInCache?: number } = {};
+    if (o.getServerSideGroupLevelParams) {
+      try {
+        p = o.getServerSideGroupLevelParams({
+          level, parentRowNode, rowGroupColumns: this.host.getRowGroupCols(), pivotColumns: this.host.getPivotCols(),
+          pivotMode: this.host.isPivotMode(), api: this.host.api, context: o.context,
+        } as never) ?? {};
+      } catch (err) {
+        console.error('Aurum Grid: getServerSideGroupLevelParams threw', err);
+      }
+    }
+    const max = p.maxBlocksInCache ?? o.maxBlocksInCache;
+    return { cacheBlockSize: Math.max(1, p.cacheBlockSize ?? o.cacheBlockSize ?? 100), maxBlocksInCache: max != null && max > 0 ? max : undefined };
   }
 
   get blockSize(): number {
@@ -129,14 +177,14 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     let pos = 0;
     const groupDepth = this.host.getRowGroupCols().length;
     const walk = (store: Store<T>) => {
-      const count = store.rowCount(this.blockSize);
+      const count = store.rowCount();
       let from = 0;
       if (store.level < groupDepth || this.treeMode()) {
         const open: Array<{ i: number; node: RowNode<T> }> = [];
         for (const [b, block] of store.blocks) {
           if (block.state !== 'loaded' && !block.reloading) continue;
           block.nodes.forEach((n, j) => {
-            if (n.group && n.expanded) open.push({ i: b * this.blockSize + j, node: n });
+            if (n.group && n.expanded) open.push({ i: b * store.blockSize + j, node: n });
           });
         }
         open.sort((a, c) => a.i - c.i);
@@ -194,9 +242,11 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     const seg = segs[lo];
     const local = seg ? seg.from + (index - seg.start) : index;
     const store = seg?.store ?? this.root;
-    const node = store.loadedNode(local, this.blockSize);
-    const b = Math.floor(local / this.blockSize);
-    if (!store.blocks.has(b)) this.request(store, b);
+    const node = store.loadedNode(local);
+    const b = Math.floor(local / store.blockSize);
+    const block = store.blocks.get(b);
+    if (!block) this.request(store, b);
+    else block.lastAccess = ++this.tick;
     if (node) {
       node.rowIndex = index;
       return node;
@@ -248,7 +298,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     return [...this.stores.values()].map((s) => {
       const blocks: Record<number, string> = {};
       for (const [k, v] of s.blocks) blocks[k] = v.reloading ? 'reloading' : v.state;
-      return { route: [...s.groupKeys], rowCount: s.rowCount(this.blockSize), lastRowKnown: s.lastRow != null, blocks };
+      return { route: [...s.groupKeys], rowCount: s.rowCount(), lastRowKnown: s.lastRow != null, blocks };
     });
   }
 
@@ -257,7 +307,8 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
   private childStore(node: RowNode<T>, parent: Store<T>): Store<T> {
     let s = this.stores.get(node.id);
     if (!s) {
-      s = new Store<T>(node.id, parent.level + 1, [...parent.groupKeys, node.key ?? ''], node);
+      const p = this.levelParams(parent.level + 1, node);
+      s = new Store<T>(node.id, parent.level + 1, [...parent.groupKeys, node.key ?? ''], node, p.cacheBlockSize, p.maxBlocksInCache);
       this.stores.set(node.id, s);
     }
     return s;
@@ -265,13 +316,41 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
 
   /** Call after a group node's `expanded` flag changes. */
   onExpandedChanged(node: RowNode<T>): void {
-    if (node.expanded) this.expandedIds.add(node.id);
-    else this.expandedIds.delete(node.id);
+    if (node.expanded) {
+      this.expandedIds.add(node.id);
+      this.collapsedIds.delete(node.id);
+    } else {
+      this.expandedIds.delete(node.id);
+      this.collapsedIds.add(node.id);
+      // purgeClosedRowNodes: a closed group forgets its rows; they load again when it opens
+      if (this.host.options.purgeClosedRowNodes) this.dropStoresUnder(node);
+    }
     this.invalidate();
+  }
+
+  /** Forget the block caches of a group and of every group below it. */
+  private dropStoresUnder(node: RowNode<T>): void {
+    const own = this.stores.get(node.id);
+    if (!own) return;
+    const route = own.groupKeys;
+    for (const [id, st] of [...this.stores]) {
+      if (st.level === 0) continue;
+      if (st.groupKeys.length >= route.length && route.every((k, i) => st.groupKeys[i] === k)) {
+        st.purge();
+        this.queue = this.queue.filter((q) => q.store !== st);
+        this.stores.delete(id);
+      }
+    }
   }
 
   /** Expand or collapse every loaded group. */
   setAllExpanded(expanded: boolean): void {
+    // ssrmExpandAllAffectsAllRows: groups not loaded yet open (or stay closed) too
+    if (this.host.options.ssrmExpandAllAffectsAllRows) {
+      this.expandAllState = expanded;
+      this.collapsedIds.clear();
+      if (!expanded) this.expandedIds.clear();
+    }
     for (const s of this.stores.values()) {
       for (const n of s.loaded()) {
         if (!n.group) continue;
@@ -295,15 +374,45 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
 
   private request(store: Store<T>, b: number): void {
     if (!this.datasource) return;
-    store.blocks.set(b, { state: 'loading', nodes: [] });
+    store.blocks.set(b, { state: 'loading', nodes: [], lastAccess: ++this.tick });
     this.queue.push({ store, block: b });
+    // blockLoadDebounceMillis: wait until scrolling settles before asking the server
+    const wait = this.host.options.blockLoadDebounceMillis ?? 0;
+    if (wait > 0) {
+      if (this.debounceTimer) clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(() => {
+        this.debounceTimer = null;
+        this.pump();
+      }, wait);
+      return;
+    }
     this.pump();
   }
 
   private pump(): void {
+    if (this.debounceTimer) return;
     while (this.inFlight < this.maxConcurrent && this.queue.length) {
       const { store, block } = this.queue.shift()!;
+      // a block dropped while it waited (purge, maxBlocksInCache) isn't loaded
+      if (store.blocks.get(block)?.state !== 'loading') continue;
       this.load(store, block);
+    }
+  }
+
+  /** maxBlocksInCache: drop the least recently shown loaded blocks of a level beyond the limit. */
+  private trimCache(store: Store<T>, keep: number): void {
+    const max = store.maxBlocks;
+    if (!max) return;
+    const loaded = [...store.blocks.entries()].filter(([k, bl]) => bl.state === 'loaded' && k !== keep);
+    let over = loaded.length + 1 - max;
+    if (over <= 0) return;
+    loaded.sort((a, c) => (a[1].lastAccess ?? 0) - (c[1].lastAccess ?? 0));
+    for (const [k, bl] of loaded) {
+      if (over <= 0) break;
+      // an open group's rows hang off this block: keep it
+      if (bl.nodes.some((n) => n.group && n.expanded)) continue;
+      store.blocks.delete(k);
+      over--;
     }
   }
 
@@ -312,8 +421,8 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     if (!ds) return;
     const gen = store.generation;
     const epoch = this.epoch;
-    const startRow = b * this.blockSize;
-    const endRow = startRow + this.blockSize;
+    const startRow = b * store.blockSize;
+    const endRow = startRow + store.blockSize;
     const rowGroupCols = this.treeMode() ? [] : this.host.getRowGroupCols();
     const pivot = !this.treeMode() && this.pivotActive();
     const request: IServerSideGetRowsRequest = {
@@ -327,6 +436,8 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
       filterModel: this.host.getFilterModel(),
       sortModel: this.host.getSortModel(),
     };
+    this.lastSort = request.sortModel.map((m) => ({ colId: m.colId, sort: String(m.sort) }));
+    this.lastFilter = { ...request.filterModel };
     let settled = false;
     this.inFlight++;
     const done = () => {
@@ -350,18 +461,20 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
         request,
         parentNode: store.parentNode,
         api: this.host.api,
-        success: ({ rowData, rowCount, pivotResultFields, grandTotalData }) => {
+        success: ({ rowData, rowCount, pivotResultFields, grandTotalData, groupLevelInfo }) => {
           if (settled) return;
           done();
           if (stale()) return;
+          if (groupLevelInfo !== undefined) store.info = groupLevelInfo;
           if (store.level === 0 && grandTotalData) this.grandTotal = grandTotalData as Record<string, unknown>;
           if (pivot && pivotResultFields) this.setPivotFields(pivotResultFields);
           const nodes = rowData.map((data, i) => this.makeNode(store, rowGroupCols, data, startRow + i));
-          store.blocks.set(b, { state: 'loaded', nodes });
+          store.blocks.set(b, { state: 'loaded', nodes, lastAccess: ++this.tick });
+          this.trimCache(store, b);
           for (let i = 0; i < rowData.length; i++) store.stubs.delete(startRow + i);
           store.maxLoaded = Math.max(store.maxLoaded, startRow + rowData.length);
           if (rowCount != null && rowCount >= 0) store.lastRow = rowCount;
-          else if (rowData.length < this.blockSize) store.lastRow = startRow + rowData.length;
+          else if (rowData.length < store.blockSize) store.lastRow = startRow + rowData.length;
           this.invalidate();
           this.host.onBlockLoaded();
           if (store.refreshing && ![...store.blocks.values()].some((bl) => bl.state === 'loading')) {
@@ -398,8 +511,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
       // In pivot mode the deepest group level is the bottom of the report: it has no rows to open.
       if (this.pivotActive() && store.level === rowGroupCols.length - 1) n.leafGroup = true;
       const route = [...store.groupKeys, key];
-      if (this.expandedIds.has(n.id)) n.expanded = true;
-      else if (o.isServerSideGroupOpenByDefault?.({ data, rowNode: n, route })) {
+      if (this.startsOpen(n, data, route)) {
         n.expanded = true;
         this.expandedIds.add(n.id);
       }
@@ -413,6 +525,19 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     n.parent = store.parentNode;
     n.sourceIndex = index;
     return n;
+  }
+
+  /** A group starts open: the user opened it, expandAll (ssrmExpandAllAffectsAllRows) or isServerSideGroupOpenByDefault. */
+  private startsOpen(n: RowNode<T>, data: T, route: string[]): boolean {
+    if (this.expandedIds.has(n.id)) return true;
+    if (this.collapsedIds.has(n.id)) return false;
+    if (this.expandAllState != null) return this.expandAllState;
+    try {
+      return !!this.host.options.isServerSideGroupOpenByDefault?.({ data, rowNode: n, route } as never);
+    } catch (err) {
+      console.error('Aurum Grid: isServerSideGroupOpenByDefault threw', err);
+      return false;
+    }
   }
 
   private makeTreeNode(store: Store<T>, data: T, index: number): RowNode<T> {
@@ -431,8 +556,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
       n.key = key!;
       const cc = o.getChildCount ? o.getChildCount(data) : (data as Record<string, unknown>)?.childCount;
       n.serverChildCount = typeof cc === 'number' && Number.isFinite(cc) ? cc : null;
-      if (this.expandedIds.has(n.id)) n.expanded = true;
-      else if (o.isServerSideGroupOpenByDefault?.({ data, rowNode: n, route: [...store.groupKeys, key!] })) {
+      if (this.startsOpen(n, data, [...store.groupKeys, key!])) {
         n.expanded = true;
         this.expandedIds.add(n.id);
       }
@@ -461,6 +585,175 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     this.purge();
   }
 
+  /* ---------------- sort and filter changes (AG Grid's refreshAfterSort / refreshAfterFilter) ---------------- */
+
+  /** Does a change to these columns need this level reloaded? (AG Grid's isServerRefreshNeeded) */
+  private refreshNeeded(store: Store<T>, changed: string[], valueColChanged: boolean): boolean {
+    if (valueColChanged) return true;
+    const groupCols = this.host.getRowGroupCols();
+    if (this.treeMode() || store.level >= groupCols.length) return true;
+    const own = groupCols[store.level].id;
+    if (changed.includes(own)) return true;
+    // the group column showing this level (auto group column) was sorted / filtered
+    return changed.some((id) => id === 'ag-Grid-AutoColumn' || id === `ag-Grid-AutoColumn-${own}`);
+  }
+
+  private childStoresOf(store: Store<T>): Store<T>[] {
+    return [...this.stores.values()].filter((s) => s.level === store.level + 1 && store.groupKeys.every((k, i) => s.groupKeys[i] === k));
+  }
+
+  /** Every row of the level is loaded. */
+  private fullyLoaded(store: Store<T>): boolean {
+    if (store.lastRow == null) return false;
+    const n = Math.ceil(store.lastRow / store.blockSize);
+    for (let b = 0; b < n; b++) if (store.blocks.get(b)?.state !== 'loaded') return false;
+    return true;
+  }
+
+  /** Empty a level, keeping its row count (loading rows show where its rows were). */
+  private reloadKeepingCount(store: Store<T>): void {
+    const count = store.lastRow;
+    for (const c of this.childStoresOf(store)) this.dropStoresUnder(c.parentNode);
+    store.purge();
+    if (count != null) store.initialCount = count;
+    this.queue = this.queue.filter((q) => q.store !== store);
+  }
+
+  /** serverSideEnableClientSideSort: sort a fully loaded level in the browser. */
+  private sortInBrowser(store: Store<T>): void {
+    const model = this.host.getSortModel();
+    const rows = store.loaded();
+    const valueOf = (n: RowNode<T>, colId: string): unknown => {
+      if (n.group && n.field === colId) return n.key;
+      const d = n.data as Record<string, unknown> | undefined;
+      return d && colId in d ? d[colId] : n.aggData?.[colId];
+    };
+    rows.sort((a, b) => {
+      for (const m of model) {
+        const c = defaultCompare(valueOf(a, m.colId), valueOf(b, m.colId));
+        if (c) return m.sort === 'desc' ? -c : c;
+      }
+      return a.sourceIndex - b.sourceIndex;
+    });
+    store.blocks.clear();
+    for (let i = 0; i * store.blockSize < rows.length; i++) {
+      const chunk = rows.slice(i * store.blockSize, (i + 1) * store.blockSize);
+      chunk.forEach((n, j) => (n.sourceIndex = i * store.blockSize + j));
+      store.blocks.set(i, { state: 'loaded', nodes: chunk, lastAccess: ++this.tick });
+    }
+  }
+
+  /** The sort changed: reload (or sort in the browser) only the levels it affects, unless serverSideSortAllLevels. */
+  refreshAfterSort(): void {
+    const now = this.host.getSortModel().map((m) => ({ colId: m.colId, sort: String(m.sort) }));
+    const before = this.lastSort;
+    const ids = new Set([...now, ...before].map((m) => m.colId));
+    const changed = [...ids].filter((id) => {
+      const i = now.findIndex((m) => m.colId === id);
+      const j = before.findIndex((m) => m.colId === id);
+      return i !== j || (i >= 0 && now[i].sort !== before[j].sort);
+    });
+    this.lastSort = now;
+    const valueCols = new Set(this.host.getValueCols().map((c) => c.id));
+    const valueColChanged = changed.some((id) => valueCols.has(id));
+    const o = this.host.options;
+    const walk = (store: Store<T>) => {
+      if (o.serverSideSortAllLevels || this.refreshNeeded(store, changed, valueColChanged)) {
+        if (!(o.serverSideEnableClientSideSort && this.fullyLoaded(store))) {
+          this.reloadKeepingCount(store);
+          return;
+        }
+        this.sortInBrowser(store);
+      }
+      for (const c of this.childStoresOf(store)) walk(c);
+    };
+    walk(this.root);
+    this.invalidate();
+    this.pump();
+  }
+
+  /** The filter changed: reload every level, or with serverSideOnlyRefreshFilteredGroups only the levels it affects. */
+  refreshAfterFilter(): void {
+    const now = { ...this.host.getFilterModel() } as Record<string, unknown>;
+    const before = this.lastFilter;
+    const changed = [...new Set([...Object.keys(now), ...Object.keys(before)])].filter((id) => JSON.stringify(now[id]) !== JSON.stringify(before[id]));
+    this.lastFilter = now;
+    if (!this.host.options.serverSideOnlyRefreshFilteredGroups) {
+      this.purge();
+      return;
+    }
+    const walk = (store: Store<T>) => {
+      if (this.refreshNeeded(store, changed, false)) {
+        for (const c of this.childStoresOf(store)) this.dropStoresUnder(c.parentNode);
+        store.purge();
+        this.queue = this.queue.filter((q) => q.store !== store);
+        return;
+      }
+      for (const c of this.childStoresOf(store)) walk(c);
+    };
+    walk(this.root);
+    this.invalidate();
+    this.pump();
+  }
+
+  /** api.retryServerSideLoads: load the failed blocks again. */
+  retryLoads(): void {
+    for (const st of this.stores.values()) {
+      for (const [b, block] of [...st.blocks]) {
+        if (block.state !== 'failed') continue;
+        st.blocks.delete(b);
+        this.request(st, b);
+      }
+    }
+    this.invalidate();
+  }
+
+  /**
+   * api.applyServerSideRowData: rows for a level as if the datasource had sent them (overwriting the rows at
+   * the same positions).
+   */
+  applyRowData(params: { successParams: { rowData: T[]; rowCount?: number; groupLevelInfo?: unknown }; route?: string[]; startRow?: number }): void {
+    const store = this.storeFor(params.route ?? []);
+    if (!store) return;
+    const { rowData, rowCount, groupLevelInfo } = params.successParams;
+    const start = Math.max(0, params.startRow ?? 0);
+    const rowGroupCols = this.treeMode() ? [] : this.host.getRowGroupCols();
+    if (groupLevelInfo !== undefined) store.info = groupLevelInfo;
+    const bs = store.blockSize;
+    rowData.forEach((data, i) => {
+      const index = start + i;
+      const b = Math.floor(index / bs);
+      let block = store.blocks.get(b);
+      if (!block || block.state !== 'loaded') {
+        block = { state: 'loaded', nodes: [], lastAccess: ++this.tick };
+        store.blocks.set(b, block);
+      }
+      block.nodes[index - b * bs] = this.makeNode(store, rowGroupCols, data, index);
+      store.stubs.delete(index);
+    });
+    // a block made here is complete only up to the rows given: missing entries load as usual
+    for (const [b, block] of store.blocks) {
+      if (block.nodes.length && block.nodes.some((n) => !n)) store.blocks.set(b, { ...block, nodes: block.nodes.filter(Boolean) });
+      if (!block.nodes.length) store.blocks.delete(b);
+    }
+    store.maxLoaded = Math.max(store.maxLoaded, start + rowData.length);
+    if (rowCount != null && rowCount >= 0) store.lastRow = rowCount;
+    else if (rowData.length < bs && start % bs === 0) store.lastRow = start + rowData.length;
+    this.invalidate();
+  }
+
+  /** api.getServerSideGroupLevelState. */
+  getGroupLevelState(): Array<{ route: string[]; rowCount: number; lastRowIndexKnown: boolean; info: unknown; maxBlocksInCache?: number; cacheBlockSize: number }> {
+    return [...this.stores.values()].map((st) => ({
+      route: [...st.groupKeys],
+      rowCount: st.rowCount(),
+      lastRowIndexKnown: st.lastRow != null,
+      info: st.info,
+      ...(st.maxBlocks ? { maxBlocksInCache: st.maxBlocks } : {}),
+      cacheBlockSize: st.blockSize,
+    }));
+  }
+
   /* ---------------- transactions ---------------- */
 
   /**
@@ -468,11 +761,21 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
    * same change to the rows the browser holds, without reloading. Needs getRowId for update / remove.
    */
   applyTransaction(tx: ServerSideTransaction<T>): ServerSideTransactionResult<T> {
-    const res: ServerSideTransactionResult<T> = { status: 'Success', add: [], update: [], remove: [] };
+    const res: ServerSideTransactionResult<T> = { status: 'Applied', add: [], update: [], remove: [] };
     const store = this.storeFor(tx.route ?? []);
     if (!store || (store.blocks.size === 0 && store.lastRow == null)) return { ...res, status: 'StoreNotFound' };
     if ([...store.blocks.values()].some((b) => b.state === 'loading' && !b.reloading)) return { ...res, status: 'StoreLoading' };
     const o = this.host.options;
+    // isApplyServerSideTransaction: return false to cancel the transaction
+    if (o.isApplyServerSideTransaction) {
+      let ok = true;
+      try {
+        ok = o.isApplyServerSideTransaction({ transaction: tx, parentNode: store.parentNode, groupLevelInfo: store.info, api: this.host.api, context: o.context } as never) !== false;
+      } catch (err) {
+        console.error('Aurum Grid: isApplyServerSideTransaction threw', err);
+      }
+      if (!ok) return { ...res, status: 'Cancelled' };
+    }
     const idOf = (d: T) => o.getRowId?.({ data: d, parentKeys: [...store.groupKeys], level: store.level });
     // updates: in place
     if (tx.update?.length) {
@@ -516,7 +819,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
     }
     store.blocks.clear();
     store.stubs.clear();
-    const bs = this.blockSize;
+    const bs = store.blockSize;
     const newTotal = store.lastRow != null ? Math.max(0, store.lastRow + added - res.remove.length - unseenRemoves) : null;
     for (let i = 0; i * bs < rows.length; i++) {
       const chunk = rows.slice(i * bs, (i + 1) * bs);
@@ -595,6 +898,7 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
   destroy(): void {
     this.epoch++;
     this.queue = [];
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.datasource?.destroy?.();
   }
 }

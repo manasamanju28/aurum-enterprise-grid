@@ -2804,6 +2804,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         onBlockLoaded: () => {
           if (this.destroyed) return;
           this.loadError = null;
+          this.applyServerSideSelection();
           this.refreshModel({ keepRenderedContent: false });
         },
         onBlockFailed: (err) => {
@@ -2814,6 +2815,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         },
       });
       this.infiniteModel = this.serverModel;
+      this.ssSel = { selectAll: false, toggled: new Set() };
     } else if (this.options.rowModelType === 'viewport') {
       const vp = hasEnterpriseFeature('viewport') ? ModuleRegistry.getProvider<ViewportModelFactory>('viewportRowModel') : undefined;
       if (vp) {
@@ -2932,7 +2934,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (!this.serverModel) return null;
     const res = this.serverModel.applyTransaction(tx);
     // Changed cells flash, like client-side transactions.
-    if (res.status === 'Success') this.refreshModel({ flash: res.update.length > 0 });
+    if (res.status === 'Applied') this.refreshModel({ flash: res.update.length > 0 });
     return res;
   }
 
@@ -3464,6 +3466,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (!this.canSelect(n) || n.selected === newValue) return;
       n.selected = newValue;
       changed = true;
+      if (this.serverModel) {
+        if (newValue !== this.ssSel.selectAll) this.ssSel.toggled.add(n.id);
+        else this.ssSel.toggled.delete(n.id);
+      }
       // rowSelection.masterSelects 'detail': the master row selects the rows of its detail grid
       if (n.master && this.selObj()?.masterSelects === 'detail') {
         const d = this.detailGrids.get(`detail_${n.id}`)?.api as Grid<unknown> | undefined;
@@ -3491,16 +3497,143 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
   }
 
-  selectAll(): void {
-    this.setNodesSelected({ nodes: this.clientModel.leaves, newValue: true });
+  /** The rows selectAll / deselectAll act on: 'all', 'filtered' or 'currentPage'. */
+  private selectionScope(mode: 'all' | 'filtered' | 'currentPage'): RowNode<T>[] {
+    if (this.infiniteModel) return this.infiniteModel.getLoadedNodes().filter((n) => !n.stub && n.data !== undefined);
+    if (mode === 'currentPage') return this.displayed.filter((n) => n.data !== undefined && !n.group && !n.detail && !n.footer);
+    if (mode === 'filtered') return this.getFilteredSortedLeaves();
+    return this.clientModel.leaves;
   }
 
-  selectAllFiltered(): void {
-    this.setNodesSelected({ nodes: this.getFilteredSortedLeaves(), newValue: true });
+  /** Select every row ('all', the default), the rows that pass the filters ('filtered') or the current page ('currentPage'). */
+  selectAll(mode: 'all' | 'filtered' | 'currentPage' = 'all', source = 'apiSelectAll'): void {
+    // server-side model: rows not loaded yet are selected too (they arrive selected)
+    if (this.serverModel && mode === 'all') {
+      this.ssSel = { selectAll: true, toggled: new Set() };
+    }
+    this.setNodesSelected({ nodes: this.selectionScope(mode), newValue: true }, source);
   }
 
-  deselectAll(): void {
-    this.setNodesSelected({ nodes: this.getSelectedNodes(), newValue: false });
+  selectAllFiltered(source = 'apiSelectAllFiltered'): void {
+    this.selectAll('filtered', source);
+  }
+
+  /** Clear the selection of every row ('all'), the filtered rows or the current page. */
+  deselectAll(mode: 'all' | 'filtered' | 'currentPage' = 'all', source = 'apiSelectAll'): void {
+    if (this.serverModel && mode === 'all') this.ssSel = { selectAll: false, toggled: new Set() };
+    const nodes = mode === 'all' ? this.getSelectedNodes() : this.selectionScope(mode).filter((n) => n.selected);
+    this.setNodesSelected({ nodes, newValue: false }, source);
+  }
+
+  /** @deprecated use deselectAll('filtered') */
+  deselectAllFiltered(source = 'apiSelectAllFiltered'): void {
+    this.deselectAll('filtered', source);
+  }
+  /** @deprecated use selectAll('currentPage') */
+  selectAllOnCurrentPage(source = 'apiSelectAllCurrentPage'): void {
+    this.selectAll('currentPage', source);
+  }
+  /** @deprecated use deselectAll('currentPage') */
+  deselectAllOnCurrentPage(source = 'apiSelectAllCurrentPage'): void {
+    this.deselectAll('currentPage', source);
+  }
+
+  /**
+   * The selected rows at "best cost": a group whose rows are all selected appears instead of its rows
+   * (client-side model; undefined otherwise).
+   */
+  getBestCostNodeSelection(): RowNode<T>[] | undefined {
+    if (this.infiniteModel) return undefined;
+    const out: RowNode<T>[] = [];
+    const allSelected = (n: RowNode<T>): boolean => n.allLeafChildren.length > 0 && n.allLeafChildren.every((l) => l.selected);
+    const walk = (list: RowNode<T>[]) => {
+      for (const n of list) {
+        if (n.group && n.data === undefined) {
+          if (allSelected(n)) out.push(n);
+          else walk(n.childrenAfterGroup);
+        } else if (n.selected) out.push(n);
+      }
+    };
+    walk(this.clientModel.root.childrenAfterGroup);
+    return out;
+  }
+
+  /* ---- server-side model: selection of rows that aren't loaded (AG Grid IServerSideSelectionState) ---- */
+
+  /** selectAll: most rows are selected; toggled: the rows with the opposite state. */
+  private ssSel: { selectAll: boolean; toggled: Set<string> } = { selectAll: false, toggled: new Set() };
+
+  /** Rows that just loaded take their selection from the server-side selection state. */
+  private applyServerSideSelection(): void {
+    if (!this.serverModel) return;
+    for (const n of this.serverModel.getLoadedNodes()) {
+      if (n.stub) continue;
+      n.selected = this.ssSel.selectAll !== this.ssSel.toggled.has(n.id);
+    }
+  }
+
+  /** The server-side selection: flat ({ selectAll, toggledNodes }) or, when groups select their rows, by group. */
+  getServerSideSelectionState(): { selectAll: boolean; toggledNodes: string[] } | { nodeId?: string; selectAllChildren?: boolean; toggledNodes?: Array<{ nodeId: string; selectAllChildren: boolean }> } | null {
+    if (!this.serverModel) return null;
+    const gs = this.selObj()?.groupSelects;
+    if (gs === 'descendants' || gs === 'filteredDescendants') {
+      return { selectAllChildren: this.ssSel.selectAll, toggledNodes: [...this.ssSel.toggled].map((nodeId) => ({ nodeId, selectAllChildren: !this.ssSel.selectAll })) };
+    }
+    return { selectAll: this.ssSel.selectAll, toggledNodes: [...this.ssSel.toggled] };
+  }
+
+  setServerSideSelectionState(state: { selectAll?: boolean; toggledNodes?: unknown[]; selectAllChildren?: boolean; nodeId?: string }): void {
+    if (!this.serverModel || !state) return;
+    const toggled = new Set<string>();
+    let selectAll: boolean;
+    if ('selectAll' in state) {
+      selectAll = !!state.selectAll;
+      for (const id of (state.toggledNodes ?? []) as string[]) toggled.add(String(id));
+    } else {
+      selectAll = !!state.selectAllChildren;
+      const walk = (list: unknown[] | undefined, parentAll: boolean) => {
+        for (const t of (list ?? []) as Array<{ nodeId?: string; selectAllChildren?: boolean; toggledNodes?: unknown[] }>) {
+          const all = t.selectAllChildren ?? !parentAll;
+          if (t.nodeId != null && all !== selectAll) toggled.add(String(t.nodeId));
+          walk(t.toggledNodes, all);
+        }
+      };
+      walk(state.toggledNodes, selectAll);
+    }
+    this.ssSel = { selectAll, toggled };
+    this.applyServerSideSelection();
+    this.refreshModel({ keepRenderedContent: true });
+    this.dispatch('selectionChanged', { source: 'api' } as Partial<GridEvent<T>>, this.options.onSelectionChanged);
+  }
+
+  /** @deprecated use getDisplayedRowCount() */
+  getInfiniteRowCount(): number | undefined {
+    return this.infiniteModel && !this.serverModel ? this.infiniteModel.getRowCount() : undefined;
+  }
+
+  /** Server-side model: load the blocks that failed again. */
+  retryServerSideLoads(): void {
+    this.serverModel?.retryLoads?.();
+    this.loadError = null;
+    this.refreshModel();
+  }
+
+  /** Server-side model: give a level rows as if the datasource had sent them. */
+  applyServerSideRowData(params: { successParams: { rowData: T[]; rowCount?: number; groupLevelInfo?: unknown }; route?: string[]; startRow?: number }): void {
+    if (!this.serverModel?.applyRowData) return;
+    this.serverModel.applyRowData(params);
+    this.applyServerSideSelection();
+    this.refreshModel();
+  }
+
+  /** Server-side model: apply the queued async transactions now. */
+  flushServerSideAsyncTransactions(): void {
+    this.flushServerSideTransactions();
+  }
+
+  /** Server-side model: every level's route, row count, whether its end is known, info and cache settings. */
+  getServerSideGroupLevelState(): Array<{ route: string[]; rowCount: number; lastRowIndexKnown: boolean; info: unknown; maxBlocksInCache?: number; cacheBlockSize: number }> {
+    return this.serverModel?.getGroupLevelState?.() ?? [];
   }
 
   getSelectedNodes(): RowNode<T>[] {
@@ -3682,7 +3815,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /** Re-sort after you changed sort state yourself (AG Grid api.onSortChanged). */
   onSortChanged(source = 'api'): void {
-    if (this.infiniteModel) this.infiniteModel.purge();
+    // the server-side model reloads only the levels the sort affects (serverSideSortAllLevels: every level)
+    if (this.serverModel?.refreshAfterSort) this.serverModel.refreshAfterSort();
+    else if (this.infiniteModel) this.infiniteModel.purge();
     this.refreshModel();
     this.dispatch('sortChanged', { source }, this.options.onSortChanged);
     this.announce(this.describeSort());
@@ -4068,7 +4203,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   onFilterChanged(): void {
     if (this.destroyed) return;
     this.page = 0;
-    if (this.infiniteModel) this.infiniteModel.purge();
+    if (this.serverModel?.refreshAfterFilter) this.serverModel.refreshAfterFilter();
+    else if (this.infiniteModel) this.infiniteModel.purge();
     // allowShowChangeAfterFilter: values that change because of the filter (group totals) flash too
     const flashAfter = !!this.options.allowShowChangeAfterFilter && (!!this.options.enableCellChangeFlash || this.displayedCols.some((c) => c.colDef.enableCellChangeFlash));
     this.flashGroupsToo = flashAfter;
@@ -8012,11 +8148,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private selectAllTargets(): RowNode<T>[] {
     const mode = this.selObj()?.selectAll ?? 'filtered';
     if (mode === 'all') return this.clientModel.leaves;
-    if (mode === 'currentPage' && this.options.pagination) {
-      const size = this.paginationGetPageSize();
-      const from = this.paginationGetCurrentPage() * size;
-      return this.displayed.slice(from, from + size).filter((n) => n.data !== undefined && !n.group);
-    }
+    // the displayed rows are the current page already
+    if (mode === 'currentPage' && this.options.pagination) return this.selectionScope('currentPage');
     return this.getFilteredSortedLeaves();
   }
 
@@ -9310,7 +9443,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (node.stub) {
       this.destroyRowCells(r);
       // colDef.loadingCellRenderer / loadingCellRendererSelector: each cell shows its own loading content
-      const perCell = !node.failed && visCols.some((c) => c.colDef.loadingCellRenderer || c.colDef.loadingCellRendererSelector);
+      // the server-side model shows one full-width loading row unless suppressServerSideFullWidthLoadingRow
+      const perCell = !node.failed && (this.serverModel
+        ? !!this.options.suppressServerSideFullWidthLoadingRow
+        : visCols.some((c) => c.colDef.loadingCellRenderer || c.colDef.loadingCellRendererSelector));
       if (perCell) {
         const cells: HTMLElement[] = [];
         for (const col of visCols) {

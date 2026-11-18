@@ -651,6 +651,8 @@ export interface LoadSuccessParams<T = any> {
    * `{ amount: 12345, qty: 678 }`. The server computes them over every row that matches the filters.
    */
   grandTotalData?: Partial<T> | Record<string, unknown>;
+  /** Anything to keep with this level (api.getServerSideGroupLevelState().info, isApplyServerSideTransaction). */
+  groupLevelInfo?: unknown;
 }
 
 /** AG Grid `ServerSideTransaction`: changes the server has already made, applied to the loaded rows. */
@@ -666,7 +668,7 @@ export interface ServerSideTransaction<T = any> {
 
 export interface ServerSideTransactionResult<T = any> {
   /** StoreNotFound: that group isn't open or loaded, so there is nothing to change (it will load fresh). */
-  status: 'Success' | 'StoreNotFound' | 'StoreLoading';
+  status: 'Applied' | 'StoreNotFound' | 'StoreLoading' | 'StoreWaitingToLoad' | 'Cancelled' | 'StoreNotStarted';
   add: import('./row-node.js').RowNode<T>[];
   update: import('./row-node.js').RowNode<T>[];
   remove: import('./row-node.js').RowNode<T>[];
@@ -1111,6 +1113,26 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   /** Server-side model: open these groups when they load. */
   isServerSideGroupOpenByDefault?: (params: { data: T; rowNode: import('./row-node.js').RowNode<T>; route: string[] }) => boolean;
   cacheBlockSize?: number;
+  /** Server-side model: loading rows shown at the top level before the first block arrives. */
+  serverSideInitialRowCount?: number;
+  /** Server-side model: loading rows show each column's loadingCellRenderer instead of one full-width loading row. */
+  suppressServerSideFullWidthLoadingRow?: boolean;
+  /** Server-side model: closing a group forgets its rows (they load again when it opens). */
+  purgeClosedRowNodes?: boolean;
+  /** Server-side model: a sort change reloads every level (by default only the levels it affects). */
+  serverSideSortAllLevels?: boolean;
+  /** Server-side model: fully loaded levels are sorted in the browser instead of reloaded. */
+  serverSideEnableClientSideSort?: boolean;
+  /** Server-side model: a filter change reloads only the levels it affects (by default every level). */
+  serverSideOnlyRefreshFilteredGroups?: boolean;
+  /** Server-side model: expandAll / collapseAll also apply to groups not loaded yet, and override isServerSideGroupOpenByDefault. */
+  ssrmExpandAllAffectsAllRows?: boolean;
+  /** Server-side model: cacheBlockSize / maxBlocksInCache per level. */
+  getServerSideGroupLevelParams?: (params: {
+    level: number; parentRowNode?: import('./row-node.js').RowNode<T>; rowGroupColumns: ColumnVO[]; pivotColumns: ColumnVO[]; pivotMode: boolean; api: GridApi<T>; context: unknown;
+  }) => { cacheBlockSize?: number; maxBlocksInCache?: number };
+  /** Server-side model: return false to cancel a transaction. */
+  isApplyServerSideTransaction?: (params: { transaction: ServerSideTransaction<T>; parentNode: import('./row-node.js').RowNode<T>; groupLevelInfo: unknown; api: GridApi<T>; context: unknown }) => boolean;
 
   /** 'single' / 'multiple', or AG Grid's options object ({ mode: 'singleRow' | 'multiRow', checkboxes, headerCheckbox, … }). */
   rowSelection?: 'single' | 'multiple' | RowSelectionOptions<T>;

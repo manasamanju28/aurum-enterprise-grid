@@ -115,7 +115,7 @@ describe('server-side transactions', () => {
     const calls = spy.mock.calls.length;
 
     let r = grid.applyServerSideTransaction({ update: [{ id: 'r1', v: 100 }] })!;
-    expect(r.status).toBe('Success');
+    expect(r.status).toBe('Applied');
     expect(r.update.map((n) => n.id)).toEqual(['r1']);
     expect(grid.getCellValue(row(1), 'v')).toBe(100);
 

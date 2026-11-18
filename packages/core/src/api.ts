@@ -94,8 +94,9 @@ export interface GridApi<T = any> {
   onRowHeightChanged(): void;
 
   // selection
-  selectAll(): void;
-  deselectAll(): void;
+  /** Select every row ('all'), the rows passing the filters ('filtered') or the current page ('currentPage'). */
+  selectAll(mode?: 'all' | 'filtered' | 'currentPage', source?: string): void;
+  deselectAll(mode?: 'all' | 'filtered' | 'currentPage', source?: string): void;
   selectAllFiltered(): void;
   setNodesSelected(params: { nodes: RowNode<T>[]; newValue: boolean }): void;
   getSelectedNodes(): RowNode<T>[];

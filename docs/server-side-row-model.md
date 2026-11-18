@@ -158,7 +158,7 @@ const result = grid.applyServerSideTransaction({
   update: [changedRow],
   remove: [{ caseId: 'C-1' }],
 });
-// result.status: 'Success' | 'StoreNotFound' (that group isn't loaded) | 'StoreLoading'
+// result.status: 'Applied' | 'StoreNotFound' (that group isn't loaded) | 'StoreLoading' | 'Cancelled' (isApplyServerSideTransaction)
 ```
 
 For high-frequency feeds use `grid.applyServerSideTransactionAsync(tx, callback)`: transactions

@@ -51,6 +51,13 @@ export interface ServerSideModel<T = any> extends LazyRowModel<T> {
   resetPivot(): void;
   /** The grand total values the server sent with the top level (LoadSuccessParams.grandTotalData). */
   getGrandTotalData?(): Record<string, unknown> | null;
+  /** The sort changed: reload (or sort in the browser) the levels it affects. */
+  refreshAfterSort?(): void;
+  /** The filter changed. */
+  refreshAfterFilter?(): void;
+  retryLoads?(): void;
+  applyRowData?(params: { successParams: { rowData: T[]; rowCount?: number; groupLevelInfo?: unknown }; route?: string[]; startRow?: number }): void;
+  getGroupLevelState?(): Array<{ route: string[]; rowCount: number; lastRowIndexKnown: boolean; info: unknown; maxBlocksInCache?: number; cacheBlockSize: number }>;
 }
 
 export type ServerSideModelFactory = <T>(host: ServerSideHost<T>) => ServerSideModel<T>;
