@@ -222,6 +222,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private renderedRange = { first: 0, last: -1 };
   private visibleColIds = new Set<string>();
   private flashNext = false;
+  private lastScrollTop = 0;
+  private vScrollDebounce: ReturnType<typeof setTimeout> | null = null;
   private flashGroupsToo = false;
 
   // DOM
@@ -506,6 +508,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       'getRowHeight', 'domLayout', 'rowNumbers', 'isFullWidthRow', 'fullWidthCellRenderer',
       'pinnedTopRowData', 'pinnedBottomRowData', 'enableRowPinning', 'localeText', 'getLocaleText', 'groupTotalRow',
       'groupDisplayType', 'groupHideOpenParents', 'cellFormulas', 'columnSelection', 'cellNotes',
+      'activeOverlay', 'activeOverlayParams', 'overlayComponent', 'overlayComponentParams', 'overlayComponentSelector', 'suppressOverlays',
+      'overlayLoadingTemplate', 'overlayNoRowsTemplate', 'loadingRows', 'processFileInput', 'suppressNoRowsOverlay',
+      'paginationAutoPageSize', 'paginateChildRows', 'suppressPaginationPanel', 'paginationPanels', 'paginationNumberFormatter',
+      'alwaysShowHorizontalScroll', 'alwaysShowVerticalScroll', 'suppressHorizontalScroll', 'suppressInputClearButton',
+      'rowStyle', 'getRowStyle', 'rowClass', 'suppressRowHoverHighlight', 'animateColumnResizing', 'hidePaddedHeaderRows',
     ];
     if (relayout.some((k) => k in patch)) {
       this.ensureAutoGroupColumn();
@@ -741,7 +748,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return this.infiniteModel ? this.isLastRowIndexKnown() : true;
   }
   /** Rows across all pages. */
+  /** Rows over all pages (AG Grid). */
   paginationGetRowCount(): number {
+    if (this.options.pagination && !this.infiniteModel) return this.clientModel.flat.length;
     return this.getDisplayedRowCount();
   }
   isLastRowIndexKnown(): boolean {
@@ -2936,9 +2945,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const flat = this.clientModel.flat;
       const size = this.pageSize();
       if (this.options.pagination) {
-        const pages = Math.max(1, Math.ceil(flat.length / size));
+        const pageCount = this.paginationUnits(flat).length;
+        const pages = Math.max(1, Math.ceil(pageCount / size));
         this.page = clamp(this.page, 0, pages - 1);
-        this.displayed = flat.slice(this.page * size, this.page * size + size);
+        const units = this.paginationUnits(flat);
+        if (units.length === flat.length) this.displayed = flat.slice(this.page * size, this.page * size + size);
+        else this.displayed = units.slice(this.page * size, this.page * size + size).flat();
+        this.lastAutoPageSize = size;
       } else {
         this.displayed = flat;
       }
@@ -3198,11 +3211,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.infiniteModel) return;
     // no columnDefs: build columns from the first data that arrives (Automatic Column Generation)
     if (!this.options.columnDefs && !this.inferredDefs?.length && rows?.length) this.buildColumns(this.inferDefs());
+    // AG Grid scrolls back to the top for new data (not for rows kept by getRowId); suppressScrollOnNewData stops it
+    const kept = !!this.options.getRowId && !this.options.resetRowDataOnUpdate && this.clientModel.leaves.length > 0 && rows.length > 0;
     this.clientModel.setRowData(rows);
     this.undoStack = [];
     this.redoStack = [];
     this.pending.clear();
-    this.refreshModel();
+    this.dataChangedForCache();
+    this.refreshModel({ resetScroll: !kept && !this.options.suppressScrollOnNewData });
     this.dispatch('rowDataUpdated', {}, this.options.onRowDataUpdated);
     this.applyAutoSizeStrategy('dataChanged');
   }
@@ -5609,8 +5625,31 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    * ==================================================================== */
 
   private pageSize(): number {
+    // paginationAutoPageSize: as many rows as fit in the grid's height
+    if (this.options.paginationAutoPageSize) {
+      const h0 = this.bodyViewportHeight();
+      const rh = this.theme.rowHeight || 1;
+      if (h0 > 0) return Math.max(1, Math.floor(h0 / rh));
+    }
     const size = Math.floor(Number(this.options.paginationPageSize ?? 100));
     return Number.isFinite(size) && size >= 1 ? size : 100;
+  }
+  private lastAutoPageSize = 0;
+
+  /**
+   * What a page counts. AG Grid: top-level rows, each with its open children and detail rows (pages may run
+   * longer); paginateChildRows: every row on its own.
+   */
+  private paginationUnits(flat: RowNode<T>[]): RowNode<T>[][] {
+    const grouped = !this.options.paginateChildRows && (this.getRowGroupColumns().length > 0 || !!this.options.treeData || !!this.options.masterDetail);
+    if (!grouped) return flat.map((n) => [n]);
+    const units: RowNode<T>[][] = [];
+    for (const n of flat) {
+      const top = (n.detail ? n.detailOf : n)?.level ?? 0;
+      if (!units.length || (!n.detail && top === 0 && !n.footer) || (n.footer && n.level === -1)) units.push([n]);
+      else units[units.length - 1].push(n);
+    }
+    return units;
   }
 
   paginationGetCurrentPage(): number {
@@ -5619,7 +5658,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   paginationGetTotalPages(): number {
     if (!this.options.pagination || this.infiniteModel) return 1;
-    return Math.max(1, Math.ceil(this.clientModel.flat.length / this.pageSize()));
+    return Math.max(1, Math.ceil(this.paginationUnits(this.clientModel.flat).length / this.pageSize()));
   }
 
   paginationGetPageSize(): number {
@@ -5630,7 +5669,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const p = clamp(page, 0, this.paginationGetTotalPages() - 1);
     if (p === this.page) return;
     this.page = p;
-    this.refreshModel({ resetScroll: true });
+    this.refreshModel({ resetScroll: !this.options.suppressScrollOnNewData });
     this.dispatch('paginationChanged', { newPage: true } as Partial<GridEvent<T>>, this.options.onPaginationChanged);
     this.announce(this.t('pageOf', 'Page {0} of {1}', [p + 1, this.paginationGetTotalPages()]));
   }
@@ -5708,6 +5747,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   exportDataAsCsv(params: CsvExportParams = {}): string {
+    return this.withExportingOverlay(() => this.exportDataAsCsvInner(params));
+  }
+  private exportDataAsCsvInner(params: CsvExportParams = {}): string {
     const csv = this.getDataAsCsv(params);
     if (!params.returnOnly) downloadText(params.fileName ?? 'aurum-grid-export.csv', '\ufeff' + csv, 'text/csv');
     this.announce(this.t('csvExportReady', 'CSV export ready'));
@@ -7089,6 +7131,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.eRoot.classList.toggle('agr-menu-always', !!this.options.suppressMenuHide);
     this.eRoot.classList.toggle('agr-no-row-hover', !!this.options.suppressRowHoverHighlight);
     this.eRoot.classList.toggle('agr-animate-col-resize', !!this.options.animateColumnResizing);
+    // scrollbars: always shown / never shown
+    this.eRoot.classList.toggle('agr-always-hscroll', !!this.options.alwaysShowHorizontalScroll && !this.options.suppressHorizontalScroll);
+    this.eRoot.classList.toggle('agr-always-vscroll', !!this.options.alwaysShowVerticalScroll);
+    this.eRoot.classList.toggle('agr-no-hscroll', !!this.options.suppressHorizontalScroll);
+    this.eRoot.classList.toggle('agr-wheel-to-page', !!this.options.suppressPreventDefaultOnMouseWheel);
+    this.eRoot.classList.toggle('agr-no-input-clear', !!this.options.suppressInputClearButton);
+    if (this.options.scrollbarWidth != null) this.eRoot.style.setProperty('--agr-scrollbar-width', `${this.options.scrollbarWidth}px`);
     this.eViewport.setAttribute('role', this.options.treeData || this.getRowGroupColumns().length ? 'treegrid' : 'grid');
     this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount + (this.totalRowPosition() ? 1 : 0)));
     this.renderTotalRow();
@@ -7168,6 +7217,19 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return;
     }
     if (this.scrollRaf != null) return;
+    // debounceVerticalScrollbar: vertical scrolling draws rows once it pauses (100ms, as AG Grid)
+    if (this.options.debounceVerticalScrollbar && this.eViewport.scrollTop !== this.lastScrollTop) {
+      this.lastScrollTop = this.eViewport.scrollTop;
+      if (this.vScrollDebounce) clearTimeout(this.vScrollDebounce);
+      this.updateScrollVars();
+      this.vScrollDebounce = setTimeout(() => {
+        this.vScrollDebounce = null;
+        if (this.destroyed) return;
+        this.renderRows(false);
+        this.dispatch('bodyScroll', { top: this.eViewport.scrollTop, left: this.eViewport.scrollLeft, direction: 'vertical' } as Partial<GridEvent<T>>);
+      }, 100);
+      return;
+    }
     // suppressAnimationFrame: draw straight away instead of on the next animation frame
     const later = this.options.suppressAnimationFrame ? (cb: () => void) => (cb(), null) : raf;
     this.scrollRaf = later(() => {
@@ -8133,6 +8195,24 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       el.addEventListener(type, fn as EventListener);
       this.disposers.push(() => el.removeEventListener(type, fn as EventListener));
     };
+    // grid inputs: browser autocomplete off unless enableInputAutoComplete (inputs with their own suggestions stay off);
+    // popups may sit outside the grid (popupParent), so the document is watched for inputs the grid owns
+    const autoComplete = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (!(el instanceof HTMLInputElement) || !(this.eRoot.contains(el) || this.popupLayer?.contains(el) || el.closest('.agr-popup'))) return;
+      if (el.getAttribute('role') === 'combobox' || el.classList.contains('agr-rs-search')) return;
+      el.setAttribute('autocomplete', this.options.enableInputAutoComplete ? 'on' : 'off');
+    };
+    this.getGridDocument().addEventListener('focusin', autoComplete, true);
+    this.disposers.push(() => this.getGridDocument().removeEventListener('focusin', autoComplete, true));
+    // suppressScrollWhenPopupsAreOpen: no wheel scrolling while a menu or popup is open
+    vp.addEventListener('wheel', (e) => {
+      if (this.options.suppressScrollWhenPopupsAreOpen && this.popups.isOpen()) e.preventDefault();
+    }, { passive: false });
+    // suppressMiddleClickScrolls: a middle click doesn't start the browser's auto-scroll
+    on(this.eBody, 'mousedown', (e) => {
+      if (this.options.suppressMiddleClickScrolls && (e as MouseEvent).button === 1) e.preventDefault();
+    });
     on(vp, 'scroll', () => {
       this.onScroll();
       this.alignScroll();
@@ -8368,6 +8448,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         const sig = `${this.eViewport.clientWidth}x${this.eViewport.clientHeight}`;
         if (sig === last || this.destroyed) return;
         last = sig;
+        if (this.options.pagination && this.options.paginationAutoPageSize && this.pageSize() !== this.lastAutoPageSize) this.refreshModel();
         this.layoutAndRender(true);
         this.applyAutoSizeStrategy();
         this.dispatch('gridSizeChanged', { clientWidth: this.eRoot.clientWidth, clientHeight: this.eRoot.clientHeight } as Partial<GridEvent<T>>);
@@ -9261,62 +9342,203 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.paintFocus(null);
   }
 
-  private renderOverlay(): void {
+  /** Which overlay the grid would show now (AG Grid OverlayType, plus our load-error state). */
+  private overlayType(): 'loading' | 'noRows' | 'noMatchingRows' | 'exporting' | 'fileInput' | 'error' | null {
+    const o = this.options;
+    const suppressed = new Set<string>(o.suppressOverlays ?? []);
+    if (o.suppressNoRowsOverlay) suppressed.add('noRows');
+    if (o.suppressLoadingOverlay) suppressed.add('loading');
     const count = this.getDisplayedRowCount();
-    let msg: string | null = null;
-    let kind = '';
-    if (this.options.loading || this.overlayForced === 'loading') {
-      msg = this.options.overlayLoadingText ?? this.t('loadingOoo', 'Loading…');
-      kind = 'loading';
-    } else if ((!this.infiniteModel && count === 0) || this.overlayForced === 'noRows') {
-      msg = this.isAnyFilterPresent() && this.clientModel.leaves.length
-        ? this.t('noMatchingRows', 'No rows match the current filters')
-        : this.options.overlayNoRowsText ?? this.t('noRowsToShow', 'No rows to show');
-      kind = 'empty';
-    } else if (this.infiniteModel && this.loadError && this.infiniteModel.getLoadedNodes().length === 0) {
-      msg = this.t('loadFailed', "Couldn't load data: {0}", [this.loadError]);
-      kind = 'error';
+    if (this.exportingCount > 0 && !suppressed.has('exporting')) return 'exporting';
+    if ((o.loading || this.overlayForced === 'loading') && !suppressed.has('loading')) return 'loading';
+    if (this.overlayForced === 'noRows') return 'noRows';
+    if (!this.infiniteModel && count === 0) {
+      const hasData = this.clientModel.leaves.length > 0;
+      if (!hasData && o.processFileInput && !suppressed.has('fileInput')) return 'fileInput';
+      const t = hasData && this.isAnyFilterPresent() ? 'noMatchingRows' : 'noRows';
+      return suppressed.has(t) ? null : t;
     }
-    this.eOverlay.hidden = !msg;
-    this.eOverlay.dataset.kind = kind;
-    // your own overlay components (loadingOverlayComponent / noRowsOverlayComponent)
-    const custom = kind === 'loading' ? this.options.loadingOverlayComponent : kind === 'empty' ? this.options.noRowsOverlayComponent : undefined;
-    if (this.overlayComp && (!msg || this.overlayComp.kind !== kind || !custom)) {
-      this.overlayComp.destroy();
-      this.overlayComp = null;
+    if (this.infiniteModel && this.loadError && this.infiniteModel.getLoadedNodes().length === 0) return 'error';
+    return null;
+  }
+
+  private exportingCount = 0;
+  private fileInputError: string | null = null;
+  /** Show the exporting overlay while work runs (async work keeps it until it settles). */
+  /** @internal */
+  withExportingOverlay<R>(fn: () => R): R {
+    this.exportingCount++;
+    this.renderOverlay();
+    const done = () => {
+      this.exportingCount = Math.max(0, this.exportingCount - 1);
+      if (!this.destroyed) this.renderOverlay();
+    };
+    try {
+      const out = fn();
+      if (out && typeof (out as { then?: unknown }).then === 'function') (out as unknown as Promise<unknown>).then(done, done);
+      else done();
+      return out;
+    } catch (err) {
+      done();
+      throw err;
     }
-    if (msg && custom) {
-      if (!this.overlayComp) {
-        const extra = kind === 'loading' ? this.options.loadingOverlayComponentParams : this.options.noRowsOverlayComponentParams;
-        const handle = createComponent(custom, { ...extra, api: this as GridApi<T> }, 'overlay component');
-        this.overlayComp = Object.assign(handle, { kind });
-        this.eOverlay.replaceChildren(h('div', { class: 'agr-overlay-panel agr-overlay-custom' }, [handle.element]));
+  }
+
+  private renderOverlay(): void {
+    const o = this.options;
+    const type = this.overlayType();
+    // activeOverlay: an overlay you show on demand (wins over the grid's own)
+    const active = o.activeOverlay;
+    const named: Record<string, 'loading' | 'noRows' | 'noMatchingRows' | 'exporting'> = { agLoadingOverlay: 'loading', agNoRowsOverlay: 'noRows', agNoMatchingRowsOverlay: 'noMatchingRows', agExportingOverlay: 'exporting' };
+    let showType: string | null = type;
+    let comp: unknown = null;
+    let compParams: Record<string, unknown> = {};
+    if (active != null) {
+      if (typeof active === 'string' && named[active]) showType = named[active];
+      else {
+        showType = 'active';
+        comp = typeof active === 'string' ? o.components?.[active] ?? null : active;
+        compParams = { ...(o.activeOverlayParams ?? {}) };
       }
+    }
+    // loadingRows: skeleton rows instead of the loading overlay (client-side rows)
+    const skeleton = showType === 'loading' && !!o.loadingRows && !this.infiniteModel && active == null;
+    this.eOverlay.hidden = !showType;
+    this.eOverlay.dataset.kind = showType === 'noRows' || showType === 'noMatchingRows' ? 'empty' : showType ?? '';
+    this.eOverlay.dataset.overlayType = showType ?? '';
+    this.eOverlay.classList.toggle('agr-overlay-skeleton', skeleton);
+    if (!showType) {
+      this.dropOverlayComp();
+      this.eOverlay.replaceChildren();
       return;
     }
-    if (msg) {
-      const kids: Node[] = [];
-      if (kind === 'loading') kids.push(h('span', { class: 'agr-spinner', 'aria-hidden': 'true' }));
-      kids.push(h('span', { text: msg }));
-      if (kind === 'empty' && this.isAnyFilterPresent() && this.clientModel.leaves.length) {
-        const clear = h('button', { type: 'button', class: 'agr-btn', text: this.t('clearFilters', 'Clear filters') });
-        clear.addEventListener('click', () => {
-          this.filterModel = {};
-          this.options.quickFilterText = '';
-          for (const f of this.customFilters.values()) this.setCustomModel(f.col, null);
-          this.filterHooks.clear();
-          this.onFilterChanged();
-          this.dispatch('filterChanged', { source: 'clearAll' });
-        });
-        kids.push(clear);
-      }
-      if (kind === 'error') {
-        const retry = h('button', { type: 'button', class: 'agr-btn', text: this.t('retry', 'Retry') });
-        retry.addEventListener('click', () => this.purgeInfiniteCache());
-        kids.push(retry);
-      }
-      this.eOverlay.replaceChildren(h('div', { class: 'agr-overlay-panel' }, kids));
+    if (skeleton) {
+      this.dropOverlayComp();
+      const n = typeof o.loadingRows === 'object' ? o.loadingRows.rowCount ?? 10 : 10;
+      const top = this.headerTotalHeight;
+      const rh = this.theme.rowHeight;
+      const rowsEl = Array.from({ length: n }, (_, i) => h('div', { class: 'agr-skeleton-row', style: `top:${top + i * rh}px;height:${rh}px` },
+        this.displayedCols.map((c) => h('div', { class: 'agr-skeleton-cell', style: `${this.xCss(this.colX.get(c.colId))};width:${c.actualWidth}px` }, [h('span', { class: 'agr-skeleton', 'aria-hidden': 'true' })]))));
+      this.eOverlay.replaceChildren(h('div', { class: 'agr-skeleton-rows', 'aria-label': this.t('loadingOoo', 'Loading…'), role: 'status' }, rowsEl));
+      return;
     }
+    const kind = showType as 'loading' | 'noRows' | 'noMatchingRows' | 'exporting' | 'fileInput' | 'error' | 'active';
+    const userParams = (o.overlayComponentParams as Record<string, Record<string, unknown> | undefined> | undefined)?.[kind] ?? {};
+    const base = { api: this as GridApi<T>, context: o.context, overlayType: kind === 'active' ? type ?? 'loading' : kind };
+    if (kind !== 'active') {
+      // your component for this overlay: the per-type options, then overlayComponentSelector, then overlayComponent
+      const legacy = kind === 'loading' ? o.loadingOverlayComponent : kind === 'noRows' || kind === 'noMatchingRows' ? o.noRowsOverlayComponent : undefined;
+      if (legacy) {
+        comp = legacy;
+        compParams = { ...(kind === 'loading' ? o.loadingOverlayComponentParams : o.noRowsOverlayComponentParams) };
+      } else if (kind !== 'error') {
+        let picked: { component?: unknown; params?: Record<string, unknown> } | undefined;
+        try {
+          picked = o.overlayComponentSelector?.({ ...base } as never);
+        } catch (err) {
+          console.error('Aurum Grid: overlayComponentSelector threw', err);
+        }
+        comp = picked?.component ?? o.overlayComponent ?? null;
+        if (typeof comp === 'string') comp = o.components?.[comp] ?? null;
+        compParams = { ...(o.overlayComponentParams ?? {}), ...userParams, ...(picked?.params ?? {}) };
+      }
+    }
+    const sig = `${kind}|${String(comp && (comp as { name?: string }).name)}|${JSON.stringify(compParams, (_k, v) => (typeof v === 'function' ? undefined : v))}`;
+    if (comp) {
+      if (this.overlayComp && this.overlayComp.kind === sig) return;
+      this.dropOverlayComp();
+      const handle = createComponent(comp as GridComponent<Record<string, unknown>>, { ...compParams, ...base }, 'overlay component');
+      this.overlayComp = Object.assign(handle, { kind: sig });
+      this.eOverlay.replaceChildren(h('div', { class: 'agr-overlay-panel agr-overlay-custom' }, [handle.element]));
+      return;
+    }
+    this.dropOverlayComp();
+    // templates (overlayLoadingTemplate / overlayNoRowsTemplate): your HTML (sanitised)
+    const template = kind === 'loading' ? o.overlayLoadingTemplate : kind === 'noRows' || kind === 'noMatchingRows' ? o.overlayNoRowsTemplate : undefined;
+    if (template) {
+      this.eOverlay.replaceChildren(h('div', { class: 'agr-overlay-panel agr-overlay-template' }, [templateFromMarkup(template)]));
+      return;
+    }
+    const text = (userParams.overlayText as string | undefined);
+    const kids: Node[] = [];
+    if (kind === 'loading' || kind === 'exporting') kids.push(h('span', { class: 'agr-spinner', 'aria-hidden': 'true' }));
+    if (kind === 'loading') kids.push(h('span', { text: text ?? o.overlayLoadingText ?? this.t('loadingOoo', 'Loading…') }));
+    else if (kind === 'exporting') kids.push(h('span', { text: text ?? this.t('exportingOoo', 'Exporting…') }));
+    else if (kind === 'noMatchingRows') {
+      kids.push(h('span', { text: text ?? this.t('noMatchingRows', 'No rows match the current filters') }));
+      const clear = h('button', { type: 'button', class: 'agr-btn', text: this.t('clearFilters', 'Clear filters') });
+      clear.addEventListener('click', () => {
+        this.filterModel = {};
+        this.options.quickFilterText = '';
+        for (const f of this.customFilters.values()) this.setCustomModel(f.col, null);
+        this.filterHooks.clear();
+        this.onFilterChanged();
+        this.dispatch('filterChanged', { source: 'clearAll' });
+      });
+      kids.push(clear);
+    } else if (kind === 'noRows') kids.push(h('span', { text: text ?? o.overlayNoRowsText ?? this.t('noRowsToShow', 'No rows to show') }));
+    else if (kind === 'fileInput') kids.push(...this.fileInputOverlay(text));
+    else if (kind === 'error') {
+      kids.push(h('span', { text: this.t('loadFailed', "Couldn't load data: {0}", [this.loadError ?? '']) }));
+      const retry = h('button', { type: 'button', class: 'agr-btn', text: this.t('retry', 'Retry') });
+      retry.addEventListener('click', () => this.purgeInfiniteCache());
+      kids.push(retry);
+    }
+    this.eOverlay.replaceChildren(h('div', { class: 'agr-overlay-panel' }, kids));
+  }
+
+  private dropOverlayComp(): void {
+    if (!this.overlayComp) return;
+    this.overlayComp.destroy();
+    this.overlayComp = null;
+  }
+
+  /** processFileInput: drop a file on the empty grid, or browse for one; you parse it and call success(rows) or fail(message). */
+  private fileInputOverlay(text?: string): Node[] {
+    const input = h('input', { type: 'file', class: 'agr-file-input', hidden: true, multiple: true }) as HTMLInputElement;
+    const zone = h('div', { class: 'agr-file-drop', role: 'button', tabindex: '0', 'aria-label': this.t('dropFileHere', 'Drop a file here, or browse') });
+    const browse = h('button', { type: 'button', class: 'agr-btn', text: this.t('browseFiles', 'Browse…') });
+    const err = this.fileInputError ? h('p', { class: 'agr-file-error', role: 'alert', text: this.fileInputError }) : '';
+    const handle = (files: File[]) => {
+      if (!files.length || !this.options.processFileInput) return;
+      this.fileInputError = null;
+      try {
+        this.options.processFileInput({
+          files, api: this as GridApi<T>, context: this.options.context,
+          success: (rowData: T[]) => {
+            this.fileInputError = null;
+            this.setGridOption('rowData', rowData);
+          },
+          fail: (message?: string) => {
+            this.fileInputError = message ?? this.t('fileLoadFailed', "Couldn't read the file");
+            this.renderOverlay();
+          },
+        });
+      } catch (e) {
+        this.fileInputError = (e as Error).message;
+        this.renderOverlay();
+      }
+    };
+    browse.addEventListener('click', () => input.click());
+    zone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        input.click();
+      }
+    });
+    input.addEventListener('change', () => handle(Array.from(input.files ?? [])));
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      zone.classList.add('agr-file-drop-over');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('agr-file-drop-over'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('agr-file-drop-over');
+      handle(Array.from(e.dataTransfer?.files ?? []));
+    });
+    zone.append(icon('download', 18), h('span', { text: text ?? this.t('dropFileHere', 'Drop a file here, or browse') }), browse, input);
+    return err ? [zone, err] : [zone];
   }
 
   renderStatusBar(): void {
@@ -9397,37 +9619,90 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   private renderPaging(): void {
-    const show = !!this.options.pagination && !this.infiniteModel;
+    const o = this.options;
+    const panels = o.paginationPanels;
+    const show = !!o.pagination && !this.infiniteModel && !o.suppressPaginationPanel && !(Array.isArray(panels) && panels.length === 0);
     this.ePaging.hidden = !show;
     if (!show) return;
     const total = this.clientModel.flat.length;
+    const units = this.paginationUnits(this.clientModel.flat).length;
     const size = this.pageSize();
     const pages = this.paginationGetTotalPages();
-    const from = total ? this.page * size + 1 : 0;
-    const to = Math.min(total, (this.page + 1) * size);
-    // paginationPageSizeSelector: a list of sizes, true (the defaults), or false (no selector)
-    const opt = this.options.paginationPageSizeSelector;
-    const sizes = Array.isArray(opt) ? opt : [20, 50, 100, 500];
-    const sel = h('select', { class: 'agr-input agr-page-size', 'aria-label': this.t('rowsPerPage', 'Rows per page') });
-    if (opt === false) sel.hidden = true;
-    for (const s of Array.from(new Set([...sizes, size])).sort((a, b) => a - b)) sel.append(h('option', { value: String(s), text: String(s), selected: s === size }));
-    sel.addEventListener('change', () => this.setPaginationPageSize(Number(sel.value)));
+    const fromUnit = units ? this.page * size : 0;
+    const from = units ? this.paginationUnits(this.clientModel.flat).slice(0, fromUnit).reduce((n, u) => n + u.length, 0) + 1 : 0;
+    const to = units ? from - 1 + this.displayed.length : 0;
+    // paginationNumberFormatter: your formatting of the numbers in the panel
+    const fmt = (v: number) => {
+      if (o.paginationNumberFormatter) {
+        try {
+          return String(o.paginationNumberFormatter({ value: v, api: this as GridApi<T>, context: o.context }));
+        } catch (err) {
+          console.error('Aurum Grid: paginationNumberFormatter threw', err);
+        }
+      }
+      return v.toLocaleString();
+    };
     const btn = (name: string, label: string, disabled: boolean, fn: () => void) => {
       const b = h('button', { type: 'button', class: 'agr-icon-btn', 'aria-label': label, title: label, disabled }, [icon(name, 14)]);
       b.addEventListener('click', fn);
       return b;
     };
-    this.ePaging.replaceChildren(
-      h('label', { class: 'agr-inline-field' }, [h('span', { text: this.t('pageSizeLabel', 'Page size:') }), sel]),
-      h('span', { class: 'agr-paging-summary', text: this.t('pagingSummary', '{0} to {1} of {2}', [from, to, total]) }),
-      h('span', { class: 'agr-paging-nav' }, [
-        btn('first', this.t('firstPage', 'First page'), this.page === 0, () => this.paginationGoToFirstPage()),
-        btn('prev', this.t('previousPage', 'Previous page'), this.page === 0, () => this.paginationGoToPreviousPage()),
-        h('span', { class: 'agr-paging-page', text: this.t('pageOf', 'Page {0} of {1}', [this.page + 1, pages]) }),
-        btn('next', this.t('nextPage', 'Next page'), this.page >= pages - 1, () => this.paginationGoToNextPage()),
-        btn('last', this.t('lastPage', 'Last page'), this.page >= pages - 1, () => this.paginationGoToLastPage()),
-      ]),
-    );
+    type Panel = { type: 'pageSize' | 'rowSummary' | 'pageSummary' | 'pageNumbers'; suppressPageInput?: boolean; paginationPageSize?: number; paginationPageSizeSelector?: number[] | boolean };
+    const list: Panel[] = (panels ?? ['pageSize', 'rowSummary', 'pageSummary']).map((p) => (typeof p === 'string' ? { type: p } : p) as Panel);
+    const parts: HTMLElement[] = [];
+    for (const p of list) {
+      if (p.type === 'pageSize') {
+        // paginationPageSizeSelector: a list of sizes, true (the defaults), or false (no selector); hidden with paginationAutoPageSize
+        const opt = p.paginationPageSizeSelector ?? o.paginationPageSizeSelector;
+        if (opt === false || o.paginationAutoPageSize) continue;
+        const sizes = Array.isArray(opt) ? opt : [20, 50, 100, 500];
+        const sel = h('select', { class: 'agr-input agr-page-size', 'aria-label': this.t('rowsPerPage', 'Rows per page') });
+        for (const sz of Array.from(new Set([...sizes, size])).sort((a, b) => a - b)) sel.append(h('option', { value: String(sz), text: fmt(sz), selected: sz === size }));
+        sel.addEventListener('change', () => this.setPaginationPageSize(Number(sel.value)));
+        parts.push(h('label', { class: 'agr-inline-field agr-paging-page-size' }, [h('span', { text: this.t('pageSizeLabel', 'Page size:') }), sel]));
+      } else if (p.type === 'rowSummary') {
+        parts.push(h('span', { class: 'agr-paging-summary', text: this.t('pagingSummary', '{0} to {1} of {2}', [fmt(from), fmt(to), fmt(total)]) }));
+      } else if (p.type === 'pageSummary') {
+        let pageEl: HTMLElement;
+        if (p.suppressPageInput) pageEl = h('span', { class: 'agr-paging-page', text: this.t('pageOf', 'Page {0} of {1}', [fmt(this.page + 1), fmt(pages)]) });
+        else {
+          const inp = h('input', { class: 'agr-input agr-paging-input', type: 'number', min: '1', max: String(pages), value: String(this.page + 1), 'aria-label': this.t('pageNumber', 'Page number') }) as HTMLInputElement;
+          const go = () => {
+            const n = Math.round(Number(inp.value));
+            if (Number.isFinite(n)) this.paginationGoToPage(clamp(n, 1, pages) - 1);
+          };
+          inp.addEventListener('change', go);
+          inp.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') go();
+          });
+          // the translated "Page {0} of {1}" with the input in place of {0}
+          const [before, after = ''] = this.t('pageOf', 'Page {0} of {1}', ['\u0000', fmt(pages)]).split('\u0000');
+          pageEl = h('span', { class: 'agr-paging-page', title: this.t('pageOf', 'Page {0} of {1}', [fmt(this.page + 1), fmt(pages)]) }, [h('span', { text: before }), inp, h('span', { text: after })]);
+        }
+        parts.push(h('span', { class: 'agr-paging-nav' }, [
+          btn('first', this.t('firstPage', 'First page'), this.page === 0, () => this.paginationGoToFirstPage()),
+          btn('prev', this.t('previousPage', 'Previous page'), this.page === 0, () => this.paginationGoToPreviousPage()),
+          pageEl,
+          btn('next', this.t('nextPage', 'Next page'), this.page >= pages - 1, () => this.paginationGoToNextPage()),
+          btn('last', this.t('lastPage', 'Last page'), this.page >= pages - 1, () => this.paginationGoToLastPage()),
+        ]));
+      } else if (p.type === 'pageNumbers') {
+        // page number buttons: the first, the last, and a window around the current page
+        const nums = new Set<number>([0, pages - 1]);
+        for (let i = this.page - 2; i <= this.page + 2; i++) if (i >= 0 && i < pages) nums.add(i);
+        const sorted = [...nums].sort((a, b) => a - b);
+        const wrap = h('span', { class: 'agr-paging-numbers', role: 'group', 'aria-label': this.t('pages', 'Pages') });
+        sorted.forEach((i, k) => {
+          if (k && i - sorted[k - 1] > 1) wrap.append(h('span', { class: 'agr-paging-gap', text: '…', 'aria-hidden': 'true' }));
+          const b = h('button', { type: 'button', class: `agr-btn agr-paging-number${i === this.page ? ' agr-active' : ''}`, text: fmt(i + 1), 'aria-current': i === this.page ? 'page' : undefined, 'aria-label': this.t('goToPage', 'Page {0}', [fmt(i + 1)]) });
+          b.addEventListener('click', () => this.paginationGoToPage(i));
+          wrap.append(b);
+        });
+        parts.push(wrap);
+      }
+    }
+    this.ePaging.replaceChildren(...parts);
   }
 
   /**

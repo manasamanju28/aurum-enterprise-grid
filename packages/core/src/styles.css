@@ -27,6 +27,22 @@
 }
 .agr-root *, .agr-root *::before, .agr-root *::after { box-sizing: border-box; }
 .agr-root.agr-auto-height { height: auto; }
+.agr-always-hscroll .agr-viewport { overflow-x: scroll; }
+.agr-always-vscroll .agr-viewport { overflow-y: scroll; }
+.agr-no-hscroll .agr-viewport { overflow-x: hidden; }
+.agr-wheel-to-page .agr-viewport { overscroll-behavior: auto; }
+.agr-no-input-clear input[type='search']::-webkit-search-cancel-button, .agr-popup input[type='search'].agr-no-clear::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.agr-overlay-skeleton { background: transparent; pointer-events: none; }
+.agr-skeleton-rows { position: absolute; inset: 0; overflow: hidden; }
+.agr-skeleton-row { position: absolute; left: 0; right: 0; }
+.agr-skeleton-cell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 var(--agr-cell-pad-x, 12px); box-sizing: border-box; }
+.agr-skeleton-cell .agr-skeleton { width: 70%; }
+.agr-file-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 32px; border: 2px dashed var(--agr-border); border-radius: var(--agr-radius); }
+.agr-file-drop.agr-file-drop-over { border-color: var(--agr-accent); }
+.agr-file-error { color: var(--agr-danger, #c0392b); margin: 8px 0 0; }
+.agr-paging-input { width: 4em; margin: 0 4px; }
+.agr-paging-numbers { display: inline-flex; gap: 2px; align-items: center; }
+.agr-paging-number.agr-active { font-weight: 700; }
 .agr-animate-col-resize:not(.agr-resizing) .agr-header-cell, .agr-animate-col-resize:not(.agr-resizing) .agr-cell, .agr-animate-col-resize:not(.agr-resizing) .agr-header-group-cell { transition: width 0.2s ease, left 0.2s ease, right 0.2s ease; }
 .agr-column-moving .agr-header-cell, .agr-column-moving .agr-cell { transition: left 0.2s ease, right 0.2s ease; }
 @media (prefers-reduced-motion: reduce) { .agr-animate-col-resize .agr-header-cell, .agr-animate-col-resize .agr-cell, .agr-column-moving .agr-header-cell, .agr-column-moving .agr-cell { transition: none; } }
@@ -42,6 +58,7 @@
   overflow: auto;
   outline: none;
   overscroll-behavior: contain;
+  scrollbar-gutter: auto;
   scrollbar-color: var(--agr-border) transparent;
 }
 .agr-viewport:focus-visible { box-shadow: inset 0 0 0 2px var(--agr-focus); }

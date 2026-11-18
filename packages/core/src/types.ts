@@ -1233,6 +1233,60 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   groupHierarchyConfig?: Record<string, ColDef<T>>;
   /** Your cell data types, or changes to the pre-defined ones ('text', 'number', 'bigint', 'boolean', 'date', 'dateString', 'dateTime', 'dateTimeString', 'object'). */
   dataTypeDefinitions?: import('./data-types.js').DataTypeDefinitions;
+  /* ---- scrolling, overlays, pagination, inputs (AG Grid) ---- */
+  alwaysShowHorizontalScroll?: boolean;
+  alwaysShowVerticalScroll?: boolean;
+  /** Draw rows once vertical scrolling pauses (100ms). */
+  debounceVerticalScrollbar?: boolean;
+  /** Never show the horizontal scrollbar (e.g. a grid that follows an aligned grid). */
+  suppressHorizontalScroll?: boolean;
+  /** Don't scroll back to the top when new rowData arrives or the page changes. */
+  suppressScrollOnNewData?: boolean;
+  /** No wheel scrolling while a popup (menu, filter) is open. */
+  suppressScrollWhenPopupsAreOpen?: boolean;
+  /** Middle clicks don't start the browser's auto-scroll. */
+  suppressMiddleClickScrolls?: boolean;
+  /** Let wheel scrolling carry on to the page when the grid can't scroll further. */
+  suppressPreventDefaultOnMouseWheel?: boolean;
+  /** The scrollbar width in px, for non-standard scrollbars (exposed as --agr-scrollbar-width). */
+  scrollbarWidth?: number;
+  /** While loading (loading: true), show skeleton rows instead of the loading overlay (rowCount default 10). */
+  loadingRows?: boolean | { rowCount?: number };
+  /** HTML for the loading overlay (sanitised). Prefer overlayComponent. */
+  overlayLoadingTemplate?: string;
+  /** HTML for the no-rows overlay (sanitised). Prefer overlayComponent. */
+  overlayNoRowsTemplate?: string;
+  /** Don't show the no-rows overlay. */
+  suppressNoRowsOverlay?: boolean;
+  /** @deprecated AG Grid v32: use suppressOverlays: ['loading']. */
+  suppressLoadingOverlay?: boolean;
+  /** Overlays the grid doesn't show. */
+  suppressOverlays?: Array<'loading' | 'noRows' | 'noMatchingRows' | 'exporting' | 'fileInput'>;
+  /** Your component for every grid overlay (params.overlayType says which). */
+  overlayComponent?: GridComponent<Record<string, unknown>> | string;
+  /** Params for overlayComponent; per overlay: { loading: { overlayText } , noRows: {…}, … }. */
+  overlayComponentParams?: Record<string, unknown>;
+  /** Pick the overlay component per overlay type. */
+  overlayComponentSelector?: (params: { overlayType: string; api: GridApi<T>; context: unknown }) => { component?: unknown; params?: Record<string, unknown> } | undefined;
+  /** Show an overlay now: 'agLoadingOverlay' | 'agNoRowsOverlay' | 'agNoMatchingRowsOverlay' | 'agExportingOverlay', a component, or a components key; undefined clears. */
+  activeOverlay?: unknown;
+  activeOverlayParams?: Record<string, unknown>;
+  /** Files dropped on (or browsed from) the empty grid: parse params.files and call success(rows) or fail(message). */
+  processFileInput?: (params: { files: File[]; success: (rowData: T[]) => void; fail: (errorMessage?: string) => void; api: GridApi<T>; context: unknown }) => void;
+  /** Page size fits the grid's height. */
+  paginationAutoPageSize?: boolean;
+  /** Pages split group children and detail rows (by default a page counts top-level rows). */
+  paginateChildRows?: boolean;
+  /** Hide the pagination panel (use your own controls). */
+  suppressPaginationPanel?: boolean;
+  /** Which parts of the pagination panel, in order: 'pageSize' | 'rowSummary' | 'pageSummary' | 'pageNumbers' or { type, … }; [] hides it. */
+  paginationPanels?: Array<'pageSize' | 'rowSummary' | 'pageSummary' | 'pageNumbers' | { type: 'pageSummary'; suppressPageInput?: boolean } | { type: 'pageSize'; paginationPageSize?: number; paginationPageSizeSelector?: number[] | boolean } | { type: 'rowSummary' } | { type: 'pageNumbers' }>;
+  /** Format the numbers in the pagination panel. */
+  paginationNumberFormatter?: (params: { value: number; api: GridApi<T>; context: unknown }) => string;
+  /** Hide the clear (×) button of search inputs. */
+  suppressInputClearButton?: boolean;
+  /** Allow the browser's autocomplete in grid inputs (off by default). */
+  enableInputAutoComplete?: boolean;
   /* ---- columns (AG Grid) ---- */
   /** After new columnDefs, columns that were there keep their order (new ones go last). */
   maintainColumnOrder?: boolean;

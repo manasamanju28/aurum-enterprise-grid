@@ -49,7 +49,8 @@ describe('a grid in German', () => {
       statusBar: true, pagination: true, paginationPageSize: 20,
     });
     expect(host.querySelector('.agr-status-bar')!.textContent).toContain('Zeilen: 2');
-    expect(host.querySelector('.agr-paging')!.textContent).toContain('Seite 1 von 1');
+    expect(host.querySelector('.agr-paging-page')!.getAttribute('title')).toBe('Seite 1 von 1');
+    expect(host.querySelector('.agr-paging-page')!.textContent).toContain('von 1');
     expect(host.querySelector('.agr-header-menu-btn')!.getAttribute('aria-label')).toBe('Spaltenmenü für Name');
     grid.openColumnMenu(grid.getColumn('name')!, host);
     expect(document.body.textContent).toContain('Aufsteigend sortieren');

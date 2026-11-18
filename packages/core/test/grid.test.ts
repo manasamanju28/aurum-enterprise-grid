@@ -355,7 +355,8 @@ describe('grid basics', () => {
     expect(ids(grid)).toEqual(['T3', 'T4']);
     grid.paginationGoToLastPage();
     expect(ids(grid)).toEqual(['T5']);
-    expect(host.querySelector('.agr-paging')!.textContent).toContain('Page 3 of 3');
+    expect(host.querySelector('.agr-paging-page')!.getAttribute('title')).toBe('Page 3 of 3');
+    expect(host.querySelector<HTMLInputElement>('.agr-paging-input')!.value).toBe('3');
   });
 
   it('exports CSV (with injection guard), JSON and XML', () => {

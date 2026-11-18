@@ -379,7 +379,7 @@ export const ExcelExportModule: GridModule = {
     const api = {
       getDataAsExcel: (p?: ExcelExportParams) => build(p),
       exportDataAsExcel(p: ExcelExportParams = {}) {
-        const bytes = build(p);
+        const bytes = grid.withExportingOverlay(() => build(p));
         downloadBlob(p.fileName ?? 'aurum-grid-export.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
         grid.announce(grid.t('excelExportReady', 'Excel export ready'));
         return bytes;

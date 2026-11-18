@@ -117,13 +117,14 @@ test('switching language translates menus, filters and the pager', async ({ page
   await page.goto('/#/features?f=languages');
   const grid = page.locator('#feature');
   await grid.getByLabel('Language').selectOption('Deutsch');
-  await expect(grid.locator('.agr-paging')).toContainText('Seite 1 von');
+  await expect(grid.locator('.agr-paging-page')).toHaveAttribute('title', /^Seite 1 von/);
+  await expect(grid.locator('.agr-paging-input')).toHaveValue('1');
   await expect(grid.locator('.agr-status-bar')).toContainText('Zeilen');
   await grid.locator('.agr-header-cell[data-col-id="desk"] .agr-header-menu-btn').click({ force: true });
   await expect(page.locator('.agr-popup')).toContainText('Aufsteigend sortieren');
   await page.keyboard.press('Escape');
   await grid.getByLabel('Language').selectOption('Español');
-  await expect(grid.locator('.agr-paging')).toContainText('Página 1 de');
+  await expect(grid.locator('.agr-paging-page')).toHaveAttribute('title', /^Página 1 de/);
   await grid.getByRole('button', { name: 'Brand theme' }).click();
   const accent = await grid.locator('.agr-root').evaluate((el) => getComputedStyle(el).getPropertyValue('--agr-accent').trim());
   expect(accent).toBe('#0f766e');

@@ -35,7 +35,7 @@ describe('AG Grid option shapes', () => {
 
   it('paginationPageSizeSelector false hides the selector; editType singleCell edits one cell', () => {
     make({ pagination: true, paginationPageSizeSelector: false, editType: 'singleCell', defaultColDef: { editable: true } });
-    expect(host.querySelector<HTMLSelectElement>('.agr-page-size')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLSelectElement>('.agr-page-size')).toBeNull();
     grid.startEditingCell({ rowIndex: 0, colKey: 'name' });
     expect(grid.getEditingCells().length).toBe(1);
   });

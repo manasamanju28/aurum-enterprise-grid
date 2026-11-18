@@ -5,7 +5,7 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 347 | 0 | 0 | 101 |
+| Grid options | 448 | 374 | 0 | 0 | 74 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
 | Grid API | 265 | 232 | 0 | 0 | 33 |
@@ -134,8 +134,8 @@ Every public option, column property, API method, row-node member, column method
 | `context` | ✓ |  |
 | `alignedGrids` | ✓ |  |
 | `tabIndex` | ✓ |  |
-| `suppressInputClearButton` | ✗ missing |  |
-| `enableInputAutoComplete` | ✗ missing |  |
+| `suppressInputClearButton` | ✓ |  |
+| `enableInputAutoComplete` | ✓ |  |
 | `rowBuffer` | ✓ |  |
 | `valueCache` | ✓ |  |
 | `valueCacheNeverExpires` | ✓ |  |
@@ -147,29 +147,29 @@ Every public option, column property, API method, row-node member, column method
 | `suppressChangeDetection` | ✓ |  |
 | `debug` (deprecated) | ✗ missing |  |
 | `loading` | ✓ |  |
-| `loadingRows` | ✗ missing |  |
-| `overlayLoadingTemplate` | ✗ missing |  |
+| `loadingRows` | ✓ |  |
+| `overlayLoadingTemplate` | ✓ |  |
 | `loadingOverlayComponent` | ✓ |  |
 | `loadingOverlayComponentParams` | ✓ |  |
-| `suppressLoadingOverlay` (deprecated) | ✗ missing |  |
-| `overlayNoRowsTemplate` | ✗ missing |  |
+| `suppressLoadingOverlay` (deprecated) | ✓ |  |
+| `overlayNoRowsTemplate` | ✓ |  |
 | `noRowsOverlayComponent` | ✓ |  |
 | `noRowsOverlayComponentParams` | ✓ |  |
-| `suppressNoRowsOverlay` | ✗ missing |  |
-| `suppressOverlays` | ✗ missing |  |
-| `overlayComponent` | ✗ missing |  |
-| `overlayComponentParams` | ✗ missing |  |
-| `overlayComponentSelector` | ✗ missing |  |
-| `activeOverlay` | ✗ missing |  |
-| `activeOverlayParams` | ✗ missing |  |
-| `processFileInput` | ✗ missing |  |
+| `suppressNoRowsOverlay` | ✓ |  |
+| `suppressOverlays` | ✓ |  |
+| `overlayComponent` | ✓ |  |
+| `overlayComponentParams` | ✓ |  |
+| `overlayComponentSelector` | ✓ |  |
+| `activeOverlay` | ✓ |  |
+| `activeOverlayParams` | ✓ |  |
+| `processFileInput` | ✓ |  |
 | `pagination` | ✓ |  |
 | `paginationPageSize` | ✓ |  |
 | `paginationPageSizeSelector` | ✓ |  |
-| `paginationAutoPageSize` | ✗ missing |  |
-| `paginateChildRows` | ✗ missing |  |
-| `suppressPaginationPanel` | ✗ missing |  |
-| `paginationPanels` | ✗ missing |  |
+| `paginationAutoPageSize` | ✓ |  |
+| `paginateChildRows` | ✓ |  |
+| `suppressPaginationPanel` | ✓ |  |
+| `paginationPanels` | ✓ |  |
 | `pivotMode` | ✓ |  |
 | `pivotPanelShow` | ✓ |  |
 | `pivotMaxGeneratedColumns` | ✓ |  |
@@ -274,16 +274,16 @@ Every public option, column property, API method, row-node member, column method
 | `viewportDatasource` | ✓ |  |
 | `viewportRowModelPageSize` | ✓ |  |
 | `viewportRowModelBufferSize` | ✓ |  |
-| `alwaysShowHorizontalScroll` | ✗ missing |  |
-| `alwaysShowVerticalScroll` | ✗ missing |  |
-| `debounceVerticalScrollbar` | ✗ missing |  |
-| `suppressHorizontalScroll` | ✗ missing |  |
-| `suppressScrollOnNewData` | ✗ missing |  |
-| `suppressScrollWhenPopupsAreOpen` | ✗ missing |  |
+| `alwaysShowHorizontalScroll` | ✓ |  |
+| `alwaysShowVerticalScroll` | ✓ |  |
+| `debounceVerticalScrollbar` | ✓ |  |
+| `suppressHorizontalScroll` | ✓ |  |
+| `suppressScrollOnNewData` | ✓ |  |
+| `suppressScrollWhenPopupsAreOpen` | ✓ |  |
 | `suppressAnimationFrame` | ✓ |  |
-| `suppressMiddleClickScrolls` | ✗ missing |  |
-| `suppressPreventDefaultOnMouseWheel` | ✗ missing |  |
-| `scrollbarWidth` | ✗ missing |  |
+| `suppressMiddleClickScrolls` | ✓ |  |
+| `suppressPreventDefaultOnMouseWheel` | ✓ |  |
+| `scrollbarWidth` | ✓ |  |
 | `rowSelection` | ✓ |  |
 | `cellSelection` | ✓ |  |
 | `rowMultiSelectWithClick` (deprecated) | ✓ |  |
@@ -354,7 +354,7 @@ Every public option, column property, API method, row-node member, column method
 | `tabToNextGridContainer` | ✓ |  |
 | `getLocaleText` | ✓ |  |
 | `getDocument` | ✓ |  |
-| `paginationNumberFormatter` | ✗ missing |  |
+| `paginationNumberFormatter` | ✓ |  |
 | `getGroupRowAgg` | ✓ |  |
 | `isGroupOpenByDefault` | ✓ |  |
 | `isMasterOpenByDefault` | ✓ |  |
