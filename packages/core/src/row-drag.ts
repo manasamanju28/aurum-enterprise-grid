@@ -1,7 +1,7 @@
 import type { Grid } from './grid.js';
 import type { RowNode } from './row-node.js';
 import type { Column } from './column.js';
-import { h, icon } from './utils.js';
+import { h, icon, getPath, setPath } from './utils.js';
 import { createComponent, type ComponentHandle } from './components.js';
 
 /** Internal marker: the drop would leave the row where it is. */
@@ -135,9 +135,95 @@ export class RowDragController<T> {
     if (g.isInfinite()) return g.t('reorderNotAvailable', 'Reordering is not available with server-loaded rows');
     if (g.getSortColumns().length) return g.t('reorderClearSort', 'Clear sorting to reorder rows');
     if (g.isAnyFilterPresent()) return g.t('reorderClearFilters', 'Clear filters to reorder rows');
-    if (g.options.treeData) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
+    // tree data can be rearranged when the tree comes from parent ids or nested rows (not getDataPath)
+    if (g.options.treeData && !this.treeDrag()) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     if (g.getRowGroupColumns().length && !g.options.rowDragRegroup) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     return null;
+  }
+
+  /** Managed dragging in tree data built from treeDataParentIdField / treeDataChildrenField. */
+  treeDrag(): 'parentId' | 'children' | null {
+    const o = this.grid.options;
+    if (!o.treeData || !o.rowDragManaged || o.getDataPath) return null;
+    return o.treeDataParentIdField ? 'parentId' : o.treeDataChildrenField ? 'children' : null;
+  }
+
+  private hover: { node: RowNode<T> | null; since: number; timer: ReturnType<typeof setTimeout> | null } = { node: null, since: 0, timer: null };
+
+  /**
+   * Tree data: where the rows would go. Above / below a row makes them its siblings; holding the pointer over
+   * a row for rowDragInsertDelay (500ms) drops them inside it (a closed parent opens).
+   */
+  private treeTarget(overNode: RowNode<T> | undefined, y: number, overTop: number, overH: number): { target: RowNode<T>; position: 'above' | 'below' | 'inside' } | null {
+    const g = this.grid;
+    const s = this.session!;
+    if (!overNode) {
+      const last = g.getDisplayedRowAtIndex(g.getDisplayedRowCount() - 1);
+      return last ? { target: last, position: 'below' } : null;
+    }
+    const delay = g.options.rowDragInsertDelay ?? 500;
+    if (this.hover.node !== overNode) {
+      if (this.hover.timer) clearTimeout(this.hover.timer);
+      this.hover = { node: overNode, since: Date.now(), timer: null };
+      // re-check after the delay even if the pointer doesn't move
+      this.hover.timer = setTimeout(() => {
+        this.hover.timer = null;
+        if (this.session === s && s.started) this.updateTarget(s.lastClientY);
+      }, delay);
+    }
+    const held = Date.now() - this.hover.since >= delay;
+    if (held && !s.nodes.includes(overNode)) {
+      if (overNode.group && !overNode.expanded) g.setRowNodeExpanded(overNode, true);
+      return { target: overNode, position: 'inside' };
+    }
+    return { target: overNode, position: y - overTop < overH / 2 ? 'above' : 'below' };
+  }
+
+  /** Tree data: is `target` one of the dragged rows or below one of them? (a row can't go inside itself) */
+  private insideDragged(target: RowNode<T> | null): boolean {
+    const s = this.session!;
+    for (let p = target; p; p = p.parent) if (s.nodes.includes(p)) return true;
+    return false;
+  }
+
+  /** Tree data drop: give the rows their new parent (in the data) and place them by the target. */
+  private treeDrop(nodes: RowNode<T>[], target: RowNode<T>, position: 'above' | 'below' | 'inside'): void {
+    const g = this.grid;
+    const mode = this.treeDrag();
+    const newParent = position === 'inside' ? target : target.parent;
+    const field = g.options.treeDataParentIdField;
+    if (mode === 'parentId' && field) {
+      for (const n of nodes) setPath(n.data as Record<string, unknown>, field, newParent ? newParent.id : null);
+      // place the rows next to the target in source order
+      const order = g.clientModel.leafOrder().filter((n) => !nodes.includes(n));
+      const at = position === 'inside' ? order.length : order.indexOf(target) + (position === 'below' ? 1 : 0);
+      order.splice(Math.max(0, at), 0, ...nodes);
+      g.clientModel.setLeafOrder(order);
+    } else if (mode === 'children') {
+      const cf = g.options.treeDataChildrenField!;
+      const kidsOf = (p: RowNode<T> | null): T[] => {
+        if (!p) return (g.clientModel.rootRows ?? []) as T[];
+        let arr = getPath(p.data as object, cf) as T[] | undefined;
+        if (!Array.isArray(arr)) {
+          arr = [];
+          setPath(p.data as Record<string, unknown>, cf, arr);
+        }
+        return arr;
+      };
+      for (const n of nodes) {
+        const from = kidsOf(g.clientModel.treeParentOf.get(n) ?? null);
+        const i = from.indexOf(n.data as T);
+        if (i >= 0) from.splice(i, 1);
+      }
+      const to = kidsOf(newParent);
+      let at = position === 'inside' ? to.length : to.indexOf(target.data as T) + (position === 'below' ? 1 : 0);
+      if (at < 0) at = to.length;
+      to.splice(at, 0, ...nodes.map((n) => n.data as T));
+      g.clientModel.setRowData((g.clientModel.rootRows ?? []) as T[]);
+    }
+    g.refreshModel();
+    g.dispatch('rowDragEnd', { node: nodes[0], nodes, overNode: target, overIndex: target.rowIndex ?? -1, newParent, position } as never, g.options.onRowDragEnd);
+    g.announce(g.t('movedToPosition', 'Moved to position {0}', [(nodes[0].rowIndex ?? 0) + 1]));
   }
 
   createHandle(node: RowNode<T>, column?: Column<T> | null): HTMLElement {
@@ -356,6 +442,19 @@ export class RowDragController<T> {
     s.position = undefined;
     s.dropTarget = null;
     s.highlight = false;
+    if (this.treeDrag() && !reason) {
+      const overNode0 = count && y >= 0 && y <= g.rowTop(count) ? g.getDisplayedRowAtIndex(idx) ?? undefined : undefined;
+      const t = this.treeTarget(overNode0, y, overNode0 ? g.rowTop(idx) : 0, overNode0 ? g.rowTop(idx + 1) - g.rowTop(idx) : 0);
+      if (t) {
+        s.position = t.position;
+        s.dropTarget = t.target;
+        s.highlight = true;
+        insertion = t.position === 'below' ? (t.target.rowIndex ?? 0) + 1 : t.target.rowIndex ?? 0;
+        s.insertion = insertion;
+        if (this.insideDragged(t.target) && !(t.position !== 'inside' && s.nodes.includes(t.target))) reason = g.t('dropNotAllowed', 'This position is not allowed');
+        sameSpot = s.nodes.includes(t.target);
+      }
+    }
     const check = g.options.isRowValidDropPosition;
     if (check && !reason) {
       const overNode = count && y >= 0 && y <= g.rowTop(count) ? g.getDisplayedRowAtIndex(idx) ?? undefined : undefined;
@@ -441,7 +540,7 @@ export class RowDragController<T> {
     const overNode = g.getDisplayedRowAtIndex(Math.min(insertion, count - 1)) ?? undefined;
     g.dispatch('rowDragMove', { node: s.nodes[0], nodes: s.nodes, overIndex: insertion, overNode, y, vDirection: null, valid: s.valid, event: pointerEvent } as never);
     // managed dragging moves the rows as the pointer moves (unless suppressMoveWhenRowDragging)
-    if (s.valid && g.options.rowDragManaged && !g.options.suppressMoveWhenRowDragging && s.position !== 'inside' && !(g.getRowGroupColumns().length && g.options.rowDragRegroup)) {
+    if (s.valid && g.options.rowDragManaged && !g.options.suppressMoveWhenRowDragging && !this.treeDrag() && s.position !== 'inside' && !(g.getRowGroupColumns().length && g.options.rowDragRegroup)) {
       this.moveNodes(s.nodes, insertion, s.fromIndex, true);
       s.movedLive = true;
       s.fromIndex = s.nodes[0].rowIndex ?? s.fromIndex;
@@ -489,6 +588,8 @@ export class RowDragController<T> {
     const g = this.grid;
     g.eRoot.classList.remove('agr-row-dragging-active', 'agr-drop-not-allowed');
     this.session = null;
+    if (this.hover.timer) clearTimeout(this.hover.timer);
+    this.hover = { node: null, since: 0, timer: null };
     if (!s.started) return;
     g.setRowDropPositionIndicator({ row: null, dropIndicatorPosition: 'none' });
     for (const n of s.nodes) g.refreshRowCells(n);
@@ -518,6 +619,10 @@ export class RowDragController<T> {
       const at = s.nodes[0].rowIndex ?? s.fromIndex;
       g.dispatch('rowDragEnd', { node: s.nodes[0], nodes: s.nodes, overIndex: at, overNode: s.nodes[0], toIndex: at } as never, g.options.onRowDragEnd);
       g.announce(g.t('movedToPosition', 'Moved to position {0}', [at + 1]));
+      return;
+    }
+    if (s.valid && this.treeDrag() && s.dropTarget && s.position && s.position !== 'none') {
+      this.treeDrop(s.nodes, s.dropTarget, s.position);
       return;
     }
     if (!s.valid) {

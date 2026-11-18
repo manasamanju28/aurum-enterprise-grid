@@ -288,7 +288,9 @@ export const SideBarModule: GridModule = {
           groupCols.length ? h('div', { class: 'agr-tool-chips' }, groupCols.map((c) => {
             const x = h('button', { type: 'button', class: 'agr-chip-remove', 'aria-label': grid.t('removeGrouping', 'Remove {0} grouping', [c.headerName]) }, [icon('close', 11)]);
             x.addEventListener('click', () => grid.uiUngroup(c.colId));
-            return h('span', { class: 'agr-chip' }, [h('span', { text: c.headerName }), x]);
+            // groupLockGroupColumns: locked group columns have no remove button
+            const locked = grid.isGroupColumnLocked(c.colId);
+            return h('span', { class: `agr-chip${locked ? ' agr-chip-locked' : ''}` }, locked ? [h('span', { text: c.headerName })] : [h('span', { text: c.headerName }), x]);
           })) : h('p', { class: 'agr-muted agr-tool-note', text: grid.t('useGroupButton', 'Use the group button next to a column.') }));
       }
       return wrap;

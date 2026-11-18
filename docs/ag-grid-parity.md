@@ -5,7 +5,7 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 395 | 0 | 0 | 53 |
+| Grid options | 448 | 416 | 0 | 0 | 32 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
 | Grid API | 265 | 240 | 0 | 0 | 25 |
@@ -101,7 +101,7 @@ Every public option, column property, API method, row-node member, column method
 | `includeHiddenColumnsInQuickFilter` | ✓ |  |
 | `quickFilterParser` | ✓ |  |
 | `quickFilterMatcher` | ✓ |  |
-| `applyQuickFilterBeforePivotOrAgg` | ✗ not working yet | Typed, not working yet: the quick filter always runs on the source rows (AG's behaviour with true); matching pivot / aggregated values when false is still to do |
+| `applyQuickFilterBeforePivotOrAgg` | ✓ |  |
 | `excludeChildrenWhenTreeDataFiltering` | ✓ |  |
 | `enableAdvancedFilter` | ✓ |  |
 | `alwaysPassFilter` | ✓ |  |
@@ -204,7 +204,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressRowVirtualisation` | ✓ |  |
 | `rowDragManaged` | ✓ |  |
 | `refreshAfterGroupEdit` | ✓ |  |
-| `rowDragInsertDelay` | ✗ missing |  |
+| `rowDragInsertDelay` | ✓ |  |
 | `suppressRowDrag` | ✓ |  |
 | `suppressMoveWhenRowDragging` | ✓ |  |
 | `rowDragEntireRow` | ✓ |  |
@@ -219,39 +219,39 @@ Every public option, column property, API method, row-node member, column method
 | `groupDefaultExpanded` | ✓ |  |
 | `masterDefaultExpanded` | ✓ |  |
 | `autoGroupColumnDef` | ✓ |  |
-| `groupMaintainOrder` | ✗ missing |  |
-| `groupSelectsChildren` (deprecated) | ✗ missing |  |
-| `groupLockGroupColumns` | ✗ missing |  |
-| `groupAggFiltering` | ✗ missing |  |
+| `groupMaintainOrder` | ✓ |  |
+| `groupSelectsChildren` (deprecated) | ✓ |  |
+| `groupLockGroupColumns` | ✓ |  |
+| `groupAggFiltering` | ✓ |  |
 | `groupTotalRow` | ✓ |  |
 | `grandTotalRow` | ✓ |  |
-| `alwaysShowGrandTotalRow` | ✗ missing |  |
-| `suppressStickyTotalRow` | ✗ missing |  |
-| `groupSuppressBlankHeader` | ✗ missing |  |
-| `groupSelectsFiltered` (deprecated) | ✗ missing |  |
-| `showOpenedGroup` | ✗ missing |  |
-| `groupHideParentOfSingleChild` | ✗ missing |  |
-| `groupRemoveSingleChildren` (deprecated) | ✗ missing |  |
-| `groupRemoveLowestSingleChildren` (deprecated) | ✗ missing |  |
+| `alwaysShowGrandTotalRow` | ✓ |  |
+| `suppressStickyTotalRow` | ✓ |  |
+| `groupSuppressBlankHeader` | ✓ |  |
+| `groupSelectsFiltered` (deprecated) | ✓ |  |
+| `showOpenedGroup` | ✓ |  |
+| `groupHideParentOfSingleChild` | ✓ |  |
+| `groupRemoveSingleChildren` (deprecated) | ✓ |  |
+| `groupRemoveLowestSingleChildren` (deprecated) | ✓ |  |
 | `groupHideOpenParents` | ✓ |  |
-| `groupHideColumnsUntilExpanded` | ✗ missing |  |
-| `groupAllowUnbalanced` | ✗ missing |  |
+| `groupHideColumnsUntilExpanded` | ✓ |  |
+| `groupAllowUnbalanced` | ✓ |  |
 | `rowGroupPanelShow` | ✓ |  |
-| `groupRowRenderer` | ✗ missing |  |
-| `groupRowRendererParams` | ✗ missing |  |
+| `groupRowRenderer` | ✓ |  |
+| `groupRowRendererParams` | ✓ |  |
 | `treeData` | ✓ |  |
-| `treeDataChildrenField` | ✗ missing |  |
-| `treeDataParentIdField` | ✗ missing |  |
+| `treeDataChildrenField` | ✓ |  |
+| `treeDataParentIdField` | ✓ |  |
 | `rowGroupPanelSuppressSort` | ✓ |  |
 | `pivotPanelSuppressSort` | ✓ |  |
-| `suppressGroupRowsSticky` | ✗ missing |  |
-| `stickyRowsMaxViewportRatio` | ✗ missing |  |
+| `suppressGroupRowsSticky` | ✓ |  |
+| `stickyRowsMaxViewportRatio` | ✓ |  |
 | `groupHierarchyConfig` | ✓ |  |
 | `pinnedTopRowData` | ✓ |  |
 | `pinnedBottomRowData` | ✓ |  |
 | `enableRowPinning` | ✓ |  |
 | `isRowPinnable` | ✓ |  |
-| `isRowPinned` | ✗ missing |  |
+| `isRowPinned` | ✓ |  |
 | `rowModelType` | ✓ |  |
 | `rowData` | ✓ |  |
 | `asyncTransactionWaitMillis` | ✓ |  |
@@ -320,7 +320,7 @@ Every public option, column property, API method, row-node member, column method
 | `columnHoverHighlight` | ✓ |  |
 | `gridId` | ✓ |  |
 | `deltaSort` | ✓ |  |
-| `treeDataDisplayType` | ✗ missing |  |
+| `treeDataDisplayType` | ✓ |  |
 | `enableGroupEdit` | ✓ |  |
 | `initialState` | ✓ |  |
 | `reactiveCustomComponents` (deprecated) | ✗ missing |  |
@@ -359,7 +359,7 @@ Every public option, column property, API method, row-node member, column method
 | `isGroupOpenByDefault` | ✓ |  |
 | `isMasterOpenByDefault` | ✓ |  |
 | `ssrmExpandAllAffectsAllRows` | ✗ missing |  |
-| `initialGroupOrderComparator` | ✗ missing |  |
+| `initialGroupOrderComparator` | ✓ |  |
 | `processPivotResultColDef` | ✓ |  |
 | `processPivotResultColGroupDef` | ✓ |  |
 | `getDataPath` | ✓ |  |

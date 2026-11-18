@@ -524,7 +524,15 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       'paginationAutoPageSize', 'paginateChildRows', 'suppressPaginationPanel', 'paginationPanels', 'paginationNumberFormatter',
       'alwaysShowHorizontalScroll', 'alwaysShowVerticalScroll', 'suppressHorizontalScroll', 'suppressInputClearButton',
       'rowStyle', 'getRowStyle', 'rowClass', 'suppressRowHoverHighlight', 'animateColumnResizing', 'hidePaddedHeaderRows',
+      'treeDataParentIdField', 'treeDataChildrenField', 'treeDataDisplayType', 'groupAllowUnbalanced', 'initialGroupOrderComparator',
+      'groupMaintainOrder', 'groupHideParentOfSingleChild', 'groupRemoveSingleChildren', 'groupRemoveLowestSingleChildren', 'groupAggFiltering',
+      'alwaysShowGrandTotalRow', 'showOpenedGroup', 'groupSuppressBlankHeader', 'suppressGroupRowsSticky', 'suppressStickyTotalRow',
+      'stickyRowsMaxViewportRatio', 'groupHideColumnsUntilExpanded', 'groupRowRenderer', 'groupRowRendererParams', 'grandTotalRow',
     ];
+    // the nesting of the row data decides the rows with treeDataChildrenField: read the data again
+    if (('treeDataChildrenField' in patch || 'treeData' in patch) && this.options.treeDataChildrenField && !('rowData' in patch)) {
+      this.clientModel.setRowData(this.clientModel.rootRows ?? []);
+    }
     if (relayout.some((k) => k in patch)) {
       this.ensureAutoGroupColumn();
       this.ensureRowNumberColumn();
@@ -1209,7 +1217,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private ensureAutoGroupColumn(): void {
     const needs = (!!this.options.treeData && hasEnterpriseFeature('treeData'))
       || (this.columns.some((c) => c.rowGroupActive) && hasEnterpriseFeature('rowGrouping'));
-    const display = this.options.treeData ? 'singleColumn' : this.options.groupDisplayType ?? 'singleColumn';
+    // treeDataDisplayType 'custom': your columns show the tree (showRowGroup / cellRenderer 'agGroupCellRenderer')
+    const display = this.options.treeData ? (this.options.treeDataDisplayType === 'custom' ? 'custom' : 'singleColumn') : this.options.groupDisplayType ?? 'singleColumn';
     for (const c of this.autoGroupCols) this.colById.delete(c.colId);
     // 'custom': no auto columns; your columns show the groups (showRowGroup / cellRenderer 'agGroupCellRenderer')
     if (!needs || display === 'groupRows' || display === 'custom') {
@@ -1623,8 +1632,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const col = this.getColumn(colId);
     if (col && this.groupHides() && col.visible && !col.colDef.lockVisible) this.setColumnsVisible([colId], false);
   }
+  /** groupLockGroupColumns: the first N grouped columns (-1: all) can't be un-grouped or moved from the UI. */
+  isGroupColumnLocked(colId: string): boolean {
+    const n = this.options.groupLockGroupColumns ?? 0;
+    if (!n) return false;
+    const i = this.getRowGroupColumns().findIndex((c) => c.colId === colId);
+    return i >= 0 && (n === -1 || i < n);
+  }
+  private lockedGroupCount(): number {
+    const n = this.options.groupLockGroupColumns ?? 0;
+    const len = this.getRowGroupColumns().length;
+    return n === -1 ? len : Math.min(n, len);
+  }
   /** Un-group a column from the UI. */
   uiUngroup(colId: string): void {
+    if (this.isGroupColumnLocked(colId)) return;
     this.removeRowGroupColumn(colId);
     const col = this.getColumn(colId);
     if (col && this.ungroupShows() && !col.visible) this.setColumnsVisible([colId], true);
@@ -1932,6 +1954,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (col.showRowGroup) return col.showRowGroup === node.field ? node.key : this.openParentAt(node, col)?.key ?? undefined;
       if (col.displaysGroups || col.colId === node.field) return node.key;
       return node.aggData?.[col.colId];
+    }
+    // showOpenedGroup: a data row shows the group it is in (in the group column for that level)
+    if (this.options.showOpenedGroup && !node.group && node.parent && (col.showRowGroup || col.isAutoGroup) && !this.options.treeData) {
+      if (col.showRowGroup) {
+        for (let p: RowNode<T> | null = node.parent; p; p = p.parent) if (p.field === col.showRowGroup) return p.key ?? undefined;
+        return undefined;
+      }
+      return node.parent.key ?? undefined;
     }
     if (col.showRowGroup) return this.openParentAt(node, col)?.key ?? undefined;
     if (col.isAutoGroup || (col.displaysGroups && node.group)) return node.key ?? undefined;
@@ -2993,6 +3023,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const o = this.options;
     // server-side model: only when the server sent the totals (success({ grandTotalData }))
     if (this.infiniteModel && !(this.serverModel?.getGrandTotalData?.())) return null;
+    // no rows to total: the total row is hidden unless alwaysShowGrandTotalRow (AG Grid)
+    if ((o.grandTotalRow === 'pinnedTop' || o.grandTotalRow === 'pinnedBottom') && !this.infiniteModel && !this.clientModel.filteredLeafCount && !o.alwaysShowGrandTotalRow) return null;
     // pinnedTop / pinnedBottom stay in view; 'top' / 'bottom' are rows in the body (see the row model)
     if (o.grandTotalRow === 'pinnedTop') return 'top';
     if (o.grandTotalRow === 'pinnedBottom') return 'bottom';
@@ -3420,7 +3452,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   setNodesSelected({ nodes, newValue }: { nodes: RowNode<T>[]; newValue: boolean }, source = 'api'): void {
     let changed = false;
     // rowSelection.groupSelects: 'self' selects the group row itself, 'descendants' / 'filteredDescendants' its rows
-    const gs = this.selObj() ? this.selObj()!.groupSelects ?? 'self' : 'descendants';
+    // the older groupSelectsChildren / groupSelectsFiltered options still work
+    const o = this.options;
+    const legacy = o.groupSelectsChildren === false ? 'self' : o.groupSelectsFiltered ? 'filteredDescendants' : o.groupSelectsChildren ? 'descendants' : undefined;
+    const gs = this.selObj() ? this.selObj()!.groupSelects ?? legacy ?? 'self' : legacy ?? 'descendants';
     const apply = (n: RowNode<T>) => {
       if (n.group && n.data === undefined && gs !== 'self') {
         (gs === 'filteredDescendants' ? this.filteredLeavesOf(n) : n.allLeafChildren).forEach(apply);
@@ -3470,7 +3505,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   getSelectedNodes(): RowNode<T>[] {
     const src = this.infiniteModel ? this.infiniteModel.getLoadedNodes() : this.clientModel.leaves;
-    return src.filter((n) => n.selected);
+    const out = src.filter((n) => n.selected);
+    // group rows selected themselves (rowSelection.groupSelects 'self')
+    if (!this.infiniteModel) for (const g of this.clientModel.groupCache.values()) if (g.selected && g.group && g.data === undefined) out.push(g);
+    return out;
   }
 
   getSelectedRows(): T[] {
@@ -7136,8 +7174,26 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return list.reduce((sum, n) => sum + (n.rowHeight || this.baseRowHeight()), 0);
   }
 
+  /** Rows gridOptions.isRowPinned has been asked about. */
+  private pinAsked = new WeakSet<RowNode<T>>();
+
   /** Build the pinned row nodes from pinnedTopRowData / pinnedBottomRowData and the rows users pinned. */
   private buildPinnedNodes(): void {
+    // gridOptions.isRowPinned: rows start pinned when it says 'top' / 'bottom' (users can unpin them)
+    const ask = this.options.isRowPinned;
+    if (ask && !this.infiniteModel) {
+      for (const n of this.clientModel.leaves) {
+        if (this.pinAsked.has(n)) continue;
+        this.pinAsked.add(n);
+        let where: unknown;
+        try {
+          where = ask(n);
+        } catch (err) {
+          console.error('Aurum Grid: isRowPinned threw', err);
+        }
+        if (where === 'top' || where === 'bottom') this.userPinned.set(n.id, where);
+      }
+    }
     const make = (where: 'top' | 'bottom', rows: T[] | undefined): RowNode<T>[] => {
       const node = (id: string, data: T) => {
         let n = this.pinnedNodeCache.get(id);
@@ -7275,10 +7331,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return { node, col: colId ? this.getColumn(colId) ?? null : null, cell };
   }
 
+  /** groupHideColumnsUntilExpanded: a level's group column shows once a group of the level above is open. */
+  private hiddenUntilExpanded(c: Column<T>): boolean {
+    const o = this.options;
+    if (!o.groupHideColumnsUntilExpanded || !c.isAutoGroup || !c.showRowGroup || c.groupLevel === 0 || o.treeData) return false;
+    if (o.groupDisplayType !== 'multipleColumns' && !o.groupHideOpenParents) return false;
+    // with groupHideOpenParents an open group's row is not displayed, so look at the groups themselves
+    const groups = o.groupHideOpenParents ? [...this.clientModel.groupCache.values()] : this.displayed;
+    for (const r of groups) if (r.group && r.data === undefined && r.level === c.groupLevel - 1 && r.expanded) return false;
+    return true;
+  }
+
   private computeLayout(): void {
     this.findCache = null;
     // columnGroupShow: children of a closed group marked 'open' (and of an open group marked 'closed') are hidden
-    const cols = this.allColumnsIncludingAuto().filter((c) => c.visible && c.isShownByGroups());
+    const cols = this.allColumnsIncludingAuto().filter((c) => c.visible && c.isShownByGroups() && !this.hiddenUntilExpanded(c));
     const left = cols.filter((c) => c.pinned === 'left');
     const right = cols.filter((c) => c.pinned === 'right');
     const center = cols.filter((c) => !c.pinned);
@@ -8436,7 +8503,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const groups = this.getRowGroupColumns();
     const kids: Node[] = [icon('group', 14)];
     if (!groups.length) kids.push(h('span', { class: 'agr-muted', text: this.t('dragHereToGroup', 'Drag column headers here to group rows') }));
+    const locked = this.lockedGroupCount();
     groups.forEach((c, i) => {
+      const isLocked = i < locked;
       const remove = h('button', { type: 'button', class: 'agr-chip-remove', 'aria-label': this.t('removeGroupingBy', 'Remove grouping by {0}', [c.headerName]) }, [icon('close', 11)]);
       remove.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -8448,8 +8517,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (!this.options.rowGroupPanelSuppressSort && c.sortable) {
         if (c.sort) parts.push(h('span', { class: 'agr-chip-sort', 'aria-hidden': 'true' }, [icon(c.sort, 11)]));
       }
-      parts.push(remove);
-      const chip = h('span', { class: `agr-chip${!this.options.rowGroupPanelSuppressSort && c.sortable ? ' agr-chip-sortable' : ''}`, draggable: 'true', 'data-col-id': c.colId }, parts);
+      if (!isLocked) parts.push(remove);
+      const chip = h('span', { class: `agr-chip${!this.options.rowGroupPanelSuppressSort && c.sortable ? ' agr-chip-sortable' : ''}${isLocked ? ' agr-chip-locked' : ''}`, draggable: isLocked ? 'false' : 'true', 'data-col-id': c.colId }, parts);
       if (!this.options.rowGroupPanelSuppressSort && c.sortable) chip.addEventListener('click', () => this.cycleSort(c, false));
       // drag a chip onto another to change the grouping order
       chip.addEventListener('dragstart', (e) => {
@@ -8464,7 +8533,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         if (from == null || from === '') return;
         e.preventDefault();
         e.stopPropagation();
-        this.moveRowGroupColumn(Number(from), i);
+        // locked group columns keep their places at the front
+        if (Number(from) < locked) return;
+        this.moveRowGroupColumn(Number(from), Math.max(i, locked));
       });
       kids.push(chip);
     });
@@ -8904,7 +8975,161 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
       return;
     }
+    this.renderStickyRows(force);
     for (const hook of this.hooks.afterRender) hook();
+  }
+
+  /* ---- sticky rows: open group rows stay at the top while their rows scroll, totals at the bottom ---- */
+
+  private eStickyTop: HTMLElement | null = null;
+  private eStickyBottom: HTMLElement | null = null;
+  private stickyCells = new Set<HTMLElement>();
+  private stickyKeys = { top: '', bottom: '' };
+
+  /** The rows that stick (AG Grid: group rows unless suppressGroupRowsSticky, totals unless suppressStickyTotalRow). */
+  private stickyRows(): { top: RowNode<T>[]; bottom: RowNode<T>[] } {
+    const o = this.options;
+    const none = { top: [] as RowNode<T>[], bottom: [] as RowNode<T>[] };
+    if (this.infiniteModel || o.domLayout === 'autoHeight' || o.domLayout === 'print') return none;
+    const grouped = this.getRowGroupColumns().length > 0 || !!o.treeData;
+    const count = this.getDisplayedRowCount();
+    if (!count) return none;
+    const scrollTop = this.eViewport.scrollTop;
+    const vh = this.bodyViewportHeight();
+    const budget = Math.max(0, Math.min(1, o.stickyRowsMaxViewportRatio ?? 0.5)) * vh;
+    const heightOf = (n: RowNode<T>) => this.rowTop((n.rowIndex ?? 0) + 1) - this.rowTop(n.rowIndex ?? 0);
+    const top: RowNode<T>[] = [];
+    if (grouped && !o.suppressGroupRowsSticky && scrollTop > 0) {
+      let used = 0;
+      for (let depth = 0; depth < 20; depth++) {
+        const y = scrollTop + used;
+        const idx = Math.min(this.rowIndexAtY(y), count - 1);
+        const at = this.getDisplayedRowAtIndex(idx);
+        if (!at) break;
+        // the open groups above this row, from the top level down (and the row itself when it is an open group)
+        const chain: RowNode<T>[] = [];
+        for (let p: RowNode<T> | null = at.footer ? at.sibling?.parent ?? null : at.group && at.expanded && at.childrenAfterFilter.length ? at : at.parent; p; p = p.parent) {
+          if (p.rowIndex != null && p.group) chain.unshift(p);
+        }
+        const g = chain[depth];
+        if (!g || g.rowIndex == null || this.rowTop(g.rowIndex) >= y) break;
+        const h0 = heightOf(g);
+        if (used + h0 > budget) break;
+        top.push(g);
+        used += h0;
+      }
+    }
+    const bottom: RowNode<T>[] = [];
+    const st = o.suppressStickyTotalRow;
+    let usedB = 0;
+    const viewBottom = scrollTop + vh;
+    const stickBottom = (n: RowNode<T> | undefined) => {
+      if (!n || n.rowIndex == null) return false;
+      if (this.rowTop(n.rowIndex + 1) <= viewBottom - usedB) return false;
+      const h0 = heightOf(n);
+      if (usedB + h0 > budget) return false;
+      bottom.unshift(n);
+      usedB += h0;
+      return true;
+    };
+    // the grand total row in the body ('bottom') stays in view while there are rows above it
+    if (st !== true && st !== 'grand' && o.grandTotalRow === 'bottom') {
+      const last = this.getDisplayedRowAtIndex(count - 1);
+      if (last?.grandTotal) stickBottom(last);
+    }
+    // group total rows stay at the bottom while their group's rows are in view
+    if (grouped && st !== true && st !== 'group') {
+      const idx = Math.min(this.rowIndexAtY(Math.max(0, viewBottom - usedB - 1)), count - 1);
+      const at = this.getDisplayedRowAtIndex(idx);
+      const footers = this.footerIndex();
+      for (let p: RowNode<T> | null = at ? (at.footer ? at.sibling?.parent ?? null : at.group && at.expanded ? at : at.parent) : null; p; p = p.parent) {
+        const fi = footers.get(p.id);
+        if (fi == null || fi <= idx) continue;
+        if (!stickBottom(this.getDisplayedRowAtIndex(fi))) break;
+      }
+    }
+    return { top, bottom };
+  }
+
+  private footerIndexCache: { list: RowNode<T>[]; map: Map<string, number> } | null = null;
+  /** group id → the display index of its total row. */
+  private footerIndex(): Map<string, number> {
+    if (this.footerIndexCache?.list === this.displayed) return this.footerIndexCache.map;
+    const map = new Map<string, number>();
+    this.displayed.forEach((n, i) => {
+      if (n.footer && n.sibling) map.set(n.sibling.id, i);
+    });
+    this.footerIndexCache = { list: this.displayed, map };
+    return map;
+  }
+
+  private renderStickyRows(force: boolean): void {
+    const { top, bottom } = this.stickyRows();
+    const paint = (where: 'top' | 'bottom', nodes: RowNode<T>[]) => {
+      let box = where === 'top' ? this.eStickyTop : this.eStickyBottom;
+      const key = nodes.map((n) => `${n.id}:${n.expanded}`).join('|');
+      if (!nodes.length) {
+        if (box) {
+          for (const c of box.querySelectorAll<HTMLElement>('.agr-cell')) {
+            this.destroyCell(c);
+            this.stickyCells.delete(c);
+          }
+          box.remove();
+        }
+        if (where === 'top') this.eStickyTop = null;
+        else this.eStickyBottom = null;
+        this.stickyKeys[where] = '';
+        return;
+      }
+      if (!box) {
+        box = h('div', { class: `agr-sticky-rows agr-sticky-${where}`, role: 'presentation' });
+        this.eBody.append(box);
+        if (where === 'top') this.eStickyTop = box;
+        else this.eStickyBottom = box;
+      }
+      let height = 0;
+      for (const n of nodes) height += this.rowTop((n.rowIndex ?? 0) + 1) - this.rowTop(n.rowIndex ?? 0);
+      const scrollTop = this.eViewport.scrollTop;
+      box.style.top = `${where === 'top' ? scrollTop : scrollTop + this.bodyViewportHeight() - height}px`;
+      box.style.height = `${height}px`;
+      box.style.width = `${this.totalWidth}px`;
+      if (!force && key === this.stickyKeys[where] && box.childElementCount === nodes.length) return;
+      this.stickyKeys[where] = key;
+      for (const c of box.querySelectorAll<HTMLElement>('.agr-cell')) {
+        this.destroyCell(c);
+        this.stickyCells.delete(c);
+      }
+      let y = 0;
+      const rows = nodes.map((node) => {
+        const i = node.rowIndex ?? 0;
+        const rh = this.rowTop(i + 1) - this.rowTop(i);
+        const rowEl = h('div', { class: `${this.rowClasses(node, i)} agr-row-sticky`, role: 'row', 'aria-hidden': 'true', 'data-row-index': String(i), 'data-row-id': node.id });
+        rowEl.style.transform = `translateY(${y}px)`;
+        rowEl.style.height = `${rh}px`;
+        rowEl.style.width = `${this.totalWidth}px`;
+        y += rh;
+        if (this.isFullWidth(node)) {
+          // groupDisplayType 'groupRows': the group row spans the grid
+          const fake = { showRowGroup: null } as unknown as Column<T>;
+          const groupCol = node.field ? this.colById.get(node.field) : undefined;
+          const label = groupCol ? this.formattedOf(groupCol, node) : String(node.key ?? '');
+          rowEl.append(h('div', { class: 'agr-full-width-inner agr-group-row-inner agr-cell-group', role: 'gridcell' }, this.groupCellContent(node, fake, label)));
+          return rowEl;
+        }
+        for (const col of this.displayedCols) {
+          const cell = h('div', { role: 'gridcell' });
+          cell.dataset.colId = col.colId;
+          this.renderCell(cell, node, col, i);
+          cell.removeAttribute('id');
+          this.stickyCells.add(cell);
+          rowEl.append(cell);
+        }
+        return rowEl;
+      });
+      box.replaceChildren(...rows);
+    };
+    paint('top', top);
+    paint('bottom', bottom);
   }
 
   private positionRow(r: RenderedRow<T>, i: number): void {
@@ -9000,7 +9225,31 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           const label = groupCol ? this.formattedOf(groupCol, node) : String(node.key ?? '');
           inner.classList.add('agr-group-row-inner', 'agr-cell-group');
           const fake = { showRowGroup: null } as unknown as Column<T>;
-          inner.append(...this.groupCellContent(node, fake, label));
+          // groupRowRenderer (+ groupRowRendererParams): your renderer, or the built-in one with
+          // AG Grid's group cell renderer params (suppressCount, innerRenderer, innerRendererParams)
+          let gr = this.options.groupRowRenderer as unknown;
+          const grp = (this.options.groupRowRendererParams ?? {}) as Record<string, unknown>;
+          if (typeof gr === 'string') gr = gr === 'agGroupRowRenderer' || gr === 'agGroupCellRenderer' ? null : this.options.components?.[gr] ?? null;
+          const rParams = { ...grp, node, data: node.data, value: node.key, valueFormatted: label, api: this as GridApi<T>, context: this.options.context, eGridCell: inner, column: groupCol };
+          if (gr) {
+            const comp = createComponent(gr as GridComponent<typeof rParams>, rParams, 'groupRowRenderer');
+            inner.append(comp.element);
+            this.cellDestroyers.set(inner, () => comp.destroy());
+          } else {
+            const parts = this.groupCellContent(node, fake, label);
+            const kept = grp.suppressCount ? parts.filter((p) => !(p instanceof HTMLElement && p.classList.contains('agr-group-count'))) : parts;
+            let inr = grp.innerRenderer as unknown;
+            if (typeof inr === 'string') inr = this.options.components?.[inr] ?? null;
+            if (inr) {
+              const comp = createComponent(inr as GridComponent<typeof rParams>, { ...rParams, ...(grp.innerRendererParams as object | undefined) }, 'innerRenderer');
+              const i = kept.findIndex((p) => p instanceof HTMLElement && p.classList.contains('agr-group-label'));
+              const wrap = h('span', { class: 'agr-group-label agr-group-inner' }, [comp.element]);
+              if (i >= 0) kept[i] = wrap;
+              else kept.push(wrap);
+              this.cellDestroyers.set(inner, () => comp.destroy());
+            }
+            inner.append(...kept);
+          }
         } else {
           const comp = createComponent(this.options.fullWidthCellRenderer!, {
             ...this.options.fullWidthCellRendererParams, data: node.data, node, rowIndex: index, api: this as GridApi<T>,
@@ -9332,8 +9581,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private renderCell(cell: HTMLElement, node: RowNode<T>, col: Column<T>, rowIndex: number): void {
     this.destroyCell(cell);
     const def = col.colDef;
-    const value = this.valueOf(col, node);
-    const formatted = this.formattedOf(col, node);
+    // an open group with a total row under it shows its totals there, not on the group row (groupSuppressBlankHeader keeps both)
+    const blankHeader = node.group && node.data === undefined && !node.footer && node.expanded && !col.displaysGroups && !col.showRowGroup
+      && col.colId !== node.field && !this.options.groupSuppressBlankHeader && this.groupTotalBelow(node);
+    const value = blankHeader ? undefined : this.valueOf(col, node);
+    const formatted = blankHeader ? '' : this.formattedOf(col, node);
     const params = { value, data: node.data, node, colDef: def, column: col, api: this as GridApi<T> };
     const cls = ['agr-cell'];
     const pin = this.pinClass(col);
@@ -9492,6 +9744,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** What an auto group cell shows: indent, open/close button, group name and row count. */
+  /** The group has a total row under it (groupTotalRow 'bottom', or the older groupIncludeFooter). */
+  private groupTotalBelow(node: RowNode<T>): boolean {
+    const o = this.options;
+    if (o.treeData) return false;
+    const opt = o.groupTotalRow ?? (o.groupIncludeFooter ? 'bottom' : undefined);
+    if (typeof opt === 'function') {
+      try {
+        return opt({ node }) === 'bottom';
+      } catch {
+        return false;
+      }
+    }
+    return opt === 'bottom';
+  }
+
   private groupCellContent(node: RowNode<T>, col: Column<T>, formatted: string): Node[] {
     const kids: Node[] = [];
     const countKnown = (n: RowNode<T>) => this.options.rowModelType !== 'serverSide' || n.serverChildCount != null;
@@ -9500,7 +9767,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const own = node.group && node.field === col.showRowGroup ? node : null;
       const hidden = own ? null : this.openParentAt(node, col);
       const g = own ?? hidden;
-      if (!g) return kids;
+      if (!g) {
+        // showOpenedGroup: the data row names the group it is in
+        if (this.options.showOpenedGroup && !node.group && formatted) kids.push(h('span', { class: 'agr-group-label agr-opened-group', text: formatted }));
+        return kids;
+      }
       if (g.footer) {
         kids.push(h('span', { class: 'agr-group-label agr-group-total-label', text: this.t('totalFor', 'Total {0}', [formatted]) }));
         return kids;

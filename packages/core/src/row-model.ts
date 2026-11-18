@@ -2,7 +2,7 @@ import { RowNode } from './row-node.js';
 import type { Column } from './column.js';
 import type { AggFunc, ColumnFilterModel, FilterModel, GridOptions } from './types.js';
 import { evaluateColumnFilter, isFilterModelActive, filterUsesText, dateRangesFor, type FilterContext } from './filters.js';
-import { defaultCompare } from './utils.js';
+import { defaultCompare, getPath } from './utils.js';
 import { ModuleRegistry, hasEnterpriseFeature } from './modules.js';
 
 /** What the row model needs from the grid. Kept narrow so it is unit-testable. */
@@ -98,6 +98,8 @@ export class ClientRowModel<T = any> {
   /** groupHideOpenParents: row id → the hidden open groups whose names that row shows. */
   openParentStarts = new Map<string, RowNode<T>[]>();
   private footerCache = new Map<string, RowNode<T>>();
+  /** treeDataChildrenField: each row's parent row (from the nesting of the row data). */
+  treeParentOf = new Map<RowNode<T>, RowNode<T> | null>();
 
   constructor(readonly host: RowModelHost<T>) {}
 
@@ -109,8 +111,12 @@ export class ClientRowModel<T = any> {
     return String(this.idCounter++);
   }
 
+  /** The row data as given to setRowData (the top-level items when they are nested). */
+  rootRows: T[] | null = null;
+
   setRowData(rows: T[]): void {
     const o = this.host.options;
+    this.rootRows = rows;
     // with getRowId, rows already in the grid are kept (state and node objects stay) and get the new data —
     // unless resetRowDataOnUpdate, which starts every row afresh
     const keepRows = !!o.getRowId && !o.resetRowDataOnUpdate;
@@ -120,7 +126,11 @@ export class ClientRowModel<T = any> {
     this.byId.clear();
     this.idCounter = 0;
     this.quickCache = new WeakMap();
-    rows.forEach((data, i) => {
+    this.treeParentOf.clear();
+    // treeDataChildrenField: the rows are nested; every item becomes a row, depth first
+    const nested = this.flattenNested(rows);
+    const nestedParents = this.childrenField() ? new Map<object, RowNode<T>>() : null;
+    nested.forEach(({ data, parentData }, i) => {
       const id = this.makeId(data);
       let node = previous?.get(id);
       if (node) {
@@ -131,6 +141,8 @@ export class ClientRowModel<T = any> {
       node.sourceIndex = i;
       this.leaves.push(node);
       this.byId.set(node.id, node);
+      if (nestedParents) nestedParents.set(data as object, node);
+      if (parentData !== undefined) this.treeParentOf.set(node, nestedParents?.get(parentData as object) ?? null);
     });
     // suppressMaintainUnsortedOrder: rows that were there keep their old order, new rows go after them
     if (prevOrder) {
@@ -138,6 +150,36 @@ export class ClientRowModel<T = any> {
       this.leaves.sort((a, b) => at(a) - at(b) || a.sourceIndex - b.sourceIndex);
       this.leaves.forEach((n, i) => (n.sourceIndex = i));
     }
+  }
+
+  private childrenField(): string | undefined {
+    const o = this.host.options;
+    return o.treeData && !o.getDataPath ? o.treeDataChildrenField : undefined;
+  }
+
+  /** Rows with their parent item: nested rows (treeDataChildrenField) are listed depth first. */
+  private flattenNested(rows: T[]): Array<{ data: T; parentData: T | null | undefined }> {
+    const field = this.childrenField();
+    if (!field) return rows.map((data) => ({ data, parentData: undefined }));
+    const out: Array<{ data: T; parentData: T | null }> = [];
+    const seen = new Set<unknown>();
+    const walk = (list: unknown, parent: T | null) => {
+      if (!Array.isArray(list)) return;
+      for (const data of list as T[]) {
+        if (data == null || seen.has(data)) continue;
+        seen.add(data);
+        out.push({ data, parentData: parent });
+        walk(getPath(data as object, field), data);
+      }
+    };
+    walk(rows, null);
+    return out;
+  }
+
+  /** Tree data is on: treeData with getDataPath, treeDataParentIdField or treeDataChildrenField. */
+  treeDataOn(): boolean {
+    const o = this.host.options;
+    return !!o.treeData && !!(o.getDataPath || o.treeDataParentIdField || o.treeDataChildrenField);
   }
 
   getNode(id: string): RowNode<T> | undefined {
@@ -152,10 +194,13 @@ export class ClientRowModel<T = any> {
   }
 
   addRows(rows: T[], index?: number): RowNode<T>[] {
-    const added = rows.map((data) => {
+    const parents = new Map<object, RowNode<T>>();
+    const added = this.flattenNested(rows).map(({ data, parentData }) => {
       const node = new RowNode<T>(this.makeId(data), data);
       if (this.byId.has(node.id)) throw new Error(`Aurum Grid: duplicate row id "${node.id}"`);
       this.byId.set(node.id, node);
+      parents.set(data as object, node);
+      if (parentData !== undefined) this.treeParentOf.set(node, parentData ? parents.get(parentData as object) ?? null : null);
       return node;
     });
     const at = index == null ? this.leaves.length : Math.max(0, Math.min(index, this.leaves.length));
@@ -241,10 +286,13 @@ export class ClientRowModel<T = any> {
 
   refresh(): void {
     const { options } = this.host;
-    const filterFn = this.buildFilter();
+    // pivot mode: the quick filter matches the pivot results (group rows) unless applyQuickFilterBeforePivotOrAgg
+    const pivotQuick = !!options.pivotMode && !options.applyQuickFilterBeforePivotOrAgg && !!(options.quickFilterText ?? '').trim()
+      && this.host.getRowGroupColumns().length > 0 && !this.treeDataOn();
+    const filterFn = this.buildFilter(pivotQuick);
     const engine = ModuleRegistry.getProvider<RowGroupingEngine>('rowGrouping');
 
-    if (options.treeData && options.getDataPath && hasEnterpriseFeature('treeData') && engine) {
+    if (this.treeDataOn() && hasEnterpriseFeature('treeData') && engine) {
       engine.buildTree(this, filterFn);
     } else {
       const filtered = filterFn ? this.leaves.filter(filterFn) : this.leaves.slice();
@@ -252,10 +300,14 @@ export class ClientRowModel<T = any> {
       this.filteredLeafCount = filtered.length;
       let groupCols = this.host.getRowGroupColumns();
       if (groupCols.length && !(hasEnterpriseFeature('rowGrouping') && engine)) groupCols = [];
-      this.root.childrenAfterGroup = groupCols.length ? engine!.group(this, filtered, groupCols, 0, this.root) : filtered;
-      this.root.childrenAfterFilter = this.root.childrenAfterGroup;
-      this.root.allLeafChildren = filtered;
-      for (const n of filtered) if (!groupCols.length) n.level = 0;
+      if (groupCols.length && filterFn && options.groupAggFiltering) {
+        this.filterOnAggregates(engine!, groupCols, filterFn);
+      } else {
+        this.root.childrenAfterGroup = groupCols.length ? engine!.group(this, filtered, groupCols, 0, this.root) : filtered;
+        this.root.childrenAfterFilter = this.root.childrenAfterGroup;
+        this.root.allLeafChildren = filtered;
+        for (const n of filtered) if (!groupCols.length) n.level = 0;
+      }
     }
     if (this.masterDetailOn()) {
       for (const n of this.leaves) {
@@ -277,13 +329,14 @@ export class ClientRowModel<T = any> {
     } else if (this.host.getAllColumns().some((c) => c.aggFunc && !c.isAutoGroup)) {
       hasEnterpriseFeature('rowGrouping');
     }
+    if (pivotQuick) this.quickFilterPivotResults();
     this.sortTree(this.root);
     this.flat = [];
     this.openParentStarts.clear();
     this.flatten(this.root.childrenAfterFilter, this.flat);
     // grandTotalRow 'top' / 'bottom': a total row that scrolls with the rows ('pinnedTop' / 'pinnedBottom' stay in view)
     const gt = this.host.options.grandTotalRow;
-    if ((gt === 'top' || gt === 'bottom') && this.flat.length) {
+    if ((gt === 'top' || gt === 'bottom') && (this.flat.length || this.host.options.alwaysShowGrandTotalRow)) {
       const valueCols = this.host.getAllColumns().filter((c) => c.aggFunc && !c.isAutoGroup);
       if (valueCols.length) {
         if (!this.root.aggData) {
@@ -305,7 +358,29 @@ export class ClientRowModel<T = any> {
     return !!this.host.options.masterDetail && hasEnterpriseFeature('masterDetail');
   }
 
-  private buildFilter(): ((n: RowNode<T>) => boolean) | null {
+  /** Pivot mode quick filter: keep the group rows whose key or pivot result values match (and their parents). */
+  private quickFilterPivotResults(): void {
+    const o = this.host.options;
+    const upper = (o.quickFilterText ?? '').trim().toUpperCase();
+    const parts = (o.quickFilterParser ? o.quickFilterParser(upper) : upper.split(' ')).filter((p) => p !== '');
+    if (!parts.length) return;
+    const cols = this.host.getAllColumns().filter((c) => c.visible && (c.colDef.pivotKeys || c.colDef.pivotTotalColumnIds || c.aggFunc) && !c.isAutoGroup);
+    const textOf = (n: RowNode<T>) => [n.key, ...cols.map((c) => n.aggData?.[c.colId])]
+      .filter((v) => v != null && v !== '').map((v) => String(v).toUpperCase()).join('\n');
+    const matches = (n: RowNode<T>) => {
+      const text = textOf(n);
+      return o.quickFilterMatcher ? o.quickFilterMatcher(parts, text) : parts.every((p) => text.includes(p));
+    };
+    const prune = (list: RowNode<T>[]): RowNode<T>[] => list.filter((n) => {
+      if (!(n.group && n.data === undefined)) return true;
+      if (matches(n)) return true;
+      n.childrenAfterFilter = prune(n.childrenAfterFilter);
+      return n.childrenAfterFilter.some((c) => c.group);
+    });
+    this.root.childrenAfterFilter = prune(this.root.childrenAfterFilter);
+  }
+
+  private buildFilter(skipQuick = false): ((n: RowNode<T>) => boolean) | null {
     const { options } = this.host;
     const model = this.host.getFilterModel();
     const colFilters: Array<[Column<T>, ColumnFilterModel, FilterContext | undefined, boolean]> = [];
@@ -317,7 +392,7 @@ export class ClientRowModel<T = any> {
         colFilters.push([col, m, ctx, filterUsesText(m)]);
       }
     }
-    const rawQuick = options.quickFilterText ?? '';
+    const rawQuick = skipQuick ? '' : options.quickFilterText ?? '';
     const quickUpper = rawQuick.trim().toUpperCase();
     // AG semantics: text is upper-cased, then split by quickFilterParser or on spaces
     const quickTerms = quickUpper
@@ -356,6 +431,58 @@ export class ClientRowModel<T = any> {
       for (const h of hooks) if (!h(node)) return false;
       return true;
     };
+  }
+
+  /**
+   * groupAggFiltering: group every row first, aggregate, then filter — a group whose aggregated values pass
+   * keeps all its rows; otherwise its rows are filtered one by one.
+   */
+  private filterOnAggregates(engine: RowGroupingEngine, groupCols: Column<T>[], filterFn: (n: RowNode<T>) => boolean): void {
+    const o = this.host.options;
+    const all = this.leaves.slice();
+    this.root.childrenAfterGroup = engine.group(this, all, groupCols, 0, this.root);
+    this.root.childrenAfterFilter = this.root.childrenAfterGroup;
+    this.root.allLeafChildren = all;
+    engine.aggregateTree(this, this.root);
+    const filterable = (n: RowNode<T>) => {
+      const opt = o.groupAggFiltering;
+      if (typeof opt !== 'function') return true;
+      try {
+        return !!opt({ node: n, api: (this.host as { api?: unknown }).api, context: o.context } as never);
+      } catch (err) {
+        console.error('Aurum Grid: groupAggFiltering threw', err);
+        return false;
+      }
+    };
+    const kept: RowNode<T>[] = [];
+    const keepAll = (n: RowNode<T>) => {
+      n.childrenAfterFilter = n.childrenAfterGroup;
+      for (const c of n.childrenAfterGroup) {
+        if (c.group && c.data === undefined) keepAll(c);
+        else kept.push(c);
+      }
+    };
+    const walk = (list: RowNode<T>[]): RowNode<T>[] => {
+      const out: RowNode<T>[] = [];
+      for (const n of list) {
+        if (n.group && n.data === undefined) {
+          if (filterable(n) && filterFn(n)) {
+            keepAll(n);
+            out.push(n);
+            continue;
+          }
+          n.childrenAfterFilter = walk(n.childrenAfterGroup);
+          if (n.childrenAfterFilter.length) out.push(n);
+        } else if (filterFn(n)) {
+          kept.push(n);
+          out.push(n);
+        }
+      }
+      return out;
+    };
+    this.root.childrenAfterFilter = walk(this.root.childrenAfterGroup);
+    this.root.allLeafChildren = kept;
+    this.filteredLeafCount = kept.length;
   }
 
   /** @internal */
@@ -397,9 +524,14 @@ export class ClientRowModel<T = any> {
   }
 
   private sortTree(node: RowNode<T>): void {
-    const sortCols = this.host.getSortColumns();
+    const allSortCols = this.host.getSortColumns();
+    const maintain = !!this.host.options.groupMaintainOrder;
     const sortList = (list: RowNode<T>[]): RowNode<T>[] => {
+      // groupMaintainOrder: groups only move for a sort on their own group column
+      const groups = maintain && list.length > 0 && list[0].group && list[0].data === undefined;
+      const sortCols = groups ? allSortCols.filter((c) => c.isAutoGroup ? !c.showRowGroup || c.showRowGroup === list[0].field : c.colId === list[0].field) : allSortCols;
       if (!sortCols.length) {
+        if (groups) return list;
         if (this.host.options.treeData) return list;
         return list.slice().sort((a, b) => {
           if (a.group !== b.group && !this.host.options.treeData) return 0;
@@ -489,7 +621,16 @@ export class ClientRowModel<T = any> {
   private flatten(list: RowNode<T>[], out: RowNode<T>[]): void {
     const o = this.host.options;
     const hideOpen = !!o.groupHideOpenParents && o.groupDisplayType === 'multipleColumns' && !o.treeData;
+    // groupHideParentOfSingleChild (or the older groupRemoveSingleChildren / groupRemoveLowestSingleChildren)
+    const single = o.groupHideParentOfSingleChild ?? (o.groupRemoveSingleChildren ? true : o.groupRemoveLowestSingleChildren ? 'leafGroupsOnly' : false);
     for (const n of list) {
+      if (single && !o.treeData && n.group && n.data === undefined && !n.footer && n.childrenAfterFilter.length === 1) {
+        const only = n.childrenAfterFilter[0];
+        if (single === true || !(only.group && only.data === undefined)) {
+          this.flatten([only], out);
+          continue;
+        }
+      }
       if (hideOpen && n.group && n.expanded && n.data === undefined && n.childrenAfterFilter.length) {
         // the open group's row is hidden; its first visible descendant shows its name instead
         const start = out.length;

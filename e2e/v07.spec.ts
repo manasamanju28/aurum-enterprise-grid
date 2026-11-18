@@ -110,7 +110,8 @@ test('subtotals, month groups and editing a group total', async ({ page }) => {
   await expect(grid.locator('.agr-header-cell[data-col-id="ag-Grid-AutoColumn-month"]')).toContainText('Month');
   await expect(grid.locator('.agr-group-label', { hasText: /^2026-0\d$/ }).first()).toBeVisible();
   await expect(grid.locator('.agr-total-row')).toBeVisible();
-  await expect(grid.locator('.agr-body .agr-cell[data-col-id="share"]').first()).toHaveText(/%$/);
+  // an open group's totals are in its total row (AG Grid: the open group row is blank unless groupSuppressBlankHeader)
+  await expect(grid.locator('.agr-body .agr-row-group-footer .agr-cell[data-col-id="share"]').first()).toHaveText(/%$/);
 });
 
 test('switching language translates menus, filters and the pager', async ({ page }) => {

@@ -2,14 +2,21 @@
  * Aurum Grid Enterprise: row grouping, tree data and aggregation for the client-side row model.
  * Licensed under the Aurum Grid Enterprise licence (see LICENSE.md).
  */
-import { RowNode, AUTO_GROUP_COL_ID, aggregate, groupKeyOf, type ClientRowModel, type Column, type GridModule, type RowGroupingEngine } from '@aurum-grid/core';
+import { RowNode, AUTO_GROUP_COL_ID, aggregate, groupKeyOf, getPath as readPath, BLANK_GROUP_KEY, type ClientRowModel, type Column, type GridModule, type RowGroupingEngine } from '@aurum-grid/core';
 
 function group<T>(m: ClientRowModel<T>, nodes: RowNode<T>[], cols: Column<T>[], level: number, parent: RowNode<T>): RowNode<T>[] {
   const col = cols[level];
   const buckets = new Map<string, RowNode<T>[]>();
+  const o = m.host.options;
+  // groupAllowUnbalanced: rows with no value for this level sit beside the groups instead of in "(Blanks)"
+  const loose: RowNode<T>[] = [];
   for (const n of nodes) {
     // colDef.groupInterval buckets dates by year / quarter / month / week / day / hour
     const key = groupKeyOf(col, m.host.getValue(col, n));
+    if (o.groupAllowUnbalanced && key === BLANK_GROUP_KEY) {
+      loose.push(n);
+      continue;
+    }
     let arr = buckets.get(key);
     if (!arr) buckets.set(key, (arr = []));
     arr.push(n);
@@ -33,11 +40,61 @@ function group<T>(m: ClientRowModel<T>, nodes: RowNode<T>[], cols: Column<T>[], 
     g.childrenAfterFilter = g.childrenAfterGroup;
     out.push(g);
   }
+  // initialGroupOrderComparator: the order groups are made in (the order kept when there is no sort)
+  const cmp = o.initialGroupOrderComparator;
+  if (cmp) {
+    const api = (m.host as unknown as { api?: unknown }).api;
+    try {
+      out.sort((nodeA, nodeB) => cmp({ nodeA, nodeB, api, context: o.context } as never));
+    } catch (err) {
+      console.error('Aurum Grid: initialGroupOrderComparator threw', err);
+    }
+  }
+  for (const leaf of loose) {
+    leaf.level = level;
+    leaf.parent = parent === m.root ? null : parent;
+    out.push(leaf);
+  }
+  return out;
+}
+
+/**
+ * The tree path of every row: getDataPath, or the ids from the root down (treeDataParentIdField /
+ * treeDataChildrenField, where the parent comes from the data or from the nesting).
+ */
+function treePaths<T>(m: ClientRowModel<T>): Map<RowNode<T>, string[]> {
+  const o = m.host.options;
+  const out = new Map<RowNode<T>, string[]>();
+  if (o.getDataPath) {
+    for (const leaf of m.leaves) out.set(leaf, o.getDataPath(leaf.data as T).map(String));
+    return out;
+  }
+  const parentOf = (n: RowNode<T>): RowNode<T> | null => {
+    if (o.treeDataParentIdField) {
+      const pid = readPath(n.data as object, o.treeDataParentIdField);
+      return pid == null || pid === '' ? null : m.getNode(String(pid)) ?? null;
+    }
+    return m.treeParentOf.get(n) ?? null;
+  };
+  const pathOf = (n: RowNode<T>): string[] => {
+    const known = out.get(n);
+    if (known) return known;
+    const chain: RowNode<T>[] = [];
+    const seen = new Set<RowNode<T>>();
+    for (let c: RowNode<T> | null = n; c && !seen.has(c); c = parentOf(c)) {
+      seen.add(c);
+      chain.unshift(c);
+    }
+    const path = chain.map((c) => c.id);
+    out.set(n, path);
+    return path;
+  };
+  for (const leaf of m.leaves) pathOf(leaf);
   return out;
 }
 
 function buildTree<T>(m: ClientRowModel<T>, filterFn: ((n: RowNode<T>) => boolean) | null): void {
-  const getPath = m.host.options.getDataPath!;
+  const paths = treePaths(m);
   const nodesByPath = new Map<string, RowNode<T>>();
   const top: RowNode<T>[] = [];
   const ensure = (path: string[]): RowNode<T> => {
@@ -63,7 +120,7 @@ function buildTree<T>(m: ClientRowModel<T>, filterFn: ((n: RowNode<T>) => boolea
     }
   };
   for (const leaf of m.leaves) {
-    const path = getPath(leaf.data as T).map(String);
+    const path = paths.get(leaf) ?? [];
     if (!path.length) continue;
     leaf.key = path[path.length - 1];
     leaf.level = path.length - 1;

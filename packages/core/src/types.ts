@@ -1221,6 +1221,52 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   groupIncludeFooter?: boolean;
   /** With groupDisplayType 'multipleColumns': hide an open group's own row and show its name on its first child. */
   groupHideOpenParents?: boolean;
+  /** Sorting other columns doesn't reorder the groups (only a sort on the group column does). */
+  groupMaintainOrder?: boolean;
+  /** The first N grouped columns (-1: all) can't be un-grouped or moved from the UI. */
+  groupLockGroupColumns?: number;
+  /** Filters also test group rows on their aggregated values; a group that passes keeps all its rows. */
+  groupAggFiltering?: boolean | ((params: { node: RowNode<T>; api: GridApi<T>; context: unknown }) => boolean);
+  /** Show the grand total row even when no rows are shown. */
+  alwaysShowGrandTotalRow?: boolean;
+  /** Total rows don't stick to the bottom while their rows are in view ('grand' or 'group' for one kind). */
+  suppressStickyTotalRow?: boolean | 'grand' | 'group';
+  /** With a total row under the group, keep the totals on the open group row too. */
+  groupSuppressBlankHeader?: boolean;
+  /** Data rows show the group they are in, in the group column. */
+  showOpenedGroup?: boolean;
+  /** A group with one child shows the child in its place ('leafGroupsOnly': only the lowest groups). */
+  groupHideParentOfSingleChild?: boolean | 'leafGroupsOnly';
+  /** @deprecated use groupHideParentOfSingleChild: true */
+  groupRemoveSingleChildren?: boolean;
+  /** @deprecated use groupHideParentOfSingleChild: 'leafGroupsOnly' */
+  groupRemoveLowestSingleChildren?: boolean;
+  /** multipleColumns / groupHideOpenParents: a level's group column shows once a group above it is opened. */
+  groupHideColumnsUntilExpanded?: boolean;
+  /** Rows with no value for a grouped column sit beside the groups instead of in a "(Blanks)" group. */
+  groupAllowUnbalanced?: boolean;
+  /** groupDisplayType 'groupRows': your group row renderer, or 'agGroupRowRenderer' with groupRowRendererParams. */
+  groupRowRenderer?: GridComponent<Record<string, unknown>> | string;
+  /** Params for the group row renderer (built-in: suppressCount, innerRenderer, innerRendererParams). */
+  groupRowRendererParams?: Record<string, unknown>;
+  /** Tree data from nested rows: the field holding each row's children (dot notation allowed). */
+  treeDataChildrenField?: string;
+  /** Tree data from parent ids: the field holding each row's parent row id (needs getRowId). */
+  treeDataParentIdField?: string;
+  /** 'custom': no tree column is added; your columns show the tree (showRowGroup / cellRenderer 'agGroupCellRenderer'). */
+  treeDataDisplayType?: 'auto' | 'custom';
+  /** Open group rows don't stick to the top while their rows scroll. */
+  suppressGroupRowsSticky?: boolean;
+  /** The most of the viewport (0–1) each sticky section may use (default 0.5). */
+  stickyRowsMaxViewportRatio?: number;
+  /** The order groups are made in (kept while no sort applies). */
+  initialGroupOrderComparator?: (params: { nodeA: RowNode<T>; nodeB: RowNode<T>; api: GridApi<T>; context: unknown }) => number;
+  /** Rows start pinned to the 'top' or 'bottom' when this says so. */
+  isRowPinned?: (node: RowNode<T>) => 'top' | 'bottom' | null | undefined;
+  /** @deprecated use rowSelection.groupSelects */
+  groupSelectsChildren?: boolean;
+  /** @deprecated use rowSelection.groupSelects: 'filteredDescendants' */
+  groupSelectsFiltered?: boolean;
   /** With row grouping: dragging rows (rowDrag) onto another group moves them there by changing the grouped values. */
   rowDragRegroup?: boolean;
   rowGroupPanelShow?: 'always' | 'onlyWhenGrouping' | 'never';
@@ -1268,6 +1314,8 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   embedFullWidthRows?: boolean;
 
   rowDragManaged?: boolean;
+  /** Tree data, managed dragging: ms the pointer rests on a row before the rows drop inside it (default 500). */
+  rowDragInsertDelay?: number;
   /** Turn row dragging off (handles are not shown). */
   suppressRowDrag?: boolean;
   /** Drag a row from anywhere on it, not only the handle (not with cell selection). */

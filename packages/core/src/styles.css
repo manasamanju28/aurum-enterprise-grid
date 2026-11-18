@@ -554,6 +554,11 @@
 .agr-row-resizer:hover, .agr-row-resizer:active { background: color-mix(in srgb, var(--agr-accent) 45%, transparent); }
 .agr-pinned-rowgroup { position: sticky; z-index: 3; min-width: 100%; background: var(--agr-row-bg); }
 .agr-pinned-rowgroup[hidden] { display: none; }
+.agr-sticky-rows { position: absolute; left: 0; z-index: 2; background: var(--agr-row-bg); pointer-events: auto; }
+.agr-sticky-top { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); border-bottom: 1px solid var(--agr-border); }
+.agr-sticky-bottom { box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.08); border-top: 1px solid var(--agr-border); }
+.agr-row-sticky { background: var(--agr-row-bg); }
+.agr-chip-locked { opacity: 0.85; cursor: default; }
 .agr-pinned-top { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); border-bottom: 1px solid var(--agr-border); }
 .agr-pinned-bottom { box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.08); border-top: 1px solid var(--agr-border); }
 .agr-row-pinned { font-weight: 600; }
