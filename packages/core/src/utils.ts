@@ -8,9 +8,11 @@ function step(cur: any, part: string): unknown {
   return typeof v === 'function' && !hasOwn.call(cur, part) ? undefined : v;
 }
 
-export function getPath(obj: unknown, path: string): unknown {
+/** Read a field. "a.b" is a path, unless the object has a key that is literally "a.b", or literal is set (suppressFieldDotNotation). */
+export function getPath(obj: unknown, path: string, literal = false): unknown {
   if (obj == null) return undefined;
-  if (!path.includes('.')) return step(obj, path);
+  if (literal || !path.includes('.')) return step(obj, path);
+  if (typeof obj === 'object' && hasOwn.call(obj, path)) return step(obj, path);
   let cur: any = obj;
   for (const part of path.split('.')) {
     cur = step(cur, part);
@@ -19,7 +21,12 @@ export function getPath(obj: unknown, path: string): unknown {
   return cur;
 }
 
-export function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
+export function setPath(obj: Record<string, unknown>, path: string, value: unknown, literal = false): void {
+  if (FORBIDDEN.has(path)) throw new Error(`Refusing to set unsafe path "${path}"`);
+  if (literal || (path.includes('.') && hasOwn.call(obj, path))) {
+    obj[path] = value;
+    return;
+  }
   const parts = path.split('.');
   if (parts.some((p) => FORBIDDEN.has(p))) throw new Error(`Refusing to set unsafe path "${path}"`);
   let cur: any = obj;

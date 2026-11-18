@@ -2,6 +2,7 @@ import { BUILT_IN_SVA_MODES, normaliseShowValuesAs, resolveModes, modeLabel, typ
 import { ColumnGroup } from './column-group.js';
 import { callable, classString, compileExpression, isAgExpression, tooltipText } from './expressions.js';
 import type { GridApi, AuditEntry, CsvExportParams } from './api.js';
+import type { ValueGetterParams } from './types.js';
 import { Column, clampWidth, type ColumnOwner } from './column.js';
 import { RowNode, registerRowNodeOwner, type RowNodeOwner } from './row-node.js';
 import { EventService } from './events.js';
@@ -19,7 +20,7 @@ import { buildFilterPanel, dateEntry } from './filter-ui.js';
 import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive } from './filters.js';
 import { compileFormula, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
-import { applyThemeVars, resolveTheme, type GridTheme } from './themes.js';
+import { applyThemeVars, resolveTheme, themeToCssVars, type GridTheme } from './themes.js';
 import { createComponent, type ComponentHandle } from './components.js';
 import { translate } from './locale.js';
 import { inferColumnDefs } from './auto-columns.js';
@@ -199,9 +200,27 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private renderedRows = new Map<string, RenderedRow<T>>();
   private rowPool: HTMLElement[] = [];
   private cellDestroyers = new WeakMap<HTMLElement, () => void>();
+  private rendererInstances = new WeakMap<HTMLElement, unknown>();
+
+  /** AG Grid: the cell renderer instances of the drawn cells (optionally only these rows / columns). */
+  getCellRendererInstances(params: { rowNodes?: RowNode<T>[]; columns?: Array<string | Column<T>> } = {}): unknown[] {
+    const ids = params.columns ? new Set(params.columns.map((c) => (typeof c === 'string' ? c : c.colId))) : null;
+    const rows = params.rowNodes ? new Set(params.rowNodes.map((n) => n.id)) : null;
+    const out: unknown[] = [];
+    for (const r of this.renderedRows.values()) {
+      if (rows && !rows.has(r.node.id)) continue;
+      for (const [colId, cell] of r.cells) {
+        if (ids && !ids.has(colId)) continue;
+        const inst = this.rendererInstances.get(cell);
+        if (inst) out.push(inst);
+      }
+    }
+    return out;
+  }
   private renderedRange = { first: 0, last: -1 };
   private visibleColIds = new Set<string>();
   private flashNext = false;
+  private flashGroupsToo = false;
 
   // DOM
   readonly eGui: HTMLElement;
@@ -289,7 +308,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     container.append(this.eRoot);
     this.popups = new PopupManager(() => this.popupHost());
     this.rowDrag = new RowDragController<T>(this);
-    applyThemeVars(this.eRoot, this.theme);
+    this.applyTheme();
 
     this.buildColumns(this.options.columnDefs ?? this.inferDefs());
     this.initialColumnState = this.getColumnState();
@@ -576,6 +595,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
   /** Delete cached values so valueGetters run again (gridOptions.valueCache). */
   expireValueCache(): void {
+    this.valueCacheMap = new WeakMap();
     this.refreshCells({ force: true });
   }
   /** Open a column's menu (AG Grid showColumnMenu). */
@@ -1361,7 +1381,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         const rows = this.clientModel.leaves;
         let sample: unknown = undefined;
         for (const n of rows) {
-          const v = n.data === undefined ? undefined : getPath(n.data, d.field);
+          const v = n.data === undefined ? undefined : getPath(n.data, d.field, !!this.options.suppressFieldDotNotation);
           if (v != null) {
             sample = v;
             break;
@@ -1396,6 +1416,72 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
     }
     return dt.suppressDefaultProperties ? null : defaultTypeFormat(dt, value);
+  }
+
+  /* ---- theme styles: inline variables, or a style element (themeCssLayer / themeStyleContainer / styleNonce) ---- */
+  private themeStyleEl: HTMLStyleElement | null = null;
+  private applyTheme(): void {
+    const o = this.options;
+    if (!o.themeCssLayer && !o.themeStyleContainer) {
+      this.themeStyleEl?.remove();
+      this.themeStyleEl = null;
+      applyThemeVars(this.eRoot, this.theme);
+    } else {
+      // the theme's variables go in a style element (inline styles would sit above any @layer)
+      for (const k of Object.keys(themeToCssVars(this.theme))) this.eRoot.style.removeProperty(k);
+      this.eRoot.dataset.agrTheme = this.theme.name;
+      this.eRoot.dataset.gridId = this.gridId;
+      this.eRoot.style.colorScheme = this.theme.scheme;
+      const vars = Object.entries(themeToCssVars(this.theme)).map(([k, v]) => `${k}: ${v};`).join(' ');
+      const rule = `.agr-root[data-grid-id="${cssEscape(this.gridId)}"] { ${vars} }`;
+      const el = this.themeStyleEl ?? (document.createElement('style') as HTMLStyleElement);
+      if (o.styleNonce) el.nonce = o.styleNonce;
+      el.dataset.agrThemeFor = this.gridId;
+      el.textContent = o.themeCssLayer ? `@layer ${o.themeCssLayer} { ${rule} }` : rule;
+      let host: HTMLElement | void | null = typeof o.themeStyleContainer === 'function' ? o.themeStyleContainer() : o.themeStyleContainer;
+      if (!host) host = this.eRoot;
+      if (el.parentElement !== host) host.prepend(el);
+      this.themeStyleEl = el;
+    }
+    if (o.loadThemeGoogleFonts) this.loadGoogleFont();
+  }
+  /** loadThemeGoogleFonts: a link to the theme's first font on Google Fonts (once per document). */
+  private loadGoogleFont(): void {
+    const first = (this.theme.font ?? '').split(',')[0]?.trim().replace(/^["']|["']$/g, '');
+    const generic = /^(system-ui|-apple-system|sans-serif|serif|monospace|cursive|fantasy|ui-[a-z-]+|BlinkMacSystemFont|inherit|Arial|Helvetica|Segoe UI|Roboto Mono)$/i;
+    if (!first || generic.test(first)) return;
+    const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(first).replace(/%20/g, '+')}:wght@400;500;600;700&display=swap`;
+    const doc = this.getGridDocument();
+    if (doc.head.querySelector(`link[data-agr-font="${cssEscape(first)}"]`)) return;
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.agrFont = first;
+    if (this.options.styleNonce) link.nonce = this.options.styleNonce;
+    doc.head.append(link);
+  }
+
+  /** gridOptions.getDocument, else the page's document. */
+  getGridDocument(): Document {
+    try {
+      return this.options.getDocument?.() ?? document;
+    } catch {
+      return document;
+    }
+  }
+  /** suppressTouch: touch pointers don't start drags or resizes. */
+  ignoresTouch(e: PointerEvent): boolean {
+    return !!this.options.suppressTouch && e.pointerType === 'touch';
+  }
+
+  /** columnHoverHighlight: the hovered column's cells and header get agr-column-hover. */
+  private hoverColHighlight: string | null = null;
+  private setHoveredColumnHighlight(colId: string | null): void {
+    if (this.hoverColHighlight === colId) return;
+    this.eRoot.querySelectorAll('.agr-column-hover').forEach((el) => el.classList.remove('agr-column-hover'));
+    this.hoverColHighlight = colId;
+    if (!colId) return;
+    this.eRoot.querySelectorAll(`.agr-cell[data-col-id="${cssEscape(colId)}"], .agr-header-cell[data-col-id="${cssEscape(colId)}"]`).forEach((el) => el.classList.add('agr-column-hover'));
   }
 
   /** colDef.lockPosition: true / 'left' columns stay first, 'right' columns last (AG Grid). */
@@ -1666,7 +1752,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (p) return this.isFormulaText(p.value, col) ? this.evalCellFormula(p.value as string, node, depth) : p.value;
     }
     // cellFormulas: a value such as "=price*qty" or "=SUM(C1:C10)" is worked out
-    if ((this.options.cellFormulas || def.allowFormula) && def.field && !def.valueGetter && !def.formula) {
+    if ((this.options.cellFormulas || this.options.enableCellExpressions || def.allowFormula) && def.field && !def.valueGetter && !def.formula) {
       const raw = getPath(node.data, def.field);
       if (this.isFormulaText(raw, col)) return this.evalCellFormula(raw as string, node, depth);
     }
@@ -1697,33 +1783,54 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
     }
     if (typeof def.valueGetter === 'function') {
-      return def.valueGetter({
+      // gridOptions.valueCache: a valueGetter runs once per row and column until the data changes
+      if (this.options.valueCache) {
+        let m = this.valueCacheMap.get(node);
+        if (m?.has(col.colId)) return m.get(col.colId);
+        const v = this.runValueGetter(col, node, depth);
+        if (!m) this.valueCacheMap.set(node, (m = new Map()));
+        m.set(col.colId, v);
+        return v;
+      }
+      return this.runValueGetter(col, node, depth);
+    }
+    return def.field ? getPath(node.data, def.field, !!this.options.suppressFieldDotNotation) : undefined;
+  }
+
+  private valueCacheMap = new WeakMap<RowNode<T>, Map<string, unknown>>();
+  /** valueCache: data changed, so cached values go (unless valueCacheNeverExpires). */
+  private dataChangedForCache(): void {
+    if (this.options.valueCache && !this.options.valueCacheNeverExpires) this.valueCacheMap = new WeakMap();
+  }
+  private runValueGetter(col: Column<T>, node: RowNode<T>, depth: number): unknown {
+    const def = col.colDef;
+    {
+      return (def.valueGetter as (p: ValueGetterParams<T>) => unknown)({
         data: node.data, node, colDef: def, column: col, api: this,
-        getValue: (field) => {
+        getValue: (field: string) => {
           const other = this.colById.get(field);
           return other && other !== col && depth < 8 ? this.valueOf(other, node, depth + 1) : getPath(node.data, field);
         },
       });
     }
-    return def.field ? getPath(node.data, def.field) : undefined;
   }
 
   /* ---------------- cell formulas (gridOptions.cellFormulas) ---------------- */
 
   private isFormulaText(v: unknown, col?: Column<T> | null): boolean {
-    return (!!this.options.cellFormulas || !!col?.colDef.allowFormula) && typeof v === 'string' && v.length > 1 && v[0] === '=';
+    return (!!this.options.cellFormulas || !!this.options.enableCellExpressions || !!col?.colDef.allowFormula) && typeof v === 'string' && v.length > 1 && v[0] === '=';
   }
 
   /** True if the cell holds a formula (its data value starts with "="). */
   isFormulaCell(node: RowNode<T>, colId: string): boolean {
     const col = this.getColumn(colId);
-    return !!col?.colDef.field && this.isFormulaText(getPath(node.data, col.colDef.field), col);
+    return !!col?.colDef.field && this.isFormulaText(getPath(node.data, col.colDef.field, !!this.options.suppressFieldDotNotation), col);
   }
 
   /** The formula text of a cell ("=A1+B1"), or null. */
   getCellFormula(node: RowNode<T>, colId: string): string | null {
     const col = this.getColumn(colId);
-    const raw = col?.colDef.field ? getPath(node.data, col.colDef.field) : undefined;
+    const raw = col?.colDef.field ? getPath(node.data, col.colDef.field, !!this.options.suppressFieldDotNotation) : undefined;
     return this.isFormulaText(raw, col) ? (raw as string) : null;
   }
 
@@ -2948,7 +3055,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     this.options.rowData = this.clientModel.leaves.map((n) => n.data as T);
     this.logAudit({ action: 'transaction', detail: `+${res.add.length} ~${res.update.length} -${res.remove.length}` });
-    this.refreshModel({ flash: !!this.options.enableCellChangeFlash && res.update.length > 0 });
+    this.dataChangedForCache();
+    if (this.options.suppressModelUpdateAfterUpdateTransaction && !res.add.length && !res.remove.length && res.update.length) {
+      // only updates: sort, filter, groups and pivot stay as they are; just the cells are drawn again
+      this.clientModel.invalidateQuickFilter();
+      for (const n of res.update) this.refreshRowCells(n, this.options.enableCellChangeFlash ? this.displayedCols.map((c) => c.colId) : undefined);
+    } else this.refreshModel({ flash: !!this.options.enableCellChangeFlash && res.update.length > 0 });
     this.dispatch('rowDataUpdated', { transaction: res } as Partial<GridEvent<T>>, this.options.onRowDataUpdated);
     return res;
   }
@@ -3042,6 +3154,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const was = this.hoveredNode;
     if (was === node) return;
     this.hoveredNode = node;
+    if (was) this.renderedRows.get(was.id)?.el.classList.remove('agr-row-hover');
+    if (node && !this.options.suppressRowHoverHighlight) this.renderedRows.get(node.id)?.el.classList.add('agr-row-hover');
     was?.dispatchNodeEvent('mouseLeave', { event });
     node?.dispatchNodeEvent('mouseEnter', { event });
   }
@@ -3300,6 +3414,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** Header click: cycle asc → desc → none. Shift adds to multi-sort. */
+  /** Is this click / key a multi-sort? suppressMultiSort, alwaysMultiSort and multiSortKey ('ctrl': Ctrl / ⌘ instead of Shift). */
+  private multiSortFor(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): boolean {
+    if (this.options.alwaysMultiSort) return true;
+    if (this.options.suppressMultiSort) return false;
+    return this.options.multiSortKey === 'ctrl' ? e.ctrlKey || e.metaKey : e.shiftKey;
+  }
+
   cycleSort(col: Column<T>, multi: boolean): void {
     if (!col.sortable) return;
     // colDef.sortingOrder / gridOptions.sortingOrder: the steps a header click goes through
@@ -3505,7 +3626,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.destroyed) return;
     this.page = 0;
     if (this.infiniteModel) this.infiniteModel.purge();
-    this.refreshModel({ resetScroll: true });
+    // allowShowChangeAfterFilter: values that change because of the filter (group totals) flash too
+    const flashAfter = !!this.options.allowShowChangeAfterFilter && (!!this.options.enableCellChangeFlash || this.displayedCols.some((c) => c.colDef.enableCellChangeFlash));
+    this.flashGroupsToo = flashAfter;
+    try {
+      this.refreshModel({ resetScroll: true, flash: flashAfter });
+    } finally {
+      this.flashGroupsToo = false;
+    }
     this.dispatch('filterChanged', {}, this.options.onFilterChanged);
     if (!this.infiniteModel) {
       const n = this.clientModel.filteredLeafCount;
@@ -3902,11 +4030,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return !!callable(def.valueSetter)!({ data: node.data, node, colDef: def, column: col, api: this, oldValue, newValue: value });
     }
     if (!def.field) return false;
-    setPath(node.data as Record<string, unknown>, def.field, value);
+    setPath(node.data as Record<string, unknown>, def.field, value, !!this.options.suppressFieldDotNotation);
     return true;
   }
 
   private afterValueChange(node: RowNode<T>, col: Column<T>, oldValue: unknown, newValue: unknown, source: string): void {
+    this.dataChangedForCache();
     node.dispatchNodeEvent('cellChanged', { column: col, newValue, oldValue, source });
     if (node.rowPinned) {
       // a pinned row: repaint the pinned areas (and the body row it mirrors)
@@ -3920,7 +4049,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const structural = this.getRowGroupColumns().length > 0 || !!this.options.treeData || col.sort != null || !!this.filterModel[col.colId];
     // refreshAfterGroupEdit: false keeps rows in their groups after an edit to a grouped column
     const regroup = !(this.options.refreshAfterGroupEdit === false && col.rowGroupActive);
-    if (structural && this.getRowGroupColumns().length && regroup) this.refreshModel();
+    if (this.options.suppressChangeDetection) {
+      // no change detection: only the edited cell is drawn again (totals and other cells wait for a refresh)
+      const r = this.renderedRows.get(node.id);
+      const cell = r?.cells.get(col.colId);
+      if (r && cell) this.renderCell(cell, node, col, r.index);
+    } else if (structural && this.getRowGroupColumns().length && regroup) this.refreshModel();
     else if (structural && this.getRowGroupColumns().length) this.refreshRowCells(node);
     else this.refreshRowCells(node, this.options.enableCellChangeFlash ? [col.colId] : undefined);
     if (this.options.cellFormulas || col.colDef.allowFormula) {
@@ -4937,7 +5071,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (col.colDef.headerCheckboxSelection && e.key === ' ') this.toggleHeaderSelection();
-        else this.cycleSort(col, e.shiftKey);
+        else this.cycleSort(col, this.multiSortFor(e));
         return;
       }
       if ((e.altKey && e.key === 'ArrowDown') || (ctrl && e.key === 'Enter')) {
@@ -5227,17 +5361,37 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         if (res && typeof res === 'object') next = this.toFocusTarget(res);
       }
     }
-    if (!next) {
-      // leaving the grid: tabToNextGridContainer may handle it (return true)
-      if (this.options.tabToNextGridContainer) {
-        try {
-          if (this.options.tabToNextGridContainer({ backwards: back, fromContainer: f.rowIndex < 0 ? 'header' : 'body', event, api: this as GridApi<T>, context: this.options.context } as never)) return true;
-        } catch (err) {
-          console.error('Aurum Grid: tabToNextGridContainer threw', err);
-        }
+    // crossing between the grid's containers (header ↔ body, or out of the grid): tabToNextGridContainer
+    const fromC: 'header' | 'body' = f.rowIndex < 0 ? 'header' : 'body';
+    const toC: 'header' | 'body' | null = !next ? null : next.rowIndex < 0 ? 'header' : 'body';
+    if (this.options.tabToNextGridContainer && toC !== fromC) {
+      let res: unknown;
+      try {
+        res = this.options.tabToNextGridContainer({
+          backwards: back, previousContainer: fromC, nextContainer: toC, defaultTarget: next ? (next.rowIndex < 0 ? this.headerPos(next.colId) : this.cellPos(next.rowIndex, next.colId)) : null,
+          event, api: this as GridApi<T>, context: this.options.context,
+        } as never);
+      } catch (err) {
+        console.error('Aurum Grid: tabToNextGridContainer threw', err);
       }
-      return false;
+      if (res === true) return true; // stay
+      if (res === false) return false; // the browser moves the focus
+      if (res === 'header' || res === 'body') {
+        // a container: its first (or, going back, last) focusable cell
+        const firstCol = navigable[back ? navigable.length - 1 : 0];
+        if (!firstCol) return false;
+        if (res === 'header') next = headOn ? { rowIndex: -1, colId: firstCol.colId } : null;
+        else next = bodyOn ? (back ? { rowIndex: count - 1, colId: firstCol.colId } : { rowIndex: 0, colId: firstCol.colId }) : null;
+      } else if (res && typeof res === 'object') {
+        const r = res as { rowIndex?: number; headerRowIndex?: number };
+        // rowIndex -1 / headerRowIndex -1: that container's default cell
+        if (r.rowIndex === -1 || r.headerRowIndex === -1) {
+          const firstCol = navigable[0];
+          next = firstCol ? (r.headerRowIndex === -1 ? { rowIndex: -1, colId: firstCol.colId } : { rowIndex: 0, colId: firstCol.colId }) : null;
+        } else next = this.toFocusTarget(res);
+      }
     }
+    if (!next) return false;
     this.setFocusedCell(next.rowIndex, next.colId);
     return true;
   }
@@ -5775,7 +5929,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   setTheme(theme: string | Partial<ThemeTokens> | GridTheme): void {
     this.theme = resolveTheme(theme);
     this.options.theme = theme;
-    applyThemeVars(this.eRoot, this.theme);
+    this.applyTheme();
     this.measureCtx = undefined;
     this.computeRowOffsets();
     this.layoutAndRender(true);
@@ -6635,8 +6789,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           class: `agr-row agr-row-pinned agr-row-pinned-${where} ${i % 2 ? 'agr-row-odd' : 'agr-row-even'}`,
           role: 'row', 'data-pinned-index': String(i), 'data-row-id': node.id,
         });
-        rowEl.style.transform = `translateY(${y}px)`;
+        if (this.options.suppressRowTransform) rowEl.style.top = `${y}px`;
+        else rowEl.style.transform = `translateY(${y}px)`;
         rowEl.style.height = `${node.rowHeight}px`;
+        const rc = this.options.rowClass;
+        if (rc) rowEl.classList.add(...(Array.isArray(rc) ? rc : [rc]).filter(Boolean));
+        this.applyRowStyle(rowEl, node, -1);
         rowEl.style.width = `${this.totalWidth}px`;
         const extra = this.options.getRowClass?.({ node, data: node.data, rowIndex: -1 });
         if (extra) rowEl.classList.add(...(Array.isArray(extra) ? extra : [extra]).filter(Boolean));
@@ -6754,10 +6912,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.applyLockedPositions();
     this.resolveDataTypes();
     this.computeLayout();
-    const autoHeight = this.options.domLayout === 'autoHeight';
+    // domLayout 'print': every row and column drawn, the grid as tall and wide as its content
+    const print = this.options.domLayout === 'print';
+    const autoHeight = this.options.domLayout === 'autoHeight' || print;
     this.eRoot.classList.toggle('agr-auto-height', autoHeight);
+    this.eRoot.classList.toggle('agr-print-layout', print);
     this.eRoot.classList.toggle('agr-zebra', this.options.zebraRows !== false);
     this.eRoot.classList.toggle('agr-menu-always', !!this.options.suppressMenuHide);
+    this.eRoot.classList.toggle('agr-no-row-hover', !!this.options.suppressRowHoverHighlight);
     this.eViewport.setAttribute('role', this.options.treeData || this.getRowGroupColumns().length ? 'treegrid' : 'grid');
     this.eViewport.setAttribute('aria-rowcount', String(this.getDisplayedRowCount() + this.headerRowCount + (this.totalRowPosition() ? 1 : 0)));
     this.renderTotalRow();
@@ -6837,7 +6999,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return;
     }
     if (this.scrollRaf != null) return;
-    this.scrollRaf = raf(() => {
+    // suppressAnimationFrame: draw straight away instead of on the next animation frame
+    const later = this.options.suppressAnimationFrame ? (cb: () => void) => (cb(), null) : raf;
+    this.scrollRaf = later(() => {
       this.scrollRaf = null;
       if (this.destroyed) return;
       this.updateScrollVars();
@@ -7062,7 +7226,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           this.setColumnsSelected([col.colId], !this.selectedColumns.has(col.colId), !e.shiftKey);
           return;
         }
-        this.cycleSort(col, e.shiftKey || e.ctrlKey || e.metaKey);
+        this.cycleSort(col, this.multiSortFor(e));
       });
       cell.addEventListener('dragstart', (e) => {
         e.dataTransfer?.setData('application/x-agr-col', col.colId);
@@ -7329,6 +7493,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   private startColumnResize(e: PointerEvent, col: Column<T>): void {
+    if (this.ignoresTouch(e)) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
@@ -7891,6 +8056,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     on(this.eBody, 'mouseover', (e) => {
       const hit = cellFrom(e);
       this.setHoveredNode(hit?.node ?? null, e as MouseEvent);
+      if (this.options.columnHoverHighlight) this.setHoveredColumnHighlight(hit?.colId ?? null);
       if (!hit || !hit.colId) return;
       const from = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
       if (hit.col && hit.cellEl !== from) this.dispatch('cellMouseOver', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.colId, rowIndex: hit.index, value: this.valueOf(hit.col, hit.node), event: e });
@@ -7898,7 +8064,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     });
     on(this.eBody, 'mouseout', (e) => {
       const hit = cellFrom(e);
-      if (!this.eBody.contains((e as MouseEvent).relatedTarget as Node | null)) this.setHoveredNode(null, e as MouseEvent);
+      if (!this.eBody.contains((e as MouseEvent).relatedTarget as Node | null)) {
+        this.setHoveredNode(null, e as MouseEvent);
+        if (this.options.columnHoverHighlight) this.setHoveredColumnHighlight(null);
+      }
       if (!hit?.col) return;
       const to = (e.relatedTarget as HTMLElement | null)?.closest?.('.agr-cell');
       if (to !== hit.cellEl) this.dispatch('cellMouseOut', { node: hit.node, data: hit.node.data, column: hit.col, colId: hit.col.colId, rowIndex: hit.index, value: this.valueOf(hit.col, hit.node), event: e });
@@ -8051,12 +8220,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const buffer = this.options.rowBuffer ?? 6;
     let first = 0;
     let last = count - 1;
-    if (!this.options.suppressRowVirtualisation && this.options.domLayout !== 'autoHeight') {
+    if (!this.options.suppressRowVirtualisation && this.options.domLayout !== 'autoHeight' && this.options.domLayout !== 'print') {
       const top = this.eViewport.scrollTop;
       const vh = this.bodyViewportHeight();
       first = Math.max(0, indexAtOffset(this.offsets, top) - buffer);
       last = Math.min(count - 1, indexAtOffset(this.offsets, top + vh) + buffer);
     }
+    // at most 500 rows are drawn at once (suppressMaxRenderedRowRestriction lifts it; print layout draws all)
+    if (!this.options.suppressMaxRenderedRowRestriction && this.options.domLayout !== 'print' && last - first + 1 > 500) last = first + 499;
     this.spanCache.clear();
     // Row spanning: a merged cell is drawn by the row it starts in, so render that row too.
     if (this.options.enableCellSpan && count) {
@@ -8074,7 +8245,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const colBuffer = 220;
     const anySpan = this.displayedCols.some((c) => c.colDef.colSpan);
     const visCols = this.displayedCols.filter((c) => {
-      if (c.pinned || this.options.suppressColumnVirtualisation || anySpan) return true;
+      if (c.pinned || this.options.suppressColumnVirtualisation || anySpan || this.options.domLayout === 'print') return true;
       const x = this.colX.get(c.colId)!;
       return x + c.actualWidth >= sl + this.leftWidth - colBuffer && x <= sl + vw - this.rightWidth + colBuffer;
     });
@@ -8084,6 +8255,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       queueMicrotask(() => {
         if (this.destroyed) return;
         this.dispatch('firstDataRendered', { firstRow: this.renderedRange.first, lastRow: this.renderedRange.last } as Partial<GridEvent<T>>);
+        // enableContentVisibilityAuto: the browser may skip drawing the grid while it is off screen
+        if (this.options.enableContentVisibilityAuto) {
+          setTimeout(() => {
+            if (!this.destroyed) this.eRoot.style.setProperty('content-visibility', 'auto');
+          }, this.options.contentVisibilityAutoDelay ?? 1000);
+        }
       });
     }
     const colsChanged = visIds.size !== this.visibleColIds.size || [...visIds].some((id) => !this.visibleColIds.has(id));
@@ -8108,6 +8285,26 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       r.node = node;
       this.positionRow(r, i);
       if (isNew || force || moved || colsChanged) this.renderRowContent(r, visCols, isNew || force || moved);
+      if (isNew && this.options.processRowPostCreate) {
+        try {
+          this.options.processRowPostCreate({ eRow: r.el, node, rowIndex: i, api: this as GridApi<T>, context: this.options.context });
+        } catch (err) {
+          console.error('Aurum Grid: processRowPostCreate threw', err);
+        }
+      }
+    }
+    // ensureDomOrder: rows in the DOM in the order they are shown (for screen readers)
+    if (this.options.ensureDomOrder) {
+      const ordered = [...this.renderedRows.values()].filter((x) => keep.has(x.node.id)).sort((a, b) => a.index - b.index);
+      let prev: Element | null = null;
+      for (const x of ordered) {
+        if (x.el.parentElement !== this.eBody) continue;
+        if (prev ? prev.nextElementSibling !== x.el : this.eBody.firstElementChild !== x.el) {
+          if (prev) prev.after(x.el);
+          else this.eBody.prepend(x.el);
+        }
+        prev = x.el;
+      }
     }
     for (const [id, r] of this.renderedRows) {
       if (keep.has(id)) continue;
@@ -8139,7 +8336,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         this.computeRowOffsets();
         const totalH = this.offsets[this.offsets.length - 1] ?? 0;
         this.eBody.style.height = `${totalH}px`;
-        if (this.options.domLayout === 'autoHeight') this.eViewport.style.height = `${this.headerTotalHeight + totalH + 2}px`;
+        if (this.options.domLayout === 'autoHeight' || this.options.domLayout === 'print') this.eViewport.style.height = `${this.headerTotalHeight + totalH + 2}px`;
         this.renderRows(false);
       } finally {
         this.measuringHeights--;
@@ -8152,7 +8349,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private positionRow(r: RenderedRow<T>, i: number): void {
     const top = this.offsets[i];
     const height = this.offsets[i + 1] - top;
-    r.el.style.transform = `translateY(${top}px)`;
+    // suppressRowTransform: CSS top instead of transform
+    if (this.options.suppressRowTransform) r.el.style.top = `${top}px`;
+    else r.el.style.transform = `translateY(${top}px)`;
     r.el.style.height = `${height}px`;
     r.el.style.width = `${this.totalWidth}px`;
     r.el.dataset.rowIndex = String(i);
@@ -8173,6 +8372,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.userPinned.has(node.id)) cls.push('agr-row-pinned-source');
     if (this.rowDrag.isDragging(node)) cls.push('agr-row-drag-source');
     if (this.focused?.rowIndex === i) cls.push('agr-row-focus');
+    const rc = this.options.rowClass;
+    if (rc) cls.push(...(Array.isArray(rc) ? rc : [rc]));
     const extra = this.options.getRowClass?.({ node, data: node.data, rowIndex: i });
     if (extra) cls.push(...(Array.isArray(extra) ? extra : [extra]));
     if (this.options.rowClassRules) {
@@ -8187,9 +8388,37 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return cls.join(' ');
   }
 
+  /** rowStyle / getRowStyle on a row element (styles set before are cleared first). */
+  private applyRowStyle(el: HTMLElement & { agrStyled?: string[] }, node: RowNode<T>, rowIndex: number): void {
+    for (const k of el.agrStyled ?? []) el.style.removeProperty(k);
+    const style: Record<string, string | number> = { ...(this.options.rowStyle ?? {}) };
+    if (this.options.getRowStyle) {
+      try {
+        Object.assign(style, this.options.getRowStyle({ node, data: node.data, rowIndex, api: this as GridApi<T>, context: this.options.context }) ?? {});
+      } catch (err) {
+        console.error('Aurum Grid: getRowStyle threw', err);
+      }
+    }
+    const keys: string[] = [];
+    for (const [k, v] of Object.entries(style)) {
+      if (v == null) continue;
+      const prop = k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+      el.style.setProperty(prop, String(v));
+      keys.push(prop);
+    }
+    el.agrStyled = keys;
+    // getBusinessKeyForNode: row-business-key attribute (handy for automated tests)
+    if (this.options.getBusinessKeyForNode) {
+      const key = this.options.getBusinessKeyForNode(node);
+      if (key != null && key !== '') el.setAttribute('row-business-key', String(key));
+      else el.removeAttribute('row-business-key');
+    }
+  }
+
   private renderRowContent(r: RenderedRow<T>, visCols: Column<T>[], full: boolean): void {
     const { node, index } = r;
     r.el.className = this.rowClasses(node, index);
+    this.applyRowStyle(r.el, node, index);
     if (node.selected) r.el.setAttribute('aria-selected', 'true');
     else if (this.selMode()) r.el.setAttribute('aria-selected', 'false');
     else r.el.removeAttribute('aria-selected');
@@ -8364,6 +8593,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /** Drag the row resizer (rowNumbers.enableRowResizer) to set a row's height. */
   private startRowResize(e: PointerEvent, node: RowNode<T>): void {
+    if (this.ignoresTouch(e)) return;
     e.preventDefault();
     e.stopPropagation();
     this.dispatch('rowResizeStarted', { node, data: node.data, event: e } as Partial<GridEvent<T>>);
@@ -8385,15 +8615,15 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       });
     };
     const up = () => {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
+      this.getGridDocument().removeEventListener('pointermove', move);
+      this.getGridDocument().removeEventListener('pointerup', up);
       if (frame != null) caf(frame);
       this.onRowHeightChanged();
       this.dispatch('rowHeightChanged', { node, data: node.data, newValue: node.rowHeight, oldValue: startH });
       this.dispatch('rowResizeEnded', { node, data: node.data } as Partial<GridEvent<T>>);
     };
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
+    this.getGridDocument().addEventListener('pointermove', move);
+    this.getGridDocument().addEventListener('pointerup', up);
   }
 
   /** gridOptions.isFullWidthRow + fullWidthCellRenderer. */
@@ -8517,6 +8747,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   private destroyCell(cell: HTMLElement): void {
+    this.rendererInstances.delete(cell);
     const d = this.cellDestroyers.get(cell);
     if (d) {
       try {
@@ -8691,7 +8922,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     cell.replaceChildren(...kids);
     // One Tab stop per grid (ARIA grid pattern): controls inside cells are reached with Enter, not Tab.
     for (const el of this.cellControls(cell)) if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-    if ((this.flashNext || def.enableCellChangeFlash) && prevText != null && prevText !== formatted && !node.group) {
+    if ((this.flashNext || def.enableCellChangeFlash) && prevText != null && prevText !== formatted && (!node.group || this.flashGroupsToo)) {
       this.flashCell(cell, typeof value === 'number' && Number(prevText.replace(/[^\d.-]/g, '')) > value ? 'down' : 'up');
     }
     cell.dataset.v = formatted;
@@ -8752,14 +8983,19 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         const comp = new (r as new () => ICellRendererComp<T>)();
         comp.init?.(params);
         if (comp.destroy) this.cellDestroyers.set(cell, () => comp.destroy!());
+        this.rendererInstances.set(cell, comp);
         return [comp.getGui()];
       }
       const out = (r as (p: CellRendererParams<T>) => unknown)(params);
       if (out == null) return [];
-      if (out instanceof Node) return [out];
+      if (out instanceof Node) {
+        this.rendererInstances.set(cell, { getGui: () => out as HTMLElement });
+        return [out];
+      }
       if (typeof out === 'object' && 'element' in (out as object)) {
         const fr = out as FrameworkRendererResult;
         if (fr.destroy) this.cellDestroyers.set(cell, fr.destroy);
+        this.rendererInstances.set(cell, (fr as { instance?: unknown }).instance ?? fr);
         return [fr.element];
       }
       return [h('span', { class: 'agr-cell-value', text: String(out) })];
@@ -9063,6 +9299,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     for (const set of Object.values(this.hooks)) (set as Set<unknown>).clear();
     this.eRoot.remove();
     this.popupLayer?.remove();
+    this.themeStyleEl?.remove();
   }
 
   /** Listener count — exposed for leak tests. */

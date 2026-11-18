@@ -70,7 +70,7 @@ export class RowDragController<T> {
   }
 
   private onPointerDown(e: PointerEvent, node: RowNode<T>, handle: HTMLElement, column: Column<T> | null = null): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || this.grid.ignoresTouch(e)) return;
     e.preventDefault();
     e.stopPropagation();
     const g = this.grid;
@@ -97,16 +97,17 @@ export class RowDragController<T> {
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
-    document.addEventListener('keydown', key, true);
+    const doc = this.grid.getGridDocument();
+    doc.addEventListener('pointermove', move);
+    doc.addEventListener('pointerup', up);
+    doc.addEventListener('keydown', key, true);
     this.cleanup = [
       () => handle.removeEventListener('pointermove', move),
       () => handle.removeEventListener('pointerup', up),
       () => handle.removeEventListener('pointercancel', up),
-      () => document.removeEventListener('pointermove', move),
-      () => document.removeEventListener('pointerup', up),
-      () => document.removeEventListener('keydown', key, true),
+      () => doc.removeEventListener('pointermove', move),
+      () => doc.removeEventListener('pointerup', up),
+      () => doc.removeEventListener('keydown', key, true),
     ];
   }
 

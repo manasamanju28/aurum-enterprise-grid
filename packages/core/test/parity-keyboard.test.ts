@@ -85,15 +85,33 @@ describe('Tab navigation (AG Grid)', () => {
     expect(grid.getEditingCells()[0]).toMatchObject({ rowIndex: 1, colId: 'b' });
   });
 
-  it('tabToNextHeader and tabToNextGridContainer', () => {
-    const container = vi.fn(() => true);
-    make({ tabToNextHeader: (p) => (p.nextHeaderPosition ? { headerRowIndex: 0, column: grid.getColumn('c')! } : true), tabToNextGridContainer: container });
+  it('tabToNextHeader', () => {
+    make({ tabToNextHeader: (p) => (p.nextHeaderPosition ? { headerRowIndex: 0, column: grid.getColumn('c')! } : true) });
     grid.setFocusedCell(-1, 'a');
     key('Tab');
     expect(at()).toMatchObject({ rowIndex: -1, colId: 'c' });
+  });
+
+  it('tabToNextGridContainer: called between containers; true stays, a container name moves, undefined is the default', () => {
+    const seen: unknown[] = [];
+    let answer: unknown;
+    make({ tabToNextGridContainer: (p) => (seen.push({ prev: p.previousContainer, next: p.nextContainer }), answer as never) });
     grid.setFocusedCell(1, 'c');
-    expect(key('Tab').defaultPrevented).toBe(true); // the container callback handled it
-    expect(container).toHaveBeenCalledWith(expect.objectContaining({ backwards: false, fromContainer: 'body' }));
+    answer = true;
+    expect(key('Tab').defaultPrevented).toBe(true);
+    expect(at()).toMatchObject({ rowIndex: 1, colId: 'c' });
+    expect(seen.at(-1)).toEqual({ prev: 'body', next: null });
+    answer = 'header';
+    key('Tab');
+    expect(at()).toMatchObject({ rowIndex: -1, colId: 'a' });
+    answer = undefined;
+    grid.setFocusedCell(-1, 'c');
+    key('Tab'); // header → body: default target
+    expect(seen.at(-1)).toEqual({ prev: 'header', next: 'body' });
+    expect(at()).toMatchObject({ rowIndex: 0, colId: 'a' });
+    answer = false;
+    grid.setFocusedCell(0, 'a');
+    expect(key('Tab', { shiftKey: true }).defaultPrevented).toBe(false);
   });
 });
 

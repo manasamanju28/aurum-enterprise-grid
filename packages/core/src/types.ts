@@ -1233,6 +1233,74 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   groupHierarchyConfig?: Record<string, ColDef<T>>;
   /** Your cell data types, or changes to the pre-defined ones ('text', 'number', 'bigint', 'boolean', 'date', 'dateString', 'dateTime', 'dateTimeString', 'object'). */
   dataTypeDefinitions?: import('./data-types.js').DataTypeDefinitions;
+  /* ---- rows, sorting & rendering (AG Grid) ---- */
+  /** Style for every row (CSS properties, camelCase or kebab-case). */
+  rowStyle?: Record<string, string | number>;
+  /** Style per row. */
+  getRowStyle?: (params: { node: RowNode<T>; data: T | undefined; rowIndex: number; api: GridApi<T>; context: unknown }) => Record<string, string | number> | undefined;
+  /** CSS class(es) for every row. */
+  rowClass?: string | string[];
+  /** Don't highlight the row under the mouse. */
+  suppressRowHoverHighlight?: boolean;
+  /** Highlight the column under the mouse (agr-column-hover on its cells and header). */
+  columnHoverHighlight?: boolean;
+  /** Position rows with CSS top instead of transform. */
+  suppressRowTransform?: boolean;
+  /** content-visibility: auto on the grid once data has been drawn (after contentVisibilityAutoDelay ms, default 1000). */
+  enableContentVisibilityAuto?: boolean;
+  contentVisibilityAutoDelay?: number;
+  /** Keep row elements in the DOM in display order (for screen readers). */
+  ensureDomOrder?: boolean;
+  /** Allow more than 500 rows to be drawn at once. */
+  suppressMaxRenderedRowRestriction?: boolean;
+  /** React only (AG Grid): accepted; the vanilla grid has one rendering path. */
+  renderingMode?: 'default' | 'legacy';
+  /** Called after a row element is created. */
+  processRowPostCreate?: (params: { eRow: HTMLElement; node: RowNode<T>; rowIndex: number; api: GridApi<T>; context: unknown }) => void;
+  /** The document the grid listens on while dragging (e.g. a popped-out window). */
+  getDocument?: () => Document;
+  /** Ignore touch input for dragging and resizing (mouse and pen still work). */
+  suppressTouch?: boolean;
+  /** Draw rows straight away while scrolling, without waiting for an animation frame. */
+  suppressAnimationFrame?: boolean;
+  /** Redraw every cell of updated rows (not only the cells whose value changed). */
+  suppressChangeDetection?: boolean;
+  /** Cache valueGetter results until the data changes (api.expireValueCache clears it). */
+  valueCache?: boolean;
+  /** With valueCache: keep cached values after data changes (until expireValueCache). */
+  valueCacheNeverExpires?: boolean;
+  /** Values starting with "=" are worked out as expressions (Aurum's formula language). */
+  enableCellExpressions?: boolean;
+  /** Flash cells whose (aggregated) value changes because of filtering. */
+  allowShowChangeAfterFilter?: boolean;
+  /** Sort only the rows a transaction touched (the result is the same as a full sort). */
+  deltaSort?: boolean;
+  /** With getRowId: new rowData replaces every row (selection and other row state reset). */
+  resetRowDataOnUpdate?: boolean;
+  /** Puts a row-business-key attribute on each row element. */
+  getBusinessKeyForNode?: (node: RowNode<T>) => string;
+  /** Change the order after the grid sorted (sort params.nodes in place). */
+  postSortRows?: (params: { nodes: RowNode<T>[]; api: GridApi<T>; context: unknown }) => void;
+  /** With getRowId and no sort: rows keep their current order when rowData is set again (new rows go last). */
+  suppressMaintainUnsortedOrder?: boolean;
+  /** Shift+click doesn't add to the sort. */
+  suppressMultiSort?: boolean;
+  /** Every header click adds to the sort. */
+  alwaysMultiSort?: boolean;
+  /** 'ctrl': Ctrl (⌘) + click multi-sorts instead of Shift + click. */
+  multiSortKey?: 'ctrl';
+  /** Transactions with only updates don't re-sort, re-filter or re-group. */
+  suppressModelUpdateAfterUpdateTransaction?: boolean;
+  /** Dots in field names are part of the name, not a path. */
+  suppressFieldDotNotation?: boolean;
+  /** nonce for style / link elements the grid adds (Content Security Policy). */
+  styleNonce?: string;
+  /** Put the grid's theme CSS in this @layer. */
+  themeCssLayer?: string;
+  /** Where the grid's theme style element goes (default: the grid element). */
+  themeStyleContainer?: HTMLElement | (() => HTMLElement | void);
+  /** Load the theme's font from Google Fonts. */
+  loadThemeGoogleFonts?: boolean;
   /* ---- keyboard & focus (AG Grid) ---- */
   /** Cells never take the focus (clicks and keys don't move it into the body). */
   suppressCellFocus?: boolean;
@@ -1255,8 +1323,12 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   navigateToNextHeader?: (params: NavigateToNextHeaderParams<T>) => HeaderPosition<T> | null | undefined;
   /** Tab in the header: a header to go to, true to stay, false to let the browser move the focus. */
   tabToNextHeader?: (params: TabToNextHeaderParams<T>) => HeaderPosition<T> | boolean | null | undefined;
-  /** Tab leaving the grid's header or body: return true when you moved the focus yourself. */
-  tabToNextGridContainer?: (params: { backwards: boolean; fromContainer: 'header' | 'body'; event?: KeyboardEvent; api: GridApi<T>; context: unknown }) => boolean | void;
+  /**
+   * Tab between the grid's containers (header ↔ body, or out of the grid; nextContainer null): return a
+   * container name, a cell or header position, true to stay, false to let the browser move the focus,
+   * or undefined for the default (defaultTarget).
+   */
+  tabToNextGridContainer?: (params: { backwards: boolean; previousContainer: 'header' | 'body'; nextContainer: 'header' | 'body' | null; defaultTarget: unknown; event?: KeyboardEvent; api: GridApi<T>; context: unknown }) => 'header' | 'body' | CellPositionLike<T> | HeaderPosition<T> | boolean | null | void;
   /** Tabbing into the grid from outside: return true when you put the focus on your own element. */
   focusGridInnerElement?: (params: { backwards: boolean; api: GridApi<T>; context: unknown }) => boolean | void;
   suppressMoveWhenRowDragging?: boolean;
@@ -1330,7 +1402,8 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   zebraRows?: boolean;
   /** Column ids whose `mask` is lifted at start-up (e.g. for an authorised role). */
   unmaskedColumns?: string[];
-  domLayout?: 'normal' | 'autoHeight';
+  /** 'autoHeight': as tall as its rows; 'print': every row and column drawn, no scrolling (for printing). */
+  domLayout?: 'normal' | 'autoHeight' | 'print';
   licenseKey?: string;
 
   // Event callbacks (AG Grid style)

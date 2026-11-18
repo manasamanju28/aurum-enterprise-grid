@@ -110,18 +110,34 @@ export class ClientRowModel<T = any> {
   }
 
   setRowData(rows: T[]): void {
-    const prevSelected = new Set(this.leaves.filter((n) => n.selected).map((n) => n.id));
+    const o = this.host.options;
+    // with getRowId, rows already in the grid are kept (state and node objects stay) and get the new data —
+    // unless resetRowDataOnUpdate, which starts every row afresh
+    const keepRows = !!o.getRowId && !o.resetRowDataOnUpdate;
+    const previous = keepRows ? new Map(this.leaves.map((n) => [n.id, n])) : null;
+    const prevOrder = keepRows && o.suppressMaintainUnsortedOrder ? new Map(this.leaves.map((n, i) => [n.id, i])) : null;
     this.leaves = [];
     this.byId.clear();
     this.idCounter = 0;
     this.quickCache = new WeakMap();
     rows.forEach((data, i) => {
-      const node = new RowNode<T>(this.makeId(data), data);
+      const id = this.makeId(data);
+      let node = previous?.get(id);
+      if (node) {
+        previous!.delete(id);
+        node.data = data;
+        node.quickFilterAggregateText = null;
+      } else node = new RowNode<T>(id, data);
       node.sourceIndex = i;
-      if (prevSelected.has(node.id) && this.host.options.getRowId) node.selected = true;
       this.leaves.push(node);
       this.byId.set(node.id, node);
     });
+    // suppressMaintainUnsortedOrder: rows that were there keep their old order, new rows go after them
+    if (prevOrder) {
+      const at = (n: RowNode<T>) => prevOrder.get(n.id) ?? Number.MAX_SAFE_INTEGER;
+      this.leaves.sort((a, b) => at(a) - at(b) || a.sourceIndex - b.sourceIndex);
+      this.leaves.forEach((n, i) => (n.sourceIndex = i));
+    }
   }
 
   getNode(id: string): RowNode<T> | undefined {
@@ -381,8 +397,17 @@ export class ClientRowModel<T = any> {
       });
       return keyed.map((x) => x.n);
     };
+    const post = this.host.options.postSortRows;
     const walk = (n: RowNode<T>) => {
       n.childrenAfterFilter = sortList(n.childrenAfterFilter);
+      // postSortRows: your final say on each sorted list (reorder params.nodes in place)
+      if (post && n.childrenAfterFilter.length) {
+        try {
+          post({ nodes: n.childrenAfterFilter, api: (this.host as { api?: unknown }).api, context: this.host.options.context } as never);
+        } catch (err) {
+          console.error('Aurum Grid: postSortRows threw', err);
+        }
+      }
       for (const c of n.childrenAfterFilter) if (c.childrenAfterFilter.length) walk(c);
     };
     walk(node);

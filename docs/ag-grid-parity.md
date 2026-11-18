@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 301 | 0 | 0 | 147 |
+| Grid options | 448 | 335 | 0 | 0 | 113 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 231 | 0 | 0 | 34 |
+| Grid API | 265 | 232 | 0 | 0 | 33 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 109 | 0 | 0 | 5 |
@@ -52,7 +52,7 @@ Every public option, column property, API method, row-node member, column method
 | `columnHeaderEdit` | ✓ |  |
 | `maintainColumnOrder` | ✗ missing |  |
 | `enableStrictPivotColumnOrder` | ✓ |  |
-| `suppressFieldDotNotation` | ✗ missing |  |
+| `suppressFieldDotNotation` | ✓ |  |
 | `headerHeight` | ✓ |  |
 | `groupHeaderHeight` | ✓ |  |
 | `floatingFiltersHeight` | ✓ |  |
@@ -137,14 +137,14 @@ Every public option, column property, API method, row-node member, column method
 | `suppressInputClearButton` | ✗ missing |  |
 | `enableInputAutoComplete` | ✗ missing |  |
 | `rowBuffer` | ✓ |  |
-| `valueCache` | ✗ missing |  |
-| `valueCacheNeverExpires` | ✗ missing |  |
-| `enableCellExpressions` | ✗ missing |  |
-| `suppressTouch` | ✗ missing |  |
+| `valueCache` | ✓ |  |
+| `valueCacheNeverExpires` | ✓ |  |
+| `enableCellExpressions` | ✓ |  |
+| `suppressTouch` | ✓ |  |
 | `suppressFocusAfterRefresh` | ✓ |  |
 | `suppressBrowserResizeObserver` (deprecated) | ✗ missing |  |
 | `suppressPropertyNamesCheck` (deprecated) | ✗ missing |  |
-| `suppressChangeDetection` | ✗ missing |  |
+| `suppressChangeDetection` | ✓ |  |
 | `debug` (deprecated) | ✗ missing |  |
 | `loading` | ✓ |  |
 | `loadingRows` | ✗ missing |  |
@@ -194,13 +194,13 @@ Every public option, column property, API method, row-node member, column method
 | `animateRows` | ✓ |  |
 | `cellFlashDuration` | ✓ |  |
 | `cellFadeDuration` | ✓ |  |
-| `allowShowChangeAfterFilter` | ✗ missing |  |
+| `allowShowChangeAfterFilter` | ✓ |  |
 | `domLayout` | ✓ |  |
-| `ensureDomOrder` | ✗ missing |  |
+| `ensureDomOrder` | ✓ |  |
 | `enableCellSpan` | ✓ |  |
 | `enableRtl` | ✓ |  |
 | `suppressColumnVirtualisation` | ✓ |  |
-| `suppressMaxRenderedRowRestriction` | ✗ missing |  |
+| `suppressMaxRenderedRowRestriction` | ✓ |  |
 | `suppressRowVirtualisation` | ✓ |  |
 | `rowDragManaged` | ✓ |  |
 | `refreshAfterGroupEdit` | ✓ |  |
@@ -255,7 +255,7 @@ Every public option, column property, API method, row-node member, column method
 | `rowModelType` | ✓ |  |
 | `rowData` | ✓ |  |
 | `asyncTransactionWaitMillis` | ✓ |  |
-| `suppressModelUpdateAfterUpdateTransaction` | ✗ missing |  |
+| `suppressModelUpdateAfterUpdateTransaction` | ✓ |  |
 | `datasource` | ✓ |  |
 | `cacheOverflowSize` | ✓ |  |
 | `infiniteInitialRowCount` | ✓ |  |
@@ -280,7 +280,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressHorizontalScroll` | ✗ missing |  |
 | `suppressScrollOnNewData` | ✗ missing |  |
 | `suppressScrollWhenPopupsAreOpen` | ✗ missing |  |
-| `suppressAnimationFrame` | ✗ missing |  |
+| `suppressAnimationFrame` | ✓ |  |
 | `suppressMiddleClickScrolls` | ✗ missing |  |
 | `suppressPreventDefaultOnMouseWheel` | ✗ missing |  |
 | `scrollbarWidth` | ✗ missing |  |
@@ -303,33 +303,33 @@ Every public option, column property, API method, row-node member, column method
 | `sortingOrder` (deprecated) | ✓ |  |
 | `accentedSort` | ✓ |  |
 | `unSortIcon` (deprecated) | ✓ |  |
-| `suppressMultiSort` | ✗ missing |  |
-| `alwaysMultiSort` | ✗ missing |  |
-| `multiSortKey` | ✗ missing |  |
-| `suppressMaintainUnsortedOrder` | ✗ missing |  |
+| `suppressMultiSort` | ✓ |  |
+| `alwaysMultiSort` | ✓ |  |
+| `multiSortKey` | ✓ |  |
+| `suppressMaintainUnsortedOrder` | ✓ |  |
 | `icons` | ✓ |  |
 | `rowHeight` | ✓ |  |
-| `rowStyle` | ✗ missing |  |
-| `rowClass` | ✗ missing |  |
+| `rowStyle` | ✓ |  |
+| `rowClass` | ✓ |  |
 | `rowClassRules` | ✓ |  |
-| `suppressRowHoverHighlight` | ✗ missing |  |
-| `suppressRowTransform` | ✗ missing |  |
+| `suppressRowHoverHighlight` | ✓ |  |
+| `suppressRowTransform` | ✓ |  |
 | `suppressContentVisibilityAuto` (deprecated) | ✗ missing |  |
-| `enableContentVisibilityAuto` | ✗ missing |  |
-| `contentVisibilityAutoDelay` | ✗ missing |  |
-| `columnHoverHighlight` | ✗ missing |  |
+| `enableContentVisibilityAuto` | ✓ |  |
+| `contentVisibilityAutoDelay` | ✓ |  |
+| `columnHoverHighlight` | ✓ |  |
 | `gridId` | ✓ |  |
-| `deltaSort` | ✗ missing |  |
+| `deltaSort` | ✓ |  |
 | `treeDataDisplayType` | ✗ missing |  |
 | `enableGroupEdit` | ✓ |  |
 | `initialState` | ✓ |  |
 | `reactiveCustomComponents` (deprecated) | ✗ missing |  |
-| `renderingMode` | ✗ missing |  |
+| `renderingMode` | ✓ |  |
 | `theme` | ✓ |  |
-| `loadThemeGoogleFonts` | ✗ missing |  |
-| `themeCssLayer` | ✗ missing |  |
-| `styleNonce` | ✗ missing |  |
-| `themeStyleContainer` | ✗ missing |  |
+| `loadThemeGoogleFonts` | ✓ |  |
+| `themeCssLayer` | ✓ |  |
+| `styleNonce` | ✓ |  |
+| `themeStyleContainer` | ✓ |  |
 | `getContextMenuItems` | ✓ |  |
 | `getMainMenuItems` | ✓ |  |
 | `getColumnMenuItems` | ✓ |  |
@@ -353,7 +353,7 @@ Every public option, column property, API method, row-node member, column method
 | `tabToNextCell` | ✓ |  |
 | `tabToNextGridContainer` | ✓ |  |
 | `getLocaleText` | ✓ |  |
-| `getDocument` | ✗ missing |  |
+| `getDocument` | ✓ |  |
 | `paginationNumberFormatter` | ✗ missing |  |
 | `getGroupRowAgg` | ✓ |  |
 | `isGroupOpenByDefault` | ✓ |  |
@@ -369,17 +369,17 @@ Every public option, column property, API method, row-node member, column method
 | `isApplyServerSideTransaction` | ✗ missing |  |
 | `isServerSideGroup` | ✓ |  |
 | `getServerSideGroupKey` | ✓ |  |
-| `getBusinessKeyForNode` | ✗ missing |  |
+| `getBusinessKeyForNode` | ✓ |  |
 | `getRowId` | ✓ |  |
-| `resetRowDataOnUpdate` | ✗ missing |  |
+| `resetRowDataOnUpdate` | ✓ |  |
 | `autoGenerateColumnDefs` | ✓ |  |
 | `processAutoGeneratedColumnDefs` | ✓ |  |
-| `processRowPostCreate` | ✗ missing |  |
+| `processRowPostCreate` | ✓ |  |
 | `isRowSelectable` (deprecated) | ✓ |  |
 | `isRowMaster` | ✓ |  |
 | `fillOperation` (deprecated) | ✗ missing |  |
-| `postSortRows` | ✗ missing |  |
-| `getRowStyle` | ✗ missing |  |
+| `postSortRows` | ✓ |  |
+| `getRowStyle` | ✓ |  |
 | `getRowClass` | ✓ |  |
 | `getRowHeight` | ✓ |  |
 | `isFullWidthRow` | ✓ |  |
@@ -765,7 +765,7 @@ Every public option, column property, API method, row-node member, column method
 | `isAnimationFrameQueueEmpty` | ✓ |  |
 | `flushAllAnimationFrames` | ✓ |  |
 | `getSizesForCurrentTheme` | ✓ |  |
-| `getCellRendererInstances` | ✗ missing |  |
+| `getCellRendererInstances` | ✓ |  |
 | `flashCells` | ✓ |  |
 | `addRowDropZone` | ✗ missing |  |
 | `removeRowDropZone` | ✗ missing |  |

@@ -27,6 +27,9 @@
 }
 .agr-root *, .agr-root *::before, .agr-root *::after { box-sizing: border-box; }
 .agr-root.agr-auto-height { height: auto; }
+.agr-root.agr-print-layout, .agr-print-layout .agr-viewport { width: max-content; max-width: none; overflow: visible; }
+.agr-root:not(.agr-no-row-hover) .agr-row.agr-row-hover { background: var(--agr-row-hover-bg); }
+.agr-cell.agr-column-hover, .agr-header-cell.agr-column-hover { background-image: linear-gradient(var(--agr-row-hover-bg), var(--agr-row-hover-bg)); }
 
 .agr-main { flex: 1 1 auto; display: flex; min-height: 0; }
 .agr-center { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
@@ -137,7 +140,7 @@
   contain: layout style;
 }
 .agr-zebra .agr-row-odd { background: var(--agr-row-alt-bg); }
-.agr-row:hover { background: var(--agr-row-hover-bg); }
+.agr-root:not(.agr-no-row-hover) .agr-row:hover { background: var(--agr-row-hover-bg); }
 .agr-row-selected, .agr-zebra .agr-row-selected { background: var(--agr-selected-bg); }
 .agr-row-selected:hover { background: color-mix(in srgb, var(--agr-selected-bg) 85%, var(--agr-fg)); }
 .agr-row-selected::before {
