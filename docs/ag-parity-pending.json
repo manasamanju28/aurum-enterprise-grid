@@ -3,7 +3,8 @@
     "findOptions": "searchDetail counts matches in detail grids; Next / Previous do not step into them yet",
     "maxBlocksInCache": "works for the infinite row model; server-side row model still to do",
     "maxConcurrentDatasourceRequests": "works for the infinite row model; server-side row model still to do",
-    "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do"
+    "blockLoadDebounceMillis": "works for the infinite row model; server-side row model still to do",
+    "applyQuickFilterBeforePivotOrAgg": "the quick filter always runs on the source rows (AG's behaviour with true); matching pivot / aggregated values when false is still to do"
   },
   "ColDef": {},
   "ColGroupDef": {},

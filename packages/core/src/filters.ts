@@ -1,14 +1,27 @@
-import { hasEnterpriseFeature } from './modules.js';
+import { hasEnterpriseFeature, ModuleRegistry, ENTERPRISE_FEATURES } from './modules.js';
 import type { ColumnFilterModel, FilterKind, FilterParams, NumberFilterType, SimpleFilterModel } from './types.js';
 import type { Column } from './column.js';
 
-export function filterKindFor(col: Column): FilterKind | null {
+/**
+ * The column's filter kind. With gridOptions.enableAdvancedFilter column filters are off (pass
+ * ignoreAdvanced to ask what the column would filter as, e.g. for the advanced filter itself).
+ */
+const KINDS = new Set(['text', 'number', 'date', 'set', 'boolean', 'multi', 'custom']);
+
+export function filterKindFor(col: Column, ignoreAdvanced = false): FilterKind | null {
   if (col.masked) return null; // filtering a masked column would reveal its values
-  const f = col.colDef.filter;
+  const f = col.colDef.filter as unknown;
   if (f === false) return null;
+  const defaults = col.owner?.filterDefaults?.();
+  if (!ignoreAdvanced && defaults?.advanced) return null;
   if (typeof f === 'function') return 'custom';
+  // AG Grid filter handlers: { component, handler, doesFilterPass }
+  if (f && typeof f === 'object') return 'custom';
+  // enterprise: filter: true is the set filter unless gridOptions.suppressSetFilterByDefault
+  if (f === true && defaults?.setByDefault && ModuleRegistry.isRegistered(ENTERPRISE_FEATURES.setFilter.module)) return 'set';
   if (f === 'set') return hasEnterpriseFeature('setFilter') ? 'set' : 'text';
-  if (typeof f === 'string') return f;
+  // a name no filter is registered under falls back to the default filter (as in AG Grid)
+  if (typeof f === 'string' && KINDS.has(f)) return f as FilterKind;
   if (col.isNumeric) return 'number';
   if (col.colDef.type === 'dateColumn' || col.colDef.cellEditor === 'date') return 'date';
   if (col.colDef.cellEditor === 'checkbox') return 'boolean';

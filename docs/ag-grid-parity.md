@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 374 | 0 | 0 | 74 |
+| Grid options | 448 | 389 | 0 | 0 | 59 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 232 | 0 | 0 | 33 |
+| Grid API | 265 | 235 | 0 | 0 | 30 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
-| Events | 114 | 109 | 0 | 0 | 5 |
+| Events | 114 | 110 | 0 | 0 | 4 |
 
 ## Grid options
 
@@ -97,22 +97,22 @@ Every public option, column property, API method, row-node member, column method
 | `findSearchValue` | ✓ |  |
 | `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail counts matches in detail grids; Next / Previous do not step into them yet |
 | `quickFilterText` | ✓ |  |
-| `cacheQuickFilter` | ✗ missing |  |
-| `includeHiddenColumnsInQuickFilter` | ✗ missing |  |
-| `quickFilterParser` | ✗ missing |  |
-| `quickFilterMatcher` | ✗ missing |  |
-| `applyQuickFilterBeforePivotOrAgg` | ✗ missing |  |
-| `excludeChildrenWhenTreeDataFiltering` | ✗ missing |  |
-| `enableAdvancedFilter` | ✗ missing |  |
-| `alwaysPassFilter` | ✗ missing |  |
-| `includeHiddenColumnsInAdvancedFilter` | ✗ missing |  |
-| `advancedFilterParent` | ✗ missing |  |
-| `advancedFilterBuilderParams` | ✗ missing |  |
-| `advancedFilterParams` | ✗ missing |  |
-| `suppressAdvancedFilterEval` (deprecated) | ✗ missing |  |
-| `suppressSetFilterByDefault` | ✗ missing |  |
-| `enableFilterHandlers` | ✗ missing |  |
-| `filterHandlers` | ✗ missing |  |
+| `cacheQuickFilter` | ✓ |  |
+| `includeHiddenColumnsInQuickFilter` | ✓ |  |
+| `quickFilterParser` | ✓ |  |
+| `quickFilterMatcher` | ✓ |  |
+| `applyQuickFilterBeforePivotOrAgg` | ✗ not working yet | Typed, not working yet: the quick filter always runs on the source rows (AG's behaviour with true); matching pivot / aggregated values when false is still to do |
+| `excludeChildrenWhenTreeDataFiltering` | ✓ |  |
+| `enableAdvancedFilter` | ✓ |  |
+| `alwaysPassFilter` | ✓ |  |
+| `includeHiddenColumnsInAdvancedFilter` | ✓ |  |
+| `advancedFilterParent` | ✓ |  |
+| `advancedFilterBuilderParams` | ✓ |  |
+| `advancedFilterParams` | ✓ |  |
+| `suppressAdvancedFilterEval` (deprecated) | ✓ |  |
+| `suppressSetFilterByDefault` | ✓ |  |
+| `enableFilterHandlers` | ✓ |  |
+| `filterHandlers` | ✓ |  |
 | `enableCharts` | ✓ |  |
 | `includeHiddenColumnsInCharts` | ✗ missing |  |
 | `chartThemes` | ✗ missing |  |
@@ -442,7 +442,7 @@ Every public option, column property, API method, row-node member, column method
 | `onFilterModified` | ✓ |  |
 | `onFilterUiChanged` | ✓ |  |
 | `onFloatingFilterUiChanged` | ✓ |  |
-| `onAdvancedFilterBuilderVisibleChanged` | ✗ missing |  |
+| `onAdvancedFilterBuilderVisibleChanged` | ✓ |  |
 | `onFindChanged` | ✓ |  |
 | `onChartCreated` | ✗ missing |  |
 | `onChartRangeSelectionChanged` | ✗ missing |  |
@@ -827,7 +827,7 @@ Every public option, column property, API method, row-node member, column method
 | `onFilterChanged` | ✓ |  |
 | `isColumnFilterPresent` | ✓ |  |
 | `getColumnFilterInstance` | ✓ |  |
-| `getColumnFilterHandler` | ✗ missing |  |
+| `getColumnFilterHandler` | ✓ |  |
 | `destroyFilter` | ✓ |  |
 | `setFilterModel` | ✓ |  |
 | `getFilterModel` | ✓ |  |
@@ -835,7 +835,7 @@ Every public option, column property, API method, row-node member, column method
 | `setColumnFilterModel` | ✓ |  |
 | `showColumnFilter` | ✓ |  |
 | `hideColumnFilter` | ✓ |  |
-| `doFilterAction` | ✗ missing |  |
+| `doFilterAction` | ✓ |  |
 | `isQuickFilterPresent` | ✓ |  |
 | `getQuickFilter` | ✓ |  |
 | `resetQuickFilter` | ✓ |  |
@@ -967,7 +967,7 @@ Every public option, column property, API method, row-node member, column method
 | `getAdvancedFilterModel` | ✓ |  |
 | `setAdvancedFilterModel` | ✓ |  |
 | `showAdvancedFilterBuilder` | ✓ |  |
-| `hideAdvancedFilterBuilder` | ✗ missing |  |
+| `hideAdvancedFilterBuilder` | ✓ |  |
 | `startBatchEdit` | ✓ |  |
 | `commitBatchEdit` | ✓ |  |
 | `cancelBatchEdit` | ✓ |  |
@@ -1193,7 +1193,7 @@ Every public option, column property, API method, row-node member, column method
 | `filterUiChanged` | ✓ |  |
 | `filterOpened` | ✓ |  |
 | `floatingFilterUiChanged` | ✓ |  |
-| `advancedFilterBuilderVisibleChanged` | ✗ missing |  |
+| `advancedFilterBuilderVisibleChanged` | ✓ |  |
 | `sortChanged` | ✓ |  |
 | `virtualRowRemoved` | ✓ |  |
 | `rowClicked` | ✓ |  |

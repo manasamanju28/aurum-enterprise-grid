@@ -297,32 +297,46 @@ export class ClientRowModel<T = any> {
     const colFilters: Array<[Column<T>, ColumnFilterModel, FilterContext | undefined, boolean]> = [];
     for (const [colId, m] of Object.entries(model)) {
       const col = this.host.getColumn(colId);
-      if (col && isFilterModelActive(m)) {
+      // enableAdvancedFilter turns column filters off
+      if (col && isFilterModelActive(m) && !col.owner?.filterDefaults?.().advanced) {
         const ctx = col.colDef.filterParams?.dateRanges ? { dateRanges: dateRangesFor(col.colDef.filterParams) } : undefined;
         colFilters.push([col, m, ctx, filterUsesText(m)]);
       }
     }
-    const quick = (options.quickFilterText ?? '').trim().toLowerCase();
-    const quickTerms = quick ? quick.split(/\s+/) : [];
+    const rawQuick = options.quickFilterText ?? '';
+    const quickUpper = rawQuick.trim().toUpperCase();
+    // AG semantics: text is upper-cased, then split by quickFilterParser or on spaces
+    const quickTerms = quickUpper
+      ? (options.quickFilterParser ? options.quickFilterParser(quickUpper) : quickUpper.split(' ')).filter((t) => t !== '')
+      : [];
+    const matcher = options.quickFilterMatcher;
     const external = options.isExternalFilterPresent?.() ? options.doesExternalFilterPass : undefined;
     const hooks = this.host.getFilterHooks();
+    const alwaysPass = options.alwaysPassFilter;
     if (!colFilters.length && !quickTerms.length && !external && !hooks.length) return null;
-    const cols = this.host.getAllColumns().filter((c) => c.visible);
+    const includeHidden = !!options.includeHiddenColumnsInQuickFilter;
+    const cols = this.host.getAllColumns().filter((c) => includeHidden || c.visible || c.rowGroupActive);
+    // cacheQuickFilter keeps the text between refreshes; otherwise it is rebuilt each pass
+    const cache = options.cacheQuickFilter ? this.quickCache : new WeakMap<RowNode<T>, string>();
     return (node) => {
+      if (alwaysPass && alwaysPass(node)) return true;
       for (const [col, m, ctx, usesText] of colFilters) {
         const v = this.host.getFilterValue ? this.host.getFilterValue(col, node, m.filterType) : this.host.getValue(col, node);
         const display = usesText ? this.host.getFormatted(col, node) : undefined;
         if (!evaluateColumnFilter(m, v, display, ctx)) return false;
       }
       if (quickTerms.length) {
-        let text = this.quickCache.get(node);
+        let text = cache.get(node);
         if (text === undefined) {
           const parts = cols.map((c) => (this.host.getQuickFilterText ? this.host.getQuickFilterText(c, node) : this.host.getFormatted(c, node)));
-          node.quickFilterAggregateText = parts.join(' ');
-          text = parts.join('\u0001').toLowerCase();
-          this.quickCache.set(node, text);
+          // AG Grid: upper-cased cell texts, empty ones left out, joined by newlines
+          text = parts.filter((x) => x != null && x !== '').map((x) => String(x).toUpperCase()).join('\n');
+          node.quickFilterAggregateText = text;
+          cache.set(node, text);
         }
-        for (const t of quickTerms) if (!text.includes(t)) return false;
+        if (matcher) {
+          if (!matcher(quickTerms, text)) return false;
+        } else for (const t of quickTerms) if (!text.includes(t)) return false;
       }
       if (external && !external(node)) return false;
       for (const h of hooks) if (!h(node)) return false;

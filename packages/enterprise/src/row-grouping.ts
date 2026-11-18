@@ -95,11 +95,13 @@ function buildTree<T>(m: ClientRowModel<T>, filterFn: ((n: RowNode<T>) => boolea
   }
   // filter: keep a node if it passes, or any descendant passes; children of a passing node stay.
   let count = 0;
+  const exclude = !!m.host.options.excludeChildrenWhenTreeDataFiltering;
   const applyFilter = (list: RowNode<T>[], ancestorPassed: boolean): RowNode<T>[] => {
     const out: RowNode<T>[] = [];
     for (const n of list) {
       const self = !n.filler && (!filterFn || filterFn(n));
-      const kids = applyFilter(n.childrenAfterGroup, ancestorPassed || self);
+      // excludeChildrenWhenTreeDataFiltering: a match no longer keeps its children
+      const kids = applyFilter(n.childrenAfterGroup, !exclude && (ancestorPassed || self));
       n.childrenAfterFilter = kids;
       if (self || ancestorPassed || kids.length) {
         out.push(n);

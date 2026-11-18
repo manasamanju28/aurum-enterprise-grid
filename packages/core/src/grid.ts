@@ -16,9 +16,10 @@ import { hasEnterpriseFeature } from './modules.js';
 import { ModuleRegistry } from './modules.js';
 import { PopupManager, buildMenu, clampToViewport } from './menus.js';
 import { instantiateEditor, editorOptions } from './editors.js';
-import { buildFilterPanel, dateEntry } from './filter-ui.js';
+import { buildFilterPanel, dateEntry, type FilterHost } from './filter-ui.js';
 import { applyMask } from './mask.js';
-import { filterKindFor, isFilterModelActive } from './filters.js';
+import { filterKindFor, isFilterModelActive, evaluateColumnFilter, filterUsesText, describeFilter } from './filters.js';
+import { resolveComponentNames } from './component-names.js';
 import { compileFormula, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
 import { applyThemeVars, resolveTheme, themeToCssVars, type GridTheme } from './themes.js';
 import { createComponent, type ComponentHandle } from './components.js';
@@ -37,6 +38,7 @@ import type {
   GetContextMenuItemsParams, CellEditor, CellEditorParamsBase, ICellEditor, ICellEditorParams,
   HeaderComponentParams, IFilter, FilterComponentParams, GridComponent, StatusPanelDef, ShowValuesAs,
   QuickAccessItem, QuickAccessBuiltIn, CellNote, Note, DetailGridInfo, AggFuncParams, RowSelectionOptions,
+  ColumnFilterDef, FilterHandler, FilterHandlerParams, FilterAction,
 } from './types.js';
 
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
@@ -471,7 +473,16 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       this.serverModel.resetPivot();
       this.refreshModel({ resetScroll: true });
     }
-    if ('quickFilterText' in patch) {
+    if (
+      'quickFilterText' in patch ||
+      'quickFilterParser' in patch ||
+      'quickFilterMatcher' in patch ||
+      'includeHiddenColumnsInQuickFilter' in patch ||
+      'cacheQuickFilter' in patch ||
+      'applyQuickFilterBeforePivotOrAgg' in patch ||
+      'alwaysPassFilter' in patch ||
+      'excludeChildrenWhenTreeDataFiltering' in patch
+    ) {
       this.page = 0;
       this.onFilterChanged();
     }
@@ -995,7 +1006,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (custom) out = { ...out, ...custom };
       else if (t !== 'numericColumn' && t !== 'rightAligned' && t !== 'dateColumn') this.raiseIssue('columnType', `column type '${t}' is not in gridOptions.columnTypes`);
     }
-    return { ...out, ...def, type: def.type ?? out.type };
+    return resolveComponentNames({ ...out, ...def, type: def.type ?? out.type }, this.options.components as Record<string, unknown> | undefined);
   }
 
   /** An icon: colDef.icons / gridOptions.icons (AG Grid names) override the built-in one. */
@@ -1014,7 +1025,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /* ---- ColumnOwner: what Column methods ask the grid ---- */
   isColumnFilterAllowed(col: Column<T>): boolean {
-    return col.colDef.filter != null && col.colDef.filter !== false && !col.masked;
+    return col.colDef.filter != null && col.colDef.filter !== false && !col.masked && !this.filterDefaults().advanced;
+  }
+  filterDefaults(): { advanced: boolean; setByDefault: boolean } {
+    return {
+      advanced: !!this.options.enableAdvancedFilter && typeof (this as unknown as { showAdvancedFilterBuilder?: unknown }).showAdvancedFilterBuilder === 'function',
+      setByDefault: !this.options.suppressSetFilterByDefault,
+    };
   }
   isColumnMenuVisible(col: Column<T>): boolean {
     return this.menuColId === col.colId;
@@ -1176,7 +1193,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           walk((def as ColGroupDef<T>).children);
           continue;
         }
-        const merged: ColDef<T> = { ...this.options.defaultColDef, ...(def as ColDef<T>) };
+        const merged: ColDef<T> = this.mergeColDef(def as ColDef<T>);
         let id = merged.colId ?? merged.field ?? `col_${index}`;
         let n = 1;
         while (used.has(id)) id = `${merged.colId ?? merged.field}_${n++}`;
@@ -3673,16 +3690,16 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return this.filterModel[colId];
   }
 
-  setColumnFilterModel(colId: string, model: ColumnFilterModel | null): void {
+  setColumnFilterModel(colId: string, model: ColumnFilterModel | null, refresh = true): void {
     const col = this.getColumn(colId);
     if (col && filterKindFor(col) === 'custom') {
       this.setCustomModel(col, model);
-      this.onFilterChanged();
+      if (refresh) this.onFilterChanged();
       return;
     }
     if (!model || !isFilterModelActive(model)) delete this.filterModel[colId];
     else this.filterModel[colId] = model;
-    this.onFilterChanged();
+    if (refresh) this.onFilterChanged();
   }
 
   /** True if the column has an active filter (built-in or custom component). */
@@ -3702,6 +3719,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   private customFilter(col: Column<T>): { col: Column<T>; handle: ComponentHandle; inst: IFilter<T> } | null {
     const comp = col.colDef.filter;
+    if (comp && typeof comp === 'object') {
+      const f = this.customFilters.get(col.colId);
+      if (f && f.col === col) return f;
+      f?.handle.destroy();
+      const made = this.handlerFilter(col, comp as ColumnFilterDef<T>);
+      if (made) this.customFilters.set(col.colId, made);
+      return made;
+    }
     if (typeof comp !== 'function') return null;
     let f = this.customFilters.get(col.colId);
     if (f && f.col === col) return f;
@@ -3728,6 +3753,175 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.customFilters.set(col.colId, f);
     return f;
   }
+
+  /** The handlers made for colDef.filter = { component, handler, doesFilterPass } (AG Grid filter handlers). */
+  private filterHandlerInstances = new Map<string, FilterHandler<T>>();
+
+  /** colDef.filter = { component, handler | doesFilterPass }: the model lives here, the logic in the handler. */
+  private handlerFilter(col: Column<T>, spec: ColumnFilterDef<T>): { col: Column<T>; handle: ComponentHandle; inst: IFilter<T> } | null {
+    let model: unknown = null;
+    const create = { colDef: col.colDef, column: col, api: this as GridApi<T>, context: this.options.context };
+    let handler: FilterHandler<T> | undefined;
+    try {
+      if (spec.doesFilterPass) handler = { doesFilterPass: spec.doesFilterPass };
+      else if (typeof spec.handler === 'function') handler = spec.handler(create);
+      else if (typeof spec.handler === 'string') handler = this.options.filterHandlers?.[spec.handler]?.(create);
+    } catch (err) {
+      console.error('Aurum Grid: filter handler threw', err);
+    }
+    if (!handler || typeof handler.doesFilterPass !== 'function') {
+      console.error(`Aurum Grid: the filter of column "${col.colId}" needs doesFilterPass or a handler (colDef.filter = { component, handler | doesFilterPass }).`);
+      return null;
+    }
+    const h0 = handler;
+    let handle: ComponentHandle | null = null;
+    const changed = (source: FilterHandlerParams<T>['source']) => {
+      try {
+        h0.refresh?.(base(source));
+      } catch (err) {
+        console.error('Aurum Grid: filter handler refresh threw', err);
+      }
+      handle?.refresh(displayParams(source) as never);
+    };
+    const base = (source: FilterHandlerParams<T>['source']): FilterHandlerParams<T> => ({
+      column: col,
+      colDef: col.colDef,
+      api: this as GridApi<T>,
+      context: this.options.context,
+      filterParams: col.colDef.filterParams,
+      model,
+      source,
+      getValue: (node, colKey) => {
+        const c = colKey == null ? col : typeof colKey === 'string' ? this.getColumn(colKey) : colKey;
+        return c ? this.valueOf(c, node) : undefined;
+      },
+      onModelChange: (m) => {
+        model = h0.processModelToApply ? h0.processModelToApply(m ?? null) : m ?? null;
+        changed('ui');
+        this.syncCustomHook(col.colId);
+        this.onFilterChanged();
+      },
+      onModelAsStringChange: () => this.renderHeader(),
+    });
+    const displayParams = (source: FilterHandlerParams<T>['source']) => ({
+      ...col.colDef.filterParams,
+      ...base(source),
+      state: { model },
+      onStateChange: () => {},
+      onAction: (action: FilterAction) => this.doFilterAction({ colId: col.colId, action }),
+      onUiChange: () => this.dispatch('filterUiChanged', { column: col } as Partial<GridEvent<T>>),
+      getHandler: () => h0,
+    });
+    try {
+      h0.init?.(base('init'));
+    } catch (err) {
+      console.error('Aurum Grid: filter handler init threw', err);
+    }
+    this.filterHandlerInstances.set(col.colId, h0);
+    if (spec.component && typeof spec.component !== 'string') {
+      handle = createComponent(spec.component as GridComponent<ReturnType<typeof displayParams>>, displayParams('init'), 'filter component');
+    } else {
+      const el = h('p', { class: 'agr-muted', text: this.t('notFilterable', 'This column is not filterable.') });
+      handle = { element: el, instance: null, refresh: () => true, destroy: () => el.remove() };
+    }
+    const h1 = handle;
+    const inst: IFilter<T> = {
+      isFilterActive: () => model != null,
+      doesFilterPass: (p) => h0.doesFilterPass({ node: p.node, data: p.data, model, handlerParams: base('handler') }),
+      getModel: () => model,
+      setModel: (m: unknown) => {
+        model = m ?? null;
+        changed('api');
+      },
+      getModelAsString: () => (h0.getModelAsString ? h0.getModelAsString(model as never) : ''),
+      getGui: () => h1.element,
+      destroy: () => {
+        try {
+          h0.destroy?.();
+        } catch (err) {
+          console.error('Aurum Grid: filter handler destroy threw', err);
+        }
+        this.filterHandlerInstances.delete(col.colId);
+      },
+    } as IFilter<T>;
+    const handleWithDestroy: ComponentHandle = { ...h1, destroy: () => {
+      h1.destroy();
+      inst.destroy?.();
+    } };
+    return { col, handle: handleWithDestroy, inst };
+  }
+
+  /** The column's filter handler (AG Grid getColumnFilterHandler): yours, or one wrapping a built-in filter. */
+  getColumnFilterHandler(colKey: string | Column<T>): FilterHandler<T> | undefined {
+    const col = typeof colKey === 'string' ? this.getColumn(colKey) : colKey;
+    if (!col) return undefined;
+    const kind = filterKindFor(col);
+    if (!kind) return undefined;
+    if (kind === 'custom') {
+      this.customFilter(col);
+      const own = this.filterHandlerInstances.get(col.colId);
+      if (own) return own;
+      const f = this.customFilters.get(col.colId);
+      return f ? { doesFilterPass: (p) => !!f.inst.doesFilterPass({ node: p.node, data: p.data }), getModelAsString: () => (f.inst as { getModelAsString?: () => string }).getModelAsString?.() ?? '' } : undefined;
+    }
+    return {
+      doesFilterPass: (p) => {
+        const m = p.model as ColumnFilterModel | null;
+        if (!m || !isFilterModelActive(m)) return true;
+        return evaluateColumnFilter(m, this.valueOf(col, p.node), filterUsesText(m) ? this.formattedOf(col, p.node) : undefined);
+      },
+      getModelAsString: (m) => (m ? describeFilter(col.headerName, m as ColumnFilterModel) : ''),
+    };
+  }
+
+  /** Filter models changed in a filter with an Apply button, not applied yet. */
+  private pendingFilters = new Map<string, ColumnFilterModel | null>();
+
+  /** Run a filter button's action for one, some or all columns (AG Grid doFilterAction). */
+  doFilterAction(params: { colId?: string | string[]; action: FilterAction | 'clearPreservedValues' | 'clearUnselectedPreservedValues' }): void {
+    const ids = params.colId == null
+      ? [...new Set([...this.pendingFilters.keys(), ...Object.keys(this.getFilterModel())])]
+      : Array.isArray(params.colId) ? params.colId : [params.colId];
+    let applied = false;
+    for (const id of ids) {
+      const col = this.getColumn(id);
+      if (!col) continue;
+      const staged = !!col.colDef.filterParams?.buttons?.includes('apply');
+      switch (params.action) {
+        case 'apply':
+          if (this.pendingFilters.has(id)) {
+            this.setColumnFilterModel(id, this.pendingFilters.get(id) ?? null, false);
+            this.pendingFilters.delete(id);
+            applied = true;
+          }
+          break;
+        case 'clear':
+          // clears the filter's inputs; without an Apply button that is the filter
+          if (staged) this.pendingFilters.set(id, null);
+          else {
+            this.setColumnFilterModel(id, null, false);
+            applied = true;
+          }
+          break;
+        case 'reset':
+          this.pendingFilters.delete(id);
+          this.setColumnFilterModel(id, null, false);
+          applied = true;
+          break;
+        case 'cancel':
+          this.pendingFilters.delete(id);
+          break;
+        default:
+          // set filter preserved values: this grid keeps no hidden selections, so nothing to clear
+          break;
+      }
+    }
+    if (applied) this.onFilterChanged();
+    this.filterPanelRefresh?.();
+  }
+
+  /** Re-renders the open filter popup's panel after doFilterAction. */
+  private filterPanelRefresh: (() => void) | null = null;
 
   private customFilterActive(colId: string): boolean {
     const f = this.customFilters.get(colId);
@@ -5138,16 +5332,20 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   /** The text the quick filter searches in a cell. */
+  /** A cell's quick-filter text, as AG Grid: the filter value (filterValueGetter or value), or colDef.getQuickFilterText; null and undefined give ''. */
   quickFilterTextOf(col: Column<T>, node: RowNode<T>): string {
+    // a masked column only offers its masked text, so the quick filter can't reveal the value
+    if (col.masked) return this.formattedOf(col, node);
+    const value = this.filterValueOf(col, node);
     const fn = col.colDef.getQuickFilterText;
     if (fn) {
       try {
-        return String(fn({ value: this.valueOf(col, node), node, data: node.data, column: col, colDef: col.colDef, api: this }) ?? '');
+        return String(fn({ value, node, data: node.data, column: col, colDef: col.colDef, api: this }) ?? '');
       } catch (err) {
         console.error('Aurum Grid: getQuickFilterText threw', err);
       }
     }
-    return this.formattedOf(col, node);
+    return value == null ? '' : String(value);
   }
 
   /** A colDef flag given as a boolean or a callback (checkboxSelection, rowDrag, suppressPaste, …). */
@@ -8129,11 +8327,63 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (!col || !filterKindFor(col)) return;
     const at = anchor ?? (this.eHeader.querySelector(`.agr-header-cell[data-col-id="${cssEscape(col.colId)}"]`) as HTMLElement | null) ?? this.eRoot;
     const close = () => this.popups.close();
+    const fp = col.colDef.filterParams;
+    const readOnly = !!fp?.readOnly;
+    const buttons = readOnly ? [] : fp?.buttons ?? [];
+    const staged = buttons.includes('apply');
+    // with an Apply button, changes wait in pendingFilters until Apply (AG Grid filterParams.buttons)
+    const host: FilterHost = staged
+      ? {
+          getColumnFilterModel: (id) => (this.pendingFilters.has(id) ? this.pendingFilters.get(id) ?? undefined : this.getColumnFilterModel(id)),
+          setColumnFilterModel: (id, m) => {
+            this.pendingFilters.set(id, m);
+          },
+          getDistinctValues: (c) => this.getDistinctValues(c as Column<T>),
+          t: (k, d, v) => this.t(k, d, v),
+          customFilterGui: (c) => this.customFilterGui(c as Column<T>),
+        }
+      : this;
+    const panelSlot = h('div', { class: 'agr-filter-panel-slot' });
+    const buildPanel = () => {
+      const panel = buildFilterPanel(host, col, buttons.length || readOnly ? { noActions: true } : { onDone: close });
+      if (readOnly) {
+        panel.classList.add('agr-filter-readonly');
+        for (const el of panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button')) el.disabled = true;
+      }
+      panelSlot.replaceChildren(panel);
+    };
+    buildPanel();
+    const labels: Record<FilterAction, string> = {
+      apply: this.t('applyFilter', 'Apply'),
+      clear: this.t('clearFilter', 'Clear'),
+      reset: this.t('resetFilter', 'Reset'),
+      cancel: this.t('cancelFilter', 'Cancel'),
+    };
+    const actionRow = buttons.length
+      ? h('div', { class: 'agr-filter-actions agr-filter-buttons' }, buttons.map((a) => {
+          const b = h('button', { type: 'button', class: a === 'apply' ? 'agr-btn' : 'agr-btn agr-btn-ghost', 'data-action': a, text: labels[a] });
+          b.addEventListener('click', () => {
+            this.doFilterAction({ colId: col.colId, action: a });
+            if (fp?.closeOnApply && (a === 'apply' || a === 'cancel' || (a === 'reset' && staged))) close();
+          });
+          return b;
+        }))
+      : null;
     const content = h('div', { class: 'agr-filter-popup' }, [
       h('div', { class: 'agr-popup-title' }, [icon('filter', 13), h('span', { text: this.t('filterTitle', 'Filter · {0}', [col.headerName]) })]),
-      buildFilterPanel(this, col, { onDone: close }),
+      panelSlot,
+      ...(actionRow ? [actionRow] : []),
     ]);
-    this.popups.show(at, content, { label: this.t('filterColumn', 'Filter {0}', [col.headerName]), restoreFocus: this.eViewport });
+    this.filterPanelRefresh = buildPanel;
+    this.popups.show(at, content, {
+      label: this.t('filterColumn', 'Filter {0}', [col.headerName]),
+      restoreFocus: this.eViewport,
+      onClose: () => {
+        if (this.filterPanelRefresh === buildPanel) this.filterPanelRefresh = null;
+        // closing without Apply discards the staged change, as AG Grid does
+        this.pendingFilters.delete(col.colId);
+      },
+    });
     this.dispatch('filterOpened', { column: col, source: 'COLUMN_MENU', eGui: content } as Partial<GridEvent<T>>);
     // filterUiChanged / filterModified: the user changed something in the filter (before or as it applies)
     const uiChanged = () => {

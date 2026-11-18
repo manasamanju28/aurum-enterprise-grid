@@ -108,7 +108,7 @@ describe('row node members (AG Grid IRowNode)', () => {
   it('quickFilterAggregateText and resetQuickFilterAggregateText', () => {
     make({ quickFilterText: 'apple' });
     const a = node('a');
-    expect(a.quickFilterAggregateText).toContain('Apple');
+    expect(a.quickFilterAggregateText).toContain('APPLE');
     a.resetQuickFilterAggregateText();
     expect(a.quickFilterAggregateText).toBeNull();
   });

@@ -153,7 +153,7 @@ export interface ColDef<T = any> {
   /** Sort comparator: one function, or one per sort type ({ default, absolute }). */
   comparator?: SortComparatorFn<T> | Partial<Record<'default' | 'absolute', SortComparatorFn<T>>>;
   /** A built-in filter ('text', 'number', 'date', 'set', 'boolean', 'multi'), or your own filter component (IFilter). */
-  filter?: FilterKind | boolean | GridComponent<FilterComponentParams<T>>;
+  filter?: FilterKind | boolean | GridComponent<FilterComponentParams<T>> | ColumnFilterDef<T> | (string & {});
   filterParams?: FilterParams<T>;
   floatingFilter?: boolean;
   editable?: boolean | ((params: ValueFormatterParams<T>) => boolean);
@@ -872,6 +872,7 @@ export type GridEventType =
   | 'calculatedColumnValidationStateChanged'
   | 'toolPanelVisibleChanged'
   | 'toolPanelSizeChanged'
+  | 'advancedFilterBuilderVisibleChanged'
   | 'storeRefreshed';
 
 export interface GridEvent<T = any> {
@@ -899,6 +900,32 @@ export type GridEventCallbacks<T = any> = { [K in GridEventType as `on${Capitali
 export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   /** Sort accented characters by locale (localeCompare): slower, but é sorts next to e. */
   accentedSort?: boolean;
+  /** Show the advanced filter (needs the AdvancedFilterModule): a filter bar above the grid; column filters are turned off. */
+  enableAdvancedFilter?: boolean;
+  /** Let the advanced filter use hidden columns too. */
+  includeHiddenColumnsInAdvancedFilter?: boolean;
+  /** Put the advanced filter bar in this element instead of above the grid. */
+  advancedFilterParent?: HTMLElement | null;
+  /** The advanced filter bar: its buttons (default ['apply']) and whether to hide the Builder button. */
+  advancedFilterParams?: { buttons?: FilterAction[]; suppressBuilderButton?: boolean };
+  /** The advanced filter builder: minWidth (500), showMoveButtons, addSelectWidth (120), pillSelectMinWidth (140), pillSelectMaxWidth, buttons (['apply', 'cancel']), suppressFullScreenButton. */
+  advancedFilterBuilderParams?: {
+    minWidth?: number;
+    showMoveButtons?: boolean;
+    addSelectWidth?: number;
+    pillSelectMinWidth?: number;
+    pillSelectMaxWidth?: number;
+    buttons?: FilterAction[];
+    suppressFullScreenButton?: boolean;
+  };
+  /** @deprecated Kept for compatibility: the advanced filter never uses eval. */
+  suppressAdvancedFilterEval?: boolean;
+  /** Enterprise: filter: true uses the type's default filter instead of the set filter. */
+  suppressSetFilterByDefault?: boolean;
+  /** Filters keep their logic in a handler (colDef.filter = { component, handler, doesFilterPass }). */
+  enableFilterHandlers?: boolean;
+  /** Filter handlers by name, for colDef.filter.handler. */
+  filterHandlers?: Record<string, (params: { colDef: ColDef<T>; column: Column<T>; api: import('./api.js').GridApi<T>; context: unknown }) => FilterHandler<T>>;
   /** Find options: currentPageOnly, caseSensitive, searchDetail (also search detail grids). */
   findOptions?: { currentPageOnly?: boolean; caseSensitive?: boolean; searchDetail?: boolean };
   /** Infinite / server-side: how many block loads may run at once (default 2; -1 no limit). */
@@ -1158,6 +1185,20 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   floatingFiltersHeight?: number;
 
   quickFilterText?: string;
+  /** Keep each row's quick-filter text between filter passes (rebuilt when the row's data changes). */
+  cacheQuickFilter?: boolean;
+  /** Match quick-filter text against hidden columns too. */
+  includeHiddenColumnsInQuickFilter?: boolean;
+  /** Split the (upper-cased) quick-filter text into the parts to match. Default: split on spaces. */
+  quickFilterParser?: (quickFilter: string) => string[];
+  /** Decide whether a row matches: parts from the parser, and the row's upper-cased column text joined by "\n". */
+  quickFilterMatcher?: (quickFilterParts: string[], rowQuickFilterAggregateText: string) => boolean;
+  /** In pivot mode, apply the quick filter to the source rows instead of the pivot result columns. */
+  applyQuickFilterBeforePivotOrAgg?: boolean;
+  /** Rows for which this returns true pass every filter. */
+  alwaysPassFilter?: (rowNode: RowNode<T>) => boolean;
+  /** With tree data, rows that match no longer keep their children visible. */
+  excludeChildrenWhenTreeDataFiltering?: boolean;
   isExternalFilterPresent?: () => boolean;
   doesExternalFilterPass?: (node: RowNode<T>) => boolean;
 
@@ -1615,7 +1656,48 @@ export interface StatusPanelDef {
 }
 
 /** Options for a column's filter. */
+/** Filter buttons and actions (filterParams.buttons, api.doFilterAction). */
+export type FilterAction = 'apply' | 'clear' | 'reset' | 'cancel';
+
+/** A filter's logic, separate from its UI (AG Grid FilterHandler). */
+export interface FilterHandler<T = any, M = any> {
+  init?(params: FilterHandlerParams<T, M>): void;
+  refresh?(params: FilterHandlerParams<T, M>): void | boolean;
+  doesFilterPass(params: { node: RowNode<T>; data: T | undefined; model: M; handlerParams: FilterHandlerParams<T, M> }): boolean;
+  getModelAsString?(model: M | null, source?: 'floating' | 'filterToolPanel'): string;
+  processModelToApply?(model: M | null): M | null;
+  destroy?(): void;
+}
+
+export interface FilterHandlerParams<T = any, M = any> {
+  column: Column<T>;
+  colDef: ColDef<T>;
+  api: import('./api.js').GridApi<T>;
+  context: unknown;
+  filterParams: FilterParams<T> | undefined;
+  model: M | null;
+  source: 'init' | 'ui' | 'api' | 'colDef' | 'floating' | 'handler';
+  getValue: (node: RowNode<T>, colKey?: string | Column<T>) => unknown;
+  onModelChange: (model: M | null) => void;
+  onModelAsStringChange: () => void;
+}
+
+/** colDef.filter as AG Grid filter handlers: a UI component plus doesFilterPass or a handler. */
+export interface ColumnFilterDef<T = any, M = any> {
+  /** The filter UI: a provided filter name, or a component given { model, onModelChange, onAction, getHandler, … }. */
+  component?: unknown;
+  doesFilterPass?: (params: { node: RowNode<T>; data: T | undefined; model: M; handlerParams: FilterHandlerParams<T, M> }) => boolean;
+  /** A name in gridOptions.filterHandlers, or a function that creates the handler. */
+  handler?: string | ((params: { colDef: ColDef<T>; column: Column<T>; api: import('./api.js').GridApi<T>; context: unknown }) => FilterHandler<T, M>);
+}
+
 export interface FilterParams<T = any> {
+  /** Buttons under the filter, in order. With 'apply', changes wait for Apply. */
+  buttons?: FilterAction[];
+  /** Apply, Reset (with Apply) and Cancel close the popup. */
+  closeOnApply?: boolean;
+  /** Show the filter without letting users change it. */
+  readOnly?: boolean;
   /** Set filter: the values to list (default: the column's distinct values). */
   values?: unknown[];
   textFormatter?: (v: string) => string;

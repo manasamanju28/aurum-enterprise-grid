@@ -579,6 +579,14 @@
 /* ---------- find, quick access toolbar, notes ---------- */
 .agr-find-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--agr-border); background: var(--agr-header-bg); color: var(--agr-header-fg); }
 .agr-find-bar[hidden] { display: none; }
+.agr-adv-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--agr-border); background: var(--agr-header-bg); color: var(--agr-header-fg); }
+.agr-adv-bar-input { flex: 1; min-width: 0; font-family: var(--agr-mono-font, ui-monospace, monospace); }
+.agr-adv-bar-input[aria-invalid="true"] { border-color: var(--agr-danger, #c0392b); }
+.agr-adv-bar-error { color: var(--agr-danger, #c0392b); font-size: 12px; }
+.agr-adv-bar-error[hidden] { display: none; }
+.agr-filter-buttons { display: flex; gap: 6px; justify-content: flex-end; padding: 8px; border-top: 1px solid var(--agr-border); }
+.agr-filter-readonly { opacity: 0.8; }
+.agr-floating-readonly { background: transparent; }
 .agr-find-input { flex: 0 1 260px; min-width: 120px; }
 .agr-find-count { font-size: 12px; min-width: 64px; font-variant-numeric: tabular-nums; opacity: 0.85; }
 .agr-find-match { background: color-mix(in srgb, #f5c542 55%, transparent); color: inherit; border-radius: 2px; }

@@ -24,6 +24,8 @@ export interface ColumnOwner<T = any> {
   autoHeaderHeightFor(col: Column<T>): number;
   primeColumnSnapshot?(col: Column<T>): void;
   isColumnHovered?(col: Column<T>): boolean;
+  /** advanced: gridOptions.enableAdvancedFilter is on (column filters are off); setByDefault: filter: true means the set filter. */
+  filterDefaults?(): { advanced: boolean; setByDefault: boolean };
 }
 
 /** Events a column fires (column.addEventListener), as in AG Grid. */

@@ -233,6 +233,10 @@ export interface GridApi<T = any> {
   // custom filters, localisation, headers
   /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
   getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
+  /** The column's filter handler: yours (colDef.filter = { handler | doesFilterPass }) or one wrapping a built-in filter. */
+  getColumnFilterHandler(colKey: string | import('./column.js').Column<T>): import('./types.js').FilterHandler<T> | undefined;
+  /** Run a filter button's action ('apply', 'clear', 'reset', 'cancel') for one, some or all columns. */
+  doFilterAction(params: { colId?: string | string[]; action: import('./types.js').FilterAction | 'clearPreservedValues' | 'clearUnselectedPreservedValues' }): void;
   isColumnFilterActive(colId: string): boolean;
   /** Show a column's values as a percentage of the grand total, parent group or row ('value' shows the values). */
   setColumnShowValuesAs(colId: string, mode: import('./types.js').ShowValuesAs | null): void;
