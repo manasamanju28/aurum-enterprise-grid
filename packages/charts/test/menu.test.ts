@@ -96,7 +96,7 @@ describe('colDef.chartDataType', () => {
     const options = [...sel.options].map((o) => o.value);
     expect(options).not.toContain('pnl');
     const series = [...h.element.querySelectorAll('label.agc-check')].map((l) => l.textContent?.trim());
-    expect(series.join('|')).toContain('code');
+    expect(series.join('|')).toContain('Code');
     h.close();
   });
 });

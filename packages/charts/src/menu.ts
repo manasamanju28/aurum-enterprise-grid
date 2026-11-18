@@ -1,5 +1,6 @@
 import type { ChartType } from './chart.js';
 import { openIntegratedChart, type IntegratedChartOptions, type IntegratedGrid } from './integrated.js';
+import { installChartApi } from './grid-charts.js';
 
 /** A right-click menu item, in the shape the grid's context menu uses. */
 export interface ChartMenuItem {
@@ -85,7 +86,12 @@ export const IntegratedChartsModule = {
   name: 'IntegratedChartsModule',
   install(grid: unknown): void | (() => void) {
     const g = grid as ChartMenuGrid;
-    if (!g.options?.enableCharts || !g.hooks?.contextMenuItems) return;
-    return enableChartMenu(g);
+    // the chart API (createRangeChart, getChartModels, …) is on every grid; the menu item needs enableCharts
+    const offApi = installChartApi(g as never);
+    const offMenu = g.options?.enableCharts && g.hooks?.contextMenuItems ? enableChartMenu(g) : null;
+    return () => {
+      offMenu?.();
+      offApi();
+    };
   },
 };

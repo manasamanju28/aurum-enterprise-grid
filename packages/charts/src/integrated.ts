@@ -24,6 +24,13 @@ export interface IntegratedGrid {
   getDisplayedRowAtIndex?(i: number): any;
   getCellRanges?(): Array<{ startRow: number; endRow: number; columns: string[] }>;
   addEventListener(type: any, fn: () => void): () => void;
+  /** Every column (for includeHiddenColumnsInCharts). */
+  getColumns?(): Array<{ colId: string; visible?: boolean; colDef: { headerName?: string; field?: string; type?: string | string[]; checkboxSelection?: unknown } }>;
+  /** Every row, filtered out or not (cross-filter charts). */
+  forEachLeafNode?(cb: (n: any) => void): void;
+  getDisplayedRowCount?(): number;
+  dispatch?(type: string, event: Record<string, unknown>): void;
+  options?: Record<string, any>;
 }
 
 export type ChartAgg = 'sum' | 'avg' | 'count' | 'min' | 'max' | 'none';
@@ -46,14 +53,77 @@ export interface IntegratedChartOptions {
   /** Hand files to the user (defaults to an <a download> click). */
   download?: (fileName: string, blob: Blob) => void | Promise<void>;
   onClose?: () => void;
+  /** Chart these displayed rows (inclusive), instead of the selection (createRangeChart cellRange). */
+  rows?: { start: number; end: number };
+  /** Chart these columns (createRangeChart cellRange.columns): category first, then series. */
+  columns?: string[];
+  /** Draw the chart inside this element instead of a window over the grid. */
+  container?: HTMLElement | null;
+  /** Build the window but don't attach it (gridOptions.createChartContainer puts it somewhere). */
+  detached?: boolean;
+  /** Keep other open charts (several charts at once). */
+  multiple?: boolean;
+  /** Pivot chart: the top group rows are the categories, the value / pivot result columns the series. */
+  pivot?: boolean;
+  /** Cross-filter chart: every row is charted, and clicking a category filters the grid by it. */
+  crossFilter?: boolean;
+  /** A colour list for the series (chart themes). */
+  palette?: string[] | null;
+  /** The chart theme's name (shown in the chart model). */
+  themeName?: string;
+  /** Which settings tabs show ('chart' types, 'setup' data, 'customize' format) and which opens first. */
+  panels?: Array<'chart' | 'setup' | 'customize'>;
+  defaultPanel?: 'chart' | 'setup' | 'customize';
+  /** The toolbar buttons: 'download', 'link' (link / unlink), 'edit' (settings panel), 'maximise', 'close'. */
+  toolbarItems?: Array<'download' | 'link' | 'edit' | 'maximise' | 'close'>;
+  /** Offer hidden columns too. */
+  includeHiddenColumns?: boolean;
+  /** Legend on or off, data labels (chart theme overrides). */
+  legend?: boolean;
+  dataLabels?: boolean;
+  /** Told about chart events: 'chartCreated', 'chartRangeSelectionChanged', 'chartOptionsChanged', 'chartDestroyed'. */
+  onEvent?: (type: string, event: Record<string, unknown>) => void;
+  /** Your id for the chart (default: generated). */
+  chartId?: string;
+}
+
+/** What a chart is built from and how it looks (AG Grid ChartModel). */
+export interface IntegratedChartModel {
+  version: string;
+  modelType: 'range' | 'pivot' | 'crossFilter';
+  chartId: string;
+  chartType: ChartType;
+  chartThemeName?: string;
+  chartOptions: { title?: string; palette?: string; legend?: boolean; dataLabels?: boolean };
+  cellRange: { rowStartIndex: number | null; rowEndIndex: number | null; columns: string[] };
+  aggFunc?: string;
+  unlinkChart: boolean;
+  suppressChartRanges?: boolean;
 }
 
 export interface IntegratedChartHandle {
   readonly chart: Chart;
+  readonly chartId: string;
   setChartType(t: ChartType): void;
   update(o: Partial<IntegratedChartOptions>): void;
   close(): void;
   readonly element: HTMLElement;
+  /** The chart model (getChartModels). */
+  getModel(): IntegratedChartModel;
+  /** Open / close the settings panel, optionally on a tab. */
+  openPanel(tab?: 'chart' | 'setup' | 'customize'): void;
+  closePanel(): void;
+  focus(): void;
+  /** The chart image: SVG straight away; PNG / JPEG from the last drawing (made in the background), or null. */
+  imageDataUrl(format?: string): string | null;
+  /** The chart image as a data URL, waiting for PNG / JPEG. */
+  imageDataUrlAsync(format?: string, dimensions?: { width: number; height: number }): Promise<string>;
+}
+
+const handles = new Map<string, IntegratedChartHandle>();
+/** Every open integrated chart, by id. */
+export function getIntegratedCharts(): IntegratedChartHandle[] {
+  return [...handles.values()];
 }
 
 const RAW_TYPES = new Set<ChartType>(['boxPlot', 'rangeBar', 'histogram', 'scatter', 'bubble']);
@@ -68,8 +138,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 function headerOf(grid: IntegratedGrid, colId: string): string {
-  const c = grid.getColumn(colId);
-  return c?.colDef.headerName ?? c?.colDef.field ?? colId;
+  const c = grid.getColumn(colId) as { headerName?: string; colDef: { headerName?: string; field?: string } } | undefined;
+  return c?.headerName ?? c?.colDef.headerName ?? c?.colDef.field ?? colId;
 }
 
 /** colDef.chartDataType (AG Grid): 'category' | 'time' | 'series' | 'excluded'. */
@@ -107,18 +177,60 @@ function downloadDefault(name: string, blob: Blob): void {
 
 /** Open (or replace) the integrated chart window over the grid. */
 export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartOptions = {}): IntegratedChartHandle {
-  openHandle?.close();
+  if (!opts.multiple && !opts.container && !opts.detached) openHandle?.close();
   const id = `agc-ic-${++seq}`;
+  const chartId = opts.chartId ?? `id-${seq}-${Math.random().toString(36).slice(2, 8)}`;
+  const embedded = !!opts.container || !!opts.detached;
+  const emit = (type: string, extra: Record<string, unknown> = {}) => {
+    const ev = { chartId, ...extra };
+    try {
+      opts.onEvent?.(type, ev);
+    } catch (err) {
+      console.error('Aurum Grid: chart event handler threw', err);
+    }
+  };
   let cfg: Required<Pick<IntegratedChartOptions, 'agg' | 'source' | 'linked'>> & IntegratedChartOptions = {
     agg: 'sum', source: 'auto', linked: true, panelOpen: true, ...opts,
   };
   let type: ChartType = opts.chartType ?? 'column';
-  const look = { title: opts.title ?? '', palette: 'theme', legend: true, labels: false, trend: false, forecast: false, highlights: false };
+  const look = { title: opts.title ?? '', palette: 'theme', legend: opts.legend ?? true, labels: opts.dataLabels ?? false, trend: false, forecast: false, highlights: false };
   const gridRoot = grid.getRootElement();
   const prevFocus = document.activeElement as HTMLElement | null;
 
   /* ---------- data ---------- */
   const collect = () => {
+    // pivot chart: the top group rows
+    if (cfg.pivot && grid.getDisplayedRowAtIndex && grid.getDisplayedRowCount) {
+      const nodes: any[] = [];
+      const n = grid.getDisplayedRowCount();
+      for (let i = 0; i < n; i++) {
+        const r = grid.getDisplayedRowAtIndex(i);
+        if (r?.group && r.data === undefined && !r.footer && (r.level ?? 0) === 0) nodes.push(r);
+      }
+      return { nodes, label: `${nodes.length} groups (pivot)`, rangeCols: cfg.columns ?? [] };
+    }
+    // cross-filter chart: every row
+    if (cfg.crossFilter && grid.forEachLeafNode) {
+      const nodes: any[] = [];
+      grid.forEachLeafNode((r) => r.data && nodes.push(r));
+      return { nodes, label: `${nodes.length.toLocaleString()} rows (click a category to filter)`, rangeCols: cfg.columns ?? [] };
+    }
+    // createRangeChart: the rows and columns given
+    if (cfg.rows && grid.getDisplayedRowAtIndex) {
+      const nodes: any[] = [];
+      const lo = Math.min(cfg.rows.start, cfg.rows.end);
+      const hi = Math.max(cfg.rows.start, cfg.rows.end);
+      for (let i = lo; i <= hi; i++) {
+        const r = grid.getDisplayedRowAtIndex(i);
+        if (r?.data) nodes.push(r);
+      }
+      return { nodes, label: `${nodes.length} rows in the chart range`, rangeCols: cfg.columns ?? [] };
+    }
+    if (cfg.columns?.length && !cfg.rows) {
+      const nodes: any[] = [];
+      grid.forEachNodeAfterFilterAndSort((r) => r.data && nodes.push(r));
+      return { nodes, label: `${nodes.length.toLocaleString()} rows in view`, rangeCols: cfg.columns };
+    }
     const ranges = cfg.source === 'auto' || cfg.source === 'range' ? grid.getCellRanges?.() ?? [] : [];
     const usableRange = ranges.find((r) => r.endRow > r.startRow || r.columns.length > 1);
     let nodes: any[] = [];
@@ -145,11 +257,21 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     return { nodes, label, rangeCols };
   };
 
-  const columns = () => grid.getAllDisplayedColumns().filter((c) => (!c.colDef.checkboxSelection || c.colDef.field) && chartTypeOf(grid, c.colId) !== 'excluded');
+  const columns = () => {
+    // includeHiddenColumnsInCharts: hidden columns can be charted too
+    const all = cfg.includeHiddenColumns && grid.getColumns ? grid.getColumns() : grid.getAllDisplayedColumns();
+    return all.filter((c) => (!c.colDef.checkboxSelection || c.colDef.field) && chartTypeOf(grid, c.colId) !== 'excluded');
+  };
   const pickDefaults = (nodes: any[], rangeCols: string[]) => {
     const pool = (rangeCols.length ? rangeCols : columns().map((c) => c.colId)).filter((id) => grid.getColumn(id) && chartTypeOf(grid, id) !== 'excluded');
     const numeric = pool.filter((id) => isNumericCol(grid, id, nodes));
     const text = pool.filter((id) => !numeric.includes(id) && !Array.isArray(grid.getCellValue(nodes[0], id)));
+    // pivot charts: the group column is the category; cross-filter / range charts: the first non-numeric column given
+    if (cfg.pivot && (!cfg.categoryColId || !grid.getColumn(cfg.categoryColId))) {
+      const auto = grid.getAllDisplayedColumns().find((c) => /^ag-Grid-AutoColumn/.test(c.colId));
+      if (auto) cfg.categoryColId = auto.colId;
+      if (!cfg.valueColIds?.length) cfg.valueColIds = grid.getAllDisplayedColumns().filter((c) => !/^ag-Grid-AutoColumn/.test(c.colId) && isNumericCol(grid, c.colId, nodes)).map((c) => c.colId);
+    }
     if (!cfg.categoryColId || !grid.getColumn(cfg.categoryColId)) {
       // a column marked chartDataType 'category' / 'time' wins; otherwise prefer a column with repeated values (desk, region) over a unique id
       const repeated = text.find((id) => new Set(nodes.slice(0, 200).map((n) => String(grid.getCellValue(n, id)))).size < Math.min(nodes.length, 200) * 0.6);
@@ -160,6 +282,25 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       const pnl = numeric.find((id) => /p&?n?l|profit/i.test(id));
       cfg.valueColIds = rangeCols.length ? numeric.slice(0, 4) : [pnl ?? numeric[0]].filter(Boolean) as string[];
     }
+  };
+
+  /** Cross-filter: the category the grid is filtered on (from this chart's column filter), if any. */
+  const crossFilterValue = (): string | null => {
+    const g = grid as unknown as { getColumnFilterModel?(id: string): { filterType?: string; values?: unknown[]; filter?: unknown } | undefined };
+    const m = cfg.categoryColId ? g.getColumnFilterModel?.(cfg.categoryColId) : undefined;
+    if (!m) return null;
+    if (m.filterType === 'set' && m.values?.length === 1) return String(m.values[0]);
+    if (m.filterType === 'text' && m.filter != null) return String(m.filter);
+    return null;
+  };
+  const toggleCrossFilter = (category: string) => {
+    const g = grid as unknown as { setColumnFilterModel?(id: string, m: unknown): void; getColumn(id: string): { colDef: { filter?: unknown } } | undefined };
+    const col = cfg.categoryColId;
+    if (!col || !g.setColumnFilterModel) return;
+    const same = crossFilterValue() === category;
+    const setFilter = g.getColumn(col)?.colDef.filter === 'set' || g.getColumn(col)?.colDef.filter === true;
+    g.setColumnFilterModel(col, same ? null : setFilter ? { filterType: 'set', values: [category] } : { filterType: 'text', type: 'equals', filter: category });
+    emit('chartRangeSelectionChanged', { category: same ? null : category });
   };
 
   const build = (): { options: ChartOptions; label: string; count: number; titleText: string } => {
@@ -184,7 +325,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     }
     const aggLabel = cfg.agg === 'none' ? '' : `${cfg.agg === 'avg' ? 'Average ' : cfg.agg === 'count' ? 'Count of ' : cfg.agg === 'sum' ? '' : `${cfg.agg} `}`;
     const autoTitle = `${aggLabel}${series.map((s) => s.name).join(', ')} by ${headerOf(grid, cat)}`;
-    const pal = PALETTES[look.palette] ?? null;
+    const pal = look.palette === 'theme' && cfg.palette ? cfg.palette : PALETTES[look.palette] ?? null;
     return {
       label,
       count: nodes.length,
@@ -195,15 +336,17 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
         xKey: type === 'scatter' || type === 'bubble' ? vals[0] : undefined, yKey: type === 'scatter' || type === 'bubble' ? vals[1] ?? vals[0] : undefined,
         title: undefined, emptyText: vals.length ? 'No rows to chart' : 'Pick at least one numeric series in Set up',
         ariaLabel: look.title || autoTitle,
+        ...(cfg.crossFilter ? { selectedCategory: crossFilterValue(), onPointClick: (pt: { category: string }) => toggleCrossFilter(pt.category) } : {}),
       },
     };
   };
 
   /* ---------- DOM ---------- */
   const backdrop = el('div', 'agc-ic-backdrop');
-  const dlg = el('div', 'agc-ic');
-  dlg.setAttribute('role', 'dialog');
-  dlg.setAttribute('aria-modal', 'true');
+  const dlg = el('div', embedded ? 'agc-ic agc-ic-embedded' : 'agc-ic');
+  dlg.setAttribute('role', embedded ? 'region' : 'dialog');
+  if (!embedded) dlg.setAttribute('aria-modal', 'true');
+  dlg.dataset.chartId = chartId;
   dlg.setAttribute('aria-labelledby', `${id}-title`);
   dlg.tabIndex = -1;
   // carry the grid's theme (CSS variables + theme name) into the dialog
@@ -233,10 +376,18 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   };
   const pngBtn = mkBtn('Download PNG', 'PNG', 'agc-ic-text');
   const svgBtn = mkBtn('Download SVG', 'SVG', 'agc-ic-text');
+  const linkBtn = mkBtn('Unlink from grid', '⛓', 'agc-ic-link');
+  const editBtn = mkBtn('Chart settings', '⚙', 'agc-ic-edit');
   const maxBtn = mkBtn('Maximise', '⤢');
   const closeBtn = mkBtn('Close chart', '×', 'agc-ic-close');
   const tools = el('div', 'agc-ic-tools');
-  tools.append(pngBtn, svgBtn, maxBtn, closeBtn);
+  // chartMenuItems: which toolbar buttons show (default: download, link, maximise, close)
+  const items = new Set(opts.toolbarItems ?? ['download', 'link', 'maximise', 'close']);
+  if (items.has('download')) tools.append(pngBtn, svgBtn);
+  if (items.has('link')) tools.append(linkBtn);
+  if (items.has('edit')) tools.append(editBtn);
+  if (items.has('maximise') && !embedded) tools.append(maxBtn);
+  if (items.has('close')) tools.append(closeBtn);
   head.append(titleWrap, tools);
 
   const body = el('div', 'agc-ic-body');
@@ -272,7 +423,14 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     tabs.append(b);
   }
   panel.append(tabs, panes.chart, panes.setup, panes.customize);
-  let activeTab = 'chart';
+  // chartToolPanelsDef.panels: only these tabs
+  const allowed = new Set<string>(opts.panels?.length ? opts.panels : ['chart', 'setup', 'customize']);
+  for (const k of Object.keys(tabBtns)) if (!allowed.has(k)) {
+    tabBtns[k].remove();
+    panes[k].remove();
+    delete tabBtns[k];
+  }
+  let activeTab = opts.defaultPanel && allowed.has(opts.defaultPanel) ? opts.defaultPanel : [...allowed][0] ?? 'chart';
   const showTab = (k: string, focus = false) => {
     activeTab = k;
     for (const [key, b] of Object.entries(tabBtns)) {
@@ -281,7 +439,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       b.tabIndex = on ? 0 : -1;
       panes[key].hidden = !on;
     }
-    if (focus) tabBtns[k].focus();
+    if (focus) tabBtns[k]?.focus();
   };
   tabs.addEventListener('keydown', (e) => {
     const keys = Object.keys(tabBtns);
@@ -374,16 +532,42 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
 
   /* ---------- behaviour ---------- */
   const chart = new Chart(chartHost, build().options);
+  let lastPng: { format: string; url: string } | null = null;
+  let pngTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Keep a PNG of the chart for getChartImageDataURL (which answers straight away). */
+  const refreshPng = () => {
+    if (pngTimer) clearTimeout(pngTimer);
+    pngTimer = setTimeout(async () => {
+      pngTimer = null;
+      try {
+        const blob = await chart.toPngBlob(1);
+        const url = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result));
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(blob);
+        });
+        lastPng = { format: 'image/png', url };
+      } catch {
+        /* no canvas here (e.g. a test environment): the SVG image still works */
+      }
+    }, 120);
+  };
+  let lastOptionsKey = '';
   const render = () => {
     const b = build();
     chart.update(b.options);
+    refreshPng();
+    const optionsKey = JSON.stringify([type, look, cfg.agg]);
+    if (lastOptionsKey && optionsKey !== lastOptionsKey) emit('chartOptionsChanged', { chartType: type, chartThemeName: cfg.themeName, chartOptions: { ...look } });
+    lastOptionsKey = optionsKey;
     titleEl.textContent = b.titleText;
     subEl.textContent = `${CHART_TYPES.find((t) => t.value === type)?.label ?? type} · ${b.label}${cfg.linked ? ' · live' : ''}`;
     for (const [t, btn] of typeBtns) btn.setAttribute('aria-pressed', String(t === type));
     // set up controls reflect state
     const cols = columns();
     catSel.replaceChildren(...cols.map((c) => {
-      const op = el('option', '', c.colDef.headerName ?? c.colDef.field ?? c.colId);
+      const op = el('option', '', headerOf(grid, c.colId));
       op.value = c.colId;
       return op;
     }));
@@ -402,8 +586,9 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
         else set.delete(c.colId);
         cfg.valueColIds = numericCols.map((x) => x.colId).filter((x) => set.has(x));
         render();
+        emit('chartRangeSelectionChanged', { cellRange: model().cellRange });
       });
-      l.append(chk, document.createTextNode(` ${c.colDef.headerName ?? c.colDef.field ?? c.colId}`));
+      l.append(chk, document.createTextNode(` ${headerOf(grid, c.colId)}`));
       seriesBox.append(l);
     }
     if (!numericCols.length) seriesBox.append(Object.assign(el('label', 'agc-ic-note'), { textContent: 'No numeric columns to plot.' }));
@@ -420,6 +605,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     cfg.categoryColId = catSel.value;
     cfg.valueColIds = (cfg.valueColIds ?? []).filter((v) => v !== catSel.value);
     render();
+    emit('chartRangeSelectionChanged', { cellRange: model().cellRange });
   });
   aggSel.addEventListener('change', () => {
     cfg.agg = aggSel.value as ChartAgg;
@@ -458,9 +644,23 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     requestAnimationFrame(() => chart.render());
   };
   toggle.addEventListener('click', () => setPanel(!panelOpen));
+  editBtn.addEventListener('click', () => setPanel(!panelOpen));
+  const syncLink = () => {
+    linkBtn.textContent = cfg.linked ? '⛓' : '⛓\u0338';
+    linkBtn.setAttribute('aria-label', cfg.linked ? 'Unlink from grid' : 'Link to grid');
+    linkBtn.title = linkBtn.getAttribute('aria-label')!;
+    linkBtn.setAttribute('aria-pressed', String(cfg.linked));
+  };
+  linkBtn.addEventListener('click', () => {
+    cfg.linked = !cfg.linked;
+    syncLink();
+    render();
+  });
+  syncLink();
 
   // position over the grid, clamped to the viewport
   const place = () => {
+    if (embedded) return;
     if (dlg.classList.contains('agc-ic-max')) {
       dlg.style.cssText += ';left:12px;top:12px;width:calc(100vw - 24px);height:calc(100vh - 24px)';
       return;
@@ -484,7 +684,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
 
   // drag by header
   head.addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('button') || e.button !== 0 || dlg.classList.contains('agc-ic-max')) return;
+    if (embedded || (e.target as HTMLElement).closest('button') || e.button !== 0 || dlg.classList.contains('agc-ic-max')) return;
     const sx = e.clientX - dlg.offsetLeft;
     const sy = e.clientY - dlg.offsetTop;
     const move = (ev: PointerEvent) => {
@@ -534,6 +734,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   // focus management: trap Tab, Escape closes
   const focusables = () => [...dlg.querySelectorAll<HTMLElement>('button, select, input, [tabindex="0"]')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null);
   dlg.addEventListener('keydown', (e) => {
+    if (embedded) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -561,9 +762,27 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   };
   window.addEventListener('resize', onResize);
 
+  const model = (): IntegratedChartModel => ({
+    version: '36.3.0',
+    modelType: cfg.pivot ? 'pivot' : cfg.crossFilter ? 'crossFilter' : 'range',
+    chartId,
+    chartType: type,
+    chartThemeName: cfg.themeName,
+    chartOptions: { title: look.title || undefined, palette: look.palette, legend: look.legend, dataLabels: look.labels },
+    cellRange: {
+      rowStartIndex: cfg.rows ? Math.min(cfg.rows.start, cfg.rows.end) : null,
+      rowEndIndex: cfg.rows ? Math.max(cfg.rows.start, cfg.rows.end) : null,
+      columns: [cfg.categoryColId, ...(cfg.valueColIds ?? [])].filter((c): c is string => !!c),
+    },
+    aggFunc: cfg.agg,
+    unlinkChart: !cfg.linked,
+  });
+  const svgUrl = () => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(chart.toSvgString())))}`;
+
   let closed = false;
   const handle: IntegratedChartHandle = {
     chart,
+    chartId,
     element: dlg,
     setChartType(t) {
       type = t;
@@ -573,7 +792,35 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       cfg = { ...cfg, ...o };
       if (o.chartType) type = o.chartType;
       if (o.title != null) look.title = o.title;
+      if (o.legend != null) look.legend = o.legend;
+      if (o.dataLabels != null) look.labels = o.dataLabels;
+      syncLink();
       render();
+    },
+    getModel: model,
+    openPanel(tab) {
+      if (tab && tabBtns[tab]) showTab(tab);
+      setPanel(true);
+    },
+    closePanel() {
+      setPanel(false);
+    },
+    focus() {
+      dlg.focus({ preventScroll: true });
+    },
+    imageDataUrl(format = 'image/png') {
+      if (format === 'image/svg+xml') return svgUrl();
+      return lastPng && lastPng.format === format ? lastPng.url : lastPng && format === 'image/png' ? lastPng.url : null;
+    },
+    async imageDataUrlAsync(format = 'image/png', dimensions) {
+      if (format === 'image/svg+xml') return svgUrl();
+      const blob = await chart.toPngBlob(dimensions ? Math.max(1, dimensions.width / Math.max(1, chartHost.clientWidth || dimensions.width)) : 2);
+      return new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
     },
     close() {
       if (closed) return;
@@ -581,24 +828,31 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       offs.forEach((f) => f());
       window.removeEventListener('resize', onResize);
       if (raf != null) cancelAnimationFrame(raf);
+      if (pngTimer) clearTimeout(pngTimer);
       chart.destroy();
-      backdrop.remove();
+      if (embedded) dlg.remove();
+      else backdrop.remove();
       if (openHandle === handle) openHandle = null;
-      prevFocus?.focus?.({ preventScroll: true });
+      handles.delete(chartId);
+      if (!embedded) prevFocus?.focus?.({ preventScroll: true });
+      emit('chartDestroyed');
       cfg.onClose?.();
     },
   };
-  openHandle = handle;
+  if (!embedded) openHandle = handle;
+  handles.set(chartId, handle);
 
-  document.body.append(backdrop);
-  showTab('chart');
+  if (opts.container) opts.container.append(dlg);
+  else if (!opts.detached) document.body.append(backdrop);
+  showTab(activeTab);
   setPanel(panelOpen);
   place();
   render();
   requestAnimationFrame(() => {
     chart.render();
-    (typeBtns.get(type) ?? closeBtn).focus({ preventScroll: true });
+    if (!embedded) (typeBtns.get(type) ?? closeBtn).focus({ preventScroll: true });
   });
+  emit('chartCreated');
   return handle;
 }
 

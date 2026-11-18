@@ -8,6 +8,7 @@ export * from './sparkline.js';
 export * from './studio.js';
 export * from './integrated.js';
 export * from './menu.js';
+export * from './grid-charts.js';
 export { chartTypeIcon } from './icons.js';
 
 function div(cls: string): HTMLDivElement {

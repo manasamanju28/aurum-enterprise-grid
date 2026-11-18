@@ -14,6 +14,8 @@ export * from '@aurum-grid/charts';
 export * from '@aurum-grid/dashboard';
 // Both charts and dashboard name an aggregation type 'Agg'; the dashboard one is the superset.
 export type { Agg } from '@aurum-grid/dashboard';
+// core and charts both describe a chart reference; they have the same shape
+export type { ChartRef } from '@aurum-grid/core';
 export * from '@aurum-grid/gantt';
 export * as ai from '@aurum-grid/ai';
 

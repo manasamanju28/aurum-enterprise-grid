@@ -5,13 +5,13 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 432 | 0 | 0 | 16 |
+| Grid options | 448 | 444 | 0 | 0 | 4 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 251 | 0 | 0 | 14 |
+| Grid API | 265 | 262 | 0 | 0 | 3 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
-| Events | 114 | 110 | 0 | 0 | 4 |
+| Events | 114 | 114 | 0 | 0 | 0 |
 
 ## Grid options
 
@@ -114,12 +114,12 @@ Every public option, column property, API method, row-node member, column method
 | `enableFilterHandlers` | ✓ |  |
 | `filterHandlers` | ✓ |  |
 | `enableCharts` | ✓ |  |
-| `includeHiddenColumnsInCharts` | ✗ missing |  |
-| `chartThemes` | ✗ missing |  |
-| `customChartThemes` | ✗ missing |  |
-| `chartThemeOverrides` | ✗ missing |  |
-| `chartToolPanelsDef` | ✗ missing |  |
-| `chartMenuItems` | ✗ missing |  |
+| `includeHiddenColumnsInCharts` | ✓ |  |
+| `chartThemes` | ✓ |  |
+| `customChartThemes` | ✓ |  |
+| `chartThemeOverrides` | ✓ |  |
+| `chartToolPanelsDef` | ✓ |  |
+| `chartMenuItems` | ✓ |  |
 | `loadingCellRenderer` | ✓ |  |
 | `loadingCellRendererParams` | ✓ |  |
 | `loadingCellRendererSelector` | ✓ |  |
@@ -344,8 +344,8 @@ Every public option, column property, API method, row-node member, column method
 | `processDataFromClipboard` | ✓ |  |
 | `isExternalFilterPresent` | ✓ |  |
 | `doesExternalFilterPass` | ✓ |  |
-| `getChartToolbarItems` | ✗ missing |  |
-| `createChartContainer` | ✗ missing |  |
+| `getChartToolbarItems` | ✓ |  |
+| `createChartContainer` | ✓ |  |
 | `focusGridInnerElement` | ✓ |  |
 | `navigateToNextHeader` | ✓ |  |
 | `tabToNextHeader` | ✓ |  |
@@ -444,10 +444,10 @@ Every public option, column property, API method, row-node member, column method
 | `onFloatingFilterUiChanged` | ✓ |  |
 | `onAdvancedFilterBuilderVisibleChanged` | ✓ |  |
 | `onFindChanged` | ✓ |  |
-| `onChartCreated` | ✗ missing |  |
-| `onChartRangeSelectionChanged` | ✗ missing |  |
-| `onChartOptionsChanged` | ✗ missing |  |
-| `onChartDestroyed` | ✗ missing |  |
+| `onChartCreated` | ✓ |  |
+| `onChartRangeSelectionChanged` | ✓ |  |
+| `onChartOptionsChanged` | ✓ |  |
+| `onChartDestroyed` | ✓ |  |
 | `onCellKeyDown` | ✓ |  |
 | `onGridReady` | ✓ |  |
 | `onGridPreDestroyed` | ✓ |  |
@@ -953,17 +953,17 @@ Every public option, column property, API method, row-node member, column method
 | `copySelectedRangeToClipboard` | ✓ |  |
 | `copySelectedRangeDown` | ✓ |  |
 | `pasteFromClipboard` | ✓ |  |
-| `getChartModels` | ✗ missing |  |
-| `getChartRef` | ✗ missing |  |
-| `getChartImageDataURL` | ✗ missing |  |
-| `downloadChart` | ✗ missing |  |
-| `openChartToolPanel` | ✗ missing |  |
-| `closeChartToolPanel` | ✗ missing |  |
-| `createRangeChart` | ✗ missing |  |
-| `createPivotChart` | ✗ missing |  |
-| `createCrossFilterChart` | ✗ missing |  |
-| `updateChart` | ✗ missing |  |
-| `restoreChart` | ✗ missing |  |
+| `getChartModels` | ✓ |  |
+| `getChartRef` | ✓ |  |
+| `getChartImageDataURL` | ✓ |  |
+| `downloadChart` | ✓ |  |
+| `openChartToolPanel` | ✓ |  |
+| `closeChartToolPanel` | ✓ |  |
+| `createRangeChart` | ✓ |  |
+| `createPivotChart` | ✓ |  |
+| `createCrossFilterChart` | ✓ |  |
+| `updateChart` | ✓ |  |
+| `restoreChart` | ✓ |  |
 | `getAdvancedFilterModel` | ✓ |  |
 | `setAdvancedFilterModel` | ✓ |  |
 | `showAdvancedFilterBuilder` | ✓ |  |
@@ -1146,10 +1146,10 @@ Every public option, column property, API method, row-node member, column method
 | `pinnedRowsChanged` | ✓ |  |
 | `rangeSelectionChanged` | ✓ |  |
 | `cellSelectionChanged` | ✓ |  |
-| `chartCreated` | ✗ missing |  |
-| `chartRangeSelectionChanged` | ✗ missing |  |
-| `chartOptionsChanged` | ✗ missing |  |
-| `chartDestroyed` | ✗ missing |  |
+| `chartCreated` | ✓ |  |
+| `chartRangeSelectionChanged` | ✓ |  |
+| `chartOptionsChanged` | ✓ |  |
+| `chartDestroyed` | ✓ |  |
 | `toolPanelVisibleChanged` | ✓ |  |
 | `toolPanelSizeChanged` | ✓ |  |
 | `modelUpdated` | ✓ |  |

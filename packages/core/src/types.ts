@@ -875,6 +875,10 @@ export type GridEventType =
   | 'toolPanelVisibleChanged'
   | 'toolPanelSizeChanged'
   | 'advancedFilterBuilderVisibleChanged'
+  | 'chartCreated'
+  | 'chartRangeSelectionChanged'
+  | 'chartOptionsChanged'
+  | 'chartDestroyed'
   | 'storeRefreshed';
 
 export interface GridEvent<T = any> {
@@ -1159,6 +1163,22 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
    * to be registered). Users tick rows or drag a range, right-click, and pick a chart type.
    */
   enableCharts?: boolean;
+  /** Integrated charts may chart hidden columns too. */
+  includeHiddenColumnsInCharts?: boolean;
+  /** Chart theme names users can pick from; the first is the default ('ag-default', 'ag-sheets', 'ag-vivid', … or your customChartThemes). */
+  chartThemes?: string[];
+  /** Your chart themes by name: { palette: { fills: string[] }, baseTheme?: string }. */
+  customChartThemes?: Record<string, { baseTheme?: string; palette?: { fills?: string[]; strokes?: string[] }; overrides?: Record<string, unknown> }>;
+  /** Chart option overrides (common.title.text, common.legend.enabled, <series>.series.label.enabled). */
+  chartThemeOverrides?: Record<string, unknown>;
+  /** The chart settings panel: panels ('settings' | 'data' | 'format') and defaultToolPanel. */
+  chartToolPanelsDef?: { panels?: Array<'settings' | 'data' | 'format'>; defaultToolPanel?: 'settings' | 'data' | 'format'; settingsPanel?: unknown; formatPanel?: unknown; dataPanel?: unknown };
+  /** The chart toolbar items ('chartDownload', 'chartLink', 'chartUnlink', 'chartEdit', 'chartAdvancedSettings'), or a function of { defaultItems }. */
+  chartMenuItems?: string[] | ((params: { defaultItems: string[]; api: GridApi<T>; context: unknown }) => string[]);
+  /** @deprecated use chartMenuItems */
+  getChartToolbarItems?: (params: { defaultItems: string[]; api: GridApi<T>; context: unknown }) => string[];
+  /** Put charts made through the API in your own element: append chartRef.chartElement somewhere. */
+  createChartContainer?: (chartRef: ChartRef) => void;
   /**
    * Fill the grid's width with its columns. 'fitGridWidth' stretches columns on first render and
    * whenever the grid is resized, never below each column's minWidth (or defaultMinWidth); when
@@ -1787,6 +1807,14 @@ export interface IsRowValidDropPositionResult<T = any> {
 export interface RowDropPositionIndicator<T = any> {
   row: RowNode<T> | null;
   dropIndicatorPosition: RowDropPosition;
+}
+
+/** A chart made through the API (AG Grid ChartRef; needs @aurum-grid/charts IntegratedChartsModule). */
+export interface ChartRef {
+  chartId: string;
+  chartElement: HTMLElement;
+  destroyChart(): void;
+  focusChart(): void;
 }
 
 /** Filter buttons and actions (filterParams.buttons, api.doFilterAction). */

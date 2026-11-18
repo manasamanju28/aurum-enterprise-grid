@@ -290,6 +290,18 @@ export interface GridApi<T = any> {
   // custom filters, localisation, headers
   /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
   getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
+  // integrated charts (added by @aurum-grid/charts IntegratedChartsModule)
+  createRangeChart?(params: { cellRange: { rowStartIndex?: number | null; rowEndIndex?: number | null; columns?: Array<string | Column<T>>; columnStart?: string | Column<T>; columnEnd?: string | Column<T> }; chartType: string; chartThemeName?: string; chartContainer?: HTMLElement; chartThemeOverrides?: Record<string, unknown>; unlinkChart?: boolean; suppressChartRanges?: boolean; aggFunc?: string }): import('./types.js').ChartRef | undefined;
+  createPivotChart?(params: { chartType: string; chartThemeName?: string; chartContainer?: HTMLElement; chartThemeOverrides?: Record<string, unknown>; unlinkChart?: boolean }): import('./types.js').ChartRef | undefined;
+  createCrossFilterChart?(params: { cellRange: { columns?: Array<string | Column<T>>; columnStart?: string | Column<T>; columnEnd?: string | Column<T> }; chartType: string; chartThemeName?: string; chartContainer?: HTMLElement; chartThemeOverrides?: Record<string, unknown>; aggFunc?: string }): import('./types.js').ChartRef | undefined;
+  getChartModels?(): Array<Record<string, unknown>>;
+  getChartRef?(chartId: string): import('./types.js').ChartRef | undefined;
+  getChartImageDataURL?(params: { chartId: string; fileFormat?: string }): string | undefined;
+  downloadChart?(params: { chartId: string; fileName?: string; fileFormat?: string; dimensions?: { width: number; height: number } }): void | Promise<void>;
+  openChartToolPanel?(params: { chartId: string; panel?: 'settings' | 'data' | 'format' }): void;
+  closeChartToolPanel?(params: { chartId: string }): void;
+  updateChart?(params: { type: 'rangeChartUpdate' | 'pivotChartUpdate' | 'crossFilterChartUpdate'; chartId: string; chartType?: string; chartThemeName?: string; chartThemeOverrides?: Record<string, unknown>; cellRange?: Record<string, unknown>; aggFunc?: string; unlinkChart?: boolean; suppressChartRanges?: boolean }): void;
+  restoreChart?(chartModel: Record<string, unknown>, chartContainer?: HTMLElement): import('./types.js').ChartRef | undefined;
   // row drop zones and the drop indicator
   addRowDropZone(params: import('./row-drag.js').RowDropZoneParams): void;
   removeRowDropZone(params: import('./row-drag.js').RowDropZoneParams): void;
