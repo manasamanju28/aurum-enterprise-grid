@@ -5,10 +5,10 @@ Every public option, column property, API method, row-node member, column method
 
 | Area | AG Grid items | Same name | Other name | Not applicable | Missing (incl. not working yet) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Grid options | 448 | 444 | 0 | 0 | 4 |
+| Grid options | 448 | 448 | 0 | 0 | 0 |
 | Column properties (ColDef) | 150 | 150 | 0 | 0 | 0 |
 | Column group properties (ColGroupDef) | 28 | 28 | 0 | 0 | 0 |
-| Grid API | 265 | 262 | 0 | 0 | 3 |
+| Grid API | 265 | 265 | 0 | 0 | 0 |
 | Row node (IRowNode) | 52 | 52 | 0 | 0 | 0 |
 | Column (Column) | 62 | 62 | 0 | 0 | 0 |
 | Events | 114 | 114 | 0 | 0 | 0 |
@@ -17,7 +17,7 @@ Every public option, column property, API method, row-node member, column method
 
 | AG Grid | Aurum Grid | Note |
 | --- | --- | --- |
-| `toolbar` | ✗ missing |  |
+| `toolbar` | ✓ |  |
 | `statusBar` | ✓ |  |
 | `sideBar` | ✓ |  |
 | `suppressContextMenu` | ✓ |  |
@@ -37,8 +37,8 @@ Every public option, column property, API method, row-node member, column method
 | `copyHeadersToClipboard` | ✓ |  |
 | `copyGroupHeadersToClipboard` | ✓ |  |
 | `clipboardDelimiter` | ✓ |  |
-| `suppressCopyRowsToClipboard` (deprecated) | ✗ missing |  |
-| `suppressCopySingleCellRanges` (deprecated) | ✗ missing |  |
+| `suppressCopyRowsToClipboard` (deprecated) | ✓ |  |
+| `suppressCopySingleCellRanges` (deprecated) | ✓ |  |
 | `suppressLastEmptyLineOnPaste` | ✓ |  |
 | `suppressClipboardPaste` | ✓ |  |
 | `suppressClipboardApi` | ✓ |  |
@@ -95,7 +95,7 @@ Every public option, column property, API method, row-node member, column method
 | `suppressPdfExport` | ✓ |  |
 | `excelStyles` | ✓ |  |
 | `findSearchValue` | ✓ |  |
-| `findOptions` | ✗ not working yet | Typed, not working yet: searchDetail counts matches in detail grids; Next / Previous do not step into them yet |
+| `findOptions` | ✓ |  |
 | `quickFilterText` | ✓ |  |
 | `cacheQuickFilter` | ✓ |  |
 | `includeHiddenColumnsInQuickFilter` | ✓ |  |
@@ -142,10 +142,10 @@ Every public option, column property, API method, row-node member, column method
 | `enableCellExpressions` | ✓ |  |
 | `suppressTouch` | ✓ |  |
 | `suppressFocusAfterRefresh` | ✓ |  |
-| `suppressBrowserResizeObserver` (deprecated) | ✗ missing |  |
-| `suppressPropertyNamesCheck` (deprecated) | ✗ missing |  |
+| `suppressBrowserResizeObserver` (deprecated) | ✓ |  |
+| `suppressPropertyNamesCheck` (deprecated) | ✓ |  |
 | `suppressChangeDetection` | ✓ |  |
-| `debug` (deprecated) | ✗ missing |  |
+| `debug` (deprecated) | ✓ |  |
 | `loading` | ✓ |  |
 | `loadingRows` | ✓ |  |
 | `overlayLoadingTemplate` | ✓ |  |
@@ -180,12 +180,12 @@ Every public option, column property, API method, row-node member, column method
 | `suppressExpandablePivotGroups` | ✓ |  |
 | `functionsReadOnly` | ✓ |  |
 | `aggFuncs` | ✓ |  |
-| `formulaDataSource` | ✗ missing |  |
+| `formulaDataSource` | ✓ |  |
 | `notesDataSource` | ✓ |  |
 | `noteTrigger` | ✓ |  |
 | `noteShowDelay` | ✓ |  |
 | `noteHideDelay` | ✓ |  |
-| `formulaFuncs` | ✗ missing |  |
+| `formulaFuncs` | ✓ |  |
 | `suppressAggFuncInHeader` | ✓ |  |
 | `alwaysAggregateAtRootLevel` | ✓ |  |
 | `aggregateOnlyChangedColumns` | ✓ |  |
@@ -287,19 +287,19 @@ Every public option, column property, API method, row-node member, column method
 | `rowSelection` | ✓ |  |
 | `cellSelection` | ✓ |  |
 | `rowMultiSelectWithClick` (deprecated) | ✓ |  |
-| `suppressRowDeselection` (deprecated) | ✗ missing |  |
+| `suppressRowDeselection` (deprecated) | ✓ |  |
 | `suppressRowClickSelection` (deprecated) | ✓ |  |
 | `suppressCellFocus` | ✓ |  |
 | `suppressHeaderFocus` | ✓ |  |
 | `selectionColumnDef` | ✓ |  |
 | `rowNumbers` | ✓ |  |
-| `suppressMultiRangeSelection` (deprecated) | ✗ missing |  |
+| `suppressMultiRangeSelection` (deprecated) | ✓ |  |
 | `enableCellTextSelection` | ✓ |  |
-| `enableRangeSelection` (deprecated) | ✗ missing |  |
-| `enableRangeHandle` (deprecated) | ✗ missing |  |
+| `enableRangeSelection` (deprecated) | ✓ |  |
+| `enableRangeHandle` (deprecated) | ✓ |  |
 | `enableFillHandle` (deprecated) | ✓ |  |
-| `fillHandleDirection` (deprecated) | ✗ missing |  |
-| `suppressClearOnFillReduction` (deprecated) | ✗ missing |  |
+| `fillHandleDirection` (deprecated) | ✓ |  |
+| `suppressClearOnFillReduction` (deprecated) | ✓ |  |
 | `sortingOrder` (deprecated) | ✓ |  |
 | `accentedSort` | ✓ |  |
 | `unSortIcon` (deprecated) | ✓ |  |
@@ -314,7 +314,7 @@ Every public option, column property, API method, row-node member, column method
 | `rowClassRules` | ✓ |  |
 | `suppressRowHoverHighlight` | ✓ |  |
 | `suppressRowTransform` | ✓ |  |
-| `suppressContentVisibilityAuto` (deprecated) | ✗ missing |  |
+| `suppressContentVisibilityAuto` (deprecated) | ✓ |  |
 | `enableContentVisibilityAuto` | ✓ |  |
 | `contentVisibilityAutoDelay` | ✓ |  |
 | `columnHoverHighlight` | ✓ |  |
@@ -323,7 +323,7 @@ Every public option, column property, API method, row-node member, column method
 | `treeDataDisplayType` | ✓ |  |
 | `enableGroupEdit` | ✓ |  |
 | `initialState` | ✓ |  |
-| `reactiveCustomComponents` (deprecated) | ✗ missing |  |
+| `reactiveCustomComponents` (deprecated) | ✓ |  |
 | `renderingMode` | ✓ |  |
 | `theme` | ✓ |  |
 | `loadThemeGoogleFonts` | ✓ |  |
@@ -377,7 +377,7 @@ Every public option, column property, API method, row-node member, column method
 | `processRowPostCreate` | ✓ |  |
 | `isRowSelectable` (deprecated) | ✓ |  |
 | `isRowMaster` | ✓ |  |
-| `fillOperation` (deprecated) | ✗ missing |  |
+| `fillOperation` (deprecated) | ✓ |  |
 | `postSortRows` | ✓ |  |
 | `getRowStyle` | ✓ |  |
 | `getRowClass` | ✓ |  |
@@ -520,7 +520,7 @@ Every public option, column property, API method, row-node member, column method
 | `tooltipValueGetter` (deprecated) | ✓ |  |
 | `tooltipComponentSelector` | ✓ |  |
 | `checkboxSelection` (deprecated) | ✓ |  |
-| `showDisabledCheckboxes` (deprecated) | ✗ missing |  |
+| `showDisabledCheckboxes` (deprecated) | ✓ |  |
 | `icons` | ✓ |  |
 | `suppressNavigable` | ✓ |  |
 | `suppressNoteActions` | ✓ |  |
@@ -566,8 +566,8 @@ Every public option, column property, API method, row-node member, column method
 | `columnMenuItems` | ✓ |  |
 | `contextMenuItems` | ✓ |  |
 | `headerCheckboxSelection` (deprecated) | ✓ |  |
-| `headerCheckboxSelectionFilteredOnly` (deprecated) | ✗ missing |  |
-| `headerCheckboxSelectionCurrentPageOnly` (deprecated) | ✗ missing |  |
+| `headerCheckboxSelectionFilteredOnly` (deprecated) | ✓ |  |
+| `headerCheckboxSelectionCurrentPageOnly` (deprecated) | ✓ |  |
 | `chartDataType` | ✓ |  |
 | `pinned` | ✓ |  |
 | `initialPinned` | ✓ |  |
@@ -612,7 +612,7 @@ Every public option, column property, API method, row-node member, column method
 | `initialShowValuesAs` | ✓ |  |
 | `showValuesAsDef` | ✓ |  |
 | `enableShowValuesAs` | ✓ |  |
-| `rowGroupingHierarchy` (deprecated) | ✗ missing |  |
+| `rowGroupingHierarchy` (deprecated) | ✓ |  |
 | `groupHierarchy` | ✓ |  |
 | `showRowGroup` | ✓ |  |
 | `sortable` | ✓ |  |
@@ -889,7 +889,7 @@ Every public option, column property, API method, row-node member, column method
 | `isToolPanelShowing` | ✓ |  |
 | `getToolPanelInstance` | ✓ |  |
 | `getSideBar` | ✓ |  |
-| `getToolbarItemInstance` | ✗ missing |  |
+| `getToolbarItemInstance` | ✓ |  |
 | `getStatusPanel` | ✓ |  |
 | `refreshInfiniteCache` | ✓ |  |
 | `purgeInfiniteCache` | ✓ |  |
@@ -936,7 +936,7 @@ Every public option, column property, API method, row-node member, column method
 | `removeDetailGridInfo` | ✓ |  |
 | `getDetailGridInfo` | ✓ |  |
 | `forEachDetailGridInfo` | ✓ |  |
-| `refreshFormulas` | ✗ missing |  |
+| `refreshFormulas` | ✓ |  |
 | `openCalculatedColumnDialog` | ✓ |  |
 | `openAddCalculatedColumnDialog` | ✓ |  |
 | `refreshCalculatedColumns` | ✓ |  |
@@ -972,7 +972,7 @@ Every public option, column property, API method, row-node member, column method
 | `commitBatchEdit` | ✓ |  |
 | `cancelBatchEdit` | ✓ |  |
 | `isBatchEditing` | ✓ |  |
-| `getStructuredSchema` | ✗ missing |  |
+| `getStructuredSchema` | ✓ |  |
 
 ## Row node (IRowNode)
 

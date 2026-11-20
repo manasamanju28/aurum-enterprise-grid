@@ -325,6 +325,14 @@ export interface ColDef<T = any> {
   /** The aggregation used when the column becomes a value column (default 'sum'). */
   defaultAggFunc?: string;
   /** The aggregations users may pick for this column. */
+  /** @deprecated use rowSelection.hideDisabledCheckboxes (legacy rowSelection: show disabled checkboxes) */
+  showDisabledCheckboxes?: boolean;
+  /** @deprecated use rowSelection.selectAll: 'filtered' */
+  headerCheckboxSelectionFilteredOnly?: boolean;
+  /** @deprecated use rowSelection.selectAll: 'currentPage' */
+  headerCheckboxSelectionCurrentPageOnly?: boolean;
+  /** @deprecated use groupHierarchy */
+  rowGroupingHierarchy?: ColDef<T>['groupHierarchy'];
   allowedAggFuncs?: string[];
   initialShowValuesAs?: ShowValuesAs | { type: ShowValuesAs; params?: unknown; precision?: number } | null;
   /** Show Values As settings: precision (default 2), suppressHeaderIndicator, and your own modes. */
@@ -1098,6 +1106,45 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
    * Same as AG Grid's `cellSelection: { handle: { mode: 'fill' } }` (also accepted).
    */
   enableFillHandle?: boolean;
+  /** @deprecated use cellSelection: true */
+  enableRangeSelection?: boolean;
+  /** @deprecated use cellSelection.handle: { mode: 'range' } */
+  enableRangeHandle?: boolean;
+  /** @deprecated use cellSelection.handle.direction */
+  fillHandleDirection?: 'x' | 'y' | 'xy';
+  /** @deprecated use cellSelection.handle.suppressClearOnFillReduction */
+  suppressClearOnFillReduction?: boolean;
+  /** @deprecated use cellSelection.handle.setFillValue */
+  fillOperation?: (params: any) => unknown;
+  /** @deprecated use cellSelection.suppressMultiRanges */
+  suppressMultiRangeSelection?: boolean;
+  /** @deprecated use rowSelection.enableClickSelection */
+  suppressRowDeselection?: boolean;
+  /** @deprecated use rowSelection.copySelectedRows: false */
+  suppressCopyRowsToClipboard?: boolean;
+  /** @deprecated use rowSelection.copySelectedRows */
+  suppressCopySingleCellRanges?: boolean;
+  /** @deprecated the grid always uses ResizeObserver (no effect) */
+  suppressBrowserResizeObserver?: boolean;
+  /** @deprecated no effect (use context for your own data) */
+  suppressPropertyNamesCheck?: boolean;
+  /** @deprecated log every grid event to the console (console.debug) */
+  debug?: boolean;
+  /** @deprecated false is the same as enableContentVisibilityAuto: true */
+  suppressContentVisibilityAuto?: boolean;
+  /** @deprecated React only, no effect: custom components are always reactive */
+  reactiveCustomComponents?: boolean;
+  /** The toolbar above the grid: items (buttons, menus, find, quick filter, group / pivot panels, your components) and alignment. */
+  toolbar?: { alignment?: 'left' | 'right'; items: Array<string | Record<string, unknown>> };
+  /** Where cell formulas are kept (instead of the row data): getFormula / setFormula, optional init / destroy. */
+  formulaDataSource?: {
+    init?(params: { api: GridApi<T>; context: unknown }): void;
+    getFormula(params: { column: Column<T>; rowNode: RowNode<T> }): string | undefined;
+    setFormula(params: { column: Column<T>; rowNode: RowNode<T>; formula: string | undefined; value?: unknown }): void;
+    destroy?(): void;
+  };
+  /** Your formula functions by name: { MYFUNC: { func: ({ row, column, args, values }) => value } }. */
+  formulaFuncs?: import('./formula.js').FormulaFuncs;
   /** AG Grid 32+ style: `{ handle: { mode: 'fill', direction?: 'x' | 'y' | 'xy' } }`. */
   cellSelection?: boolean | CellSelectionOptions<T>;
   /** Turn on row spanning for columns with `spanRows` (merged cells for repeated values). */

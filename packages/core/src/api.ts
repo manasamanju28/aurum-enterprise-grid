@@ -290,6 +290,9 @@ export interface GridApi<T = any> {
   // custom filters, localisation, headers
   /** The custom filter component of a column (colDef.filter = your IFilter), created on first use. */
   getColumnFilterInstance(colId: string): import('./types.js').IFilter<T> | null;
+  getToolbarItemInstance<I = unknown>(key: string): I | undefined;
+  refreshFormulas(rowNode?: RowNode<T> | string): boolean;
+  getStructuredSchema(params?: { exclude?: Array<'aggregation' | 'filter' | 'sort' | 'pivot' | 'columnVisibility' | 'columnSizing' | 'rowGroup'>; columns?: Record<string, { description?: string; includeSetValues?: boolean }> }): Record<string, unknown>;
   // integrated charts (added by @aurum-grid/charts IntegratedChartsModule)
   createRangeChart?(params: { cellRange: { rowStartIndex?: number | null; rowEndIndex?: number | null; columns?: Array<string | Column<T>>; columnStart?: string | Column<T>; columnEnd?: string | Column<T> }; chartType: string; chartThemeName?: string; chartContainer?: HTMLElement; chartThemeOverrides?: Record<string, unknown>; unlinkChart?: boolean; suppressChartRanges?: boolean; aggFunc?: string }): import('./types.js').ChartRef | undefined;
   createPivotChart?(params: { chartType: string; chartThemeName?: string; chartContainer?: HTMLElement; chartThemeOverrides?: Record<string, unknown>; unlinkChart?: boolean }): import('./types.js').ChartRef | undefined;

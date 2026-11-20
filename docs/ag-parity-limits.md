@@ -26,10 +26,6 @@ AG Grid 36.3 does. It is updated with each parity batch.
 - **`customChartThemes`** uses the palette fills (or the base theme's colours).
 - **`aggFunc`** in chart params takes `'sum' | 'avg' | 'count' | 'min' | 'max'`. A function is not supported yet.
 
-## Filtering
-
-- **`findOptions.searchDetail`** counts matches in detail grids. Next / Previous do not step into detail grids yet.
-
 ## Groups and tree data
 
 - **Managed row dragging with tree data** works with `treeDataParentIdField` and `treeDataChildrenField`. It does not work with `getDataPath`.

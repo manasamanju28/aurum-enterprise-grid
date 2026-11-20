@@ -87,4 +87,25 @@ describe('master / detail with nested grids (AG Grid)', () => {
     grid.getRowNode('o2')!.setExpanded(true);
     expect(grid.findGetTotalMatches()).toBe(1);
   });
+
+  it('find with searchDetail steps into open detail grids in row order', () => {
+    // 'b': twice in Bob (master row o2) and sku B (detail of o1, which sits between o1 and o2)
+    make({ findSearchValue: 'b', findOptions: { searchDetail: true } });
+    grid.getRowNode('o1')!.setExpanded(true);
+    expect(grid.findGetTotalMatches()).toBe(3);
+    const detail = grid.getDetailGridInfo('detail_o1')!.api as unknown as Grid<{ sku: string }>;
+    grid.findNext();
+    expect(grid.findGetActiveMatch()).toBeNull();
+    expect(detail.findGetActiveMatch()!.node.data!.sku).toBe('B');
+    grid.findNext();
+    expect(grid.findGetActiveMatch()!.node.id).toBe('o2');
+    expect(detail.findGetActiveMatch()).toBeNull();
+    expect(grid.findGetActiveMatch()!.numInMatch).toBe(1);
+    grid.findNext();
+    expect(grid.findGetActiveMatch()!.numInMatch).toBe(2);
+    grid.findNext();
+    expect(detail.findGetActiveMatch()!.node.data!.sku).toBe('B');
+    grid.findPrevious();
+    expect(grid.findGetActiveMatch()!.numInMatch).toBe(2);
+  });
 });

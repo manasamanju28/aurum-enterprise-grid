@@ -99,7 +99,7 @@ const FUNCS = new Set(FORMULA_FUNCTIONS.map((f) => f.name));
 /** Limits that keep a hostile formula from exhausting the call stack or memory. */
 export const FORMULA_LIMITS = { maxLength: 4000, maxDepth: 64, cacheSize: 500 };
 
-function parse(tokens: Tok[]): Node {
+function parse(tokens: Tok[], custom?: Set<string>): Node {
   let p = 0;
   let depth = 0;
   const enter = () => {
@@ -171,7 +171,7 @@ function parse(tokens: Tok[]): Node {
     if (t.t === 'id') {
       if (isOp('(')) {
         const fn = t.v.toUpperCase();
-        if (!FUNCS.has(fn)) throw new FormulaError(`Unknown function ${t.v}`);
+        if (!FUNCS.has(fn) && !custom?.has(fn)) throw new FormulaError(`Unknown function ${t.v}`);
         p++;
         const args: Node[] = [];
         if (!isOp(')')) {
@@ -203,7 +203,15 @@ function parse(tokens: Tok[]): Node {
   return root;
 }
 
-export type FormulaFn = (resolve: (ref: string) => unknown, resolveRange?: (from: string, to: string) => unknown[]) => unknown;
+export type FormulaFn = (resolve: (ref: string) => unknown, resolveRange?: (from: string, to: string) => unknown[], meta?: { row?: unknown; column?: unknown }) => unknown;
+
+/** A formula argument given to a custom function (AG Grid FormulaParam). */
+export type FormulaParam =
+  | { kind: 'value'; value: unknown }
+  | ({ kind: 'range'; from: string; to: string } & Iterable<unknown>);
+
+/** gridOptions.formulaFuncs: your formula functions by name (AG Grid FormulaFuncs). */
+export type FormulaFuncs = Record<string, { func: (params: { row: unknown; column: unknown; args: Iterable<FormulaParam>; values: Iterable<unknown> }) => unknown }>;
 
 /** A formula result that is an error, e.g. "#REF!" or "#DIV/0!" (shown as is in the cell). */
 export function isFormulaError(v: unknown): v is string {
@@ -211,17 +219,21 @@ export function isFormulaError(v: unknown): v is string {
 }
 
 const cache = new Map<string, FormulaFn>();
+const customCaches = new WeakMap<object, Map<string, FormulaFn>>();
 
-export function compileFormula(formula: string): FormulaFn {
+export function compileFormula(formula: string, funcs?: FormulaFuncs): FormulaFn {
   const src = formula.trim().replace(/^=/, '');
-  const hit = cache.get(src);
+  const store = funcs ? customCaches.get(funcs) ?? (customCaches.set(funcs, new Map()), customCaches.get(funcs)!) : cache;
+  const hit = store.get(src);
   if (hit) return hit;
   if (src.length > FORMULA_LIMITS.maxLength) throw new FormulaError(`Formula is too long (limit ${FORMULA_LIMITS.maxLength} characters)`);
-  const ast = parse(tokenize(src));
+  // custom function names are matched case-insensitively, like the built-in ones
+  const custom = funcs ? new Map(Object.entries(funcs).map(([k, v]) => [k.toUpperCase(), v])) : null;
+  const ast = parse(tokenize(src), custom ? new Set(custom.keys()) : undefined);
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'bigint' ? Number(v) : v == null || v === '' ? 0 : Number(v));
   const flat = (vals: unknown[]): unknown[] => vals.flatMap((v) => (Array.isArray(v) ? flat(v) : [v]));
   const nums = (vals: unknown[]): number[] => flat(vals).filter((v) => v != null && v !== '' && typeof v !== 'boolean' && !Number.isNaN(Number(v))).map(num);
-  type R = { r: (ref: string) => unknown; rr?: (a: string, b: string) => unknown[] };
+  type R = { r: (ref: string) => unknown; rr?: (a: string, b: string) => unknown[]; meta?: { row?: unknown; column?: unknown } };
   const ev = (n: Node, ctx: R): unknown => {
     switch (n.k) {
       case 'num':
@@ -268,6 +280,18 @@ export function compileFormula(formula: string): FormulaFn {
           }
           return isFormulaError(v) || (typeof v === 'number' && !Number.isFinite(v)) ? ev(n.args[1], ctx) : v;
         }
+        const own = custom?.get(n.fn);
+        if (own && !FUNCS.has(n.fn)) {
+          const params: FormulaParam[] = n.args.map((x) => {
+            if (x.k === 'range') {
+              const vals = ev(x, ctx) as unknown[];
+              return { kind: 'range', from: x.a, to: x.b, [Symbol.iterator]: () => vals[Symbol.iterator]() } as FormulaParam;
+            }
+            return { kind: 'value', value: ev(x, ctx) };
+          });
+          const values = params.flatMap((pp) => (pp.kind === 'range' ? [...pp] : [pp.value]));
+          return own.func({ row: ctx.meta?.row, column: ctx.meta?.column, args: params, values });
+        }
         const args = n.args.map((x) => ev(x, ctx));
         switch (n.fn) {
           case 'SUM': return nums(args).reduce((x, y) => x + y, 0);
@@ -305,9 +329,9 @@ export function compileFormula(formula: string): FormulaFn {
       }
     }
   };
-  const fn: FormulaFn = (resolve, resolveRange) => ev(ast, { r: resolve, rr: resolveRange });
-  if (cache.size >= FORMULA_LIMITS.cacheSize) cache.clear();
-  cache.set(src, fn);
+  const fn: FormulaFn = (resolve, resolveRange, meta) => ev(ast, { r: resolve, rr: resolveRange, meta });
+  if (store.size >= FORMULA_LIMITS.cacheSize) store.clear();
+  store.set(src, fn);
   return fn;
 }
 

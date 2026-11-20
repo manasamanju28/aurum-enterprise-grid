@@ -1,7 +1,5 @@
 {
-  "GridOptions": {
-    "findOptions": "searchDetail counts matches in detail grids; Next / Previous do not step into them yet"
-  },
+  "GridOptions": {},
   "ColDef": {},
   "ColGroupDef": {},
   "GridApi": {},

@@ -20,7 +20,7 @@ import { buildFilterPanel, dateEntry, type FilterHost } from './filter-ui.js';
 import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive, evaluateColumnFilter, filterUsesText, describeFilter } from './filters.js';
 import { resolveComponentNames } from './component-names.js';
-import { compileFormula, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
+import { compileFormula, type FormulaFuncs, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
 import { applyThemeVars, resolveTheme, themeToCssVars, type GridTheme } from './themes.js';
 import { createComponent, type ComponentHandle } from './components.js';
 import { translate } from './locale.js';
@@ -44,6 +44,25 @@ import type {
 type CellHook<T> = (e: MouseEvent, pos: { rowIndex: number; colId: string; node: RowNode<T> }) => boolean | void;
 
 /** Extension points used by enterprise modules. */
+/**
+ * AG Grid's deprecated options, mapped to the options that replaced them (enableRangeSelection → cellSelection,
+ * fillOperation → cellSelection.handle.setFillValue, suppressContentVisibilityAuto → enableContentVisibilityAuto, …).
+ */
+export function normalizeLegacyOptions<T>(o: GridOptions<T>, patch?: Partial<GridOptions<T>>): GridOptions<T> {
+  const touched = (k: string) => !patch || k in patch;
+  const legacyRange = ['enableRangeSelection', 'enableRangeHandle', 'enableFillHandle', 'fillHandleDirection', 'suppressClearOnFillReduction', 'fillOperation', 'suppressMultiRangeSelection'];
+  if (legacyRange.some(touched) && o.enableRangeSelection && (o.cellSelection == null || o.cellSelection === true || (o as { _legacyCs?: boolean })._legacyCs)) {
+    const cs: Record<string, unknown> = {};
+    if (o.suppressMultiRangeSelection) cs.suppressMultiRanges = true;
+    if (o.enableFillHandle) cs.handle = { mode: 'fill', direction: o.fillHandleDirection ?? 'xy', suppressClearOnFillReduction: o.suppressClearOnFillReduction, setFillValue: o.fillOperation };
+    else if (o.enableRangeHandle) cs.handle = { mode: 'range' };
+    o.cellSelection = (Object.keys(cs).length ? cs : true) as GridOptions<T>['cellSelection'];
+    (o as { _legacyCs?: boolean })._legacyCs = true;
+  }
+  if (touched('suppressContentVisibilityAuto') && o.suppressContentVisibilityAuto === false && o.enableContentVisibilityAuto == null) o.enableContentVisibilityAuto = true;
+  return o;
+}
+
 /** One cell of an export (see Grid.buildExport). */
 export interface ExportCell<T = any> {
   /** The text written for the cell (CSV) or used when the value isn't a number / boolean / date. */
@@ -263,6 +282,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   readonly eSideHost: HTMLElement;
   readonly eToolHost: HTMLElement;
   private eGroupPanel: HTMLElement;
+  private eToolbar: HTMLElement;
   private eOverlay: HTMLElement;
   private eStatus: HTMLElement;
   private ePaging: HTMLElement;
@@ -285,7 +305,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   constructor(container: HTMLElement, options: GridOptions<T>) {
     this.eGui = container;
-    this.options = { ...options };
+    this.options = normalizeLegacyOptions({ ...options });
     this.gridId = options.gridId ?? uid('agrid');
     for (const id of options.unmaskedColumns ?? []) this.unmasked.add(id);
     this.theme = resolveTheme(this.options.theme);
@@ -330,8 +350,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.eStatus = h('div', { class: 'agr-status-bar', role: 'status', 'aria-live': 'off' });
     this.ePaging = h('div', { class: 'agr-paging', role: 'navigation', 'aria-label': this.t('pagination', 'Pagination') });
     this.eWatermark = h('div', { class: 'agr-watermark', hidden: true, 'aria-hidden': 'true' });
+    this.eToolbar = h('div', { class: 'agr-toolbar', role: 'toolbar', hidden: true, 'aria-label': this.t('toolbar', 'Toolbar') });
     this.eRoot = h('div', { class: 'agr-root', 'data-grid-id': this.gridId }, [
-      this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eWatermark, this.eLive,
+      this.eToolbar, this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eWatermark, this.eLive,
     ]);
     if (prefersReducedMotion()) this.eRoot.classList.add('agr-reduced-motion');
     this.applyRtl();
@@ -419,6 +440,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
 
   dispatch(type: GridEventType, extra: Partial<GridEvent<T>> = {}, callback?: GridEventListener<T>): void {
+    // gridOptions.debug (deprecated in AG Grid): log every event
+    if (this.options.debug) console.debug(`Aurum Grid [${this.gridId}]: ${type}`, extra);
     if (this.destroyed && type !== 'gridPreDestroyed') return;
     // gridOptions.on<Event> runs for every event, as in AG Grid
     const cb = callback ?? (this.options as Record<string, unknown>)[`on${type[0].toUpperCase()}${type.slice(1)}`];
@@ -473,6 +496,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const defaultColDefChanged = 'defaultColDef' in patch && !sameShape(this.options.defaultColDef, patch.defaultColDef);
     const prevColumnDefs = this.options.columnDefs;
     Object.assign(this.options, patch);
+    normalizeLegacyOptions(this.options, patch);
+    if ('toolbar' in patch) this.renderToolbar();
     if ('theme' in patch && patch.theme) this.setTheme(patch.theme);
     if ('columnDefs' in patch && patch.columnDefs) {
       // a re-render that passes an identical new array (inline in React/Vue) only refreshes the functions;
@@ -1451,7 +1476,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
   /** The generated columns for a column's groupHierarchy (the column itself when it has none). */
   hierarchyColumnsFor(col: Column<T>): Column<T>[] {
-    const parts = col.colDef.groupHierarchy;
+    const parts = col.colDef.groupHierarchy ?? col.colDef.rowGroupingHierarchy;
     if (!parts?.length) return [col];
     const sig = parts.map((p) => (typeof p === 'string' ? p : p.colId ?? p.field ?? '?')).join('|');
     const hit = this.hierCache.get(col.colId);
@@ -1997,8 +2022,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     }
     // cellFormulas: a value such as "=price*qty" or "=SUM(C1:C10)" is worked out
     if ((this.options.cellFormulas || this.options.enableCellExpressions || def.allowFormula) && def.field && !def.valueGetter && !def.formula) {
+      // gridOptions.formulaDataSource keeps formulas outside the row data
+      const kept = this.options.formulaDataSource ? this.dataSourceFormula(col, node) : undefined;
+      if (kept) return this.evalCellFormula(kept, node, depth, col);
       const raw = getPath(node.data, def.field);
-      if (this.isFormulaText(raw, col)) return this.evalCellFormula(raw as string, node, depth);
+      if (this.isFormulaText(raw, col)) return this.evalCellFormula(raw as string, node, depth, col);
     }
     // AG Grid expression strings ("data.price * data.qty", "getValue('a') + 1") run as expressions;
     // other strings ("price * qty") are Aurum formulas over field names
@@ -2074,6 +2102,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** The formula text of a cell ("=A1+B1"), or null. */
   getCellFormula(node: RowNode<T>, colId: string): string | null {
     const col = this.getColumn(colId);
+    const kept = col && this.options.formulaDataSource ? this.dataSourceFormula(col, node) : undefined;
+    if (kept) return kept;
     const raw = col?.colDef.field ? getPath(node.data, col.colDef.field, !!this.options.suppressFieldDotNotation) : undefined;
     return this.isFormulaText(raw, col) ? (raw as string) : null;
   }
@@ -2090,7 +2120,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     return `${columnLetter(ci)}${node.sourceIndex + 1}`;
   }
 
-  private evalCellFormula(src: string, node: RowNode<T>, depth: number): unknown {
+  /** The column whose formula is being worked out (for formulaFuncs params). */
+  private formulaCurrentCol: Column<T> | null = null;
+
+  private evalCellFormula(src: string, node: RowNode<T>, depth: number, column?: Column<T>): unknown {
+    if (column) this.formulaCurrentCol = column;
     if (depth > 16) return '#CYCLE!';
     const cols = this.formulaColumns();
     const cellAt = (ref: string): { node: RowNode<T>; col: Column<T> } | null => {
@@ -2127,7 +2161,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return out;
     };
     try {
-      const v = compileFormula(src)(resolve, resolveRange);
+      // gridOptions.formulaFuncs: your functions, by name
+      const v = compileFormula(src, this.options.formulaFuncs as FormulaFuncs | undefined)(resolve, resolveRange, { row: node, column: this.formulaCurrentCol });
       return typeof v === 'number' && !Number.isFinite(v) ? '#NUM!' : v;
     } catch (err) {
       return err instanceof FormulaError && /Unknown function/.test(err.message) ? '#NAME?' : '#ERROR!';
@@ -3745,6 +3780,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return false;
     }
     if (this.options.suppressRowClickSelection) return false;
+    // suppressRowDeselection (deprecated): Ctrl+click doesn't deselect a selected row
+    if (this.options.suppressRowDeselection && node?.selected && (e?.ctrlKey || e?.metaKey)) return false;
     if (this.options.enableClickSelection != null) return this.options.enableClickSelection;
     return !(this.selMode() === 'multiple' && this.usesCheckboxes());
   }
@@ -4102,6 +4139,229 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private refreshRowClass(node: RowNode<T>): void {
     const r = this.renderedRows.get(node.id);
     if (r) r.el.className = this.rowClasses(node, r.index);
+  }
+
+  /* ---- toolbar (AG Grid gridOptions.toolbar, api.getToolbarItemInstance) ---- */
+
+  private toolbarItems = new Map<string, { instance: unknown; destroy: () => void }>();
+
+  /** The instance behind a toolbar item with a key (your component, or the built-in item's controller). */
+  getToolbarItemInstance<I = unknown>(key: string): I | undefined {
+    return this.toolbarItems.get(key)?.instance as I | undefined;
+  }
+
+  /** Render gridOptions.toolbar: buttons, menus, the find and quick filter boxes, the group / pivot panels, your items. */
+  renderToolbar(): void {
+    for (const it of this.toolbarItems.values()) it.destroy();
+    this.toolbarItems.clear();
+    const cfg = this.options.toolbar as { alignment?: 'left' | 'right'; items?: unknown[] } | undefined;
+    const left = h('div', { class: 'agr-toolbar-group agr-toolbar-left' });
+    const right = h('div', { class: 'agr-toolbar-group agr-toolbar-right' });
+    this.eToolbar.replaceChildren(left, right);
+    this.eToolbar.hidden = !cfg?.items?.length;
+    if (!cfg?.items?.length) return;
+    const ctx = { api: this as GridApi<T>, context: this.options.context };
+    let auto = 0;
+    for (const raw of cfg.items) {
+      const def = (typeof raw === 'string' ? (raw === 'separator' ? { toolbarItem: 'separator' } : { toolbarItem: raw }) : raw) as Record<string, any>;
+      const key: string = def.key ?? `toolbar-item-${++auto}`;
+      const where = (def.alignment ?? cfg.alignment ?? 'left') === 'right' ? right : left;
+      const kind = def.toolbarItem;
+      const params = { key, alignment: def.alignment, toolbarItemParams: def.toolbarItemParams, label: def.label, tooltip: def.tooltip, icon: def.icon, action: def.action, ...ctx };
+      let el: HTMLElement;
+      let instance: unknown = null;
+      let destroy = () => {};
+      const button = (label?: string, iconName?: string, tooltip?: string) => {
+        const b = h('button', { type: 'button', class: 'agr-btn agr-btn-ghost agr-toolbar-btn' });
+        if (iconName) b.append(icon(iconName, 14));
+        if (label) b.append(h('span', { text: label }));
+        const tip = tooltip ?? label ?? iconName ?? '';
+        if (tip) {
+          b.setAttribute('aria-label', tip);
+          b.title = tip;
+        }
+        return b;
+      };
+      if (kind === 'separator') {
+        el = h('span', { class: 'agr-toolbar-separator', role: 'separator' });
+      } else if (kind == null || kind === 'agButtonToolbarItem') {
+        const b = button(def.label, def.icon, def.tooltip);
+        b.addEventListener('click', () => def.action?.({ key, ...ctx }));
+        el = b;
+        instance = { getGui: () => b };
+      } else if (kind === 'agMenuToolbarItem') {
+        const b = button(def.label, def.icon ?? 'menu', def.tooltip ?? def.label ?? this.t('menu', 'Menu'));
+        b.setAttribute('aria-haspopup', 'menu');
+        b.addEventListener('click', () => {
+          const items = this.resolveMenuItems((def.toolbarItemParams?.menuItems ?? ['copy', 'export']) as Array<string | MenuItemDef>, { anchor: b });
+          this.popups.show(b, buildMenu(items, () => this.popups.close(), def.label ?? this.t('menu', 'Menu')), { label: def.label ?? this.t('menu', 'Menu'), role: 'presentation', restoreFocus: b });
+        });
+        el = b;
+        instance = { getGui: () => b };
+      } else if (kind === 'agFindToolbarItem' || kind === 'agQuickFilterToolbarItem') {
+        const find = kind === 'agFindToolbarItem';
+        const input = h('input', {
+          type: 'search', class: 'agr-input agr-toolbar-input', autocomplete: def.toolbarItemParams?.browserAutoComplete ? 'on' : 'off',
+          placeholder: find ? this.t('findPlaceholder', 'Find in grid…') : this.t('quickFilterPlaceholder', 'Filter…'),
+          'aria-label': find ? this.t('find', 'Find') : this.t('quickFilter', 'Quick filter'),
+        }) as HTMLInputElement;
+        input.value = String((find ? this.options.findSearchValue : this.options.quickFilterText) ?? '');
+        input.addEventListener('input', () => this.setGridOption(find ? 'findSearchValue' : 'quickFilterText', input.value as never));
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (find && e.key === 'Enter') {
+            e.preventDefault();
+            if (e.shiftKey) this.findPrevious();
+            else this.findNext();
+          }
+        });
+        el = input;
+        instance = { getGui: () => input, setValue: (v: string) => { input.value = v; input.dispatchEvent(new Event('input')); } };
+      } else if (kind === 'agRowGroupPanelToolbarItem') {
+        // the row group panel moves into the toolbar
+        if (this.options.rowGroupPanelShow == null || this.options.rowGroupPanelShow === 'never') this.options.rowGroupPanelShow = 'always';
+        this.renderGroupPanel();
+        el = h('div', { class: 'agr-toolbar-slot' }, [this.eGroupPanel]);
+        instance = { getGui: () => this.eGroupPanel };
+        destroy = () => this.eToolbar.after(this.eGroupPanel);
+      } else if (kind === 'agPivotPanelToolbarItem') {
+        const slot = h('div', { class: 'agr-toolbar-slot agr-toolbar-pivot' });
+        if (this.options.pivotPanelShow == null || this.options.pivotPanelShow === 'never') this.setGridOption('pivotPanelShow' as never, 'always' as never);
+        const panel = this.eRoot.querySelector('.agr-pivot-panel');
+        if (panel) slot.append(panel);
+        el = slot;
+        instance = { getGui: () => slot };
+      } else {
+        // your component (a class, a function, or a name in gridOptions.components)
+        const comp = typeof kind === 'string' ? this.options.components?.[kind] : kind;
+        if (!comp) {
+          console.warn(`Aurum Grid: unknown toolbar item "${String(kind)}"`);
+          continue;
+        }
+        const made = createComponent(comp as GridComponent<typeof params>, params, 'toolbar item');
+        el = h('div', { class: 'agr-toolbar-item' }, [made.element]);
+        instance = made.instance ?? made.element;
+        destroy = () => made.destroy();
+      }
+      el.dataset.key = key;
+      where.append(el);
+      if (def.key != null) this.toolbarItems.set(key, { instance, destroy });
+      else this.toolbarItems.set(key, { instance: null, destroy });
+    }
+  }
+
+  /* ---- formulas: formulaFuncs, formulaDataSource, api.refreshFormulas ---- */
+
+  /** gridOptions.formulaDataSource, once initialised. */
+  private formulaSource: { getFormula(p: { column: Column<T>; rowNode: RowNode<T> }): string | undefined; setFormula(p: { column: Column<T>; rowNode: RowNode<T>; formula: string | undefined; value?: unknown }): void; destroy?(): void } | null = null;
+  private formulaSourceInit(): void {
+    const ds = this.options.formulaDataSource as typeof this.formulaSource | undefined;
+    if (!ds || ds === this.formulaSource) return;
+    this.formulaSource = ds;
+    try {
+      (ds as { init?(p: unknown): void }).init?.({ api: this, context: this.options.context });
+    } catch (err) {
+      console.error('Aurum Grid: formulaDataSource.init threw', err);
+    }
+  }
+
+  /** The formula of a cell kept in gridOptions.formulaDataSource, if any. */
+  private dataSourceFormula(col: Column<T>, node: RowNode<T>): string | undefined {
+    this.formulaSourceInit();
+    if (!this.formulaSource) return undefined;
+    try {
+      const f = this.formulaSource.getFormula({ column: col, rowNode: node });
+      return typeof f === 'string' && f.startsWith('=') ? f : undefined;
+    } catch (err) {
+      console.error('Aurum Grid: formulaDataSource.getFormula threw', err);
+      return undefined;
+    }
+  }
+
+  /**
+   * Work formulas out again (and redraw them): one row (a node or a row id) or every row. Returns false when
+   * there is nothing to do (formulas off, or no such row).
+   */
+  refreshFormulas(rowNode?: RowNode<T> | string): boolean {
+    const on = !!this.options.cellFormulas || this.columns.some((c) => c.colDef.allowFormula) || !!this.formulaSource || !!this.options.formulaDataSource;
+    if (!on) return false;
+    if (rowNode != null) {
+      const node = typeof rowNode === 'string' ? this.getRowNode(rowNode) ?? this.pinnedTopNodes.find((n) => n.id === rowNode) ?? this.pinnedBottomNodes.find((n) => n.id === rowNode) : rowNode;
+      if (!node) return false;
+      this.refreshCells({ rowNodes: [node], force: true });
+      return true;
+    }
+    this.refreshCells({ force: true });
+    return true;
+  }
+
+  /* ---- AI toolkit: api.getStructuredSchema (a JSON Schema of the grid state an AI may set) ---- */
+
+  getStructuredSchema(params: { exclude?: Array<'aggregation' | 'filter' | 'sort' | 'pivot' | 'columnVisibility' | 'columnSizing' | 'rowGroup'>; columns?: Record<string, { description?: string; includeSetValues?: boolean }> } = {}): Record<string, unknown> {
+    const cols = this.columns;
+    const ids = cols.map((c) => c.colId);
+    const nullable = (x: Record<string, unknown>) => ({ anyOf: [x, { type: 'null' }] });
+    const str = (description: string) => ({ type: 'string', description });
+    const num = (description: string) => ({ type: 'number', description });
+    const en = (values: unknown[], description: string) => ({ type: 'string', enum: values, description });
+    const obj = (properties: Record<string, unknown>, description?: string) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false, ...(description ? { description } : {}) });
+    const arr = (items: unknown, description: string) => ({ type: 'array', items, description });
+    const features: Record<string, unknown> = {};
+    const want = (f: string) => !params.exclude?.includes(f as never);
+    if (want('aggregation')) {
+      const aggs = cols.filter((c) => c.colDef.enableValue || c.colDef.aggFunc);
+      const names = ['sum', 'min', 'max', 'count', 'avg', 'first', 'last', ...Object.keys(this.options.aggFuncs ?? {})];
+      if (aggs.length) features.aggregation = nullable(obj({
+        aggregationModel: arr({ anyOf: aggs.map((c) => obj({ colId: { const: c.colId, description: 'Column identifier' }, aggFunc: en(c.colDef.allowedAggFuncs ?? names, 'Aggregation function') })) }, 'Array of column aggregations'),
+      }, 'Aggregation configuration for the grid'));
+    }
+    if (want('filter')) {
+      const filterSchema = (c: Column<T>): Record<string, unknown> | null => {
+        const kind = filterKindFor(c, true);
+        const join = (one: Record<string, unknown>, type: string) => ({ anyOf: [one, obj({ filterType: { const: type }, operator: en(['AND', 'OR'], 'How the conditions combine'), conditions: { ...arr(one, 'Filter conditions'), minItems: 2, maxItems: 2 } })] });
+        if (kind === 'number') {
+          return join(obj({ filterType: { const: 'number' }, type: en(['equals', 'notEqual', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual', 'inRange', 'blank', 'notBlank'], 'Number filter operation type'), filter: nullable(num('Primary filter value')), filterTo: nullable(num('Secondary filter value for range operations')) }), 'number');
+        }
+        if (kind === 'date') {
+          const d = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}( \\d{2}:\\d{2}:\\d{2})?$', description: 'Date in YYYY-MM-DD format' };
+          return join(obj({ filterType: { const: 'date' }, type: en(['equals', 'notEqual', 'lessThan', 'greaterThan', 'inRange', 'blank', 'notBlank'], 'Date filter operation type'), dateFrom: nullable(d), dateTo: nullable(d) }), 'date');
+        }
+        if (kind === 'set') {
+          const values = params.columns?.[c.colId]?.includeSetValues ? this.getDistinctValues(c).map((v) => String(v)).filter(Boolean) : [];
+          return obj({ filterType: { const: 'set' }, values: arr(values.length ? en(values, 'Available values to filter by') : str('Filter values'), 'Array of values to include in the filter') });
+        }
+        if (kind === 'text' || kind === 'boolean' || kind === 'multi') {
+          return join(obj({ filterType: { const: 'text' }, type: en(['contains', 'notContains', 'equals', 'notEqual', 'startsWith', 'endsWith', 'blank', 'notBlank'], 'Text filter operation type'), filter: nullable(str('Primary filter value')), filterTo: nullable(str('Secondary filter value')) }), 'text');
+        }
+        return null;
+      };
+      const props: Record<string, unknown> = {};
+      for (const c of cols) {
+        if (!c.colDef.filter || c.masked) continue;
+        const f = filterSchema(c);
+        if (f) props[c.colId] = nullable(f);
+      }
+      if (Object.keys(props).length) features.filter = nullable(obj({ filterModel: { type: 'object', properties: props, additionalProperties: false } }));
+    }
+    if (want('sort')) {
+      const sortable = cols.filter((c) => c.sortable).map((c) => c.colId);
+      if (sortable.length) features.sort = nullable(obj({ sortModel: arr(obj({ colId: en(sortable, 'Column ID that supports sorting'), sort: en(['asc', 'desc'], 'Sort direction: ascending or descending'), type: en(['default', 'absolute'], 'Sort type: default or absolute values') }), 'Array of sort configurations') }, 'Sort configuration for the grid'));
+    }
+    if (want('pivot')) {
+      const pivotable = cols.filter((c) => c.colDef.enablePivot || c.colDef.pivot).map((c) => c.colId);
+      if (pivotable.length) features.pivot = nullable(obj({ pivotMode: { type: 'boolean', description: 'Whether pivot mode is enabled' }, pivotColIds: arr(en(pivotable, 'Column ID that supports pivoting'), 'Array of column IDs to use as pivot columns') }, 'Pivot configuration for the grid'));
+    }
+    if (want('columnVisibility')) features.columnVisibility = nullable(obj({ hiddenColIds: arr({ $ref: '#/$defs/allColumnIds' }, 'Array of column IDs to hide') }, 'Column visibility configuration for the grid'));
+    if (want('columnSizing')) {
+      const resizable = cols.filter((c) => c.colDef.resizable !== false).map((c) => c.colId);
+      if (resizable.length) features.columnSizing = nullable(obj({ columnSizingModel: arr({ anyOf: [obj({ colId: en(resizable, 'Column ID'), width: num('Width in pixels') }), obj({ colId: en(resizable, 'Column ID'), flex: num('Flex ratio') })] }, 'Array of column sizes') }, 'Column sizing configuration for the grid'));
+    }
+    if (want('rowGroup')) {
+      const groupable = cols.filter((c) => c.colDef.enableRowGroup || c.colDef.rowGroup || c.colDef.rowGroupIndex != null).map((c) => c.colId);
+      if (groupable.length) features.rowGroup = nullable(obj({ groupColIds: arr(en(groupable, 'Column ID that supports row grouping'), 'Array of column IDs to group by') }, 'Row grouping configuration for the grid'));
+    }
+    const description = ids.map((id) => (params.columns?.[id]?.description ? `${id}: ${params.columns[id].description}` : id)).join('\n');
+    return { ...obj(features), $defs: { allColumnIds: en(ids, description) } };
   }
 
   /** Filter models changed in a filter with an Apply button, not applied yet. */
@@ -4634,6 +4894,22 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return !!callable(def.valueSetter)!({ data: node.data, node, colDef: def, column: col, api: this, oldValue, newValue: value });
     }
     if (!def.field) return false;
+    // formulaDataSource: a formula is kept there; the row data gets the formula's result
+    if (this.options.formulaDataSource && (this.options.cellFormulas || def.allowFormula)) {
+      this.formulaSourceInit();
+      const isFormula = typeof value === 'string' && value.length > 1 && value[0] === '=';
+      try {
+        if (isFormula) {
+          const result = this.evalCellFormula(value as string, node, 0);
+          this.formulaSource?.setFormula({ column: col, rowNode: node, formula: value as string, value: result });
+          setPath(node.data as Record<string, unknown>, def.field, result, !!this.options.suppressFieldDotNotation);
+          return true;
+        }
+        if (this.dataSourceFormula(col, node)) this.formulaSource?.setFormula({ column: col, rowNode: node, formula: undefined });
+      } catch (err) {
+        console.error('Aurum Grid: formulaDataSource.setFormula threw', err);
+      }
+    }
     setPath(node.data as Record<string, unknown>, def.field, value, !!this.options.suppressFieldDotNotation);
     return true;
   }
@@ -6507,12 +6783,19 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   private copyText(includeHeaders = !!this.options.copyHeadersToClipboard): string {
     if (this.selectedColumns.size) return this.columnsAsTsv([...this.selectedColumns], includeHeaders);
+    // suppressCopySingleCellRanges (deprecated): a one-cell range copies the selected rows instead
+    if (this.options.suppressCopySingleCellRanges && !this.options.suppressCopyRowsToClipboard && this.getSelectedNodes().length) {
+      const ranges = (this as unknown as { getCellRanges?(): Array<{ startRow?: { rowIndex: number }; endRow?: { rowIndex: number }; columns: unknown[] }> | null }).getCellRanges?.() ?? [];
+      const single = ranges.length <= 1 && ranges.every((r) => r.columns.length <= 1 && r.startRow?.rowIndex === r.endRow?.rowIndex);
+      if (single) return this.selectionAsTsv(includeHeaders);
+    }
     for (const hook of this.hooks.copyText) {
       const t = hook(includeHeaders);
       if (t != null) return t;
     }
     // rowSelection object: rows are copied only with copySelectedRows (the legacy forms copy them)
-    if (this.getSelectedNodes().length && (!this.selObj() || this.selObj()!.copySelectedRows)) return this.selectionAsTsv(includeHeaders);
+    // suppressCopyRowsToClipboard (deprecated): never copy the selected rows
+    if (!this.options.suppressCopyRowsToClipboard && this.getSelectedNodes().length && (!this.selObj() || this.selObj()!.copySelectedRows)) return this.selectionAsTsv(includeHeaders);
     if (includeHeaders && this.focused && this.focused.rowIndex >= 0) {
       const col = this.getColumn(this.focused.colId);
       if (col) return this.clipboardJoin([...this.clipboardHeaderRows([col], true), [this.focusedCellText()]]);
@@ -7269,13 +7552,78 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   findClearActive(): void {
     this.findActive = -1;
+    this.findInDetail = null;
     this.renderRows(true);
     this.updateFindBar();
     this.dispatch('findChanged', { value: this.findGetTotalMatches(), newValue: null });
   }
 
+  /** findOptions.searchDetail: the open detail grids that have matches, with the master row each one sits under. */
+  private findDetailEntries(): Array<{ id: string; api: Grid<unknown>; afterRow: number; count: number }> {
+    if (!this.options.findOptions?.searchDetail) return [];
+    const out: Array<{ id: string; api: Grid<unknown>; afterRow: number; count: number }> = [];
+    for (const [id, info] of this.detailGrids) {
+      const api = info.api as Grid<unknown> | undefined;
+      if (!api || api.isDestroyed()) continue;
+      const master = this.getRowNode(id.replace(/^detail_/, ''));
+      if (!master || master.rowIndex == null) continue;
+      if (api.getGridOption('findSearchValue') !== this.options.findSearchValue) api.setGridOption('findSearchValue', this.options.findSearchValue);
+      const count = api.findGetTotalMatches();
+      if (count) out.push({ id, api, afterRow: master.rowIndex, count });
+    }
+    return out.sort((a, b) => a.afterRow - b.afterRow);
+  }
+
+  /** Every match in order: this grid's cells, with each open detail grid's matches right after its master row. */
+  private findSequence(): Array<{ master: number } | { detail: { id: string; api: Grid<unknown> }; n: number }> {
+    const list = this.findMatches();
+    const details = this.findDetailEntries();
+    const seq: Array<{ master: number } | { detail: { id: string; api: Grid<unknown> }; n: number }> = [];
+    let d = 0;
+    list.forEach((m, i) => {
+      while (d < details.length && details[d].afterRow < m.rowIndex) {
+        for (let n = 1; n <= details[d].count; n++) seq.push({ detail: details[d], n });
+        d++;
+      }
+      seq.push({ master: i });
+    });
+    for (; d < details.length; d++) for (let n = 1; n <= details[d].count; n++) seq.push({ detail: details[d], n });
+    return seq;
+  }
+
+  /** Where find is in a detail grid (findOptions.searchDetail), or null when the active match is in this grid. */
+  private findInDetail: { id: string; n: number } | null = null;
+
   private findMove(step: number): void {
     const total = this.findMatches().length;
+    const seq = this.options.findOptions?.searchDetail ? this.findSequence() : null;
+    if (seq && seq.length > total) {
+      let pos = -1;
+      if (this.findInDetail) {
+        const cur = this.findInDetail;
+        pos = seq.findIndex((e) => 'detail' in e && e.detail.id === cur.id && e.n === cur.n);
+      } else if (this.findActive >= 0) pos = seq.findIndex((e) => 'master' in e && e.master === this.findActive);
+      const next = pos < 0 ? (step > 0 ? 0 : seq.length - 1) : (pos + step + seq.length) % seq.length;
+      const e = seq[next];
+      for (const info of this.detailGrids.values()) {
+        const api = info.api as Grid<unknown> | undefined;
+        if (api && !api.isDestroyed() && (!('detail' in e) || api !== e.detail.api)) api.findClearActive();
+      }
+      if ('detail' in e) {
+        this.findInDetail = { id: e.detail.id, n: e.n };
+        this.findActive = -1;
+        this.renderRows(true);
+        e.detail.api.findGoTo(e.n);
+        this.updateFindBar();
+        this.dispatch('findChanged', { value: seq.length, newValue: next + 1 });
+      } else {
+        this.findInDetail = null;
+        this.findActive = e.master;
+        this.showFindActive();
+      }
+      return;
+    }
+    this.findInDetail = null;
     if (!total) {
       this.updateFindBar();
       return;
@@ -7307,7 +7655,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private refreshFind(searchChanged: boolean): void {
     const before = this.findActive >= 0 ? this.findMatches()[this.findActive] : null;
     this.findCache = null;
-    if (searchChanged) this.findActive = -1;
+    if (searchChanged) {
+      this.findActive = -1;
+      this.findInDetail = null;
+    }
     else if (before) {
       const i = this.findMatches().findIndex((m) => m.node === before.node && m.colId === before.colId && m.numInMatch === before.numInMatch);
       this.findActive = i;
@@ -7856,6 +8207,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.updateScrollVars();
     this.renderHeader();
     this.renderGroupPanel();
+    if (this.options.toolbar && !this.eToolbar.childElementCount) this.renderToolbar();
     this.renderRows(forceRows);
     this.renderOverlay();
     this.renderStatusBar();
@@ -8412,7 +8764,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
 
   /** The rows the header checkbox acts on: rowSelection.selectAll 'all', 'filtered' (default) or 'currentPage'. */
   private selectAllTargets(): RowNode<T>[] {
-    const mode = this.selObj()?.selectAll ?? 'filtered';
+    // legacy colDef.headerCheckboxSelectionFilteredOnly / headerCheckboxSelectionCurrentPageOnly pick the rows
+    const legacy = this.selObj() ? undefined : this.displayedCols.find((c) => c.colDef.headerCheckboxSelection);
+    const mode = this.selObj()?.selectAll ?? (legacy?.colDef.headerCheckboxSelectionCurrentPageOnly ? 'currentPage' : legacy?.colDef.headerCheckboxSelectionFilteredOnly ? 'filtered' : 'filtered');
     if (mode === 'all') return this.clientModel.leaves;
     // the displayed rows are the current page already
     if (mode === 'currentPage' && this.options.pagination) return this.selectionScope('currentPage');
@@ -10065,7 +10419,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       kids.push(grip);
     }
     const wantsBox = (this.flagFor(def.checkboxSelection, params) || (col.isAutoGroup && this.checkboxesInAutoGroup() && this.flagFor(this.selObj()!.checkboxes as never, params)))
-      && this.selMode() && !node.detail && !(this.selObj()?.hideDisabledCheckboxes && !this.canSelect(node));
+      && this.selMode() && !node.detail && !(this.selObj()?.hideDisabledCheckboxes && !this.canSelect(node))
+      // legacy rowSelection: a row that can't be selected shows its (disabled) checkbox only with colDef.showDisabledCheckboxes
+      && !(!this.selObj() && def.checkboxSelection && !this.canSelect(node) && !def.showDisabledCheckboxes);
     if (wantsBox) {
       const cb = h('input', { type: 'checkbox', class: 'agr-checkbox agr-row-checkbox', tabindex: '-1', 'aria-label': this.t('selectRow', 'Select row {0}', [rowIndex + 1]) });
       if (!this.canSelect(node)) cb.disabled = true;
@@ -10684,6 +11040,13 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    * ==================================================================== */
 
   destroy(): void {
+    for (const it of this.toolbarItems.values()) it.destroy();
+    this.toolbarItems.clear();
+    try {
+      this.formulaSource?.destroy?.();
+    } catch (err) {
+      console.error('Aurum Grid: formulaDataSource.destroy threw', err);
+    }
     if (this.destroyed) return;
     registerRowNodeOwner(this, false);
     this.dispatch('gridPreDestroyed');
