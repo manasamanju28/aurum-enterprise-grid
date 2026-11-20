@@ -7,7 +7,7 @@ test('product tour: header button opens the videos page; every video is served a
   await expect(page.locator('h1')).toHaveText('Product tour');
 
   const POSTERS: Record<string, string> = { overview: 'aurum-grid-promo', community: 'aurum-grid-community-guide', enterprise: 'aurum-grid-enterprise-guide' };
-  const CHAPTERS: Record<string, number> = { overview: 6, community: 8, enterprise: 10 };
+  const CHAPTERS: Record<string, number> = { overview: 6, community: 9, enterprise: 11 };
   for (const id of ['overview', 'community', 'enterprise']) {
     await page.getByTestId(`video-tab-${id}`).click();
     await expect(page.getByTestId(`video-tab-${id}`)).toHaveAttribute('aria-selected', 'true');
@@ -42,12 +42,12 @@ test('product tour: a shared link opens the right video at the right time', asyn
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 ? Math.round(v.currentTime) : -1), { timeout: 15_000 }).toBe(73);
 });
 
-test('landing page banner links to the 1-minute tour and can be dismissed for good', async ({ page }) => {
+test('landing page banner links to the short tour and can be dismissed for good', async ({ page }) => {
   await page.goto('/#/trades');
   await page.evaluate(() => localStorage.removeItem('aurum-demo.tour-banner.dismissed'));
   await page.reload();
   const banner = page.getByTestId('tour-banner');
-  await expect(banner).toContainText('1-minute product tour');
+  await expect(banner).toContainText('80-second product tour');
   await expect(banner.locator('a')).toHaveAttribute('href', '#/tour?v=overview');
   await banner.getByRole('button', { name: 'Hide the product tour banner' }).click();
   await expect(banner).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState, type ComponentType } from 'react';
+import { StrictMode, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerEnterprise } from '@aurum-grid/enterprise';
 import { THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
@@ -68,50 +68,51 @@ void host?.use?.('downloads').then((dl) => {
   });
 }).catch(() => {});
 
-const ROUTES: Array<{ path: string; label: string; Component: ComponentType; more?: boolean }> = [
-  { path: 'trades', label: 'Trades', Component: TradesPage },
-  { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage },
-  { path: 'people', label: 'People', Component: PeopleDashboardPage, more: true },
-  { path: 'big-data', label: 'Big data', Component: BigDataPage },
-  { path: 'import', label: 'Import', Component: ImportPage, more: true },
-  { path: 'governance', label: 'Governance', Component: GovernancePage },
-  { path: 'ai', label: 'AI Lab', Component: AiLabPage, more: true },
-  { path: 'studio', label: 'AI Studio', Component: StudioPage },
-  { path: 'tour', label: 'Product tour', Component: TourPage, more: true },
-  { path: 'get-started', label: 'Get started', Component: GetStartedPage },
-  { path: 'pricing', label: 'Pricing', Component: PricingPage },
-  { path: 'security', label: 'Security', Component: SecurityPage, more: true },
-  { path: 'features', label: 'All features', Component: FeaturesPage, more: true },
-  { path: 'compatibility', label: 'Compatibility', Component: CompatibilityPage, more: true },
-  { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, more: true },
-  { path: 'gantt', label: 'Gantt', Component: GanttPage, more: true },
-  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, more: true },
-  { path: 'insights', label: 'Usage insights', Component: InsightsPage, more: true },
+type Group = 'Product' | 'Live demos' | 'AI' | 'Trust' | 'Tools';
+const ROUTES: Array<{ path: string; label: string; Component: ComponentType; group: Group }> = [
+  { path: 'features', label: 'All features', Component: FeaturesPage, group: 'Product' },
+  { path: 'tour', label: 'Product tour', Component: TourPage, group: 'Product' },
+  { path: 'compatibility', label: 'Compatibility', Component: CompatibilityPage, group: 'Product' },
+  { path: 'get-started', label: 'Get started', Component: GetStartedPage, group: 'Product' },
+  { path: 'pricing', label: 'Pricing', Component: PricingPage, group: 'Product' },
+  { path: 'trades', label: 'Trades', Component: TradesPage, group: 'Live demos' },
+  { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage, group: 'Live demos' },
+  { path: 'people', label: 'People', Component: PeopleDashboardPage, group: 'Live demos' },
+  { path: 'big-data', label: 'Big data', Component: BigDataPage, group: 'Live demos' },
+  { path: 'gantt', label: 'Gantt', Component: GanttPage, group: 'Live demos' },
+  { path: 'import', label: 'Import', Component: ImportPage, group: 'Live demos' },
+  { path: 'ai', label: 'AI Lab', Component: AiLabPage, group: 'AI' },
+  { path: 'studio', label: 'AI Studio', Component: StudioPage, group: 'AI' },
+  { path: 'governance', label: 'Governance', Component: GovernancePage, group: 'Trust' },
+  { path: 'security', label: 'Security', Component: SecurityPage, group: 'Trust' },
+  { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, group: 'Trust' },
+  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, group: 'Tools' },
+  { path: 'insights', label: 'Usage insights', Component: InsightsPage, group: 'Tools' },
 ];
+const GROUPS: Group[] = ['Product', 'Live demos', 'AI', 'Trust', 'Tools'];
 
-/** Less-used pages live behind "More" so the header stays calm. */
-function NavMore({ current }: { current: (typeof ROUTES)[number] }) {
+/**
+ * Every page is always visible: a second header row lists them all, in labelled groups, and wraps
+ * instead of scrolling. On phones the same list sits behind a clearly labelled "All pages" button.
+ */
+function SiteNav({ current }: { current: (typeof ROUTES)[number] }) {
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => { if (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
-  }, [open]);
-  const more = ROUTES.filter((r) => r.more);
-  const active = more.includes(current);
+  useEffect(() => setOpen(false), [current]);
   return (
-    <div className="nav-more" ref={wrap}>
-      <button type="button" className={`nav-more-btn ${active ? 'is-active' : ''}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} data-testid="nav-more">
-        {active ? current.label : 'More'} <span aria-hidden="true">▾</span>
+    <div className={`site-nav ${open ? 'is-open' : ''}`}>
+      <button type="button" className="site-nav-toggle" aria-expanded={open} aria-controls="site-nav-list" onClick={() => setOpen((o) => !o)} data-testid="nav-toggle">
+        <span aria-hidden="true">☰</span> All pages ({ROUTES.length}) <span className="site-nav-current">· {current.label}</span>
       </button>
-      {open && (
-        <div className="nav-more-pop">
-          {more.map((r) => <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined} onClick={() => setOpen(false)}>{r.label}</a>)}
-        </div>
-      )}
+      <nav id="site-nav-list" className="app-nav" aria-label="Demo pages">
+        {GROUPS.map((g) => (
+          <div key={g} className="nav-group" role="group" aria-label={g}>
+            <span className="nav-group-label" aria-hidden="true">{g}</span>
+            {ROUTES.filter((r) => r.group === g).map((r) => (
+              <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>{r.label}</a>
+            ))}
+          </div>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -147,7 +148,7 @@ function EnterpriseBadge() {
 function Shell() {
   const route = useRoute();
   const { name, setTheme, custom } = useTheme();
-  const current = ROUTES.find((r) => r.path === route) ?? ROUTES[0];
+  const current = ROUTES.find((r) => r.path === route) ?? ROUTES.find((r) => r.path === 'trades')!;
   useEffect(() => {
     document.title = `${current.label} · Aurum Grid`;
     trackPage(current.path);
@@ -158,12 +159,6 @@ function Shell() {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <header className="app-header">
         <Brand />
-        <nav className="app-nav" aria-label="Demo pages">
-          {ROUTES.filter((r) => !r.more).map((r) => (
-            <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>{r.label}</a>
-          ))}
-          <NavMore current={current} />
-        </nav>
         <div className="app-header-tools">
           <Field label="Theme:" className="theme-field">
             {(id) => (
@@ -178,6 +173,7 @@ function Shell() {
           <LicenseBadge />
         </div>
       </header>
+      <SiteNav current={current} />
       <div className="gilt-rule" aria-hidden="true"><span /></div>
       <main id="main" tabIndex={-1} className="app-main">
         <current.Component key={current.path} />

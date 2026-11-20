@@ -22,15 +22,12 @@ test('every navigation item loads its page without errors', async ({ page }) => 
   const errors = await collectErrors(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  for (const name of ['Trades', 'Finance', 'Big data', 'Governance', 'AI Studio', 'Get started', 'Pricing']) {
-    await nav.getByRole('link', { name, exact: true }).click();
+  // every page is listed in the header: nothing sits behind a "More" menu
+  for (const name of ['All features', 'Product tour', 'Compatibility', 'Get started', 'Pricing', 'Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio', 'Governance', 'Security', 'Accessibility', 'Themes', 'Usage insights']) {
+    const link = nav.getByRole('link', { name, exact: true });
+    await expect(link).toBeVisible();
+    await link.click();
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('h1')).toBeVisible();
-  }
-  for (const name of ['People', 'Import', 'AI Lab', 'Product tour', 'All features', 'Compatibility', 'Accessibility', 'Security', 'Gantt', 'Themes', 'Usage insights']) {
-    await page.getByTestId('nav-more').click();
-    await page.locator('.nav-more-pop').getByRole('link', { name, exact: true }).click();
-    await expect(page.getByTestId('nav-more')).toContainText(name);
     await expect(page.locator('h1')).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -490,7 +487,9 @@ test('integrated chart window: right-click selected rows, opens over the grid wi
   await expect(dlg.getByRole('button', { name: 'Donut' })).toHaveAttribute('aria-pressed', 'true');
   // the window sits on top of the grid
   const [gb, db] = [await grid.boundingBox(), await dlg.boundingBox()];
-  expect(db!.y).toBeGreaterThanOrEqual(gb!.y - 120);
+  // the window sits over the grid: it overlaps the grid's rows on screen
+  expect(db!.y + db!.height).toBeGreaterThan(gb!.y);
+  expect(db!.y).toBeLessThan(gb!.y + gb!.height);
   expect(db!.x + db!.width / 2).toBeGreaterThan(gb!.x);
   // at least 20 chart types in the gallery, and switching renders them
   expect(await dlg.locator('.agc-ic-type').count()).toBeGreaterThanOrEqual(20);
@@ -527,4 +526,18 @@ test('AI Copilot builds a chart from a plain-English request', async ({ page }) 
   await box.fill('heatmap of notional by desk and region');
   await box.press('Enter');
   await expect(c.locator('.reply-chart[data-chart-type="heatmap"]')).toBeVisible();
+});
+
+test('on phones every page is one tap away under "All pages" @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/trades');
+  const toggle = page.getByTestId('nav-toggle');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toContainText('All pages (18)');
+  await toggle.click();
+  const nav = page.getByRole('navigation', { name: 'Demo pages' });
+  for (const name of ['All features', 'Compatibility', 'Security', 'Usage insights']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  await nav.getByRole('link', { name: 'All features', exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Feature catalog');
+  await expect(nav).toBeHidden();
 });
