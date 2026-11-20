@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased — AG Grid 36.3 parity
+
+Every public AG Grid 36.3.0 grid option, column property, column group property, API method, row node member, column member and event is now in Aurum Grid. That is 1,119 names, and 0 are missing; see `docs/ag-grid-compatibility.md`. Known limits inside these features are listed in `docs/ag-parity-limits.md`.
+
+### Added (parity batches 1–24)
+- **Columns and headers:** column types, groups, Column API, expression strings, header options, auto-size strategies.
+- **Rows:** row node members, row dragging (managed and unmanaged, drop zones, multi-row), pinned rows, sticky group rows.
+- **Grouping, pivot and tree data:**
+  - AG pivot behaviour, subtotals and grand totals;
+  - `treeDataParentIdField` / `treeDataChildrenField`;
+  - group options such as `groupHideParentOfSingleChild`.
+- **Filtering:**
+  - AG quick-filter rules;
+  - filter handlers and component names;
+  - filter buttons;
+  - the advanced filter bar and builder.
+- **Selection and editing:**
+  - the `rowSelection` / `cellSelection` objects;
+  - several cell ranges, fill handle, clipboard options;
+  - validation, undo / redo events.
+- **Server-side row model:** concurrent request limits, block cache, transactions, server-side selection and group-level state.
+- **Export:**
+  - CSV with AG's params;
+  - styled Excel (styles, merges, outlines, tables, page setup, several sheets);
+  - a real PDF writer (`getDataAsPdf`).
+- **Charts:** range, pivot and cross-filter charts with the full chart API (`getChartModels`, `updateChart`, `restoreChart`, `downloadChart`…).
+- **Menus, side bar and status bar:** AG menu item names, tool panels, `showContextMenu`.
+- **Toolbar:** `toolbar` with find, quick filter, group and pivot panel items.
+- **Formulas:** `formulaDataSource`, `refreshFormulas` and custom formula functions.
+- **Find:** find with `searchDetail`, which steps through open detail grids.
+- **Keyboard and focus:** keyboard navigation as in AG Grid.
+- **Events:** 114 events.
+
+### Changed
+- **Tab:** Tab now moves cell by cell, as in AG Grid. `tabNavigation: 'leave'` keeps the old one-Tab exit.
+- **CSV export:** every value is quoted, as in AG Grid. The formula-injection guard stays on; `suppressFormulaEscape` turns it off.
+- **Excel export:** `getDataAsExcel` returns a Blob.
+- **Server-side transactions:** a transaction status is now `'Applied'`.
+
 ## 0.7.0 — 2026-11-15
 
 Every feature on our AG Grid gap list, built into the existing grid. Everything that was there before still works the same way; the unit, timezone and browser suites all pass.
