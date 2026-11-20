@@ -98,7 +98,43 @@ export const ENTERPRISE_VIDEO: SiteVideo = {
   ],
 };
 
-export const VIDEOS: SiteVideo[] = [PROMO_VIDEO, COMMUNITY_VIDEO, ENTERPRISE_VIDEO];
+export const BEYOND_VIDEO: SiteVideo = {
+  id: 'beyond',
+  title: 'What you get beyond AG Grid',
+  summary: 'Side by side with AG Grid Enterprise: the same grid API, plus an MCP server for your data, plain-English control without an AI account, AI Studio, governance, Gantt, import studio and dashboards, all in one licence.',
+  src: `${base}media/aurum-grid-beyond-ag-grid.mp4`,
+  poster: `${base}media/aurum-grid-beyond-ag-grid-poster.jpg`,
+  duration: 75.7,
+  recordedWith: '0.7',
+  audio: 'music',
+  chapters: [
+    { start: 0, title: "Coming from AG Grid?", shows: ["Every option, API method and event: 1,119 of 1,119", "npx @aurum-grid/migrate --write"] },
+    { start: 7.8, title: "What is different", shows: ["Plain-English control: AG Grid AI Toolkit needs your own LLM; Aurum has built-in rules or your own model", "MCP server: AG Grid's helps you write code; Aurum's lets AI assistants query your data", "Dashboards: AG Studio is a separate product; Aurum AI Studio is included", "Gantt: Bryntum Gantt is a separate product; Aurum Gantt is included"] },
+    { start: 18.33, title: "Extras, shown working", shows: ["An MCP server that queries your data", "Ask the grid with no AI account", "Or connect your own model", "AI Studio: reports from a sentence", "Masking, four-eyes approval, audit trail", "Gantt on the same grid", "CSV and Excel import studio", "Dashboards you can rearrange", "Switch from AG Grid with one command"] },
+    { start: 65.1, title: "Price", shows: ["AG Grid Enterprise: from $999 per developer, perpetual, 1 year of updates (ag-grid.com, 20 Nov 2026)", "Aurum Grid Enterprise: $200 per developer per year, all of the above", "30-day free trial: npm install @aurum-grid/enterprise"] },
+  ],
+};
+
+export const EVERY_FEATURE_VIDEO: SiteVideo = {
+  id: 'every-feature',
+  title: 'Every feature',
+  summary: 'All 29 grid features and the apps included with Enterprise, each labelled Free or Enterprise.',
+  src: `${base}media/aurum-grid-every-feature.mp4`,
+  poster: `${base}media/aurum-grid-every-feature-poster.jpg`,
+  duration: 219.0,
+  recordedWith: '0.7',
+  audio: 'music',
+  chapters: [
+    { start: 0.0, title: "Introduction", shows: ["Aurum Grid: every feature, in under four minutes"] },
+    { start: 7.43, title: "Community (free)", shows: ["Filter as you type", "Edit, undo and paste from Excel", "Spreadsheet formulas", "Find, notes and a toolbar", "Every text translated, any theme", "Pinned columns and column groups", "Merge cells with row spanning", "Wrapped text and auto row height", "Right-to-left, built in", "Reorder rows by dragging", "Your own cell components", "50,000 rows, loaded in blocks", "Full keyboard use · WCAG 2.2 AA", "Export to CSV, Excel and PDF"] },
+    { start: 82.53, title: "Enterprise", shows: ["Group and total in one drag", "Subtotals and grand totals", "Pivot tables", "Tree data from paths", "Server-side tree data", "Server-side pivoting", "Live data on 50,000 rows", "1,000,000 rows, grouped on the server", "Cell ranges with live totals", "Excel-style fill handle", "Master / detail rows", "Save and share views", "Chart any selection, any type"] },
+    { start: 153.07, title: "AI in the grid", shows: ["Ask in plain English", "Connect your own AI model", "Let AI assistants query your data"] },
+    { start: 171.53, title: "Apps included with Enterprise", shows: ["AI Studio: reports from a sentence", "Masking, approvals, audit trail", "Gantt on the same grid", "CSV and Excel import studio", "Dashboards you can rearrange", "Ready-made HR and finance dashboards", "Themes: brand, dark, high contrast"] },
+    { start: 211.37, title: "Pricing", shows: ["Community: free, MIT licence", "Enterprise: $200 per developer per year; 30-day free trial; unlimited end users"] },
+  ],
+};
+
+export const VIDEOS: SiteVideo[] = [PROMO_VIDEO, BEYOND_VIDEO, EVERY_FEATURE_VIDEO, COMMUNITY_VIDEO, ENTERPRISE_VIDEO];
 
 /** Short silent clip of a Features example (public/media/clips/<id>.mp4), shown next to its guide. */
 export const FEATURE_CLIPS = new Set(['filtering', 'editing', 'pinning', 'spanning', 'rtl', 'drag', 'infinite', 'a11y', 'formulas', 'find-notes', 'languages', 'grouping', 'pivot', 'ss-tree', 'ss-pivot', 'viewport', 'selection', 'fill', 'master', 'charts', 'ai-commands', 'ai-agent', 'exports', 'group-totals', 'views', 'tree']);
