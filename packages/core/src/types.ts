@@ -763,6 +763,11 @@ export interface ThemeTokens {
   rowHeight: number;
   headerHeight: number;
   radius: number;
+  /**
+   * Up to 8 chart series colours for this theme (CSS colours). Charts use them through --agr-chart-1..8,
+   * so changing the theme recolours open charts. Leave out to get a palette matched to the scheme and accent.
+   */
+  chart?: string[];
 }
 
 export type GridEventType =

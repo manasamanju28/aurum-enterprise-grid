@@ -295,7 +295,8 @@ function SelectionExample() {
 }
 
 /* ---------------- filtering ---------------- */
-const FILTER_DEFAULTS: ColDef<Trade> = { sortable: true, resizable: true, floatingFilter: true };
+// Filters open from each header's funnel icon. No always-visible filter row (floatingFilter stays off).
+const FILTER_DEFAULTS: ColDef<Trade> = { sortable: true, resizable: true };
 const FILTER_COLUMNS: AnyColDef<Trade>[] = [
   { field: 'tradeId', width: 120 }, { field: 'desk', filter: 'text', width: 130 }, { field: 'instrument', width: 140 },
   { field: 'quantity', type: 'numericColumn', filter: 'number', width: 130 }, { field: 'pnl', type: 'numericColumn', filter: 'number', width: 130 },

@@ -580,12 +580,13 @@ grid.setCellNote('T-100003', 'pnl', 'Includes a one-off fee');`,
     tryIt: ['Pick Deutsch, then open a column menu.', 'Open the Desk filter: the multi filter shows rules and a value list in the chosen language.', 'Press Brand theme.'],
   },
   filtering: {
-    summary: 'Text, number and date filters, a floating filter row under the headers, and a quick filter that searches every column.',
+    summary: 'Text, number and date filters that open from each column header\'s funnel icon, an optional filter row under the headers, and a quick filter that searches every column.',
     edition: 'community',
     editionNote: 'The set filter (pick values from a list) needs Enterprise.',
     steps: [
       INSTALL_CORE,
-      CREATE(`  defaultColDef: { sortable: true, floatingFilter: true },
+      CREATE(`  defaultColDef: { sortable: true, filter: true }, // click a header's funnel to filter
+  // optional: floatingFilter: true adds an always-visible filter row under the headers
   columnDefs: [
     { field: 'desk', filter: 'text' },
     { field: 'pnl', filter: 'number' },

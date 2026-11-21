@@ -46,7 +46,14 @@ test('Community edition: Enterprise-only buttons are hidden instead of failing',
   await expect(page.getByRole('menuitem', { name: /Excel/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.goto('/?edition=community#/features?f=filtering');
-  await page.locator('#feature .agr-floating-input').nth(1).fill('FX');
+  // filters open from the header's funnel icon; no always-visible filter row
+  await expect(page.locator('#feature .agr-floating-row')).toHaveCount(0);
+  const desk = page.locator('#feature .agr-header-cell[data-col-id="desk"]');
+  await desk.hover();
+  await desk.locator('.agr-header-filter-btn').click();
+  const popup = page.locator('.agr-filter-popup');
+  await popup.getByRole('checkbox', { name: /Select all/ }).uncheck();
+  await popup.getByRole('checkbox', { name: 'FX', exact: true }).check();
   await expect(page.locator('#feature [role="status"]').first()).not.toContainText('5,000 of');
   expect(errors, errors.join('\n')).toEqual([]);
 });

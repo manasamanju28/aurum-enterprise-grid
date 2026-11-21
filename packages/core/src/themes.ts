@@ -12,6 +12,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#d4af37', accentFg: '#14110a', selectedBg: '#3a3016', rangeBg: 'rgba(212,175,55,0.18)',
     focus: '#f0cf62', danger: '#ff8a7a', success: '#7ed99a', warning: '#f3c053',
     popupBg: '#1a1812', inputBg: '#0f0e0b', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
+    chart: ['#d4af37', '#4fb3a5', '#e0805f', '#74a9e0', '#b394e0', '#a3c25a', '#e08aae', '#a8b0ba'],
   },
   ivory: {
     name: 'ivory', label: 'Ivory (brand light)', scheme: 'light',
@@ -21,6 +22,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#7c5f10', accentFg: '#ffffff', selectedBg: '#efe0b4', rangeBg: 'rgba(138,106,18,0.14)',
     focus: '#7c5f10', danger: '#b42318', success: '#1b713e', warning: '#8a5a00',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
+    chart: ['#8a6a12', '#1f7a70', '#b5532f', '#2f5f9e', '#6f4c9b', '#5b7a1f', '#a63d6b', '#6b6558'],
   },
   light: {
     name: 'light', label: 'Light', scheme: 'light',
@@ -30,6 +32,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#2457c5', accentFg: '#ffffff', selectedBg: '#dce7fb', rangeBg: 'rgba(36,87,197,0.12)',
     focus: '#2457c5', danger: '#b42318', success: '#187633', warning: '#9a6700',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
+    chart: ['#2457c5', '#0f9488', '#e0672c', '#7c4fe0', '#cc3d8f', '#1f8f4d', '#b98900', '#5b6676'],
   },
   dark: {
     name: 'dark', label: 'Dark', scheme: 'dark',
@@ -39,6 +42,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#6ea8fe', accentFg: '#0b1220', selectedBg: '#21324d', rangeBg: 'rgba(110,168,254,0.18)',
     focus: '#8fbcff', danger: '#ff7b72', success: '#56d364', warning: '#e3b341',
     popupBg: '#1f242c', inputBg: '#12151a', font: SANS, fontSize: 13, rowHeight: 34, headerHeight: 40, radius: 6,
+    chart: ['#6ea8fe', '#3dd6b6', '#ff9f6e', '#b69cff', '#ff7eb6', '#7ee081', '#ffd166', '#a3b1c2'],
   },
   material: {
     name: 'material', label: 'Material', scheme: 'light',
@@ -48,6 +52,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#6a1b9a', accentFg: '#ffffff', selectedBg: '#ede7f6', rangeBg: 'rgba(106,27,154,0.12)',
     focus: '#6a1b9a', danger: '#c62828', success: '#2c7730', warning: '#8d5b00',
     popupBg: '#ffffff', inputBg: '#ffffff', font: `Roboto, ${SANS}`, fontSize: 13, rowHeight: 42, headerHeight: 48, radius: 4,
+    chart: ['#6a1b9a', '#00897b', '#ef6c00', '#1e88e5', '#c2185b', '#43a047', '#f9a825', '#546e7a'],
   },
   fluent: {
     name: 'fluent', label: 'Fluent', scheme: 'light',
@@ -57,6 +62,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#0f6aba', accentFg: '#ffffff', selectedBg: '#deecf9', rangeBg: 'rgba(15,108,189,0.12)',
     focus: '#0f6aba', danger: '#a4262c', success: '#107a10', warning: '#8a5300',
     popupBg: '#ffffff', inputBg: '#ffffff', font: `"Segoe UI Variable", "Segoe UI", ${SANS}`, fontSize: 13, rowHeight: 36, headerHeight: 42, radius: 4,
+    chart: ['#0f6aba', '#038387', '#ca5010', '#8764b8', '#c239b3', '#498205', '#986f0b', '#69797e'],
   },
   bootstrap: {
     name: 'bootstrap', label: 'Bootstrap', scheme: 'light',
@@ -66,6 +72,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#025add', accentFg: '#ffffff', selectedBg: '#cfe2ff', rangeBg: 'rgba(13,110,253,0.12)',
     focus: '#0a58ca', danger: '#b02a37', success: '#146c43', warning: '#8a6100',
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 14, rowHeight: 38, headerHeight: 42, radius: 6,
+    chart: ['#025add', '#198754', '#fd7e14', '#6f42c1', '#d63384', '#20a988', '#c79100', '#6c757d'],
   },
   'high-contrast': {
     name: 'high-contrast', label: 'High contrast', scheme: 'dark',
@@ -75,6 +82,7 @@ export const THEMES: Record<string, ThemeTokens> = {
     accent: '#ffff00', accentFg: '#000000', selectedBg: '#00366b', rangeBg: 'rgba(0,255,255,0.25)',
     focus: '#00ffff', danger: '#ff7373', success: '#5cff5c', warning: '#ffd400',
     popupBg: '#000000', inputBg: '#000000', font: SANS, fontSize: 14, rowHeight: 38, headerHeight: 42, radius: 0,
+    chart: ['#ffff00', '#00ffff', '#ff8c00', '#7cff7c', '#ff7cff', '#ffffff', '#8ab4ff', '#ffb3b3'],
   },
 };
 
@@ -100,9 +108,23 @@ const VAR_MAP: Array<[keyof ThemeTokens, string, 'px' | '']> = [
 ];
 
 /** CSS custom properties for a theme — the single source of truth for live theme values. */
+const SCHEME_CHART = {
+  light: ['#2457c5', '#0f9488', '#e0672c', '#7c4fe0', '#cc3d8f', '#1f8f4d', '#b98900', '#5b6676'],
+  dark: ['#6ea8fe', '#3dd6b6', '#ff9f6e', '#b69cff', '#ff7eb6', '#7ee081', '#ffd166', '#a3b1c2'],
+};
+
+/** The theme's chart colours: its own palette, or one matched to its scheme that starts with its accent. */
+export function chartPaletteFor(t: ThemeTokens): string[] {
+  const own = Array.isArray(t.chart) ? t.chart.filter((c) => typeof c === 'string' && c.trim()) : [];
+  const base = SCHEME_CHART[t.scheme === 'dark' ? 'dark' : 'light'];
+  if (own.length) return Array.from({ length: 8 }, (_, i) => own[i] ?? base[i]);
+  return [t.accent, ...base.filter((c) => c.toLowerCase() !== String(t.accent).toLowerCase())].slice(0, 8);
+}
+
 export function themeToCssVars(t: ThemeTokens): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v, unit] of VAR_MAP) out[v] = `${t[k]}${unit}`;
+  chartPaletteFor(t).forEach((c, i) => (out[`--agr-chart-${i + 1}`] = c));
   return out;
 }
 

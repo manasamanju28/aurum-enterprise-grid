@@ -15,7 +15,7 @@ export type { LazyRowModel, ServerSideHost, ServerSideModel, ServerSideModelFact
 export { ModuleRegistry, hasEnterpriseFeature, ENTERPRISE_FEATURES } from './modules.js';
 export type { GridModule, EnterpriseFeature } from './modules.js';
 export {
-  THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast,
+  THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, chartPaletteFor, readThemeVars, auditThemeContrast,
   createTheme, isGridTheme, themeParamsToTokens, themeAurum, themeIvory, themeLight, themeDark, themeMaterial, themeFluent,
   themeBootstrap, themeHighContrast, themeQuartz, themeAlpine, themeBalham,
   createPart, colorSchemeLight, colorSchemeLightWarm, colorSchemeLightCold, colorSchemeDark, colorSchemeDarkWarm, colorSchemeDarkBlue, colorSchemeVariable,

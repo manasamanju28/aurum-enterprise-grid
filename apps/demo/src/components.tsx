@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react';
 import { AurumGrid, type AurumGridRef } from '@aurum-grid/react';
 import { createChart, createChartStudio, createSparkline, CHART_TYPES, type Chart, type ChartOptions, type ChartType, type ChartStudio, type StudioTool } from '@aurum-grid/charts';
 import { downloadBlob } from '@aurum-grid/core';
@@ -279,7 +279,9 @@ export function GridView<T>({ height = 520, onReady, persistLayout = true, ...op
       offs.forEach((off) => off());
     };
   }, [layoutKey, columnsSig]);
-  return <AurumGrid<T> ref={ref} {...options} initialState={initialState} theme={tokens} height={height} />;
+  // every grid on the website can be filtered from its headers' funnel icons, unless a page turns it off
+  const defaultColDef = useMemo(() => ({ filter: true, ...options.defaultColDef }), [options.defaultColDef]);
+  return <AurumGrid<T> ref={ref} {...options} defaultColDef={defaultColDef} initialState={initialState} theme={tokens} height={height} />;
 }
 
 /** A chart with the full studio toolbar (Chart: type, Customize, Show data, SVG, PNG, Explain, Trend, Forecast, Highlights, Best fit). */

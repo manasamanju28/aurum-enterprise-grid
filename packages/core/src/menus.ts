@@ -43,15 +43,31 @@ export class PopupManager {
     const el = h('div', { class: `agr-popup ${opts.className ?? ''}`, role: opts.role ?? 'dialog', 'aria-label': opts.label ?? 'Menu', tabindex: '-1' }, [content]);
     this.host.append(el);
     const place = () => {
-      const r = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, top: anchor.y, right: anchor.x };
+      const a = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, top: anchor.y, right: anchor.x };
+      // a button inside a column header opens below/above the whole header row, never on top of it
+      const cell = anchor instanceof HTMLElement ? anchor.closest<HTMLElement>('.agr-header-cell, .agr-floating-cell') : null;
+      const v = cell ? cell.getBoundingClientRect() : a;
+      el.style.maxHeight = '';
       const pw = el.offsetWidth || 260;
-      const ph = el.offsetHeight || 200;
+      let ph = el.offsetHeight || 200;
       const vh = globalThis.innerHeight || 768;
-      let y = r.bottom + 4;
-      if (y + ph > vh - 8 && r.top - ph - 4 > 8) y = r.top - ph - 4;
-      const p = clampToViewport(r.left, y, pw, ph);
+      const gap = 4;
+      const below = vh - v.bottom - gap - 8;
+      const above = v.top - gap - 8;
+      let y: number;
+      if (ph <= below) y = v.bottom + gap;
+      else if (ph <= above) y = v.top - gap - ph;
+      else {
+        // fits on neither side: use the roomier side and scroll inside the popup
+        const room = Math.max(below, above, 160);
+        el.style.maxHeight = `${Math.floor(room)}px`;
+        el.style.overflowY = 'auto';
+        ph = Math.min(ph, room);
+        y = below >= above ? v.bottom + gap : v.top - gap - ph;
+      }
+      const p = clampToViewport(cell ? Math.max(v.left, a.left - 24) : a.left, y, pw, ph);
       el.style.left = `${Math.round(p.x)}px`;
-      el.style.top = `${Math.round(p.y)}px`;
+      el.style.top = `${Math.round(Math.max(8, y))}px`;
     };
     place();
     const onDown = (e: PointerEvent) => {
@@ -64,14 +80,28 @@ export class PopupManager {
       }
     };
     const onResize = () => this.close();
+    // the page or grid scrolled: follow the anchor (or close once it has scrolled out of view)
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && el.contains(e.target)) return;
+      if (anchor instanceof HTMLElement) {
+        const r = anchor.getBoundingClientRect();
+        if (!anchor.isConnected || r.bottom < 0 || r.top > (globalThis.innerHeight || 768)) {
+          this.close();
+          return;
+        }
+      }
+      place();
+    };
     document.addEventListener('pointerdown', onDown, true);
     el.addEventListener('keydown', onKey);
     globalThis.addEventListener?.('resize', onResize);
+    globalThis.addEventListener?.('scroll', onScroll, true);
     const restore = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
     this.cleanup = [
       () => document.removeEventListener('pointerdown', onDown, true),
       () => el.removeEventListener('keydown', onKey),
       () => globalThis.removeEventListener?.('resize', onResize),
+      () => globalThis.removeEventListener?.('scroll', onScroll, true),
     ];
     const handle: PopupHandle = {
       el,

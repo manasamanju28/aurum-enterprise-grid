@@ -1,14 +1,15 @@
 import { createGrid } from '@aurum-grid/core';
 import { makeTrades } from './data.js';
 
-// Text, number and date filters with a floating filter row under the headers (all free in Community).
+// Text, number and date filters, opened from each column header's funnel icon (all free in Community).
+// Want an always-visible filter row under the headers instead? Add floatingFilter: true to defaultColDef.
 // Enterprise adds the set filter (pick values from a list): filter: 'set' after registerEnterprise().
 export default function example(container, { theme, log }) {
   const grid = createGrid(container, {
     theme,
     autoSizeStrategy: { type: 'fitGridWidth' },
     rowData: makeTrades(5000, 15),
-    defaultColDef: { sortable: true, resizable: true, floatingFilter: true },
+    defaultColDef: { sortable: true, resizable: true, filter: true },
     columnDefs: [
       { field: 'tradeId' },
       { field: 'desk', filter: 'text' },

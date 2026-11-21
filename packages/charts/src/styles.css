@@ -1,7 +1,8 @@
 /* Aurum Grid Charts. Colours derive from the shared --agr-* theme tokens. */
 .agc-root {
-  --agc-1: #d4a72c; --agc-2: #3aa597; --agc-3: #e0704f; --agc-4: #5b8fd9;
-  --agc-5: #9b77d1; --agc-6: #8fae3c; --agc-7: #d4628f; --agc-8: #7d8b99;
+  /* series colours follow the grid theme (--agr-chart-1..8 from the theme tokens) */
+  --agc-1: var(--agr-chart-1, #d4a72c); --agc-2: var(--agr-chart-2, #3aa597); --agc-3: var(--agr-chart-3, #e0704f); --agc-4: var(--agr-chart-4, #5b8fd9);
+  --agc-5: var(--agr-chart-5, #9b77d1); --agc-6: var(--agr-chart-6, #8fae3c); --agc-7: var(--agr-chart-7, #d4628f); --agc-8: var(--agr-chart-8, #7d8b99);
   position: relative;
   display: flex;
   flex-direction: column;
