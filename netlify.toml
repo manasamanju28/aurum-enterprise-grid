@@ -11,7 +11,7 @@
 # After changing one, trigger a redeploy (Deploys → Trigger deploy).
 
 [build]
-  command = "corepack enable && pnpm install --frozen-lockfile && pnpm --filter ./apps/demo exec vite build"
+  command = "corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=./apps/demo..."
   publish = "apps/demo/dist"
 
 [build.environment]
