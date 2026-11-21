@@ -626,3 +626,15 @@
 .agr-toolbar-separator { width: 1px; align-self: stretch; background: var(--agr-border); margin: 0 2px; }
 .agr-toolbar-input { min-width: 160px; }
 .agr-toolbar-slot .agr-group-panel, .agr-toolbar-slot .agr-pivot-panel { border: 0; padding: 0; background: transparent; }
+
+/* agAnimateShowChangeCellRenderer / agAnimateSlideCellRenderer */
+.agr-value-change-delta { font-size: 0.9em; animation: agr-fade-delta 2.5s ease-in forwards; }
+.agr-value-change-delta-up { color: var(--agr-success); }
+.agr-value-change-delta-down { color: var(--agr-danger); }
+@keyframes agr-fade-delta { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.agr-animate-slide { position: relative; display: inline-block; overflow: hidden; vertical-align: top; }
+.agr-value-slide-out { position: absolute; inset: 0 auto auto 0; animation: agr-slide-out 0.6s ease-out forwards; opacity: 0.5; }
+.agr-value-slide-current { display: inline-block; animation: agr-slide-in 0.6s ease-out; }
+@keyframes agr-slide-out { to { transform: translateX(-120%); opacity: 0; } }
+@keyframes agr-slide-in { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .agr-value-change-delta, .agr-value-slide-out, .agr-value-slide-current { animation: none; } .agr-value-slide-out { display: none; } }

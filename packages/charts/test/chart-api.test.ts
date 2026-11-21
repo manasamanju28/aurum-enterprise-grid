@@ -44,7 +44,7 @@ describe('createRangeChart', () => {
     expect(box.contains(ref.chartElement)).toBe(true);
     expect(events).toEqual([{ type: 'created', chartId: ref.chartId }]);
     const [model] = grid.getChartModels!();
-    expect(model).toMatchObject({ modelType: 'range', chartId: ref.chartId, chartType: 'column', cellRange: { rowStartIndex: 0, rowEndIndex: 3, columns: ['desk', 'pnl'] }, aggFunc: 'sum', unlinkChart: false });
+    expect(model).toMatchObject({ modelType: 'range', chartId: ref.chartId, chartType: 'groupedColumn', cellRange: { rowStartIndex: 0, rowEndIndex: 3, columns: ['desk', 'pnl'] }, aggFunc: 'sum', unlinkChart: false });
     expect(grid.getChartRef!(ref.chartId)!.chartId).toBe(ref.chartId);
     ref.destroyChart();
     expect(grid.getChartModels!()).toEqual([]);

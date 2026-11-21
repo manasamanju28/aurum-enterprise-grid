@@ -83,6 +83,13 @@ describe('CSV export (AG Grid params)', () => {
     expect(lines(grid.getDataAsCsv({ onlySelectedAllPages: true }))).toEqual(['Id', '3']);
     expect(lines(grid.getDataAsCsv({ exportedRows: 'all' }))).toEqual(['Id', '1', '2', '3']);
   });
+  it("exportedRows 'all' with row grouping groups every row, filtered out or not; the grid keeps its filter", () => {
+    make({ columnDefs: [{ field: 'region', rowGroup: true, hide: true }, { field: 'desk' }, { field: 'pnl', aggFunc: 'sum' }], groupDefaultExpanded: -1, defaultCsvExportParams: { suppressQuotes: true } });
+    grid.setFilterModel({ desk: { filterType: 'text', type: 'equals', filter: 'FX' } });
+    expect(lines(grid.getDataAsCsv({ exportedRows: 'all' }))).toEqual(['Group,Desk,Pnl', ' -> EMEA,,60', ',FX,100', ',Rates,-40', ' -> APAC,,70', ',FX,70']);
+    expect(lines(grid.getDataAsCsv())).toEqual(['Group,Desk,Pnl', ' -> EMEA,,100', ',FX,100', ' -> APAC,,70', ',FX,70']);
+    expect(grid.getDisplayedRowCount()).toBe(4);
+  });
   it('fileName as a function', () => {
     make();
     expect(grid.exportFileName(({ context }) => `x-${context}.csv`, 'd')).toBe('x-undefined.csv');

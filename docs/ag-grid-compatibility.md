@@ -28,20 +28,23 @@ An item stays "missing" if it is typed but not working yet (`docs/ag-parity-pend
 
 ## Known limits inside covered features
 
-Some covered names do not yet do everything AG Grid does. Each one is listed in [`ag-parity-limits.md`](ag-parity-limits.md). In short:
+The few places where a covered name doesn't yet do everything AG Grid does are listed in [`ag-parity-limits.md`](ag-parity-limits.md). In short:
 
-- **PDF export:**
-  - standard PDF fonts and WinAnsi text only;
-  - no custom fonts and no images.
-- **Excel export:** no images (`addImageToCell`).
-- **Integrated charts:**
-  - no combination charts;
-  - no range highlighting;
-  - theme overrides are partial;
-  - PNG images are ready only after the chart has drawn;
-  - chart `aggFunc` takes names only.
-- **`exportedRows: 'all'` with grouping** exports the filtered rows.
-- **Managed row dragging with tree data** needs `treeDataParentIdField` or `treeDataChildrenField` (not `getDataPath`).
+- **PDF export:** scripts that need full OpenType shaping are drawn letter by letter, without their joined forms or re-ordering. That covers Devanagari, Kannada, Tamil and Thai. Arabic letters are joined, and right-to-left text is put in reading order.
+- **PDF export:** fonts must be TrueType (`.ttf`); `.otf` fonts with CFF outlines are not accepted.
+- **Chart images:** a PNG of a chart is ready a moment after the chart draws, because browsers can't turn a chart into a PNG instantly. SVG is ready at once, and `downloadChart` always waits.
+- **Tree data:** managed row dragging with `getDataPath` needs the Aurum Grid option `setDataPath`, so the grid can write the new paths into your data.
+
+## Extras that AG Grid does not have
+
+- **Explain this number** (`explainCell`, `showCellExplanation`): for any total, subtotal, pivot cell or formula, it shows the rows or cells that went in, largest first, with a check that they add up.
+- **Compare with a snapshot** (`compareWith`, `getComparisonCsv`, `clearComparison`): reconciles the grid against earlier data. Changed cells, new rows and removed rows are marked, counted in the status bar and can be exported.
+- **AI and governance:**
+  - an MCP server that queries the grid's data;
+  - plain-English commands with no AI account;
+  - AI Studio;
+  - governance: masking, four-eyes approval and an audit trail that can't be secretly edited.
+- **Included apps:** Gantt and an import studio, in the same licence.
 
 ## Behaviour differences to know about
 

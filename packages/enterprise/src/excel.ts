@@ -371,8 +371,25 @@ export interface ExcelRow {
 
 export interface ExcelHeaderFooterContent {
   value: string;
+  /** The picture for &[Picture] in value. Sizes are pixels. */
+  image?: { id: string; base64: string; imageType: 'jpg' | 'png' | 'gif'; altText?: string; width: number; height: number; recolor?: 'Grayscale' | 'Black & White' | 'Washout'; brightness?: number; contrast?: number };
   position?: 'Left' | 'Center' | 'Right';
   font?: { bold?: boolean; italic?: boolean; underline?: 'Single' | 'Double'; strikeThrough?: boolean; fontName?: string; size?: number; color?: string };
+}
+
+/** AG Grid ExcelImage. position.row / column are 1-based and default to the cell. Sizes are pixels. */
+export interface ExcelImage {
+  id: string;
+  base64: string;
+  imageType: 'jpg' | 'png' | 'gif';
+  altText?: string;
+  fitCell?: boolean;
+  transparency?: number;
+  rotation?: number;
+  recolor?: 'Grayscale' | 'Sepia' | 'Washout';
+  width?: number;
+  height?: number;
+  position?: { row?: number; rowSpan?: number; column?: number; colSpan?: number; offsetX?: number; offsetY?: number };
 }
 
 /** AG Grid ExcelExportParams. */
@@ -395,6 +412,8 @@ export interface ExcelExportParams extends BaseExportParams {
   margins?: { top?: number; right?: number; bottom?: number; left?: number; header?: number; footer?: number };
   pageSetup?: { orientation?: 'Portrait' | 'Landscape'; pageSize?: string };
   headerFooterConfig?: { all?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] }; first?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] }; even?: { header?: ExcelHeaderFooterContent[]; footer?: ExcelHeaderFooterContent[] } };
+  /** An image for a body cell (AG Grid addImageToCell); rowIndex is the 1-based sheet row. */
+  addImageToCell?: (rowIndex: number, column: Column, value: string) => { image: ExcelImage; value?: string } | undefined;
   /** Don't group rows into an outline (row groups). */
   suppressRowOutline?: boolean;
   /** Don't outline the columns shown only when their group is open. */
@@ -481,6 +500,7 @@ export const ExcelExportModule: GridModule = {
           rows.push({ cells, height: er.height, outlineLevel: er.outlineLevel, collapsed: er.collapsed, hidden: er.hidden });
         }
       };
+      const images: NonNullable<XSheet['images']> = [];
       let headerRows = 0;
       let bodyStart = -1;
       let headerRowIndex = -1;
@@ -514,8 +534,18 @@ export const ExcelExportModule: GridModule = {
         const node = row.node!;
         if (bodyStart < 0) bodyStart = rows.length;
         const rowIndex = rows.length;
-        const cells: XCell[] = row.cells.map((c) => {
+        const cells: XCell[] = row.cells.map((c, ci) => {
           const col = c.column!;
+          if (p.addImageToCell) {
+            const res = p.addImageToCell(rowIndex + 1, col, c.text);
+            if (res?.image) {
+              const im = res.image;
+              const pos = im.position ?? {};
+              images.push({ id: im.id, base64: im.base64, imageType: im.imageType, altText: im.altText, fitCell: im.fitCell, transparency: im.transparency, rotation: im.rotation, recolor: im.recolor, width: im.width, height: im.height,
+                row: (pos.row ?? rowIndex + 1) - 1, col: (pos.column ?? ci + 1) - 1, rowSpan: pos.rowSpan, colSpan: pos.colSpan, offsetX: pos.offsetX, offsetY: pos.offsetY });
+              return { type: 'String', value: res.value ?? '', style: styleFor(['cell']) };
+            }
+          }
           const cp = { value: c.value, data: node.data, node, colDef: col.colDef, column: col, rowIndex: node.rowIndex ?? rowIndex, ...ctx };
           const ids = ['cell', ...classList(typeof col.colDef.cellClass === 'function' ? (col.colDef.cellClass as (p: unknown) => unknown)(cp) : col.colDef.cellClass)];
           for (const [name, fn] of Object.entries(col.colDef.cellClassRules ?? {})) {
@@ -584,7 +614,7 @@ export const ExcelExportModule: GridModule = {
       const columnOutline = p.suppressColumnOutline ? undefined : cols.map((c) => (c.colDef.columnGroupShow === 'open' ? 1 : 0));
       return {
         name, rows, widths, freezeRows, freezeColumns, table, columnOutline, fontSize: p.fontSize,
-        margins: p.margins, pageSetup: p.pageSetup, headerFooter: p.headerFooterConfig as XSheet['headerFooter'], rightToLeft: !!grid.options.enableRtl,
+        margins: p.margins, pageSetup: p.pageSetup, headerFooter: p.headerFooterConfig as XSheet['headerFooter'], rightToLeft: !!grid.options.enableRtl, images: images.length ? images : undefined,
       };
     };
     const build = (p: ExcelExportParams) => buildStyledXlsx([sheetFor(p)], { author: p.author, fontSize: p.fontSize });

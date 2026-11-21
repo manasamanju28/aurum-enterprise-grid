@@ -332,6 +332,26 @@ function FilteringExample() {
 }
 
 /* ---------------- exports ---------------- */
+/** A PDF with your own TrueType font (any script, including Arabic right-to-left) and a logo in the header. */
+async function exportWorldPdf(api: Grid<Trade>) {
+  const base = import.meta.env.BASE_URL ?? '/';
+  const [font, logo] = await Promise.all([
+    fetch(`${base}fonts/DejaVuSans.ttf`).then((r) => r.arrayBuffer()),
+    fetch(`${base}favicon.png`).then((r) => r.blob()).then((b) => new Promise<string>((ok) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(String(fr.result));
+      fr.readAsDataURL(b);
+    })),
+  ]);
+  api.exportDataAsPdf({
+    fileName: 'trades-world.pdf',
+    fonts: [{ family: 'DejaVu Sans', faces: [{ data: font }] }],
+    defaultCellStyle: { fontFamily: 'DejaVu Sans' },
+    documentTitle: 'Trades · Geschäfte · Сделки · Συναλλαγές · الصفقات',
+    headerFooterConfig: { all: { header: [{ value: 'Aurum Grid', image: { id: 'logo', base64: logo, imageType: 'png', height: 14 } }], footer: [{ value: 'Page &[Page] of &[Pages]', position: 'Right' }] } },
+  } as never);
+}
+
 function ExportExample() {
   const rows = useMemo(() => makeTrades(25, 16), []);
   const [api, setApi] = useState<Grid<Trade> | null>(null);
@@ -353,6 +373,9 @@ function ExportExample() {
           <Btn onClick={() => api.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
         )}
         <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ documentTitle: 'Trades', fileName: 'trades.pdf' })}>Download PDF</Btn>
+        {typeof api?.exportDataAsPdf === 'function' && (
+          <Btn onClick={() => void exportWorldPdf(api)}>PDF in any language, with a logo<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+        )}
       </>
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
       <div className="cols-2">
@@ -652,6 +675,22 @@ function LanguagesExample() {
   );
 }
 
+function ExplainExample() {
+  return (
+    <Example title="Explain this number" note={<>Right-click any subtotal, grand total, pivot cell or formula and choose <b>Explain this number</b>: the rows that went in, largest first, with a check that they add up. Click a row in the panel to go to it. Not in AG Grid.</>}>
+      <RunExample id="explain" height={480} />
+    </Example>
+  );
+}
+
+function CompareExample() {
+  return (
+    <Example title="Compare with a snapshot" note={<>Reconcile today's rows with yesterday's file: changed cells are amber (hover for the old value), new rows green, removed rows struck through at the bottom, and the status bar counts the changes. <code>grid.getComparisonCsv()</code> gives the differences as a file. Not in AG Grid.</>}>
+      <RunExample id="compare" height={480} />
+    </Example>
+  );
+}
+
 const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
   { id: 'ai-commands', label: 'Ask the grid (AI)', C: AiCommandsExample, group: 'AI & integrations' },
   { id: 'ai-agent', label: 'AI agent with your own model', C: AiAgentExample, group: 'AI & integrations' },
@@ -668,6 +707,8 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
   { id: 'charts', label: 'Integrated charts', C: ChartsExample, group: 'Analysis' },
   { id: 'formulas', label: 'Formulas & calculated columns', C: FormulaExample, group: 'Analysis' },
   { id: 'group-totals', label: 'Subtotals & group layouts', C: GroupTotalsExample, group: 'Analysis' },
+  { id: 'explain', label: 'Explain this number', C: ExplainExample, group: 'Analysis' },
+  { id: 'compare', label: 'Compare with a snapshot', C: CompareExample, group: 'Analysis' },
   { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
   { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
   { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },

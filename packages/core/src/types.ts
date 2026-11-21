@@ -1305,6 +1305,11 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
 
   treeData?: boolean;
   getDataPath?: (data: T) => string[];
+  /**
+   * Aurum Grid extra: with getDataPath, lets managed row dragging rearrange the tree. Called with each moved row's data
+   * and its new path (the row and everything under it); store the path where getDataPath reads it.
+   */
+  setDataPath?: (data: T, path: string[]) => void;
   groupDefaultExpanded?: number;
   autoGroupColumnDef?: ColDef<T>;
   /**

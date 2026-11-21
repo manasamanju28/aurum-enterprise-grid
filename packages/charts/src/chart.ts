@@ -45,9 +45,12 @@ export const PALETTES: Record<string, string[] | null> = {
   mono: ['#3b3b3b', '#5a5a5a', '#787878', '#969696', '#b4b4b4', '#2a2a2a', '#d2d2d2', '#4a4a4a'],
 };
 
+export type ComboSeriesType = 'column' | 'stackedColumn' | 'line' | 'area' | 'stackedArea';
 export interface SeriesDef {
   key: string;
   name?: string;
+  /** Combination charts: how this series is drawn (default: the first as columns, the rest as lines). */
+  chartType?: ComboSeriesType;
   /** CSS colour; defaults to the theme palette (--agc-1..8). */
   color?: string;
 }
@@ -543,6 +546,22 @@ export class Chart {
     const primaryIdx = series.map((s, i) => (secondaryKeys.has(s.key) ? -1 : i)).filter((i) => i >= 0);
     const secondaryIdx = series.map((s, i) => (secondaryKeys.has(s.key) ? i : -1)).filter((i) => i >= 0);
     const stacks = stacked ? stack(values) : null;
+    // combination charts: each series its own type; stacked columns / areas stack within their own kind
+    const comboType = (sd: SeriesDef, i: number): ComboSeriesType => sd.chartType ?? (i === 0 ? 'column' : 'line');
+    const comboStacks = new Map<string, Array<[number, number]>>();
+    if (type === 'combo') {
+      for (const kind of ['stackedColumn', 'stackedArea'] as const) {
+        const pos = categories.map(() => 0);
+        const neg = categories.map(() => 0);
+        series.forEach((sd, i) => {
+          if (comboType(sd, i) !== kind || secondaryKeys.has(sd.key)) return;
+          comboStacks.set(sd.key, values[i].map((v, c) => {
+            if (v >= 0) return [pos[c], (pos[c] += v)];
+            return [neg[c], (neg[c] += v)];
+          }));
+        });
+      }
+    }
     const canProject = !horizontal && !stacked && !wf && ['line', 'area', 'column', 'combo'].includes(type);
     const nActual = categories.length;
     // smart overlays
@@ -565,6 +584,7 @@ export class Chart {
       }
     } else {
       const all = primaryIdx.flatMap((i) => values[i]);
+      for (const st of comboStacks.values()) for (const [a, b] of st) all.push(a, b);
       lo = all.length ? Math.min(...all) : 0;
       hi = all.length ? Math.max(...all) : 1;
       for (const p of fc) {
@@ -666,15 +686,24 @@ export class Chart {
     }
     const isLineType = type === 'line' || type === 'area' || type === 'stackedArea' || type === 'normalizedArea';
     const isAreaType = type === 'area' || type === 'stackedArea' || type === 'normalizedArea';
-    const barSeries = type === 'combo' ? primaryIdx.slice(0, 1).map((i) => series[i]) : isLineType ? [] : primaryIdx.map((i) => series[i]);
-    const lineSeries = type === 'combo'
-      ? series.filter((s) => !barSeries.includes(s))
+    const isCombo = type === 'combo';
+    const barSeries = isCombo
+      ? series.filter((sd, i) => comboType(sd, i) === 'column' || comboType(sd, i) === 'stackedColumn')
+      : isLineType ? [] : primaryIdx.map((i) => series[i]);
+    const lineSeries = isCombo
+      ? series.filter((sd) => !barSeries.includes(sd))
       : isLineType ? series : secondaryIdx.map((i) => series[i]);
-    const nb = stacked ? 1 : Math.max(1, barSeries.length);
+    // combo: one slot per grouped column series, plus one shared slot for the stacked ones
+    const comboGrouped = isCombo ? barSeries.filter((sd) => !comboStacks.has(sd.key)) : [];
+    const comboHasStack = isCombo && barSeries.some((sd) => comboStacks.has(sd.key));
+    const nb = stacked ? 1 : isCombo ? Math.max(1, comboGrouped.length + (comboHasStack ? 1 : 0)) : Math.max(1, barSeries.length);
     const inner = Math.max(1, bandLen - pad * 2);
     const bw = inner / nb;
     barSeries.forEach((s, si) => {
       const idx = series.indexOf(s);
+      const cst = comboStacks.get(s.key);
+      const bScale = isCombo && secondaryKeys.has(s.key) ? sScale : vScale;
+      const slot = isCombo ? (cst ? comboGrouped.length : comboGrouped.indexOf(s)) : si;
       values[idx].forEach((v, ci) => {
         const c = categories[ci];
         let a: number;
@@ -682,11 +711,14 @@ export class Chart {
         if (stacks) {
           a = vScale(stacks[idx][ci][0]);
           b = vScale(stacks[idx][ci][1]);
+        } else if (cst) {
+          a = bScale(cst[ci][0]);
+          b = bScale(cst[ci][1]);
         } else {
-          a = vScale(0 < vMin ? vMin : 0);
-          b = vScale(v);
+          a = bScale(bScale === sScale ? Math.max(sMin, 0) : 0 < vMin ? vMin : 0);
+          b = bScale(v);
         }
-        const off = catPos(ci) + pad + (stacked ? 0 : si * bw);
+        const off = catPos(ci) + pad + (stacked ? 0 : slot * bw);
         const thickness = Math.max(1, (stacked ? inner : bw) - (nb > 1 && !stacked ? 2 : 0));
         const rect = horizontal
           ? svg('rect', { x: Math.min(a, b), y: off, width: Math.max(1, Math.abs(b - a)), height: thickness, rx: 2 }, g)
@@ -705,16 +737,17 @@ export class Chart {
       const idx = series.indexOf(s);
       const onSecondary = secondaryKeys.has(s.key);
       const scale = onSecondary ? sScale : vScale;
-      const stackTop = stacks && isAreaType ? stacks[idx] : null;
+      const comboArea = isCombo && (comboType(s, idx) === 'area' || comboType(s, idx) === 'stackedArea');
+      const stackTop = stacks && isAreaType ? stacks[idx] : comboStacks.get(s.key) && comboArea ? comboStacks.get(s.key)! : null;
       const pts = values[idx].map((v, ci) => [mid(ci), stackTop ? vScale(stackTop[ci][1]) : scale(v)] as [number, number]);
       lineSeriesPts.push({ s, pts });
       const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-      if (isAreaType && !onSecondary) {
+      if ((isAreaType || comboArea) && (!onSecondary || comboArea)) {
         let closing: string;
         if (stackTop) {
           closing = pts.map((p, i) => [p[0], vScale(stackTop[i][0])]).reverse().map((p) => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('') + 'Z';
         } else {
-          const base = vScale(Math.max(vMin, 0));
+          const base = onSecondary ? sScale(Math.max(sMin, 0)) : vScale(Math.max(vMin, 0));
           closing = `L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`;
         }
         const area = svg('path', { d: `${d}${closing}`, class: `agc-area ${stackTop ? 'agc-area-stacked' : ''}` }, g);

@@ -56,14 +56,13 @@ const MATRIX: Array<{ area: string; feature: string; level: Level; note: string 
   { area: 'Row models', feature: 'Viewport', level: 'yes', note: "rowModelType: 'viewport' with viewportDatasource { init, setViewportRange, destroy }" },
   { area: 'API', feature: 'Grid API, events, column and row node methods', level: 'yes', note: 'Same names: api.setGridOption, getRowNode, node.setSelected, node.setDataValue, node.setData, node.setRowHeight, applyTransaction, addEventListener…' },
   { area: 'Data', feature: 'Row grouping and aggregation', level: 'yes', note: "rowGroup, aggFunc, groupDefaultExpanded, groupTotalRow ('bottom' subtotals), grandTotalRow, groupDisplayType ('singleColumn' | 'multipleColumns' | 'groupRows'), groupHideOpenParents" },
-  { area: 'Data', feature: 'Date grouping and pivoting', level: 'partial', note: "colDef.groupInterval: 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' (or a key function) — our own option" },
-  { area: 'Data', feature: 'Aggregation editing', level: 'partial', note: 'colDef.groupRowEditable (+ groupRowValueSetter): a new sum is spread over the rows in proportion; other functions set every row' },
-  { area: 'Data', feature: 'Row group dragging', level: 'partial', note: 'rowDragManaged + rowDragRegroup: dropping rows among another group changes the grouped values (one undo step)' },
-  { area: 'Data', feature: 'Show Values As', level: 'partial', note: "colDef.showValuesAs or the column menu: % of grand total, % of parent group, % of row total" },
-  { area: 'Data', feature: 'Pivoting', level: 'partial', note: 'Server-side: the pivotMode option and pivotResultFields, as in AG Grid. Client-side: api.setPivotMode(on, config) rather than the pivotMode option' },
-  { area: 'Data', feature: 'Tree data', level: 'yes', note: 'treeData + getDataPath' },
+  { area: 'Data', feature: 'Date grouping and pivoting', level: 'yes', note: "colDef.groupHierarchy (['year', 'month'] …), as in AG Grid; our colDef.groupInterval is a shorter way to say the same" },
+  { area: 'Data', feature: 'Aggregation editing', level: 'yes', note: 'colDef.groupRowEditable and groupRowValueSetter: a new sum is spread over the rows in proportion; other functions set every row' },
+  { area: 'Data', feature: 'Row dragging with groups and tree data', level: 'yes', note: 'rowDragManaged with grouping and tree data (treeDataParentIdField / treeDataChildrenField; getDataPath with our setDataPath option); rowDragRegroup changes the grouped values' },
+  { area: 'Data', feature: 'Pivoting', level: 'yes', note: 'pivotMode, pivot columns, pivotResultFields (server-side), getPivotResultColumns, pivot charts' },
+  { area: 'Data', feature: 'Tree data', level: 'yes', note: 'treeData with getDataPath, treeDataParentIdField or treeDataChildrenField' },
   { area: 'Data', feature: 'Master / detail', level: 'yes', note: 'masterDetail, detailRowHeight' },
-  { area: 'Data', feature: 'Cell formulas', level: 'partial', note: 'cellFormulas: values starting with "=" are worked out (=price*qty, =SUM(D1:D20)); A1 rows follow rowData order. Formula editor with suggestions and a live result' },
+  { area: 'Data', feature: 'Formulas', level: 'yes', note: 'Cell formulas (=price*qty, =SUM(D1:D20)), formulaDataSource, formulaFuncs for your own functions, refreshFormulas; a formula editor with suggestions and a live result' },
   { area: 'Data', feature: 'Calculated columns', level: 'yes', note: 'enableCalculatedColumns: Add / edit / remove from the column menu, or api.addCalculatedColumn({ headerName, formula })' },
   { area: 'Filtering', feature: 'Text, number, date, set and multi filters; quick filter', level: 'yes', note: "filter: 'text' | 'number' | 'date' | 'set' | 'multi' (the converter renames agTextColumnFilter and friends); custom filter components (IFilter)" },
   { area: 'Filtering', feature: 'Date ranges in the date filter', level: 'yes', note: "Today, Last 7 days, This quarter… worked out each time; filterParams.dateRanges picks them or adds your own" },
@@ -86,12 +85,11 @@ const MATRIX: Array<{ area: string; feature: string; level: Level; note: string 
   { area: 'UI', feature: 'Quick access toolbar, cell notes', level: 'yes', note: 'quickAccessToolbar (built-in or your own actions); cellNotes with a corner mark, hover to read, saved in grid state' },
   { area: 'UI', feature: 'Localisation', level: 'yes', note: "localeText and getLocaleText for every built-in string; keys are our own (LOCALE_EN), with German, French and Spanish packs" },
   { area: 'Columns', feature: 'Automatic column generation', level: 'yes', note: 'No columnDefs: columns and filters are inferred from the rowData (autoGenerateColumnDefs: false turns it off)' },
-  { area: 'Export', feature: 'CSV and Excel', level: 'yes', note: 'exportDataAsCsv, exportDataAsExcel (enterprise)' },
-  { area: 'Export', feature: 'PDF', level: 'partial', note: 'Print / save as PDF through the browser' },
-  { area: 'Charts', feature: 'Integrated charts', level: 'partial', note: 'createGridChart(grid, el, options) in @aurum-grid/charts rather than enableCharts / createRangeChart' },
-  { area: 'Charts', feature: 'Sparklines', level: 'partial', note: "cellRenderer: sparklineRenderer() rather than 'agSparklineCellRenderer'" },
-  { area: 'Theming', feature: 'Themes and the theming API', level: 'partial', note: "Named themes, CSS variables, and theme objects with withParams() (accepts accentColor, backgroundColor, headerBackgroundColor, spacing…). themeQuartz / themeAlpine / themeBalham are our nearest looks, not copies; parts such as withPart() are not supported" },
-  { area: 'Performance', feature: 'Sorting in a web worker', level: 'no', note: 'Sorting runs on the main thread (keys are computed once per sort); comparators and value getters are functions, which cannot be sent to a worker' },
+  { area: 'Export', feature: 'CSV and Excel', level: 'yes', note: 'exportDataAsCsv; exportDataAsExcel (enterprise) with excelStyles, merges, outlines, tables, several sheets, and images (addImageToCell, header / footer pictures)' },
+  { area: 'Export', feature: 'PDF', level: 'yes', note: 'getDataAsPdf / exportDataAsPdf (enterprise): your own TrueType fonts in any script, right-to-left, images in cells, headers and footers, watermarks. Limits: docs/ag-parity-limits.md' },
+  { area: 'Charts', feature: 'Integrated charts', level: 'yes', note: 'createRangeChart, createPivotChart, createCrossFilterChart, combination charts (seriesChartTypes), chart themes and chartThemeOverrides, highlighted chart ranges, getChartModels / restoreChart' },
+  { area: 'Charts', feature: 'Sparklines', level: 'yes', note: "cellRenderer: 'agSparklineCellRenderer' with sparklineOptions (line, area, bar), or sparklineRenderer()" },
+  { area: 'Theming', feature: 'Themes and the theming API', level: 'yes', note: 'withParams, withPart / withoutPart, createPart, colour schemes (colorSchemeDark, colorSchemeDarkBlue, colorSchemeVariable…), icon sets and iconOverrides. themeQuartz / themeAlpine / themeBalham are our own looks, not pixel copies' },
 ];
 const LEVEL: Record<Level, string> = { yes: 'Supported', partial: 'Different API or partial', no: 'Not yet' };
 
@@ -106,7 +104,7 @@ export default function CompatibilityPage() {
   return (
     <div className="stack">
       <PageHeader title="AG Grid compatibility">
-        What carries over from AG Grid, what has a different API, and what isn&rsquo;t built yet. The converter
+        What carries over from AG Grid: every AG Grid 36.3 grid option, column property, API method and event has a match. The converter
         below is the same code as <code>npx @aurum-grid/migrate</code>, running in your browser.
       </PageHeader>
       <p className="hint">AG Grid is a trademark of AG Grid Ltd. Aurum Grid is an independent product and is not affiliated with, endorsed by or sponsored by AG Grid Ltd. Compatibility means Aurum Grid accepts the same option names and data shapes; it shares no code with AG Grid.</p>

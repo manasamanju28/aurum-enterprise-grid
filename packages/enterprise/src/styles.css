@@ -117,3 +117,23 @@
 .agr-pivot-panel-label { font-weight: 600; margin-inline-end: 4px; }
 .agr-chip-sortable { cursor: pointer; }
 .agr-chip-sort { color: var(--agr-muted); }
+
+/* Explain this number */
+.agr-explain { position: absolute; z-index: 40; width: 330px; max-height: 360px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--agr-menu-bg, var(--agr-bg, #fff)); color: var(--agr-fg, #222); border: 1px solid var(--agr-border, #ccc); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); font-size: 12.5px; }
+.agr-explain:focus { outline: 2px solid var(--agr-focus, #2457c5); outline-offset: 1px; }
+.agr-explain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agr-explain-close { border: 0; background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+.agr-explain-close:hover { background: var(--agr-row-hover-bg, #eee); }
+.agr-explain-summary { margin: 6px 0 8px; }
+.agr-explain-table { width: 100%; border-collapse: collapse; }
+.agr-explain-table td { padding: 3px 4px; border-top: 1px solid var(--agr-border, #e5e5e5); }
+.agr-explain-table tr[tabindex] { cursor: pointer; }
+.agr-explain-table tr[tabindex]:hover, .agr-explain-table tr[tabindex]:focus { background: var(--agr-row-hover-bg, #f2f2f2); outline: none; }
+.agr-explain-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agr-explain-more, .agr-explain-check { margin: 6px 0 0; color: var(--agr-muted, #666); }
+.agr-explain-check { font-weight: 600; color: var(--agr-fg, #222); }
+
+/* Compare with a snapshot */
+.agr-diff-changed { background-image: linear-gradient(var(--agr-diff-changed-bg, rgba(240, 170, 20, 0.28)), var(--agr-diff-changed-bg, rgba(240, 170, 20, 0.28))); box-shadow: inset 3px 0 0 var(--agr-diff-changed, #d9910b); }
+.agr-diff-added { background-image: linear-gradient(var(--agr-diff-added-bg, rgba(40, 167, 90, 0.18)), var(--agr-diff-added-bg, rgba(40, 167, 90, 0.18))); }
+.agr-diff-removed { background-image: linear-gradient(var(--agr-diff-removed-bg, rgba(214, 60, 60, 0.16)), var(--agr-diff-removed-bg, rgba(214, 60, 60, 0.16))); text-decoration: line-through; color: var(--agr-muted, #777); }

@@ -17,8 +17,12 @@ export {
   THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, readThemeVars, auditThemeContrast,
   createTheme, isGridTheme, themeParamsToTokens, themeAurum, themeIvory, themeLight, themeDark, themeMaterial, themeFluent,
   themeBootstrap, themeHighContrast, themeQuartz, themeAlpine, themeBalham,
+  createPart, colorSchemeLight, colorSchemeLightWarm, colorSchemeLightCold, colorSchemeDark, colorSchemeDarkWarm, colorSchemeDarkBlue, colorSchemeVariable,
+  iconSetQuartz, iconSetQuartzLight, iconSetQuartzRegular, iconSetQuartzBold, iconSetAlpine, iconSetMaterial, iconSetBalham, iconOverrides,
+  inputStyleBase, inputStyleBordered, inputStyleUnderlined, checkboxStyleDefault, tabStyleBase, tabStyleQuartz, tabStyleMaterial, tabStyleAlpine, tabStyleRolodex,
+  buttonStyleBase, buttonStyleQuartz, buttonStyleAlpine, buttonStyleBalham, columnDropStyleBordered, columnDropStylePlain, styleMaterial,
 } from './themes.js';
-export type { ContrastIssue, GridTheme, ThemeParams } from './themes.js';
+export type { ContrastIssue, GridTheme, ThemeParams, ThemePart } from './themes.js';
 export { evaluateColumnFilter, evaluateSimpleFilter, isFilterModelActive, describeFilter, filterKindFor, dayKey, NAMED_DATE_RANGES, dateRangesFor, filterUsesText } from './filters.js';
 export type { NamedRangeDef, FilterContext } from './filters.js';
 export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS, FORMULA_FUNCTIONS, columnLetter, parseA1, isFormulaError } from './formula.js';

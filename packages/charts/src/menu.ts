@@ -1,3 +1,4 @@
+import { agSparklineCellRenderer } from './sparkline.js';
 import type { ChartType } from './chart.js';
 import { openIntegratedChart, type IntegratedChartOptions, type IntegratedGrid } from './integrated.js';
 import { installChartApi } from './grid-charts.js';
@@ -84,6 +85,8 @@ export function enableChartMenu(grid: ChartMenuGrid, opts: IntegratedChartOption
  */
 export const IntegratedChartsModule = {
   name: 'IntegratedChartsModule',
+  /** AG Grid's sparkline renderer name works in colDef.cellRenderer. */
+  provides: { 'cellRenderer:agSparklineCellRenderer': agSparklineCellRenderer },
   install(grid: unknown): void | (() => void) {
     const g = grid as ChartMenuGrid;
     // the chart API (createRangeChart, getChartModels, …) is on every grid; the menu item needs enableCharts
@@ -94,4 +97,11 @@ export const IntegratedChartsModule = {
       offApi();
     };
   },
+};
+
+/** AG Grid's SparklinesModule name: registers 'agSparklineCellRenderer' on its own. */
+export const SparklinesModule = {
+  name: 'SparklinesModule',
+  provides: { 'cellRenderer:agSparklineCellRenderer': agSparklineCellRenderer },
+  install(): void {},
 };

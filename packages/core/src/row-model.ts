@@ -284,12 +284,15 @@ export class ClientRowModel<T = any> {
 
   /* ------------ pipeline ------------ */
 
+  /** Set while an export with exportedRows 'all' groups every row, filtered out or not. */
+  ignoreFilters = false;
+
   refresh(): void {
     const { options } = this.host;
     // pivot mode: the quick filter matches the pivot results (group rows) unless applyQuickFilterBeforePivotOrAgg
     const pivotQuick = !!options.pivotMode && !options.applyQuickFilterBeforePivotOrAgg && !!(options.quickFilterText ?? '').trim()
       && this.host.getRowGroupColumns().length > 0 && !this.treeDataOn();
-    const filterFn = this.buildFilter(pivotQuick);
+    const filterFn = this.ignoreFilters ? null : this.buildFilter(pivotQuick);
     const engine = ModuleRegistry.getProvider<RowGroupingEngine>('rowGrouping');
 
     if (this.treeDataOn() && hasEnterpriseFeature('treeData') && engine) {

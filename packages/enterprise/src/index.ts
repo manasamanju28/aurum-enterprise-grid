@@ -6,6 +6,7 @@ import { PdfExportModule } from './pdf.js';
 import { AdvancedFilterModule } from './advanced-filter.js';
 import { SideBarModule } from './sidebar.js';
 import { ContextMenuModule, SavedViewsModule } from './extras.js';
+import { InsightsModule } from './insights.js';
 import { RowGroupingModule } from './row-grouping.js';
 import { ServerSideRowModelModule } from './server-side.js';
 import { ViewportRowModelModule } from './viewport.js';
@@ -23,6 +24,7 @@ export * from './import.js';
 export * from './sync.js';
 export * from './licensing.js';
 export { RowGroupingModule, rowGroupingEngine } from './row-grouping.js';
+export * from './insights.js';
 export { ServerSideRowModel, ServerSideRowModelModule } from './server-side.js';
 export { ViewportRowModel, ViewportRowModelModule } from './viewport.js';
 export { createMemoryServerSideDatasource } from './memory-datasource.js';
@@ -51,6 +53,7 @@ export const AllEnterpriseModules: GridModule[] = [
   SideBarModule,
   ContextMenuModule,
   SavedViewsModule,
+  InsightsModule,
 ];
 
 /**

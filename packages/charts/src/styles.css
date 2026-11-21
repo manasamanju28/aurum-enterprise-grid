@@ -227,3 +227,9 @@ button.agc-legend-item:focus-visible { outline: 2px solid var(--agr-focus, #2457
 .agc-sankey-node { stroke: var(--agr-bg, #fff); stroke-width: 1; }
 .agc-sankey-label { paint-order: stroke; stroke: var(--agr-bg, #fff); stroke-width: 3px; stroke-linejoin: round; font-weight: 600; fill: var(--agr-fg, currentColor); }
 .agc-sankey-value { font-weight: 400; fill: var(--agr-muted, currentColor); }
+
+/* the cells a chart was made from (AG Grid chart ranges): series cells blue, category cells green */
+.agr-cell-range-chart { background-image: linear-gradient(var(--agr-range-chart-bg, rgba(47, 125, 225, 0.16)), var(--agr-range-chart-bg, rgba(47, 125, 225, 0.16))); }
+.agr-cell-range-chart-category { background-image: linear-gradient(var(--agr-range-chart-category-bg, rgba(46, 160, 90, 0.18)), var(--agr-range-chart-category-bg, rgba(46, 160, 90, 0.18))); }
+.agc-ic-combo-row { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px 22px; font-size: 12px; }
+.agc-ic-combo-row select { font: inherit; padding: 2px 4px; }

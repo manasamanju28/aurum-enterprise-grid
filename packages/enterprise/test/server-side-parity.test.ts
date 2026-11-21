@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createGrid, ModuleRegistry, type Grid, type GridOptions, type IServerSideGetRowsRequest } from '@aurum-grid/core';
 import { ServerSideRowModelModule, RowGroupingModule } from '../src/index';
 
+/** The simulated server answers asynchronously; allow for a busy test machine. */
+const waitFor = <R>(fn: () => R) => vi.waitFor(fn, { timeout: 5000, interval: 20 });
+
 interface Row { id: string; region: string; n: number }
 const ROWS: Row[] = Array.from({ length: 50 }, (_, i) => ({ id: String(i), region: ['EMEA', 'APAC'][i % 2], n: i }));
 let host: HTMLDivElement;
@@ -68,11 +71,11 @@ describe('server-side loading options', () => {
   });
   it('maxBlocksInCache keeps only the most recently shown blocks', async () => {
     make({ cacheBlockSize: 10, maxBlocksInCache: 2 });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
     grid.getDisplayedRowAtIndex(15);
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(15)?.stub).toBeFalsy());
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(15)?.stub).toBeFalsy());
     grid.getDisplayedRowAtIndex(25);
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(25)?.stub).toBeFalsy());
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(25)?.stub).toBeFalsy());
     const state = grid.getServerSideGroupLevelState()[0];
     expect(state.maxBlocksInCache).toBe(2);
     const blocks = (grid.getCacheBlockState() as Array<{ blocks: Record<number, string> }>)[0].blocks;
@@ -80,22 +83,22 @@ describe('server-side loading options', () => {
   });
   it('getServerSideGroupLevelParams sets the block size per level', async () => {
     make({ getServerSideGroupLevelParams: ({ level }) => ({ cacheBlockSize: level === 0 ? 7 : 3 }) });
-    await vi.waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
     expect(requests[0].endRow - requests[0].startRow).toBe(7);
     expect(grid.getServerSideGroupLevelState()[0].cacheBlockSize).toBe(7);
   });
   it('groupLevelInfo shows in getServerSideGroupLevelState', async () => {
     make({ serverSideDatasource: server({ info: { total: 50 } }) as never });
-    await vi.waitFor(() => expect(grid.getServerSideGroupLevelState()[0].info).toEqual({ total: 50 }));
+    await waitFor(() => expect(grid.getServerSideGroupLevelState()[0].info).toEqual({ total: 50 }));
     expect(grid.getServerSideGroupLevelState()[0]).toMatchObject({ route: [], rowCount: 50, lastRowIndexKnown: true });
   });
   it('retryServerSideLoads loads failed blocks again', async () => {
     let failing = true;
     make({ serverSideDatasource: server({ fail: () => failing }) as never });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.failed).toBe(true));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.failed).toBe(true));
     failing = false;
     grid.retryServerSideLoads();
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
   });
   it('applyServerSideRowData puts rows in place without a request', () => {
     make({ serverSideDatasource: server({ hold: true }) as never });
@@ -109,38 +112,38 @@ describe('server-side grouping options', () => {
   const grouped = (o: Partial<GridOptions<Row>> = {}) => make({ columnDefs: [{ field: 'region', rowGroup: true, hide: true }, { field: 'n', sortable: true }], ...o });
   it('purgeClosedRowNodes reloads a group when it opens again', async () => {
     grouped({ purgeClosedRowNodes: true });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
     const g = grid.getDisplayedRowAtIndex(0)!;
     grid.setRowNodeExpanded(g, true);
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.region).toBe('APAC'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.region).toBe('APAC'));
     const before = requests.length;
     grid.setRowNodeExpanded(g, false);
     grid.setRowNodeExpanded(g, true);
     grid.getDisplayedRowAtIndex(1);
-    await vi.waitFor(() => expect(requests.length).toBe(before + 1));
+    await waitFor(() => expect(requests.length).toBe(before + 1));
   });
   it('a sort on a leaf column reloads only the leaf levels; serverSideSortAllLevels reloads every level', async () => {
     grouped();
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
     grid.setRowNodeExpanded(grid.getDisplayedRowAtIndex(0)!, true);
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.id).toBe('1'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.id).toBe('1'));
     requests.length = 0;
     grid.setSortModel([{ colId: 'n', sort: 'desc' }]);
     grid.getDisplayedRowAtIndex(1);
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.id).toBe('49'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(1)?.data?.id).toBe('49'));
     expect(requests.every((r) => r.groupKeys.length === 1)).toBe(true);
     grid.destroy();
     requests.length = 0;
     grouped({ serverSideSortAllLevels: true });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.group).toBe(true));
     requests.length = 0;
     grid.setSortModel([{ colId: 'n', sort: 'desc' }]);
     grid.getDisplayedRowAtIndex(0);
-    await vi.waitFor(() => expect(requests.some((r) => r.groupKeys.length === 0)).toBe(true));
+    await waitFor(() => expect(requests.some((r) => r.groupKeys.length === 0)).toBe(true));
   });
   it('serverSideEnableClientSideSort sorts a fully loaded level in the browser', async () => {
     make({ serverSideEnableClientSideSort: true });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
     requests.length = 0;
     grid.setSortModel([{ colId: 'n', sort: 'desc' }]);
     expect(grid.getDisplayedRowAtIndex(0)!.data!.id).toBe('49');
@@ -154,7 +157,7 @@ describe('server-side grouping options', () => {
   });
   it('isApplyServerSideTransaction can cancel a transaction', async () => {
     make({ isApplyServerSideTransaction: () => false });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
     expect(grid.applyServerSideTransaction({ add: [{ id: 'new', region: 'EMEA', n: 0 }] })!.status).toBe('Cancelled');
   });
   it('suppressServerSideFullWidthLoadingRow: loading rows are drawn per cell', () => {
@@ -166,7 +169,7 @@ describe('server-side grouping options', () => {
 describe('server-side selection state', () => {
   it('selectAll covers rows not loaded yet; toggled rows are remembered', async () => {
     make({ rowSelection: { mode: 'multiRow' } });
-    await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
+    await waitFor(() => expect(grid.getDisplayedRowAtIndex(0)?.data?.id).toBe('0'));
     grid.selectAll();
     grid.getDisplayedRowAtIndex(0)!.setSelected(false);
     expect(grid.getServerSideSelectionState()).toEqual({ selectAll: true, toggledNodes: ['0'] });

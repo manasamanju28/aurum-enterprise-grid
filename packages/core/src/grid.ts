@@ -21,7 +21,7 @@ import { applyMask } from './mask.js';
 import { filterKindFor, isFilterModelActive, evaluateColumnFilter, filterUsesText, describeFilter } from './filters.js';
 import { resolveComponentNames } from './component-names.js';
 import { compileFormula, type FormulaFuncs, parseA1, columnLetter, FormulaError, FORMULA_FUNCTIONS, isFormulaError } from './formula.js';
-import { applyThemeVars, resolveTheme, themeToCssVars, type GridTheme } from './themes.js';
+import { applyThemeVars, isGridTheme, resolveTheme, themeToCssVars, type GridTheme } from './themes.js';
 import { createComponent, type ComponentHandle } from './components.js';
 import { translate } from './locale.js';
 import { inferColumnDefs } from './auto-columns.js';
@@ -94,6 +94,8 @@ export interface GridHooks<T> {
   keyDown: Set<(e: KeyboardEvent) => boolean | void>;
   cellClass: Set<(node: RowNode<T>, col: Column<T>, rowIndex: number) => string | null>;
   statusBarItems: Set<() => Array<{ label: string; value: string }>>;
+  /** A plain tooltip (title) for a cell, e.g. a comparison's old value. */
+  cellTooltip: Set<(node: RowNode<T>, col: Column<T>) => string | null>;
   /** Inspect text before it reaches the clipboard: return the (possibly stamped) text, or null to block. */
   beforeCopy: Set<(text: string, source: 'keyboard' | 'menu' | 'api') => string | null>;
   contextMenuItems: Set<(params: GetContextMenuItemsParams<T>) => MenuItemDef[]>;
@@ -155,6 +157,56 @@ const COLUMN_EVENT_TRIGGERS = new Set<string>([
   'dragStarted', 'dragStopped', 'columnGroupOpened', 'pivotModeChanged',
 ]);
 
+/** Last value each animated cell showed, to work out the change (agAnimateShowChangeCellRenderer / agAnimateSlideCellRenderer). */
+const lastShown = new WeakMap<object, Map<string, unknown>>();
+function changeOf(params: { node: { id?: string | null } | object; column?: { colId: string } | null; value: unknown }): { prev: unknown; delta: number | null } {
+  const key = params.column?.colId ?? '';
+  let m = lastShown.get(params.node as object);
+  if (!m) lastShown.set(params.node as object, (m = new Map()));
+  const prev = m.get(key);
+  m.set(key, params.value);
+  const delta = typeof prev === 'number' && typeof params.value === 'number' && prev !== params.value ? params.value - prev : null;
+  return { prev, delta };
+}
+/** AG Grid's built-in cell renderer names that work without a components entry. */
+const BUILT_IN_RENDERERS: Record<string, (p: any) => Node> = {
+  /** The value, and the change since last time (↑ / ↓) that fades out. */
+  agAnimateShowChangeCellRenderer: (p) => {
+    const { delta } = changeOf(p);
+    const wrap = document.createElement('span');
+    wrap.className = 'agr-animate-show-change';
+    if (delta != null) {
+      const d = document.createElement('span');
+      d.className = `agr-value-change-delta ${delta > 0 ? 'agr-value-change-delta-up' : 'agr-value-change-delta-down'}`;
+      d.textContent = `${delta > 0 ? '↑' : '↓'}${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+      wrap.append(d, document.createTextNode(' '));
+    }
+    const v = document.createElement('span');
+    v.className = 'agr-value-change-value';
+    v.textContent = p.valueFormatted ?? String(p.value ?? '');
+    wrap.append(v);
+    return wrap;
+  },
+  /** The new value slides in while the old one slides out. */
+  agAnimateSlideCellRenderer: (p) => {
+    const { prev } = changeOf(p);
+    const wrap = document.createElement('span');
+    wrap.className = 'agr-animate-slide';
+    if (prev !== undefined && prev !== p.value) {
+      const old = document.createElement('span');
+      old.className = 'agr-value-slide-out';
+      old.textContent = String(prev ?? '');
+      old.setAttribute('aria-hidden', 'true');
+      wrap.append(old);
+    }
+    const v = document.createElement('span');
+    v.className = 'agr-value-slide-current';
+    v.textContent = p.valueFormatted ?? String(p.value ?? '');
+    wrap.append(v);
+    return wrap;
+  },
+};
+
 export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T> {
   /** Column groups from columnDefs, by groupId (they keep their open / closed state across rebuilds). */
   private columnGroups = new Map<string, ColumnGroup<T>>();
@@ -172,7 +224,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
     cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
-    statusBarItems: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(), menuItemByName: new Set(), contextMenuNames: new Set(),
+    statusBarItems: new Set(), cellTooltip: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(), menuItemByName: new Set(), contextMenuNames: new Set(),
     paste: new Set(), afterRender: new Set(),
     audit: new Set(),
   };
@@ -1591,8 +1643,22 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       if (el.parentElement !== host) host.prepend(el);
       this.themeStyleEl = el;
     }
+    // theme parts (withPart): their CSS, scoped to grids with this theme
+    const partCss = isGridTheme(o.theme) ? o.theme.css : '';
+    if (partCss) {
+      const el = this.themePartsEl ?? (document.createElement('style') as HTMLStyleElement);
+      if (o.styleNonce) el.nonce = o.styleNonce;
+      el.dataset.agrThemeParts = this.gridId;
+      el.textContent = o.themeCssLayer ? `@layer ${o.themeCssLayer} { ${partCss} }` : partCss;
+      if (el.parentElement !== this.eRoot) this.eRoot.prepend(el);
+      this.themePartsEl = el;
+    } else {
+      this.themePartsEl?.remove();
+      this.themePartsEl = null;
+    }
     if (o.loadThemeGoogleFonts) this.loadGoogleFont();
   }
+  private themePartsEl: HTMLStyleElement | null = null;
   /** loadThemeGoogleFonts: a link to the theme's first font on Google Fonts (once per document). */
   private loadGoogleFont(): void {
     const first = (this.theme.font ?? '').split(',')[0]?.trim().replace(/^["']|["']$/g, '');
@@ -6513,6 +6579,21 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
    * the text written for it. The CSV export writes this; the Excel and PDF exports style and write it too.
    */
   buildExport(params: BaseExportParams<T> = {}, type: 'csv' | 'excel' | 'pdf' = 'csv'): ExportSheet<T> {
+    // exportedRows 'all' with grouping or tree data: group every row, filtered out or not, just for this export
+    const regroup = params.exportedRows === 'all' && !this.infiniteModel && this.isAnyFilterPresent()
+      && (this.getRowGroupColumns().length > 0 || !!this.options.treeData);
+    if (!regroup) return this.buildExportRows(params, type);
+    this.clientModel.ignoreFilters = true;
+    this.clientModel.refresh();
+    try {
+      return this.buildExportRows(params, type);
+    } finally {
+      this.clientModel.ignoreFilters = false;
+      this.clientModel.refresh();
+    }
+  }
+
+  private buildExportRows(params: BaseExportParams<T>, type: 'csv' | 'excel' | 'pdf'): ExportSheet<T> {
     const cols = this.exportColumnsFor(params);
     const rows: ExportSheet<T>['rows'] = [];
     const ctx = { api: this as GridApi<T>, context: this.options.context };
@@ -10388,7 +10469,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const st = typeof def.cellStyle === 'function' ? def.cellStyle(params) : def.cellStyle;
       if (st) Object.assign(cell.style, st);
     }
+    let hookTitle: string | null = null;
+    for (const f of this.hooks.cellTooltip) if ((hookTitle = f(node, col))) break;
     if (this.isPending(node, col.colId)) cell.title = 'Pending edit — not yet committed';
+    else if (hookTitle) cell.title = hookTitle;
     else cell.removeAttribute('title');
     if (this.rowEdit && this.rowEdit.node === node && this.isCellEditable(col, node)) {
       this.renderRowEditor(cell, node, col);
@@ -10397,7 +10481,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     const kids: Node[] = [];
 
     // prefixes
-    if (this.flagFor(def.rowDrag, params) && !node.group && !this.options.suppressRowDrag) kids.push(this.rowDrag.createHandle(node, col));
+    if (this.flagFor(def.rowDrag, params) && (!node.group || (!!this.rowDrag.treeDrag() && (node.data !== undefined || this.rowDrag.treeDrag() === 'path'))) && !this.options.suppressRowDrag) kids.push(this.rowDrag.createHandle(node, col));
     // colDef.dndSource: a native drag handle (drag the row to anywhere on the page)
     if (!node.group && col.isDndSource(node)) {
       const grip = h('span', { class: 'agr-dnd-source', draggable: 'true', role: 'button', tabindex: '-1', 'aria-label': this.t('dragRow', 'Drag row') }, [icon('grip', 14)]);
@@ -10565,9 +10649,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private runRenderer(renderer: NonNullable<ColDef<T>['cellRenderer']>, cell: HTMLElement, params: CellRendererParams<T>): Node[] {
     let r = renderer;
     if (typeof r === 'string') {
-      const reg = this.options.components?.[r];
+      // your components first, then AG Grid's built-in renderer names (sparklines come from @aurum-grid/charts)
+      const reg = this.options.components?.[r] ?? BUILT_IN_RENDERERS[r] ?? ModuleRegistry.getProvider<NonNullable<ColDef<T>['cellRenderer']>>(`cellRenderer:${r}`);
       if (!reg) return [h('span', { class: 'agr-cell-value', text: params.valueFormatted })];
-      r = reg;
+      r = reg as NonNullable<ColDef<T>['cellRenderer']>;
     }
     try {
       if (typeof r === 'function' && r.prototype && typeof r.prototype.getGui === 'function') {

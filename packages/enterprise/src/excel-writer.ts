@@ -3,6 +3,7 @@
  * page setup, headers / footers, several sheets). Licensed under the Aurum Grid Enterprise licence.
  */
 import { zipStore, colLetter } from './excel.js';
+import { base64Bytes, imageDimensions } from './pdf-media.js';
 
 /** AG Grid ExcelStyle. */
 export interface ExcelStyle {
@@ -54,7 +55,38 @@ export interface XRow {
   collapsed?: boolean;
 }
 
+/** An image anchored on a sheet (AG Grid ExcelImage); row / col are 0-based. */
+export interface XImage {
+  id: string;
+  base64: string;
+  imageType: 'jpg' | 'png' | 'gif';
+  altText?: string;
+  row: number;
+  col: number;
+  rowSpan?: number;
+  colSpan?: number;
+  offsetX?: number;
+  offsetY?: number;
+  width?: number;
+  height?: number;
+  fitCell?: boolean;
+  transparency?: number;
+  rotation?: number;
+  recolor?: 'Grayscale' | 'Sepia' | 'Washout';
+}
+export interface XHeaderFooterImage {
+  id: string;
+  base64: string;
+  imageType: 'jpg' | 'png' | 'gif';
+  altText?: string;
+  width: number;
+  height: number;
+  recolor?: 'Grayscale' | 'Black & White' | 'Washout';
+  brightness?: number;
+  contrast?: number;
+}
 export interface XHeaderFooterPart {
+  image?: XHeaderFooterImage;
   value: string;
   position?: 'Left' | 'Center' | 'Right';
   font?: { bold?: boolean; italic?: boolean; underline?: 'Single' | 'Double'; strikeThrough?: boolean; fontName?: string; size?: number; color?: string };
@@ -82,6 +114,7 @@ export interface XSheet {
   /** Default font size for the sheet (points). */
   fontSize?: number;
   rightToLeft?: boolean;
+  images?: XImage[];
 }
 
 const esc = (v: string) =>
@@ -253,12 +286,12 @@ function headerFooterText(parts: XHeaderFooterPart[] | undefined): string {
       if (col) font += `&K${col.slice(2)}`;
     }
     const text = p.value.replace(/&\[Page\]/g, '&P').replace(/&\[Pages\]/g, '&N').replace(/&\[Date\]/g, '&D').replace(/&\[Time\]/g, '&T')
-      .replace(/&\[Tab\]/g, '&A').replace(/&\[Path\]/g, '&Z').replace(/&\[File\]/g, '&F');
+      .replace(/&\[Tab\]/g, '&A').replace(/&\[Path\]/g, '&Z').replace(/&\[File\]/g, '&F').replace(/&\[Picture\]/g, '&G');
     return `&${where[0]}${font}${text}`;
   }).join('');
 }
 
-function sheetXml(s: XSheet, styles: StyleSheet, tableRelId: string | null): string {
+function sheetXml(s: XSheet, styles: StyleSheet, tableRelId: string | null, drawingRelId: string | null = null, vmlRelId: string | null = null): string {
   const lines: string[] = [];
   const merges: string[] = [];
   let maxCol = 0;
@@ -349,9 +382,10 @@ function sheetXml(s: XSheet, styles: StyleSheet, tableRelId: string | null): str
     if (parts.length) hf = `<headerFooter${diffFirst ? ' differentFirst="1"' : ''}${diffEven ? ' differentOddEven="1"' : ''}>${parts.join('')}</headerFooter>`;
   }
   const mergeXml = merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : '';
+  const drawing = (drawingRelId ? `<drawing r:id="${drawingRelId}"/>` : '') + (vmlRelId ? `<legacyDrawingHF r:id="${vmlRelId}"/>` : '');
   const tableParts = tableRelId ? `<tableParts count="1"><tablePart r:id="${tableRelId}"/></tableParts>` : '';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${outlinePr}<dimension ref="A1:${lastRef}"/>${view}${fmtPr}${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${lines.join('')}</sheetData>${mergeXml}${margins}${pageSetup}${hf}${tableParts}</worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${outlinePr}<dimension ref="A1:${lastRef}"/>${view}${fmtPr}${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${lines.join('')}</sheetData>${mergeXml}${margins}${pageSetup}${hf}${drawing}${tableParts}</worksheet>`;
 }
 
 function tableXml(t: NonNullable<XSheet['table']>, id: number): string {
@@ -371,6 +405,41 @@ function tableXml(t: NonNullable<XSheet['table']>, id: number): string {
 <table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="${id}" name="${esc(name)}" displayName="${esc(name)}" ref="${ref}"${t.showFilterButton === false ? '' : ''} totalsRowShown="0">${filter}<tableColumns count="${t.columns.length}">${cols}</tableColumns><tableStyleInfo name="TableStyleLight9" showFirstColumn="${t.highlightFirstColumn ? 1 : 0}" showLastColumn="${t.highlightLastColumn ? 1 : 0}" showRowStripes="${t.showRowStripes === false ? 0 : 1}" showColumnStripes="${t.showColumnStripes ? 1 : 0}"/></table>`;
 }
 
+const EMU = 9525; // per pixel
+const blipEffects = (im: XImage) =>
+  (im.transparency ? `<a:alphaModFix amt="${Math.round((100 - Math.min(100, Math.max(0, im.transparency))) * 1000)}"/>` : '')
+  + (im.recolor === 'Grayscale' ? '<a:grayscl/>' : im.recolor === 'Sepia' ? '<a:duotone><a:prstClr val="black"/><a:srgbClr val="D9C3A5"><a:tint val="50000"/><a:satMod val="180000"/></a:srgbClr></a:duotone>' : im.recolor === 'Washout' ? '<a:lum bright="70000" contrast="-70000"/>' : '');
+
+function drawingXml(images: Array<{ im: XImage; rel: string; w: number; h: number }>): string {
+  const anchors = images.map(({ im, rel, w, h }, i) => {
+    const id = i + 2;
+    const from = `<xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>${Math.round((im.offsetX ?? 0) * EMU)}</xdr:colOff><xdr:row>${im.row}</xdr:row><xdr:rowOff>${Math.round((im.offsetY ?? 0) * EMU)}</xdr:rowOff></xdr:from>`;
+    const cx = Math.round((im.width ?? w) * EMU);
+    const cy = Math.round((im.height ?? h) * EMU);
+    const rot = im.rotation ? ` rot="${Math.round((im.rotation % 360) * 60000)}"` : '';
+    const pic = `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id}" name="Picture ${id - 1}"${im.altText ? ` descr="${esc(im.altText)}"` : ''}/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="${rel}">${blipEffects(im)}</a:blip><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm${rot}><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/>`;
+    if (im.fitCell) {
+      const to = `<xdr:to><xdr:col>${im.col + (im.colSpan ?? 1)}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${im.row + (im.rowSpan ?? 1)}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>`;
+      return `<xdr:twoCellAnchor editAs="oneCell">${from}${to}${pic}</xdr:twoCellAnchor>`;
+    }
+    return `<xdr:oneCellAnchor>${from}<xdr:ext cx="${cx}" cy="${cy}"/>${pic}</xdr:oneCellAnchor>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors.join('')}</xdr:wsDr>`;
+}
+
+/** Header / footer pictures (&G) as a VML drawing. */
+function headerFooterVml(shapes: Array<{ code: string; rel: string; img: XHeaderFooterImage }>): string {
+  const f = ['if lineDrawn pixelLineWidth 0', 'sum @0 1 0', 'sum 0 0 @1', 'prod @2 1 2', 'prod @3 21600 pixelWidth', 'prod @3 21600 pixelHeight', 'sum @0 0 1', 'prod @6 1 2', 'prod @7 21600 pixelWidth', 'sum @8 21600 0', 'prod @7 21600 pixelHeight', 'sum @10 21600 0'];
+  const shapeXml = shapes.map(({ code, rel, img }, i) => {
+    const extra = img.recolor === 'Grayscale' ? ' grayscale="t"' : img.recolor === 'Black & White' ? ' bilevel="t"' : img.recolor === 'Washout' ? ' gain="19661f" blacklevel="22938f"' : '';
+    const bc = (img.brightness != null ? ` blacklevel="${Math.round((img.brightness - 50) * 655.36)}f"` : '') + (img.contrast != null ? ` gain="${Math.round(img.contrast * 1310.72)}f"` : '');
+    return `<v:shape id="${code}" o:spid="_x0000_s${1025 + i}" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:${num2(img.width * 0.75)}pt;height:${num2(img.height * 0.75)}pt;z-index:${i + 1}"><v:imagedata o:relid="${rel}" o:title="${esc(img.altText ?? img.id)}"${img.recolor === 'Washout' ? extra : extra + bc}/><o:lock v:ext="edit" rotation="t"/></v:shape>`;
+  });
+  return `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas>${f.map((e) => `<v:f eqn="${e}"/>`).join('')}</v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>${shapeXml.join('')}</xml>`;
+}
+const num2 = (n: number) => (Math.round(n * 100) / 100).toString();
+
 /** A workbook with one or more styled sheets. */
 export function buildStyledXlsx(sheets: XSheet[], opts: { author?: string; fontSize?: number } = {}): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder();
@@ -385,21 +454,106 @@ export function buildStyledXlsx(sheets: XSheet[], opts: { author?: string; fontS
   const used = new Set<string>();
   const names = sheets.map((s, i) => safeName(s.name, i, used));
   const tables: Array<{ sheet: number; id: number }> = [];
+  // images: one media file per image id across the workbook
+  const media = new Map<string, { path: string; ext: string; bytes: Uint8Array; w: number; h: number }>();
+  const mediaFor = (im: { id: string; base64: string }) => {
+    let m = media.get(im.id);
+    if (!m) {
+      try {
+        const bytes = base64Bytes(im.base64);
+        const d = imageDimensions(bytes);
+        m = { path: `media/image${media.size + 1}.${d.ext}`, ext: d.ext, bytes, w: d.width, h: d.height };
+      } catch (err) {
+        console.warn('Aurum Grid Excel export: image skipped', im.id, (err as Error).message);
+        return null;
+      }
+      media.set(im.id, m);
+    }
+    return m;
+  };
+  const binFiles: Array<{ name: string; data: Uint8Array }> = [];
+  const extraFiles: Array<{ name: string; data: string }> = [];
+  const overrides: string[] = [];
+  let drawingNo = 0;
+  let vmlNo = 0;
   const sheetFiles = sheets.map((s, i) => {
-    let rel: string | null = null;
+    const rels: string[] = [];
+    let tableRel: string | null = null;
     if (s.table) {
       const id = tables.length + 1;
       tables.push({ sheet: i, id });
-      rel = 'rId1';
+      tableRel = `rId${rels.length + 1}`;
+      rels.push(`<Relationship Id="${tableRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${id}.xml"/>`);
     }
-    return { name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s, styles, rel) };
+    let drawingRel: string | null = null;
+    const placed = (s.images ?? []).flatMap((im) => {
+      const m = mediaFor(im);
+      return m ? [{ im, m }] : [];
+    });
+    if (placed.length) {
+      const n = ++drawingNo;
+      const dRels: string[] = [];
+      const relOf = new Map<string, string>();
+      const items = placed.map(({ im, m }) => {
+        let r = relOf.get(m.path);
+        if (!r) {
+          r = `rId${relOf.size + 1}`;
+          relOf.set(m.path, r);
+          dRels.push(`<Relationship Id="${r}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../${m.path}"/>`);
+        }
+        return { im, rel: r, w: m.w, h: m.h };
+      });
+      extraFiles.push({ name: `xl/drawings/drawing${n}.xml`, data: drawingXml(items) });
+      extraFiles.push({ name: `xl/drawings/_rels/drawing${n}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${dRels.join('')}</Relationships>` });
+      overrides.push(`<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+      drawingRel = `rId${rels.length + 1}`;
+      rels.push(`<Relationship Id="${drawingRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/>`);
+    }
+    // header / footer pictures
+    let vmlRel: string | null = null;
+    const hfShapes: Array<{ code: string; img: XHeaderFooterImage; m: NonNullable<ReturnType<typeof mediaFor>> }> = [];
+    const pos = ['L', 'C', 'R'];
+    for (const [key, suffix] of [['all', ''], ['first', 'FIRST'], ['even', 'EVEN']] as const) {
+      const cfg = s.headerFooter?.[key];
+      for (const [side, letter] of [['header', 'H'], ['footer', 'F']] as const) {
+        (cfg?.[side] ?? []).forEach((part, k) => {
+          if (!part.image) return;
+          const m = mediaFor(part.image);
+          if (!m) return;
+          const where = part.position ? part.position[0] : pos[k] ?? 'L';
+          hfShapes.push({ code: `${where}${letter}${suffix}`, img: part.image, m });
+        });
+      }
+    }
+    if (hfShapes.length) {
+      const n = ++vmlNo;
+      const relOf = new Map<string, string>();
+      const vRels: string[] = [];
+      const shapes = hfShapes.map(({ code, img, m }) => {
+        let r = relOf.get(m.path);
+        if (!r) {
+          r = `rId${relOf.size + 1}`;
+          relOf.set(m.path, r);
+          vRels.push(`<Relationship Id="${r}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../${m.path}"/>`);
+        }
+        return { code, rel: r, img };
+      });
+      extraFiles.push({ name: `xl/drawings/vmlDrawingHF${n}.vml`, data: headerFooterVml(shapes) });
+      extraFiles.push({ name: `xl/drawings/_rels/vmlDrawingHF${n}.vml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${vRels.join('')}</Relationships>` });
+      vmlRel = `rId${rels.length + 1}`;
+      rels.push(`<Relationship Id="${vmlRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawingHF${n}.vml"/>`);
+    }
+    if (rels.length) extraFiles.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>` });
+    return { name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s, styles, tableRel, drawingRel, vmlRel) };
   });
+  for (const m of media.values()) binFiles.push({ name: `xl/${m.path}`, data: m.bytes });
+  const exts = new Set([...media.values()].map((m) => m.ext));
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const files: Array<{ name: string; data: string }> = [
     {
       name: '[Content_Types].xml',
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${tables.map((t) => `<Override PartName="/xl/tables/table${t.id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}</Types>`,
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...exts].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}${vmlNo ? '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>' : ''}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${tables.map((t) => `<Override PartName="/xl/tables/table${t.id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}${overrides.join('')}</Types>`,
     },
     {
       name: '_rels/.rels',
@@ -422,16 +576,10 @@ export function buildStyledXlsx(sheets: XSheet[], opts: { author?: string; fontS
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     },
     ...sheetFiles,
-    ...tables.flatMap((t) => [
-      { name: `xl/tables/table${t.id}.xml`, data: tableXml(sheets[t.sheet].table!, t.id) },
-      {
-        name: `xl/worksheets/_rels/sheet${t.sheet + 1}.xml.rels`,
-        data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${t.id}.xml"/></Relationships>`,
-      },
-    ]),
+    ...tables.map((t) => ({ name: `xl/tables/table${t.id}.xml`, data: tableXml(sheets[t.sheet].table!, t.id) })),
+    ...extraFiles,
   ];
   // styles.xml last: the sheets above registered the styles they use
   files.splice(5, 0, { name: 'xl/styles.xml', data: styles.xml() });
-  return zipStore(files.map((f) => ({ name: f.name, data: enc.encode(f.data) })));
+  return zipStore([...files.map((f) => ({ name: f.name, data: enc.encode(f.data) })), ...binFiles]);
 }

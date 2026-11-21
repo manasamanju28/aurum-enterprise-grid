@@ -33,7 +33,34 @@ Every public AG Grid 36.3.0 grid option, column property, column group property,
 - **Keyboard and focus:** keyboard navigation as in AG Grid.
 - **Events:** 114 events.
 
+### Added (closing the last gaps)
+- **PDF export:**
+  - your own TrueType fonts (subset, so a PDF carries only the letters it uses) in any script;
+  - Arabic letter joining and right-to-left reading order;
+  - JPEG and PNG images (with transparency) in cells, headers and footers (`addImageToCell`).
+- **Excel export:**
+  - images in cells (`addImageToCell`: size, offset, fit to cell, transparency, rotation, recolour);
+  - header and footer pictures (`&[Picture]`).
+- **Integrated charts:**
+  - combination charts (`columnLineCombo`, `areaColumnCombo`, `customCombo` with `seriesChartTypes`), including per-series types and axes in the chart panel;
+  - `switchCategorySeries` and `aggFunc` functions;
+  - full `chartThemeOverrides` and custom chart theme overrides;
+  - chart ranges highlighted in the grid (`suppressChartRanges` to turn off).
+- **Theming API:**
+  - `withPart`, `withoutPart`, `createPart`;
+  - the AG colour schemes (`colorSchemeDark`, `colorSchemeDarkBlue`, `colorSchemeDarkWarm`, `colorSchemeLightWarm`, `colorSchemeLightCold`, `colorSchemeVariable`);
+  - icon sets and `iconOverrides`;
+  - input, tab, button and checkbox style parts.
+- **Built-in renderer names:** `agSparklineCellRenderer` (line, area, bar; `SparklinesModule`), `agAnimateShowChangeCellRenderer`, `agAnimateSlideCellRenderer`.
+- **`exportedRows: 'all'`** with row grouping or tree data now includes filtered-out rows.
+- **Tree data:** managed dragging with `getDataPath` (with the new `setDataPath` option). Parent rows can be dragged too.
+
+### Added (Aurum Grid extras)
+- **Explain this number:** right-click a total, pivot cell or formula to see how it was worked out.
+- **Compare with a snapshot:** reconcile the grid against earlier data.
+
 ### Changed
+- **Integrated charts:** chart models report AG Grid's chart type names (`groupedColumn`, `columnLineCombo`, …).
 - **Tab:** Tab now moves cell by cell, as in AG Grid. `tabNavigation: 'leave'` keeps the old one-Tab exit.
 - **CSV export:** every value is quoted, as in AG Grid. The formula-injection guard stays on; `suppressFormulaEscape` turns it off.
 - **Excel export:** `getDataAsExcel` returns a Blob.

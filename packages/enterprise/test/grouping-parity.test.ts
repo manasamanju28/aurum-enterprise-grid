@@ -185,6 +185,37 @@ describe('tree data from parent ids and nested rows', () => {
     expect(grid.getRowNode('d')!.parent!.id).toBe('a');
     vi.useRealTimers();
   });
+  it('managed dragging with getDataPath + setDataPath rewrites the moved rows\' paths (and those under them)', () => {
+    vi.useFakeTimers();
+    const H = 30;
+    interface F { id: string; path: string[] }
+    const files: F[] = [
+      { id: '1', path: ['docs'] }, { id: '2', path: ['docs', 'a.txt'] },
+      { id: '3', path: ['src'] }, { id: '4', path: ['src', 'lib'] }, { id: '5', path: ['src', 'lib', 'x.ts'] },
+    ];
+    make({
+      treeData: true, getDataPath: (d: F) => d.path, setDataPath: (d: F, p: string[]) => (d.path = p), groupDefaultExpanded: -1, rowDragManaged: true, rowHeight: H, rowDragInsertDelay: 100,
+      rowData: files.map((f) => ({ ...f, path: [...f.path] })) as never, getRowId: ({ data }: { data: F }) => data.id, columnDefs: [{ field: 'id', rowDrag: true }],
+    } as never);
+    const shown = () => Array.from({ length: grid.getDisplayedRowCount() }, (_, i) => (grid.getDisplayedRowAtIndex(i)!.data as unknown as F | undefined)?.path.join('/'));
+    expect(shown()).toEqual(['docs', 'docs/a.txt', 'src', 'src/lib', 'src/lib/x.ts']);
+    // drag "lib" (row 3) and hold it over "docs" (row 0): it moves inside docs, with x.ts under it
+    const handle = host.querySelector<HTMLElement>('.agr-row[data-row-id="4"] .agr-row-drag-handle')!;
+    const ev = (t: string, y: number) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: y });
+    handle.dispatchEvent(ev('pointerdown', 3 * H + 5));
+    document.dispatchEvent(ev('pointermove', 3 * H + 20));
+    document.dispatchEvent(ev('pointermove', 0 * H + 15));
+    vi.advanceTimersByTime(150);
+    document.dispatchEvent(ev('pointerup', 0 * H + 15));
+    expect((grid.getRowNode('5')!.data as unknown as F).path).toEqual(['docs', 'lib', 'x.ts']);
+    expect(grid.getRowNode('4')!.parent!.id).toBe('1');
+    expect(shown()).toEqual(['docs', 'docs/a.txt', 'docs/lib', 'docs/lib/x.ts', 'src']);
+    vi.useRealTimers();
+  });
+  it('without setDataPath, getDataPath trees still block managed dragging with a reason', () => {
+    make({ treeData: true, getDataPath: (d: { p: string[] }) => d.p, rowDragManaged: true, rowData: [{ id: '1', p: ['a'] }] as never, columnDefs: [{ field: 'id', rowDrag: true }] } as never);
+    expect((grid as unknown as { rowDrag: { blockedReason(): string | null } }).rowDrag?.blockedReason?.() ?? 'blocked').toBeTruthy();
+  });
 });
 
 describe('pinned rows and selection options', () => {

@@ -85,6 +85,88 @@ export interface IntegratedChartOptions {
   onEvent?: (type: string, event: Record<string, unknown>) => void;
   /** Your id for the chart (default: generated). */
   chartId?: string;
+  /** Combination charts: AG Grid's preset name, kept for the chart model. */
+  comboPreset?: 'columnLineCombo' | 'areaColumnCombo' | 'customCombo';
+  /** Combination charts: each value column's series type and axis (AG Grid seriesChartTypes). */
+  seriesChartTypes?: Array<{ colId: string; chartType: string; secondaryAxis?: boolean }>;
+  /** Swap categories and series: the category values become series, the value columns categories. */
+  switchCategorySeries?: boolean;
+  /** Your own aggregation (AG Grid aggFunc as a function): called with each category's values. */
+  aggFn?: (params: { values: unknown[] }) => unknown;
+  /** AG Grid chartThemeOverrides (common + per series type), applied to this chart's look. */
+  themeOverrides?: Record<string, any>;
+  /** Don't highlight the charted cells in the grid. */
+  suppressChartRanges?: boolean;
+}
+
+/** AG Grid combo series type names → this library's. */
+const COMBO_SERIES: Record<string, 'column' | 'stackedColumn' | 'line' | 'area' | 'stackedArea'> = {
+  groupedColumn: 'column', column: 'column', bar: 'column', stackedColumn: 'stackedColumn', line: 'line', area: 'area', stackedArea: 'stackedArea',
+};
+/** The series type AG Grid uses for each built-in combo: the first half one type, the rest another. */
+export function comboSeriesTypes(preset: string | undefined, colIds: string[], given?: Array<{ colId: string; chartType: string; secondaryAxis?: boolean }>): Array<{ colId: string; chartType: string; secondaryAxis: boolean }> {
+  const half = Math.ceil(colIds.length / 2);
+  return colIds.map((colId, i) => {
+    const g = preset === 'customCombo' || !preset ? given?.find((x) => x.colId === colId) : undefined;
+    if (g) return { colId, chartType: g.chartType, secondaryAxis: !!g.secondaryAxis };
+    if (preset === 'areaColumnCombo') return { colId, chartType: i < half ? 'stackedArea' : 'groupedColumn', secondaryAxis: false };
+    return { colId, chartType: i < half ? 'groupedColumn' : 'line', secondaryAxis: false };
+  });
+}
+
+/** CSS for AG Grid chartThemeOverrides (title, subtitle, legend, axes, series, background, padding), scoped to one chart. */
+export function themeOverrideCss(scope: string, o: Record<string, any> | undefined, seriesKind: string): string {
+  if (!o) return '';
+  const merge = (a: any, b: any): any => {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return b ?? a;
+    const out: any = { ...(a ?? {}) };
+    for (const [k, v] of Object.entries(b)) out[k] = merge(out[k], v);
+    return out;
+  };
+  const kinds: Record<string, string[]> = { column: ['bar', 'column'], line: ['line'], area: ['area'], pie: ['pie', 'donut'], scatter: ['scatter', 'bubble'] };
+  let t: any = o.common ?? {};
+  for (const k of kinds[seriesKind] ?? [seriesKind]) if (o[k]) t = merge(t, o[k]);
+  const css: string[] = [];
+  const font = (f: any) => [f?.fontSize != null ? `font-size:${Number(f.fontSize)}px` : '', f?.color ? `fill:${f.color};color:${f.color}` : '', f?.fontFamily ? `font-family:${f.fontFamily}` : '', f?.fontWeight != null ? `font-weight:${f.fontWeight}` : '', f?.fontStyle ? `font-style:${f.fontStyle}` : ''].filter(Boolean).join(';');
+  const rule = (sel: string, body: string) => body && css.push(`${sel.split(',').map((x) => `${scope} ${x.trim()}`).join(',')}{${body}}`);
+  const clean = (v: unknown) => String(v).replace(/[;{}<>]/g, '');
+  if (t.background?.fill) rule('.agc-root, .agc-ic-chart', `background:${clean(t.background.fill)}`);
+  if (t.padding != null) {
+    const pd = t.padding;
+    rule('.agc-root', `padding:${typeof pd === 'object' ? `${Number(pd.top ?? 0)}px ${Number(pd.right ?? 0)}px ${Number(pd.bottom ?? 0)}px ${Number(pd.left ?? 0)}px` : `${Number(pd)}px`}`);
+  }
+  rule('.agc-ic-title', font(t.title));
+  rule('.agc-ic-sub', font(t.subtitle));
+  if (t.legend) {
+    rule('.agc-legend', font(t.legend.item?.label));
+    const pos = t.legend.position;
+    if (pos === 'top') rule('.agc-legend', 'order:-1');
+    if (pos === 'left' || pos === 'right') {
+      rule('.agc-root', 'display:grid;grid-template-columns:' + (pos === 'left' ? 'auto 1fr' : '1fr auto') + ';grid-template-rows:auto 1fr');
+      rule('.agc-title', 'grid-column:1 / -1');
+      rule('.agc-legend', `flex-direction:column;align-self:center;grid-row:2;grid-column:${pos === 'left' ? 1 : 2}`);
+      rule('.agc-plot', `grid-row:2;grid-column:${pos === 'left' ? 2 : 1}`);
+    }
+  }
+  const ax = merge(t.axes?.number, t.axes?.category);
+  if (ax) {
+    rule('.agc-axis-text', font(ax.label));
+    rule('.agc-axis-title', font(ax.title));
+    const gl = ax.gridLine?.style?.[0] ?? ax.gridLine;
+    if (gl?.stroke || gl?.lineDash || ax.gridLine?.enabled === false) rule('.agc-grid', ax.gridLine?.enabled === false ? 'display:none' : [gl.stroke ? `stroke:${clean(gl.stroke)}` : '', gl.lineDash ? `stroke-dasharray:${(gl.lineDash as number[]).map(Number).join(' ')}` : ''].filter(Boolean).join(';'));
+  }
+  const se = t.series ?? {};
+  rule('.agc-data-label', font(se.label));
+  if (se.label?.enabled === false) rule('.agc-data-label', 'display:none');
+  if (se.strokeWidth != null) rule('.agc-line', `stroke-width:${Number(se.strokeWidth)}px`);
+  if (se.lineDash) rule('.agc-line', `stroke-dasharray:${(se.lineDash as number[]).map(Number).join(' ')}`);
+  if (se.fillOpacity != null) rule('.agc-area, .agc-slice', `opacity:${Number(se.fillOpacity)}`);
+  if (se.marker?.enabled === false) rule('.agc-dot', 'display:none');
+  if (se.marker?.size != null) rule('.agc-dot', `r:${Number(se.marker.size) / 2}px`);
+  if (se.cornerRadius != null) rule('.agc-svg rect[rx]', `rx:${Number(se.cornerRadius)}px;ry:${Number(se.cornerRadius)}px`);
+  if (se.stroke) rule('.agc-svg rect[rx], .agc-slice', `stroke:${clean(se.stroke)};stroke-width:${Number(se.strokeWidth ?? 1)}px`);
+  if (t.tooltip?.enabled === false) rule('.agc-tooltip', 'display:none !important');
+  return css.join('\n');
 }
 
 /** What a chart is built from and how it looks (AG Grid ChartModel). */
@@ -99,6 +181,10 @@ export interface IntegratedChartModel {
   aggFunc?: string;
   unlinkChart: boolean;
   suppressChartRanges?: boolean;
+  seriesChartTypes?: Array<{ colId: string; chartType: string; secondaryAxis: boolean }>;
+  switchCategorySeries?: boolean;
+  /** Combination charts: which AG Grid combo this is. */
+  comboPreset?: string;
 }
 
 export interface IntegratedChartHandle {
@@ -198,6 +284,8 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   const prevFocus = document.activeElement as HTMLElement | null;
 
   /* ---------- data ---------- */
+  /** The displayed rows the chart was made from (cell-range charts), for highlighting the charted cells. */
+  let chartRange: { lo: number; hi: number } | null = null;
   const collect = () => {
     // pivot chart: the top group rows
     if (cfg.pivot && grid.getDisplayedRowAtIndex && grid.getDisplayedRowCount) {
@@ -224,6 +312,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
         const r = grid.getDisplayedRowAtIndex(i);
         if (r?.data) nodes.push(r);
       }
+      chartRange = { lo, hi };
       return { nodes, label: `${nodes.length} rows in the chart range`, rangeCols: cfg.columns ?? [] };
     }
     if (cfg.columns?.length && !cfg.rows) {
@@ -245,6 +334,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       }
       rangeCols = usableRange.columns;
       label = `${nodes.length} rows in the selected range`;
+      chartRange = { lo, hi };
     }
     if (!nodes.length && cfg.source !== 'filtered') {
       nodes = grid.getSelectedNodes().filter((n) => n.data);
@@ -313,17 +403,63 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       for (const v of vals) r[v] = toNumber(grid.getCellValue(n, v));
       return r;
     });
-    const series = vals.map((v) => ({ key: v, name: headerOf(grid, v) }));
+    let series: ChartOptions['series'] = vals.map((v) => ({ key: v, name: headerOf(grid, v) }));
+    let secondary: string[] | undefined;
+    if (type === 'combo') {
+      const types = comboSeriesTypes(cfg.comboPreset, vals, cfg.seriesChartTypes);
+      series = series.map((sd) => {
+        const st = types.find((x) => x.colId === sd.key);
+        return { ...sd, chartType: COMBO_SERIES[st?.chartType ?? ''] ?? undefined };
+      });
+      secondary = types.filter((x) => x.secondaryAxis).map((x) => x.colId);
+    }
     let data: Datum[];
     if (RAW_TYPES.has(type)) data = rows;
-    else if (cfg.agg === 'none') data = rows.slice(0, 200);
-    else {
+    else if (cfg.agg === 'none' && !cfg.aggFn) data = rows.slice(0, 200);
+    else if (cfg.aggFn) {
+      // your own aggregation, per category and value column (raw cell values in)
+      const groups = new Map<string, any[]>();
+      for (const n of nodes) {
+        const k = String(grid.getCellValue(n, cat) ?? '(blank)');
+        let g = groups.get(k);
+        if (!g) groups.set(k, (g = []));
+        g.push(n);
+      }
+      data = [...groups].map(([k, ns]) => {
+        const d: Datum = { [cat]: k };
+        for (const v of vals) {
+          try {
+            d[v] = toNumber(cfg.aggFn!({ values: ns.map((n) => grid.getCellValue(n, v)) }));
+          } catch (err) {
+            console.error('Aurum Grid: chart aggFunc threw', err);
+            d[v] = 0;
+          }
+        }
+        return d;
+      });
+      if (!['line', 'area', 'stackedArea', 'normalizedArea', 'funnel'].includes(type)) data.sort((a, b) => toNumber(b[vals[0]]) - toNumber(a[vals[0]]));
+    } else {
       data = aggregateBy(rows, cat, vals.map((k) => ({ key: k, agg: cfg.agg === 'none' ? 'sum' : cfg.agg })));
       if (!['line', 'area', 'stackedArea', 'normalizedArea', 'funnel'].includes(type)) data.sort((a, b) => toNumber(b[vals[0]]) - toNumber(a[vals[0]]));
       if (['pie', 'donut', 'nightingale', 'radialBar', 'pyramid'].includes(type)) data = data.slice(0, 12);
       if (type === 'gauge') data = [{ [cat]: 'Total', ...Object.fromEntries(vals.map((v) => [v, data.reduce((s, d) => s + toNumber(d[v]), 0)])) }];
     }
-    const aggLabel = cfg.agg === 'none' ? '' : `${cfg.agg === 'avg' ? 'Average ' : cfg.agg === 'count' ? 'Count of ' : cfg.agg === 'sum' ? '' : `${cfg.agg} `}`;
+    let categoryKey = cat;
+    if (cfg.switchCategorySeries && !RAW_TYPES.has(type) && data.length) {
+      // the category values become series; the value columns become the categories
+      const cats = data.slice(0, 12).map((d) => String(d[cat]));
+      const keyOf = (c: string, i: number) => `__s${i}`;
+      const switched: Datum[] = series.map((sd) => {
+        const row: Datum = { __category: sd.name ?? sd.key };
+        cats.forEach((c, i) => (row[keyOf(c, i)] = toNumber(data.find((d) => String(d[cat]) === c)?.[sd.key])));
+        return row;
+      });
+      series = cats.map((c, i) => ({ key: keyOf(c, i), name: c }));
+      data = switched;
+      categoryKey = '__category';
+      secondary = undefined;
+    }
+    const aggLabel = cfg.aggFn ? '' : cfg.agg === 'none' ? '' : `${cfg.agg === 'avg' ? 'Average ' : cfg.agg === 'count' ? 'Count of ' : cfg.agg === 'sum' ? '' : `${cfg.agg} `}`;
     const autoTitle = `${aggLabel}${series.map((s) => s.name).join(', ')} by ${headerOf(grid, cat)}`;
     const pal = look.palette === 'theme' && cfg.palette ? cfg.palette : PALETTES[look.palette] ?? null;
     return {
@@ -331,7 +467,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       count: nodes.length,
       titleText: look.title || autoTitle,
       options: {
-        type, data, categoryKey: cat, series, height: 'fill', legend: look.legend, dataLabels: look.labels, trendline: look.trend,
+        type, data, categoryKey, series, secondaryAxis: secondary, height: 'fill', legend: look.legend, dataLabels: look.labels, trendline: look.trend,
         forecast: look.forecast ? 3 : undefined, highlights: look.highlights, palette: pal, valueFormat: cfg.valueFormat,
         xKey: type === 'scatter' || type === 'bubble' ? vals[0] : undefined, yKey: type === 'scatter' || type === 'bubble' ? vals[1] ?? vals[0] : undefined,
         title: undefined, emptyText: vals.length ? 'No rows to chart' : 'Pick at least one numeric series in Set up',
@@ -554,9 +690,13 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     }, 120);
   };
   let lastOptionsKey = '';
+  const themeStyle = el('style');
+  dlg.append(themeStyle);
+  const seriesKind = (t: ChartType) => (['line'].includes(t) ? 'line' : ['area', 'stackedArea', 'normalizedArea'].includes(t) ? 'area' : ['pie', 'donut', 'nightingale'].includes(t) ? 'pie' : ['scatter', 'bubble'].includes(t) ? 'scatter' : 'column');
   const render = () => {
     const b = build();
     chart.update(b.options);
+    themeStyle.textContent = themeOverrideCss(`[data-chart-id="${chartId.replace(/[^\w-]/g, (c) => `\\${c}`)}"]`, cfg.themeOverrides, seriesKind(type));
     refreshPng();
     const optionsKey = JSON.stringify([type, look, cfg.agg]);
     if (lastOptionsKey && optionsKey !== lastOptionsKey) emit('chartOptionsChanged', { chartType: type, chartThemeName: cfg.themeName, chartOptions: { ...look } });
@@ -590,6 +730,34 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       });
       l.append(chk, document.createTextNode(` ${headerOf(grid, c.colId)}`));
       seriesBox.append(l);
+      // combination charts: this series' type and axis
+      if (type === 'combo' && chk.checked) {
+        const types = comboSeriesTypes(cfg.comboPreset, cfg.valueColIds ?? [], cfg.seriesChartTypes);
+        const mine = types.find((x) => x.colId === c.colId)!;
+        const row = el('label', 'agc-ic-combo-row');
+        const sel = el('select');
+        sel.setAttribute('aria-label', `${headerOf(grid, c.colId)} series type`);
+        for (const [v, t] of [['groupedColumn', 'Column'], ['stackedColumn', 'Stacked column'], ['line', 'Line'], ['area', 'Area'], ['stackedArea', 'Stacked area']]) {
+          const op = el('option', '', t);
+          op.value = v;
+          sel.append(op);
+        }
+        sel.value = mine.chartType;
+        const axis = el('input');
+        axis.type = 'checkbox';
+        axis.checked = mine.secondaryAxis;
+        axis.setAttribute('aria-label', `${headerOf(grid, c.colId)} on the secondary axis`);
+        const save = () => {
+          cfg.comboPreset = 'customCombo';
+          cfg.seriesChartTypes = types.map((x) => (x.colId === c.colId ? { colId: x.colId, chartType: sel.value, secondaryAxis: axis.checked } : x));
+          render();
+          emit('chartOptionsChanged', { chartType: 'customCombo', seriesChartTypes: cfg.seriesChartTypes });
+        };
+        sel.addEventListener('change', save);
+        axis.addEventListener('change', save);
+        row.append(sel, axis, document.createTextNode(' Secondary axis'));
+        seriesBox.append(row);
+      }
     }
     if (!numericCols.length) seriesBox.append(Object.assign(el('label', 'agc-ic-note'), { textContent: 'No numeric columns to plot.' }));
     aggSel.value = cfg.agg;
@@ -731,6 +899,36 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   };
   const offs = ['selectionChanged', 'modelUpdated', 'cellValueChanged', 'rangeSelectionChanged', 'rowDataUpdated'].map((t) => grid.addEventListener(t, onGrid));
 
+  // the charted cells, highlighted in the grid (AG Grid chart ranges) until you work elsewhere in the grid
+  const hookSet = (grid as unknown as { hooks?: { cellClass?: Set<(n: unknown, c: { colId: string }, r: number) => string | null> } }).hooks?.cellClass;
+  const repaint = () => (grid as unknown as { renderRows?(force?: boolean): void }).renderRows?.(true);
+  let rangeShown = true;
+  const rangeClass = (_n: unknown, col: { colId: string }, rowIndex: number): string | null => {
+    if (!rangeShown || closed || cfg.suppressChartRanges || grid.options?.suppressChartRanges || !cfg.linked || cfg.pivot || cfg.crossFilter || !chartRange) return null;
+    if (rowIndex < chartRange.lo || rowIndex > chartRange.hi) return null;
+    if (col.colId === cfg.categoryColId) return 'agr-cell-range-chart-category';
+    if (cfg.valueColIds?.includes(col.colId)) return 'agr-cell-range-chart';
+    return null;
+  };
+  if (hookSet) {
+    hookSet.add(rangeClass);
+    offs.push(() => hookSet.delete(rangeClass));
+    const hide = () => {
+      if (!rangeShown) return;
+      rangeShown = false;
+      repaint();
+    };
+    offs.push(grid.addEventListener('cellClicked', hide));
+    const show = () => {
+      if (rangeShown) return;
+      rangeShown = true;
+      repaint();
+    };
+    dlg.addEventListener('focusin', show);
+    dlg.addEventListener('pointerdown', show);
+    requestAnimationFrame(repaint);
+  }
+
   // focus management: trap Tab, Escape closes
   const focusables = () => [...dlg.querySelectorAll<HTMLElement>('button, select, input, [tabindex="0"]')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null);
   dlg.addEventListener('keydown', (e) => {
@@ -774,12 +972,16 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       rowEndIndex: cfg.rows ? Math.max(cfg.rows.start, cfg.rows.end) : null,
       columns: [cfg.categoryColId, ...(cfg.valueColIds ?? [])].filter((c): c is string => !!c),
     },
-    aggFunc: cfg.agg,
+    aggFunc: cfg.aggFn ? undefined : cfg.agg,
     unlinkChart: !cfg.linked,
+    suppressChartRanges: !!cfg.suppressChartRanges,
+    ...(type === 'combo' ? { seriesChartTypes: comboSeriesTypes(cfg.comboPreset, cfg.valueColIds ?? [], cfg.seriesChartTypes), comboPreset: cfg.comboPreset ?? 'customCombo' } : {}),
+    ...(cfg.switchCategorySeries ? { switchCategorySeries: true } : {}),
   });
   const svgUrl = () => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(chart.toSvgString())))}`;
 
   let closed = false;
+  const repaintAfterClose = () => (grid as unknown as { renderRows?(force?: boolean): void }).renderRows?.(true);
   const handle: IntegratedChartHandle = {
     chart,
     chartId,
@@ -834,6 +1036,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
       else backdrop.remove();
       if (openHandle === handle) openHandle = null;
       handles.delete(chartId);
+      repaintAfterClose();
       if (!embedded) prevFocus?.focus?.({ preventScroll: true });
       emit('chartDestroyed');
       cfg.onClose?.();

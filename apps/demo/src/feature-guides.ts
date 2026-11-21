@@ -132,9 +132,9 @@ await sync.create(imported.payload);`,
     tryIt: ['Edit a cell and watch the sync status in the log.', 'Try the Import page for drag-and-drop of your own file.'],
   },
   exports: {
-    summary: 'Download what the user sees (current sort, filters and columns) as CSV, JSON or XML, or as a styled Excel file.',
+    summary: 'Download what the user sees (current sort, filters and columns) as CSV, JSON or XML, as a styled Excel file with images, or as a PDF in any language with your own font and logo.',
     edition: 'community',
-    editionNote: 'CSV, JSON and XML are free. Excel (.xlsx) needs Enterprise.',
+    editionNote: 'CSV, JSON and XML are free. Excel (.xlsx) and PDF need Enterprise.',
     steps: [
       INSTALL_CORE,
       {
@@ -146,8 +146,21 @@ const json = grid.getDataAsJson();
 // Enterprise:
 grid.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' });`,
       },
+      {
+        title: 'Images, logos and any language (Enterprise)',
+        body: 'Put an image in any cell, header or footer. For PDF, give your own TrueType font: Arabic, Hebrew, Cyrillic, Greek and more are embedded (only the letters used), with right-to-left text in reading order.',
+        code: `grid.exportDataAsExcel({
+  addImageToCell: (rowIndex, column, value) =>
+    column.getColId() === 'country' ? { image: { id: value, base64: flags[value], imageType: 'png', width: 20, height: 12 }, value } : undefined,
+});
+grid.exportDataAsPdf({
+  fonts: [{ family: 'Noto Sans', faces: [{ data: await (await fetch('/NotoSans.ttf')).arrayBuffer() }] }],
+  defaultCellStyle: { fontFamily: 'Noto Sans' },
+  headerFooterConfig: { all: { header: [{ value: 'Acme Ltd', image: { id: 'logo', base64: logo, imageType: 'png', height: 14 } }] } },
+});`,
+      },
     ],
-    tryIt: ['The log shows the first CSV lines.', 'Right-click a cell and choose Export.'],
+    tryIt: ['The log shows the first CSV lines.', 'Click "PDF in any language, with a logo": the title is in five scripts.', 'Right-click a cell and choose Export.'],
   },
   infinite: {
     summary: 'Load rows page by page from your server as the user scrolls. Good for long, flat lists.',
@@ -300,7 +313,7 @@ createGridChart(grid, chartEl, { categoryColId: 'desk', valueColIds: ['pnl'], ty
 enableChartMenu(grid, { categoryColId: 'desk', valueColIds: ['pnl'] });`,
       },
     ],
-    tryIt: ['Tick more rows: the chart updates.', 'Right-click the grid → Chart → pick a type.'],
+    tryIt: ['Tick more rows: the chart updates.', 'Right-click the grid → Chart → pick a type.', 'Pick Combination: in Set up, give each series its own type (column, line, area, stacked) and axis.'],
   },
   formulas: {
     summary: 'Formula columns (=quantity*price), cell formulas typed into any cell (=SUM(C1:C5)), and a dialog where users add their own calculated columns. No eval: formulas are parsed and checked.',
@@ -326,6 +339,47 @@ enableChartMenu(grid, { categoryColId: 'desk', valueColIds: ['pnl'] });`,
       },
     ],
     tryIt: ['Edit a quantity: Total recalculates and flashes.', 'Double-click a Notes cell and type =SU — the formula editor suggests SUM and shows the result as you type.', 'Open a column menu → Add calculated column…'],
+  },
+  explain: {
+    summary: 'Show how any total, subtotal, pivot cell or formula got its value: the rows or cells that went in, largest first, and a check that they add up. An Aurum Grid extra.',
+    edition: 'enterprise',
+    steps: [
+      INSTALL_ENT,
+      CREATE(`  columnDefs: [
+    { field: 'desk', rowGroup: true, hide: true },
+    { field: 'pnl', aggFunc: 'sum' },
+    { colId: 'notional', formula: '=quantity*price', aggFunc: 'sum' },
+  ],
+  grandTotalRow: 'pinnedBottom',`),
+      {
+        title: 'Right-click, or call it yourself',
+        body: '"Explain this number" is in the context menu of every cell it can explain. Set suppressExplainCell: true to hide it.',
+        code: `const ex = grid.explainCell({ rowNode, colKey: 'pnl' });
+// { kind: 'aggregate', summary: 'Sum of P&L over 48 rows in FX', parts: [...], checks: '48 values add up to 1,204,330' }
+grid.showCellExplanation({ rowNode, colKey: 'pnl' }); // the panel next to the cell`,
+      },
+    ],
+    tryIt: ['Read the panel that opens on the first desk, then click a trade in it to go to that row.', 'Right-click the pinned grand total → Explain this number.', 'Right-click a Notional cell to see the formula and the values it used.'],
+  },
+  compare: {
+    summary: 'Reconcile the grid against earlier data (yesterday\'s file, a saved copy): changed cells, new rows and removed rows are marked, counted in the status bar and exportable. An Aurum Grid extra.',
+    edition: 'enterprise',
+    steps: [
+      INSTALL_ENT,
+      CREATE(`  getRowId: ({ data }) => data.tradeId, // rows are matched by id
+  statusBar: true,
+  columnDefs,
+  rowData: today,`),
+      {
+        title: 'Compare, export the differences, stop comparing',
+        body: 'Numbers within the tolerance count as equal. The comparison stays live as rows are edited or updated.',
+        code: `const result = grid.compareWith(yesterday, { tolerance: 0.01 });
+// { added: ['T-100060'], removed: [...], changed: [{ rowId, colId, before, after }], changedRows, unchanged }
+const csv = grid.getComparisonCsv();
+grid.clearComparison();`,
+      },
+    ],
+    tryIt: ['Hover an amber cell to see yesterday\'s value.', 'Scroll to the bottom: the removed trade is struck through.', 'Edit a P&L back to its old value: the mark goes away.'],
   },
   'group-totals': {
     summary: 'Subtotal rows, one group column per level, date grouping by month, Show Values As percentages, totals you can edit, and dragging rows between groups.',

@@ -135,16 +135,17 @@ export class RowDragController<T> {
     if (g.isInfinite()) return g.t('reorderNotAvailable', 'Reordering is not available with server-loaded rows');
     if (g.getSortColumns().length) return g.t('reorderClearSort', 'Clear sorting to reorder rows');
     if (g.isAnyFilterPresent()) return g.t('reorderClearFilters', 'Clear filters to reorder rows');
-    // tree data can be rearranged when the tree comes from parent ids or nested rows (not getDataPath)
+    // tree data can be rearranged when the tree comes from parent ids, nested rows, or getDataPath with setDataPath
     if (g.options.treeData && !this.treeDrag()) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     if (g.getRowGroupColumns().length && !g.options.rowDragRegroup) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     return null;
   }
 
-  /** Managed dragging in tree data built from treeDataParentIdField / treeDataChildrenField. */
-  treeDrag(): 'parentId' | 'children' | null {
+  /** Managed dragging in tree data built from treeDataParentIdField / treeDataChildrenField, or getDataPath + setDataPath. */
+  treeDrag(): 'parentId' | 'children' | 'path' | null {
     const o = this.grid.options;
-    if (!o.treeData || !o.rowDragManaged || o.getDataPath) return null;
+    if (!o.treeData || !o.rowDragManaged) return null;
+    if (o.getDataPath) return o.setDataPath ? 'path' : null;
     return o.treeDataParentIdField ? 'parentId' : o.treeDataChildrenField ? 'children' : null;
   }
 
@@ -198,6 +199,43 @@ export class RowDragController<T> {
       const order = g.clientModel.leafOrder().filter((n) => !nodes.includes(n));
       const at = position === 'inside' ? order.length : order.indexOf(target) + (position === 'below' ? 1 : 0);
       order.splice(Math.max(0, at), 0, ...nodes);
+      g.clientModel.setLeafOrder(order);
+    } else if (mode === 'path') {
+      const o = g.options;
+      // a row's path: from its data, or (a filler group with no data) from the keys above it
+      const pathOf = (n: RowNode<T> | null): string[] => {
+        if (!n) return [];
+        if (n.data !== undefined) return o.getDataPath!(n.data as T);
+        const keys: string[] = [];
+        for (let p: RowNode<T> | null = n; p && p.level >= 0; p = p.parent) if (p.key != null) keys.unshift(String(p.key));
+        return keys;
+      };
+      const parentPath = pathOf(newParent);
+      const leaves = g.clientModel.leafOrder();
+      const moved: RowNode<T>[] = [];
+      for (const n of nodes) {
+        const old = pathOf(n);
+        const base = [...parentPath, old[old.length - 1]];
+        for (const leaf of leaves) {
+          if (leaf.data === undefined) continue;
+          const lp = o.getDataPath!(leaf.data as T);
+          if (lp.length < old.length || old.some((k, i) => lp[i] !== k)) continue;
+          o.setDataPath!(leaf.data as T, [...base, ...lp.slice(old.length)]);
+          moved.push(leaf);
+        }
+      }
+      const order = leaves.filter((n) => !moved.includes(n));
+      let at = order.length;
+      if (position !== 'inside') {
+        // the first leaf at or under the target, or the one after its last leaf
+        const tp = pathOf(target);
+        const under = (n: RowNode<T>) => n.data !== undefined && tp.every((k, i) => o.getDataPath!(n.data as T)[i] === k);
+        const first = order.findIndex(under);
+        let last = -1;
+        order.forEach((n, i) => under(n) && (last = i));
+        at = position === 'above' ? (first < 0 ? order.length : first) : last < 0 ? order.length : last + 1;
+      }
+      order.splice(Math.max(0, at), 0, ...moved);
       g.clientModel.setLeafOrder(order);
     } else if (mode === 'children') {
       const cf = g.options.treeDataChildrenField!;

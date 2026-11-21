@@ -192,10 +192,35 @@ export interface ThemeParams extends Partial<Omit<ThemeTokens, 'name' | 'label'>
   rowVerticalPaddingScale?: number;
 }
 
+/** A theme part (AG Grid Theming API createPart / colorScheme… / iconSet…): parameters and CSS for one feature. */
+export interface ThemePart {
+  readonly kind: 'aurum-theme-part';
+  /** Parts with the same feature replace each other (one colour scheme, one icon set…). */
+  readonly feature: string;
+  readonly params?: ThemeParams;
+  /** CSS for this theme; it is scoped to grids using the theme (CSS nesting), so plain selectors are fine. */
+  readonly css?: string;
+  /** Colour scheme parts: the base surfaces and text colours to start from. */
+  readonly scheme?: Partial<ThemeTokens>;
+}
+
+export function createPart(def: { feature?: string; params?: ThemeParams; css?: string | (() => string) } = {}): ThemePart {
+  return { kind: 'aurum-theme-part', feature: def.feature ?? `custom-${++partSeq}`, params: def.params, css: typeof def.css === 'function' ? def.css() : def.css };
+}
+let partSeq = 0;
+
 export interface GridTheme {
   readonly kind: 'aurum-theme';
   readonly name: string;
   readonly tokens: ThemeTokens;
+  /** The parts added with withPart(), in order. */
+  readonly parts: readonly ThemePart[];
+  /** The CSS of the parts, scoped to this theme's grids. */
+  readonly css: string;
+  /** A new theme with this part (replacing any part for the same feature). */
+  withPart(part: ThemePart | (() => ThemePart)): GridTheme;
+  /** A new theme without the part for this feature. */
+  withoutPart(feature: string): GridTheme;
   /** A new theme with these parameters changed (the original is untouched). */
   withParams(params: ThemeParams, name?: string): GridTheme;
   /** Same theme for a light or dark colour scheme: picks the matching built-in base colours. */
@@ -236,25 +261,73 @@ export function themeParamsToTokens(p: ThemeParams, base: ThemeTokens): Partial<
   return out;
 }
 
+/**
+ * Scope CSS to one theme's grids: each selector gets the scope in front (or in place of "&"), inside @media /
+ * @supports blocks too. Plain CSS in, plain CSS out (no nesting needed in the browser).
+ */
+export function scopeCss(css: string, scope: string): string {
+  let out = '';
+  let i = 0;
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  while (i < src.length) {
+    const open = src.indexOf('{', i);
+    if (open < 0) break;
+    const head = src.slice(i, open).trim();
+    // the matching close brace
+    let depth = 1;
+    let j = open + 1;
+    while (j < src.length && depth) {
+      if (src[j] === '{') depth++;
+      else if (src[j] === '}') depth--;
+      j++;
+    }
+    const body = src.slice(open + 1, j - 1);
+    if (/^@(media|supports|container|layer)\b/.test(head)) out += `${head} {\n${scopeCss(body, scope)}\n}\n`;
+    else if (head.startsWith('@')) out += `${head} {${body}}\n`;
+    else if (head) {
+      const sel = head.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (x.includes('&') ? x.replace(/&/g, scope) : `${scope} ${x}`)).join(', ');
+      out += `${sel} {${body}}\n`;
+    }
+    i = j;
+  }
+  return out.trim();
+}
+
 /** Make a theme object from a built-in theme name, tokens, or another theme. */
-export function createTheme(base: string | ThemeTokens | GridTheme = 'light', name?: string): GridTheme {
+export function createTheme(base: string | ThemeTokens | GridTheme = 'light', name?: string, parts: readonly ThemePart[] = isGridTheme(base) ? base.parts : []): GridTheme {
   const tokens: ThemeTokens = isGridTheme(base) ? { ...base.tokens } : typeof base === 'string' ? { ...(THEMES[base] ?? THEMES.light) } : { ...base };
   if (name) tokens.name = name;
+  const scope = `[data-agr-theme="${tokens.name.replace(/["\\]/g, '')}"]`;
   const theme: GridTheme = {
     kind: 'aurum-theme',
     name: tokens.name,
     tokens: Object.freeze(tokens) as ThemeTokens,
+    parts,
+    css: parts.filter((p) => p.css).map((p) => scopeCss(p.css!, scope)).join('\n'),
     withParams(params: ThemeParams, newName?: string) {
+      // AG Grid's second argument is a theme mode ('light' / 'dark'): that picks the colour scheme
+      if (newName === 'light' || newName === 'dark') return theme.withScheme(newName).withParams(params);
       const next = { ...tokens, ...themeParamsToTokens(params, tokens) };
       next.name = newName ?? `${tokens.name}-custom`;
       next.label = newName ?? tokens.label;
-      return createTheme(next);
+      return createTheme(next, undefined, parts);
+    },
+    withPart(p: ThemePart | (() => ThemePart)) {
+      const part = typeof p === 'function' ? p() : p;
+      let next: ThemeTokens = { ...tokens };
+      if (part.scheme) next = { ...next, ...part.scheme };
+      if (part.params) next = { ...next, ...themeParamsToTokens(part.params, next) };
+      next.name = `${tokens.name}-${part.feature}`;
+      return createTheme(next, undefined, [...parts.filter((x) => x.feature !== part.feature), part]);
+    },
+    withoutPart(feature: string) {
+      return createTheme({ ...tokens, name: `${tokens.name}-no-${feature}` }, undefined, parts.filter((x) => x.feature !== feature));
     },
     withScheme(scheme: 'light' | 'dark') {
       if (tokens.scheme === scheme) return theme;
       const other = scheme === 'dark' ? THEMES.dark : THEMES.light;
       // keep the fonts, sizes and accent; take the other scheme's surfaces and text colours
-      return createTheme({ ...other, accent: tokens.accent, font: tokens.font, fontSize: tokens.fontSize, rowHeight: tokens.rowHeight, headerHeight: tokens.headerHeight, radius: tokens.radius, name: `${tokens.name}-${scheme}`, label: tokens.label });
+      return createTheme({ ...other, accent: tokens.accent, font: tokens.font, fontSize: tokens.fontSize, rowHeight: tokens.rowHeight, headerHeight: tokens.headerHeight, radius: tokens.radius, name: `${tokens.name}-${scheme}`, label: tokens.label }, undefined, parts);
     },
   };
   return theme;
@@ -272,3 +345,73 @@ export const themeHighContrast = createTheme('high-contrast');
 export const themeQuartz = createTheme('light', 'quartz');
 export const themeAlpine = createTheme('light', 'alpine');
 export const themeBalham = createTheme(THEMES.light, 'balham').withParams({ rowHeight: 28, headerHeight: 32, fontSize: 12 }, 'balham');
+
+/* ---------------- AG Grid's built-in theme parts ---------------- */
+
+const SURFACES = ['scheme', 'bg', 'fg', 'muted', 'rowBg', 'rowAltBg', 'rowHoverBg', 'headerBg', 'headerFg', 'border', 'selectedBg', 'popupBg', 'inputBg', 'danger', 'success', 'warning'] as const;
+const surfacesOf = (t: ThemeTokens, over: Partial<ThemeTokens> = {}): Partial<ThemeTokens> => ({ ...Object.fromEntries(SURFACES.map((k) => [k, t[k]])), ...over });
+const scheme = (feature: string, s: Partial<ThemeTokens>): ThemePart => ({ kind: 'aurum-theme-part', feature, scheme: s });
+
+export const colorSchemeLight = scheme('colorScheme', surfacesOf(THEMES.light));
+export const colorSchemeLightWarm = scheme('colorScheme', surfacesOf(THEMES.light, { bg: '#fefdfb', rowBg: '#fefdfb', rowAltBg: '#f8f5ef', rowHoverBg: '#f2ede3', headerBg: '#f6f2ea', border: '#e6dfd2', fg: '#24211d', muted: '#6a6259', popupBg: '#fefdfb', inputBg: '#ffffff' }));
+export const colorSchemeLightCold = scheme('colorScheme', surfacesOf(THEMES.light, { bg: '#f9fbfd', rowBg: '#ffffff', rowAltBg: '#f2f6fa', rowHoverBg: '#e8f0f8', headerBg: '#eef3f8', border: '#d8e1ea', fg: '#1b2430', muted: '#566373', popupBg: '#ffffff', inputBg: '#ffffff' }));
+export const colorSchemeDark = scheme('colorScheme', surfacesOf(THEMES.dark));
+export const colorSchemeDarkWarm = scheme('colorScheme', surfacesOf(THEMES.dark, { bg: '#1d1b18', rowBg: '#211f1b', rowAltBg: '#262420', rowHoverBg: '#2f2c27', headerBg: '#2a2723', border: '#3a3630', fg: '#ece7de', muted: '#b0a898', popupBg: '#2a2723', inputBg: '#1a1916' }));
+export const colorSchemeDarkBlue = scheme('colorScheme', surfacesOf(THEMES.dark, { bg: '#1f2836', rowBg: '#1f2836', rowAltBg: '#243042', rowHoverBg: '#2b394f', headerBg: '#253144', border: '#34435b', fg: '#e8eef7', muted: '#a3b1c6', popupBg: '#253144', inputBg: '#1a2230' }));
+/** Light or dark following the page: prefers-color-scheme, or data-ag-theme-mode="dark" on a parent. */
+export const colorSchemeVariable: ThemePart = {
+  kind: 'aurum-theme-part',
+  feature: 'colorScheme',
+  css: (() => {
+    const d = THEMES.dark;
+    const vars = `--agr-bg:${d.bg}!important;--agr-fg:${d.fg}!important;--agr-muted:${d.muted}!important;--agr-row-bg:${d.rowBg}!important;--agr-row-alt-bg:${d.rowAltBg}!important;--agr-row-hover-bg:${d.rowHoverBg}!important;--agr-header-bg:${d.headerBg}!important;--agr-header-fg:${d.headerFg}!important;--agr-border:${d.border}!important;--agr-selected-bg:${d.selectedBg}!important;--agr-popup-bg:${d.popupBg}!important;--agr-input-bg:${d.inputBg}!important;color-scheme:dark;`;
+    return `:where([data-ag-theme-mode="dark"]) & { ${vars} }\n@media (prefers-color-scheme: dark) { :where(:not([data-ag-theme-mode="light"])) & { ${vars} } }`;
+  })(),
+};
+const iconSet = (strokeWidth: number, extra = ''): ThemePart => ({ kind: 'aurum-theme-part', feature: 'iconSet', css: `.agr-icon path { stroke-width: ${strokeWidth}; }${extra}` });
+export const iconSetQuartzLight = iconSet(1.25);
+export const iconSetQuartzRegular = iconSet(1.75);
+export const iconSetQuartzBold = iconSet(2.5);
+export const iconSetQuartz = (opts: { strokeWidth?: number } = {}) => iconSet(opts.strokeWidth ?? 1.75);
+export const iconSetAlpine = iconSet(2.25);
+export const iconSetMaterial = iconSet(2.5, ' .agr-icon path { stroke-linecap: square; stroke-linejoin: miter; }');
+export const iconSetBalham = iconSet(1.5);
+/**
+ * Your own icons (AG Grid iconOverrides): type 'image' takes { iconName: { url } | { svg } }; type 'font' takes
+ * { iconName: 'character' } with a font family. Icon names are this grid's (chevronDown, filter, menu, sortAsc…).
+ */
+export function iconOverrides(o: { type: 'image'; icons: Record<string, { url?: string; svg?: string }>; mask?: boolean } | { type: 'font'; family?: string; weight?: string | number; color?: string; icons: Record<string, string> }): ThemePart {
+  const rules: string[] = [];
+  for (const [name, v] of Object.entries(o.icons)) {
+    const sel = `.agr-icon-${name.replace(/[^\w-]/g, '')}`;
+    if (o.type === 'image') {
+      const img = typeof v === 'object' && v ? (v.url ? `url(${JSON.stringify(v.url)})` : v.svg ? `url("data:image/svg+xml,${encodeURIComponent(v.svg)}")` : '') : '';
+      if (!img) continue;
+      rules.push(o.mask
+        ? `${sel} path { display: none; } ${sel} { background-color: currentColor; mask: ${img} center / contain no-repeat; -webkit-mask: ${img} center / contain no-repeat; }`
+        : `${sel} path { display: none; } ${sel} { background: ${img} center / contain no-repeat; }`);
+    } else {
+      rules.push(`${sel} path { display: none; } ${sel} { overflow: visible; } ${sel}::after { content: ${JSON.stringify(String(v))}; }`);
+      rules.push(`svg${sel} { display: none; }`);
+    }
+  }
+  const font = o.type === 'font' ? `.agr-icon { font-family: ${o.family ?? 'inherit'}; ${o.weight != null ? `font-weight: ${o.weight};` : ''} ${o.color ? `color: ${o.color};` : ''} }` : '';
+  return { kind: 'aurum-theme-part', feature: `iconOverrides-${++partSeq}`, css: font + rules.join('\n') };
+}
+/** Input, checkbox, tab and button styles (AG Grid parts with the same names). */
+export const inputStyleBase = createPart({ feature: 'inputStyle', css: '.agr-input { border-radius: 4px; }' });
+export const inputStyleBordered = createPart({ feature: 'inputStyle', css: '.agr-input { border: 1px solid var(--agr-border); border-radius: 4px; }' });
+export const inputStyleUnderlined = createPart({ feature: 'inputStyle', css: '.agr-input { border: 0; border-bottom: 2px solid var(--agr-border); border-radius: 0; background: transparent; } .agr-input:focus { border-bottom-color: var(--agr-accent); }' });
+export const checkboxStyleDefault = createPart({ feature: 'checkboxStyle', css: 'input[type="checkbox"] { accent-color: var(--agr-accent); }' });
+export const tabStyleBase = createPart({ feature: 'tabStyle', css: '' });
+export const tabStyleQuartz = createPart({ feature: 'tabStyle', css: '[role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--agr-accent); }' });
+export const tabStyleMaterial = createPart({ feature: 'tabStyle', css: '[role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--agr-accent); color: var(--agr-accent); }' });
+export const tabStyleAlpine = createPart({ feature: 'tabStyle', css: '[role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--agr-accent); background: var(--agr-bg); }' });
+export const tabStyleRolodex = createPart({ feature: 'tabStyle', css: '[role="tab"] { border: 1px solid var(--agr-border); border-bottom: 0; border-radius: 6px 6px 0 0; } [role="tab"][aria-selected="true"] { background: var(--agr-bg); }' });
+export const buttonStyleBase = createPart({ feature: 'buttonStyle', css: '' });
+export const buttonStyleQuartz = createPart({ feature: 'buttonStyle', css: '.agr-btn { border-radius: 6px; }' });
+export const buttonStyleAlpine = createPart({ feature: 'buttonStyle', css: '.agr-btn { border-radius: 3px; text-transform: none; }' });
+export const buttonStyleBalham = createPart({ feature: 'buttonStyle', css: '.agr-btn { border-radius: 2px; }' });
+export const columnDropStyleBordered = createPart({ feature: 'columnDropStyle', css: '.agr-group-panel { border: 1px dashed var(--agr-border); border-radius: 4px; }' });
+export const columnDropStylePlain = createPart({ feature: 'columnDropStyle', css: '.agr-group-panel { border: 0; }' });
+export const styleMaterial = createPart({ feature: 'style', params: { borderRadius: 4 }, css: '.agr-header-cell { font-weight: 500; }' });

@@ -7,25 +7,18 @@ AG Grid 36.3 does. It is updated with each parity batch.
 ## Export
 
 - **PDF (`getDataAsPdf`, `exportDataAsPdf`)**
-  - The PDF uses the PDF standard fonts (Helvetica, Times, Courier) with WinAnsi text. Characters outside that set are written as `?`.
-  - Custom TrueType fonts (`fonts`) are not supported yet.
-  - Images (`addImageToCell`, images in headers and footers) are not supported yet.
-  - Text shaping by `language` / `direction` is not supported yet. `direction: 'rtl'` reverses the column order only.
-  - Times widths are approximated from Helvetica, so text in Times can be cut a little early or late.
+  - Your own TrueType fonts (`fonts`) are embedded as a subset, so a PDF carries only the letters it uses. Text in any script the font covers works, with copy and search.
+  - Arabic letters are joined (initial, medial, final and lam-alef forms), and right-to-left text is put in reading order.
+  - Scripts that need full OpenType shaping (for example Devanagari, Kannada, Tamil and Thai) are drawn letter by letter, without their ligatures or vowel re-ordering.
+  - OpenType fonts with CFF outlines (`.otf`) are not accepted; use a TrueType (`.ttf`) font.
+  - Times italic text is measured with the upright Times widths.
 - **Excel**
-  - `addImageToCell` is not supported yet.
   - Column outlines come from `columnGroupShow: 'open'` only.
-- **`exportedRows: 'all'` with row grouping or tree data** exports the rows that pass the filters (grouped). Without grouping it exports every row, as AG Grid does.
 
 ## Integrated charts
 
-- **`getChartImageDataURL`** returns SVG straight away (`fileFormat: 'image/svg+xml'`). For PNG / JPEG it returns the PNG the chart drew in the background after its last change, or `undefined` until that is ready. `downloadChart` always waits for the image.
-- **`suppressChartRanges`** has no effect: the grid does not highlight a chart's cell range.
-- **`seriesChartTypes`** and **`switchCategorySeries`** are not supported yet. Combination charts (`columnLineCombo`, `areaColumnCombo`, `customCombo`) are drawn as column charts.
-- **`chartThemeOverrides`** uses the title text, the legend and data labels. Other overrides are not applied yet.
-- **`customChartThemes`** uses the palette fills (or the base theme's colours).
-- **`aggFunc`** in chart params takes `'sum' | 'avg' | 'count' | 'min' | 'max'`. A function is not supported yet.
+- **`getChartImageDataURL`** returns SVG straight away (`fileFormat: 'image/svg+xml'`). For PNG / JPEG it returns the image drawn in the background after the chart's last change, or `undefined` for the first moments after the chart opens: browsers can't turn a chart into a PNG instantly. `downloadChart` always waits for the image.
 
 ## Groups and tree data
 
-- **Managed row dragging with tree data** works with `treeDataParentIdField` and `treeDataChildrenField`. It does not work with `getDataPath`.
+- **Managed row dragging with `getDataPath`** needs the Aurum Grid option `setDataPath`, so the grid can write each moved row's new path into your data. Trees from `treeDataParentIdField` or `treeDataChildrenField` need nothing extra.
