@@ -1,0 +1,8 @@
+{
+ "unit": 1174,
+ "e2e": 168,
+ "visual": 24,
+ "browsersRun": ["Chromium (desktop and phone sizes)"],
+ "browsersInCi": ["Firefox", "WebKit, Safari's engine (Linux and macOS)", "Microsoft Edge (Windows)", "Safari on iPhone (emulated)"],
+ "note": "e2e excludes the visual, benchmark and soak specs, which are counted or reported separately"
+}

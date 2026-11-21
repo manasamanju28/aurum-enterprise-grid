@@ -1,0 +1,52 @@
+[
+  {
+    "label": "core",
+    "minKB": 514.5,
+    "gzipKB": 151
+  },
+  {
+    "label": "enterprise",
+    "minKB": 221.3,
+    "gzipKB": 78.8
+  },
+  {
+    "label": "charts",
+    "minKB": 105.9,
+    "gzipKB": 36.7
+  },
+  {
+    "label": "ai",
+    "minKB": 63.7,
+    "gzipKB": 23.2
+  },
+  {
+    "label": "dashboard",
+    "minKB": 18.9,
+    "gzipKB": 6.9
+  },
+  {
+    "label": "gantt",
+    "minKB": 14,
+    "gzipKB": 5.5
+  },
+  {
+    "label": "react",
+    "minKB": 4.6,
+    "gzipKB": 1.9
+  },
+  {
+    "label": "vue",
+    "minKB": 2.5,
+    "gzipKB": 1.1
+  },
+  {
+    "label": "vanilla",
+    "minKB": 1.7,
+    "gzipKB": 0.7
+  },
+  {
+    "label": "core (createGrid only, tree-shaken)",
+    "minKB": 443.1,
+    "gzipKB": 130.3
+  }
+]

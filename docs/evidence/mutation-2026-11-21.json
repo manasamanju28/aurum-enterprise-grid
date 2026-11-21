@@ -1,0 +1,25 @@
+{
+ "tool": "Stryker 9 (vitest runner)",
+ "overall": 85.1,
+ "previous": 49.5,
+ "files": [
+  {
+   "file": "packages/core/src/safe-expression.ts",
+   "what": "Safe expression evaluator (no eval)",
+   "score": 85.5,
+   "mutants": 991
+  },
+  {
+   "file": "packages/license/src/index.ts",
+   "what": "Licence verification and trial",
+   "score": 83.7,
+   "mutants": 246
+  },
+  {
+   "file": "packages/core/src/export.ts",
+   "what": "CSV / clipboard export (formula-injection guard)",
+   "score": 85.2,
+   "mutants": 229
+  }
+ ]
+}

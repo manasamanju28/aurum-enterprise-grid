@@ -1,0 +1,170 @@
+{
+  "minutes": 30,
+  "updates": 1209900,
+  "userActions": 3540,
+  "baseline": {
+    "t": 60,
+    "heapMB": 15.22,
+    "nodes": 5153,
+    "listeners": 242,
+    "updates": 47000
+  },
+  "end": {
+    "t": 1800,
+    "heapMB": 15.32,
+    "nodes": 5126,
+    "listeners": 148,
+    "updates": 1209900
+  },
+  "peakHeapMB": 17.63,
+  "heapGrowthPct": 0.7,
+  "samples": [
+    {
+      "t": 60,
+      "heapMB": 15.22,
+      "nodes": 5153,
+      "listeners": 242,
+      "updates": 47000
+    },
+    {
+      "t": 151,
+      "heapMB": 15.23,
+      "nodes": 5153,
+      "listeners": 242,
+      "updates": 113950
+    },
+    {
+      "t": 242,
+      "heapMB": 15.24,
+      "nodes": 5153,
+      "listeners": 242,
+      "updates": 185300
+    },
+    {
+      "t": 332,
+      "heapMB": 15.24,
+      "nodes": 5174,
+      "listeners": 242,
+      "updates": 251850
+    },
+    {
+      "t": 423,
+      "heapMB": 15.17,
+      "nodes": 5235,
+      "listeners": 242,
+      "updates": 320000
+    },
+    {
+      "t": 514,
+      "heapMB": 15.27,
+      "nodes": 5174,
+      "listeners": 242,
+      "updates": 378250
+    },
+    {
+      "t": 604,
+      "heapMB": 15.21,
+      "nodes": 5652,
+      "listeners": 268,
+      "updates": 438100
+    },
+    {
+      "t": 695,
+      "heapMB": 15.3,
+      "nodes": 5743,
+      "listeners": 242,
+      "updates": 494000
+    },
+    {
+      "t": 786,
+      "heapMB": 15.28,
+      "nodes": 5370,
+      "listeners": 242,
+      "updates": 549400
+    },
+    {
+      "t": 878,
+      "heapMB": 15.2,
+      "nodes": 5312,
+      "listeners": 242,
+      "updates": 607000
+    },
+    {
+      "t": 969,
+      "heapMB": 15.31,
+      "nodes": 5349,
+      "listeners": 242,
+      "updates": 664850
+    },
+    {
+      "t": 1060,
+      "heapMB": 17.63,
+      "nodes": 5579,
+      "listeners": 336,
+      "updates": 724200
+    },
+    {
+      "t": 1151,
+      "heapMB": 15.32,
+      "nodes": 5195,
+      "listeners": 242,
+      "updates": 786000
+    },
+    {
+      "t": 1241,
+      "heapMB": 15.56,
+      "nodes": 5228,
+      "listeners": 242,
+      "updates": 847500
+    },
+    {
+      "t": 1332,
+      "heapMB": 15.66,
+      "nodes": 5666,
+      "listeners": 268,
+      "updates": 905650
+    },
+    {
+      "t": 1423,
+      "heapMB": 15.31,
+      "nodes": 5153,
+      "listeners": 242,
+      "updates": 965300
+    },
+    {
+      "t": 1514,
+      "heapMB": 15.25,
+      "nodes": 4954,
+      "listeners": 148,
+      "updates": 1021650
+    },
+    {
+      "t": 1604,
+      "heapMB": 15.35,
+      "nodes": 5354,
+      "listeners": 242,
+      "updates": 1081350
+    },
+    {
+      "t": 1695,
+      "heapMB": 15.32,
+      "nodes": 5349,
+      "listeners": 242,
+      "updates": 1142000
+    },
+    {
+      "t": 1786,
+      "heapMB": 15.73,
+      "nodes": 5652,
+      "listeners": 268,
+      "updates": 1201350
+    },
+    {
+      "t": 1800,
+      "heapMB": 15.32,
+      "nodes": 5126,
+      "listeners": 148,
+      "updates": 1209900
+    }
+  ]
+}

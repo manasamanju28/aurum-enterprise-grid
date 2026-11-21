@@ -274,7 +274,7 @@ function propName(v: unknown): string {
 }
 
 const isHostObject = (v: unknown) =>
-  (typeof Node !== 'undefined' && v instanceof Node) || (typeof Window !== 'undefined' && v instanceof Window) || (typeof Location !== 'undefined' && v instanceof Location) || (typeof Storage !== 'undefined' && v instanceof Storage);
+  (v != null && v === globalThis) || (typeof Node !== 'undefined' && v instanceof Node) || (typeof Window !== 'undefined' && v instanceof Window) || (typeof Location !== 'undefined' && v instanceof Location) || (typeof Storage !== 'undefined' && v instanceof Storage);
 
 function readProp(obj: unknown, key: string): unknown {
   const v = readProp0(obj, key);

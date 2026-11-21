@@ -2,7 +2,7 @@ import { RowNode } from './row-node.js';
 import type { Column } from './column.js';
 import type { AggFunc, ColumnFilterModel, FilterModel, GridOptions } from './types.js';
 import { evaluateColumnFilter, isFilterModelActive, filterUsesText, dateRangesFor, type FilterContext } from './filters.js';
-import { defaultCompare, getPath } from './utils.js';
+import { defaultCompare, getPath, insertAll } from './utils.js';
 import { ModuleRegistry, hasEnterpriseFeature } from './modules.js';
 
 /** What the row model needs from the grid. Kept narrow so it is unit-testable. */
@@ -124,6 +124,7 @@ export class ClientRowModel<T = any> {
     const previous = keepRows ? new Map(this.leaves.map((n) => [n.id, n])) : null;
     const prevOrder = keepRows && o.suppressMaintainUnsortedOrder ? new Map(this.leaves.map((n, i) => [n.id, i])) : null;
     this.leaves = [];
+    this.leafVersion++;
     this.byId.clear();
     this.idCounter = 0;
     this.quickCache = new WeakMap();
@@ -205,7 +206,7 @@ export class ClientRowModel<T = any> {
       return node;
     });
     const at = index == null ? this.leaves.length : Math.max(0, Math.min(index, this.leaves.length));
-    this.leaves.splice(at, 0, ...added);
+    insertAll(this.leaves, at, added);
     this.reindexSource();
     return added;
   }
@@ -260,7 +261,7 @@ export class ClientRowModel<T = any> {
     const set = new Set(nodes);
     const rest = this.leaves.filter((n) => !set.has(n));
     const at = Math.max(0, Math.min(toIndex, rest.length));
-    rest.splice(at, 0, ...nodes);
+    insertAll(rest, at, nodes);
     this.leaves = rest;
     this.reindexSource();
   }
@@ -279,7 +280,11 @@ export class ClientRowModel<T = any> {
     this.reindexSource();
   }
 
+  /** Bumped whenever the leaf rows are added, removed or reordered. */
+  leafVersion = 0;
+
   private reindexSource(): void {
+    this.leafVersion++;
     this.leaves.forEach((n, i) => (n.sourceIndex = i));
   }
 
@@ -289,6 +294,10 @@ export class ClientRowModel<T = any> {
   ignoreFilters = false;
 
   refresh(): void {
+    const updated = this.pendingUpdates;
+    this.pendingUpdates = null;
+    this.lastDelta = null;
+    if (updated && this.refreshAfterUpdate(updated)) return;
     const { options } = this.host;
     // pivot mode: the quick filter matches the pivot results (group rows) unless applyQuickFilterBeforePivotOrAgg
     const pivotQuick = !!options.pivotMode && !options.applyQuickFilterBeforePivotOrAgg && !!(options.quickFilterText ?? '').trim()
@@ -356,6 +365,8 @@ export class ClientRowModel<T = any> {
         else this.flat.push(f);
       }
     }
+    const top = this.root.childrenAfterFilter;
+    this.plainFlat = this.flat.length === top.length && this.root.allLeafChildren.length === top.length && !top.some((n) => n.group || n.footer || n.detail);
   }
 
   private masterDetailOn(): boolean {
@@ -542,23 +553,8 @@ export class ClientRowModel<T = any> {
           return a.group && b.group && !this.host.options.treeData ? 0 : a.sourceIndex - b.sourceIndex;
         });
       }
-      const keyed = list.map((n) => ({ n, k: sortCols.map((c) => (c.colDef.sortAbsolute || c.sortType === 'absolute' ? absValue(this.sortValue(c, n)) : this.sortValue(c, n))) }));
-      const accented = !!this.host.options.accentedSort;
-      keyed.sort((a, b) => {
-        for (let i = 0; i < sortCols.length; i++) {
-          const col = sortCols[i];
-          const desc = col.sort === 'desc';
-          // colDef.comparator: one function, or one per sort type ({ default, absolute })
-          const cdef = col.colDef.comparator;
-          const fn = typeof cdef === 'function' ? cdef : cdef ? cdef[col.sortType === 'absolute' ? 'absolute' : 'default'] : undefined;
-          const cmp = fn && !a.n.group
-            ? fn(a.k[i], b.k[i], a.n, b.n, desc)
-            : accented && typeof a.k[i] === 'string' && typeof b.k[i] === 'string' ? (a.k[i] as string).localeCompare(b.k[i] as string)
-              : defaultCompare(a.k[i], b.k[i]);
-          if (cmp !== 0) return desc ? -cmp : cmp;
-        }
-        return a.n.sourceIndex - b.n.sourceIndex;
-      });
+      const keyed = list.map((n) => ({ n, k: this.sortKey(sortCols, n) }));
+      keyed.sort(this.keyedComparer(sortCols));
       return keyed.map((x) => x.n);
     };
     const post = this.host.options.postSortRows;
@@ -575,6 +571,123 @@ export class ClientRowModel<T = any> {
       for (const c of n.childrenAfterFilter) if (c.childrenAfterFilter.length) walk(c);
     };
     walk(node);
+  }
+
+  /** The values a row is sorted by, one per sort column. */
+  private sortKey(sortCols: Column<T>[], n: RowNode<T>): unknown[] {
+    return sortCols.map((c) => (c.colDef.sortAbsolute || c.sortType === 'absolute' ? absValue(this.sortValue(c, n)) : this.sortValue(c, n)));
+  }
+
+  /** Compares two rows by their sort keys; ties keep source order. Shared by the full sort and the delta path. */
+  private keyedComparer(sortCols: Column<T>[]): (a: { n: RowNode<T>; k: unknown[] }, b: { n: RowNode<T>; k: unknown[] }) => number {
+    const accented = !!this.host.options.accentedSort;
+    return (a, b) => {
+      for (let i = 0; i < sortCols.length; i++) {
+        const col = sortCols[i];
+        const desc = col.sort === 'desc';
+        // colDef.comparator: one function, or one per sort type ({ default, absolute })
+        const cdef = col.colDef.comparator;
+        const fn = typeof cdef === 'function' ? cdef : cdef ? cdef[col.sortType === 'absolute' ? 'absolute' : 'default'] : undefined;
+        const cmp = fn && !a.n.group
+          ? fn(a.k[i], b.k[i], a.n, b.n, desc)
+          : accented && typeof a.k[i] === 'string' && typeof b.k[i] === 'string' ? (a.k[i] as string).localeCompare(b.k[i] as string)
+            : defaultCompare(a.k[i], b.k[i]);
+        if (cmp !== 0) return desc ? -cmp : cmp;
+      }
+      return a.n.sourceIndex - b.n.sourceIndex;
+    };
+  }
+
+  /**
+   * Rows changed by an update-only transaction, set just before refresh(). On a flat list (no grouping,
+   * pivot, tree data, aggregation, master/detail or postSortRows) refresh() then re-filters only these rows
+   * and moves them to their sorted place, instead of filtering and sorting every row again.
+   */
+  pendingUpdates: RowNode<T>[] | null = null;
+
+  /** True when the last full pass produced a plain list (no group, total or detail rows): the delta path can run. */
+  private plainFlat = false;
+
+  /**
+   * What the last delta pass changed, for the grid to renumber and reposition only those rows: rows from index
+   * `from` on may have moved; `removed` rows left the list. Null after a full pass.
+   */
+  lastDelta: { from: number; removed: RowNode<T>[]; countChanged: boolean } | null = null;
+
+  private refreshAfterUpdate(updated: RowNode<T>[]): boolean {
+    const o = this.host.options;
+    // total rows need the top-level aggregate kept up to date: those take the full pass. aggFunc columns without
+    // grouping are fine (nothing else reads the top-level aggregate without falling back to the rows).
+    if (!this.plainFlat || this.ignoreFilters || this.treeDataOn() || o.pivotMode || this.masterDetailOn() || o.postSortRows || o.groupAggFiltering || o.grandTotalRow || o.groupIncludeTotalFooter) return false;
+    if (this.host.getRowGroupColumns().length) return false;
+    const list = this.root.childrenAfterFilter;
+    const flat = this.flat;
+    const source = this.root.allLeafChildren;
+    if (flat.length !== list.length || source.length !== list.length) return false;
+    // a large share of the rows changed: the full pass is just as quick
+    if (updated.length * 8 > Math.max(64, this.leaves.length)) return false;
+    const changed = new Set(updated); // a batch may update the same row more than once: place each row once
+    const filterFn = this.buildFilter();
+    const sortCols = this.host.getSortColumns();
+    const cmp = this.keyedComparer(sortCols);
+    const lowerBound = <X,>(arr: X[], less: (x: X) => boolean) => {
+      let lo = 0;
+      let hi = arr.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (less(arr[mid])) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const before = (a: RowNode<T>, b: RowNode<T>) =>
+      sortCols.length ? cmp({ n: a, k: this.sortKey(sortCols, a) }, { n: b, k: this.sortKey(sortCols, b) }) < 0 : a.sourceIndex < b.sourceIndex;
+    let from = flat.length;
+    let net = 0;
+    const removed: RowNode<T>[] = [];
+    // 1. decide everything against the current list before changing it. A row can stay where it is (most
+    //    updates: a price tick when the list is not sorted by price) only if both neighbours are unchanged
+    //    and it is still in order between them.
+    const plan: Array<{ n: RowNode<T>; i: number; passes: boolean }> = [];
+    for (const n of changed) {
+      const i = n.rowIndex != null && flat[n.rowIndex] === n ? n.rowIndex : flat.indexOf(n);
+      const passes = !filterFn || filterFn(n);
+      if (i >= 0 && passes) {
+        const prev = i > 0 ? flat[i - 1] : null;
+        const next = i < flat.length - 1 ? flat[i + 1] : null;
+        if ((!prev || (!changed.has(prev) && before(prev, n))) && (!next || (!changed.has(next) && before(n, next)))) continue;
+      }
+      plan.push({ n, i, passes });
+    }
+    // 2. take out every row that moves or leaves (highest position first, so positions stay valid)
+    for (const step of plan.filter((x) => x.i >= 0).sort((a, b) => b.i - a.i)) {
+      flat.splice(step.i, 1);
+      list.splice(step.i, 1);
+      net--;
+      if (step.i < from) from = step.i;
+      if (!step.passes) {
+        const s = lowerBound(source, (x) => x.sourceIndex < step.n.sourceIndex);
+        if (source[s] === step.n) source.splice(s, 1);
+        removed.push(step.n);
+      }
+    }
+    // 3. put back the rows that pass, in sorted place (the same comparator as the full sort)
+    for (const { n, i, passes } of plan) {
+      if (!passes) continue;
+      if (i < 0) source.splice(lowerBound(source, (x) => x.sourceIndex < n.sourceIndex), 0, n);
+      n.parent = null;
+      n.level = 0;
+      const p = lowerBound(list, (x) => before(x, n));
+      list.splice(p, 0, n);
+      flat.splice(p, 0, n);
+      net++;
+      if (p < from) from = p;
+    }
+    this.filteredLeafCount = source.length;
+    this.root.childrenAfterGroup = source;
+    this.root.aggData = null;
+    this.lastDelta = { from, removed, countChanged: net !== 0 };
+    return true;
   }
 
   private sortValue(col: Column<T>, n: RowNode<T>): unknown {

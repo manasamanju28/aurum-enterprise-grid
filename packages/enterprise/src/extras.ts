@@ -245,9 +245,9 @@ export function createStreamBuffer<T>(grid: Grid<T>, opts: { getId: (row: T) => 
         if (grid.getRowNode(opts.getId(row))) pending.update!.push(row);
         else pending.add!.push(row);
       }
-      pending.add!.push(...(msg.add ?? []));
-      pending.update!.push(...(msg.update ?? []));
-      pending.remove!.push(...(msg.remove ?? []));
+      for (const r of msg.add ?? []) pending.add!.push(r);
+      for (const r of msg.update ?? []) pending.update!.push(r);
+      for (const r of msg.remove ?? []) pending.remove!.push(r);
       if ((pending.update!.length + pending.add!.length) >= (opts.maxBatch ?? 500)) flush();
       else queueMicrotask(flush);
     },

@@ -533,10 +533,10 @@ test('on phones every page is one tap away under "All pages" @mobile', async ({ 
   await page.goto('/#/trades');
   const toggle = page.getByTestId('nav-toggle');
   await expect(toggle).toBeVisible();
-  await expect(toggle).toContainText('All pages (18)');
+  await expect(toggle).toContainText('All pages (19)');
   await toggle.click();
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  for (const name of ['All features', 'Docs', 'Security', 'Usage insights']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  for (const name of ['All features', 'Docs', 'Security', 'Quality & speed', 'Usage insights']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   await nav.getByRole('link', { name: 'All features', exact: true }).click();
   await expect(page.locator('h1')).toHaveText('Feature catalog');
   await expect(nav).toBeHidden();

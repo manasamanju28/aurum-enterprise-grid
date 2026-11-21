@@ -118,6 +118,22 @@ export class RowNode<T = any> {
     return !!this.listeners?.size;
   }
 
+  /**
+   * @internal The grid's fast path: set index, top and height in one call. Goes through the setters (and so
+   * fires rowIndexChanged / displayedChanged / topChanged / heightChanged) only when someone listens.
+   */
+  place(index: number, top: number, height: number): void {
+    if (this.listeners?.size) {
+      this.rowIndex = index;
+      this.rowTop = top;
+      this.rowHeight = height;
+      return;
+    }
+    this._rowIndex = index;
+    this._rowTop = top;
+    this._rowHeight = height;
+  }
+
   get data(): T | undefined {
     return this._data;
   }

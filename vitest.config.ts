@@ -20,5 +20,13 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx', 'apps/demo/test/**/*.test.ts'],
+    // `pnpm coverage` fails if coverage drops below today's level (ratchet up, never down).
+    coverage: {
+      provider: 'v8',
+      include: ['packages/*/src/**'],
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: 'reports/coverage',
+      thresholds: { statements: 82, branches: 70, functions: 79, lines: 86 },
+    },
   },
 });

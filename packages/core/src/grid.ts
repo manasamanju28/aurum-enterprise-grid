@@ -32,6 +32,7 @@ import {
   localIsoDate,
   safeJson,
   isoDate,
+  insertAll,
 } from './utils.js';
 import type {
   AggFunc, AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
@@ -1837,7 +1838,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (!moving.length) return;
     const rest = this.columns.filter((c) => !moving.includes(c));
     const at = clamp(toIndex, 0, rest.length);
-    rest.splice(at, 0, ...moving);
+    insertAll(rest, at, moving);
     this.columns = rest;
     this.layoutAndRender(true);
     this.dispatch('columnMoved', { toIndex: at } as Partial<GridEvent<T>>, this.options.onColumnMoved);
@@ -3127,6 +3128,33 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const before = this.displayed;
       this.clientModel.refresh();
       const flat = this.clientModel.flat;
+      const delta = this.clientModel.lastDelta;
+      if (delta && !this.options.pagination && before === flat) {
+        // update-only transaction: rows before `from` kept their place; renumber and reposition the rest
+        for (const n of delta.removed) n.rowIndex = null;
+        this.displayed = flat;
+        if (!this.variableRowHeights()) {
+          // uniform heights: row i sits at i × height, so index and position are set together in one pass
+          const base = this.baseRowHeight();
+          if (delta.countChanged) this.computeRowOffsets();
+          for (let i = delta.from; i < flat.length; i++) {
+            const n = flat[i];
+            if (n.rowIndex !== i || n.rowHeight !== base) n.place(i, i * base, base);
+          }
+        } else {
+          for (let i = delta.from; i < flat.length; i++) if (flat[i].rowIndex !== i) flat[i].rowIndex = i;
+          this.computeRowOffsets();
+        }
+        if (this.findQuery()) this.refreshFind(false);
+        this.flashNext = !!opts.flash;
+        this.layoutAndRender(true);
+        this.flashNext = false;
+        if (this.focused && this.focused.rowIndex >= this.getDisplayedRowCount()) {
+          this.focused = this.getDisplayedRowCount() ? { ...this.focused, rowIndex: this.getDisplayedRowCount() - 1 } : null;
+        }
+        this.dispatch('modelUpdated', {}, this.options.onModelUpdated);
+        return;
+      }
       const size = this.pageSize();
       if (this.options.pagination) {
         const pageCount = this.paginationUnits(flat).length;
@@ -3139,9 +3167,11 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       } else {
         this.displayed = flat;
       }
-      const now = new Set(this.displayed);
-      for (const n of before) if (!now.has(n)) n.rowIndex = null; // left the displayed rows (AG Grid: displayed = false)
-      this.displayed.forEach((n, i) => (n.rowIndex = i));
+      // number the displayed rows, then clear rows that left (AG Grid: displayed = false). Each row's index is
+      // only set when it changes, so rowIndexChanged fires once; no Sets, so it stays cheap at a million rows.
+      const shown = this.displayed;
+      for (let i = 0; i < shown.length; i++) if (shown[i].rowIndex !== i) shown[i].rowIndex = i;
+      for (const n of before) if (n.rowIndex != null && shown[n.rowIndex] !== n) n.rowIndex = null;
     }
     this.computeRowOffsets();
     if (this.findQuery()) this.refreshFind(false);
@@ -3409,6 +3439,10 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.applyAutoSizeStrategy('dataChanged');
   }
 
+  /** The rowData array the grid built itself after a transaction (safe to patch; a caller's array never is). */
+  private ownRowData: T[] | null = null;
+  private ownRowDataVersion = -1;
+
   applyTransaction(tx: RowTransaction<T>): RowTransactionResult<T> {
     const res: RowTransactionResult<T> = { add: [], update: [], remove: [] };
     if (this.infiniteModel) return res;
@@ -3418,14 +3452,25 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     for (const n of res.remove) {
       for (const key of [...this.pending.keys()]) if (key.startsWith(n.id + '\u0001')) this.pending.delete(key);
     }
-    this.options.rowData = this.clientModel.leaves.map((n) => n.data as T);
+    // keep options.rowData in step: patch our own copy for update-only batches, rebuild it otherwise
+    const own = this.ownRowData;
+    if (own && this.options.rowData === own && !res.add.length && !res.remove.length && this.ownRowDataVersion === this.clientModel.leafVersion) {
+      for (const n of res.update) own[n.sourceIndex] = n.data as T;
+    } else {
+      this.options.rowData = this.ownRowData = this.clientModel.leaves.map((n) => n.data as T);
+      this.ownRowDataVersion = this.clientModel.leafVersion;
+    }
     this.logAudit({ action: 'transaction', detail: `+${res.add.length} ~${res.update.length} -${res.remove.length}` });
     this.dataChangedForCache();
     if (this.options.suppressModelUpdateAfterUpdateTransaction && !res.add.length && !res.remove.length && res.update.length) {
       // only updates: sort, filter, groups and pivot stay as they are; just the cells are drawn again
       this.clientModel.invalidateQuickFilter();
       for (const n of res.update) this.refreshRowCells(n, this.options.enableCellChangeFlash ? this.displayedCols.map((c) => c.colId) : undefined);
-    } else this.refreshModel({ flash: !!this.options.enableCellChangeFlash && res.update.length > 0 });
+    } else {
+      // update-only: the row model can re-place just the changed rows
+      if (!res.add.length && !res.remove.length) this.clientModel.pendingUpdates = res.update;
+      this.refreshModel({ flash: !!this.options.enableCellChangeFlash && res.update.length > 0 });
+    }
     this.dispatch('rowDataUpdated', { transaction: res } as Partial<GridEvent<T>>, this.options.onRowDataUpdated);
     return res;
   }
@@ -3444,9 +3489,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     // merge into a single model refresh
     const merged: RowTransaction<T> = { add: [], update: [], remove: [] };
     for (const { tx } of queue) {
-      merged.add!.push(...(tx.add ?? []));
-      merged.update!.push(...(tx.update ?? []));
-      merged.remove!.push(...(tx.remove ?? []));
+      for (const r of tx.add ?? []) merged.add!.push(r);
+      for (const r of tx.update ?? []) merged.update!.push(r);
+      for (const r of tx.remove ?? []) merged.remove!.push(r);
     }
     const res = this.applyTransaction(merged);
     for (const { cb } of queue) cb?.(res);
@@ -8542,8 +8587,12 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.headerCompUsed.clear();
     const ch = this.columnHeaderRowHeight();
     const row = h('div', { class: 'agr-header-row', role: 'row', 'aria-rowindex': String(depth + 1), style: `height:${ch}px;top:${depth * hh}px` });
-    const selected = this.getSelectedNodes().length;
-    const selectable = this.getFilteredSortedLeaves().length;
+    // counted only when a header checkbox needs them: each is a pass over every row
+    let selCounts: { selected: number; selectable: number } | null = null;
+    const counts = () => (selCounts ??= {
+      selected: this.getSelectedNodes().length,
+      selectable: this.infiniteModel ? this.getFilteredSortedLeaves().length : this.clientModel.filteredLeafCount,
+    });
     this.displayedCols.forEach((col, i) => {
       const sortIdx = this.getSortColumns().indexOf(col);
       const multi = this.getSortColumns().length > 1;
@@ -8592,6 +8641,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
       if (!custom && (col.colDef.headerCheckboxSelection || (col.isAutoGroup && this.checkboxesInAutoGroup() && this.selObj()!.headerCheckbox !== false)) && this.selMode() === 'multiple') {
         const cb = h('input', { type: 'checkbox', class: 'agr-checkbox', 'aria-label': this.t('selectAllRows', 'Select all rows'), tabindex: '-1' });
+        const { selected, selectable } = counts();
         cb.checked = selectable > 0 && selected >= selectable;
         cb.indeterminate = selected > 0 && selected < selectable;
         cb.addEventListener('click', (e) => {

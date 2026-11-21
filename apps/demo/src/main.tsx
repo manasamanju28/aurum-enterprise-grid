@@ -28,6 +28,7 @@ import FeaturesPage from './pages/Features';
 import GanttPage from './pages/Gantt';
 import PricingPage from './pages/Pricing';
 import SecurityPage from './pages/Security';
+import QualityPage from './pages/Quality';
 import GovernancePage from './pages/Governance';
 import ImportPage from './pages/ImportPage';
 import InsightsPage from './pages/Insights';
@@ -85,6 +86,7 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; gro
   { path: 'studio', label: 'AI Studio', Component: StudioPage, group: 'AI' },
   { path: 'governance', label: 'Governance', Component: GovernancePage, group: 'Trust' },
   { path: 'security', label: 'Security', Component: SecurityPage, group: 'Trust' },
+  { path: 'quality', label: 'Quality & speed', Component: QualityPage, group: 'Trust' },
   { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, group: 'Trust' },
   { path: 'themes', label: 'Themes', Component: ThemeStudioPage, group: 'Tools' },
   { path: 'insights', label: 'Usage insights', Component: InsightsPage, group: 'Tools' },
@@ -188,6 +190,7 @@ function Shell() {
           <a href="#/pricing">Pricing</a>
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
           <a href="#/security">Security</a>
+          <a href="#/quality">Quality &amp; speed</a>
           <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
           <button type="button" className="link-btn" data-testid="reset-prefs" title="Forget your theme, grid layouts, dismissed tips and saved reports in this browser"
             onClick={() => {

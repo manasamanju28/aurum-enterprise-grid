@@ -100,7 +100,7 @@ export function createGridChart(grid: GridLike, container: HTMLElement, opts: Gr
   const build = () => {
     const nodes: any[] = [];
     const selected = cfg.source === 'selection' ? grid.getSelectedNodes() : [];
-    if (selected.length) nodes.push(...selected);
+    if (selected.length) for (const s of selected) nodes.push(s);
     else grid.forEachNodeAfterFilterAndSort((n) => nodes.push(n));
     const rows = nodes.map((n) => {
       const r: Datum = { [cfg.categoryColId]: grid.getCellValue(n, cfg.categoryColId) };

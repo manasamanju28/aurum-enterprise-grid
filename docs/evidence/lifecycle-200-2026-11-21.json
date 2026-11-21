@@ -1,0 +1,13 @@
+{
+  "cycles": 200,
+  "before": {
+    "heapMB": 3.45,
+    "nodes": 19,
+    "listeners": 19
+  },
+  "after": {
+    "heapMB": 3.52,
+    "nodes": 19,
+    "listeners": 19
+  }
+}

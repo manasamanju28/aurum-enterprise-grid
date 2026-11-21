@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-21T19:27:00.212Z",
+  "version": "0.7.0",
+  "browser": "chromium 153.0.8010.12",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 2,
+    "memoryGB": 8,
+    "os": "Linux 6.18.44-fc-v726"
+  },
+  "viewport": "1280×720 grid, 9 columns",
+  "method": "median of 5 runs (3 at 1M rows); each time ends after the browser paints the result; live updates are 1,000 changed rows a second for 5 seconds",
+  "results": [
+    {
+      "rows": 10000,
+      "firstRenderMs": 74.4,
+      "sortMs": 68.5,
+      "filterMs": 78.9,
+      "clearFilterMs": 53.4,
+      "groupMs": 55.6,
+      "scrollAvgFps": 59.5,
+      "scrollP95FrameMs": 22.2,
+      "liveUpdatesPerSec": 1000,
+      "liveP95FrameMs": 25,
+      "heapMB": 15.5,
+      "dataMB": 3.7
+    },
+    {
+      "rows": 100000,
+      "firstRenderMs": 529.7,
+      "sortMs": 396.3,
+      "filterMs": 397.7,
+      "clearFilterMs": 342.4,
+      "groupMs": 316.3,
+      "scrollAvgFps": 60,
+      "scrollP95FrameMs": 21.2,
+      "liveUpdatesPerSec": 1000,
+      "liveP95FrameMs": 27.2,
+      "heapMB": 115.8,
+      "dataMB": 17.7
+    },
+    {
+      "rows": 1000000,
+      "firstRenderMs": 5239.3,
+      "sortMs": 4608.9,
+      "filterMs": 3696.5,
+      "clearFilterMs": 4080.6,
+      "groupMs": 3452.2,
+      "scrollAvgFps": 58,
+      "scrollP95FrameMs": 23.6,
+      "liveUpdatesPerSec": 970,
+      "liveP95FrameMs": 35.4,
+      "heapMB": 1117,
+      "dataMB": 157.3
+    }
+  ]
+}

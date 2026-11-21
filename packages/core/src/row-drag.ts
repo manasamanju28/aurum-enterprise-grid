@@ -1,7 +1,7 @@
 import type { Grid } from './grid.js';
 import type { RowNode } from './row-node.js';
 import type { Column } from './column.js';
-import { h, icon, getPath, setPath } from './utils.js';
+import { h, icon, getPath, setPath, insertAll } from './utils.js';
 import { createComponent, type ComponentHandle } from './components.js';
 
 /** Internal marker: the drop would leave the row where it is. */
@@ -250,7 +250,7 @@ export class RowDragController<T> {
       // place the rows next to the target in source order
       const order = g.clientModel.leafOrder().filter((n) => !nodes.includes(n));
       const at = position === 'inside' ? order.length : order.indexOf(target) + (position === 'below' ? 1 : 0);
-      order.splice(Math.max(0, at), 0, ...nodes);
+      insertAll(order, Math.max(0, at), nodes);
       g.clientModel.setLeafOrder(order);
     } else if (mode === 'path') {
       const o = g.options;
@@ -288,7 +288,7 @@ export class RowDragController<T> {
         order.forEach((n, i) => under(n) && (last = i));
         at = position === 'above' ? (first < 0 ? order.length : first) : last < 0 ? order.length : last + 1;
       }
-      order.splice(Math.max(0, at), 0, ...moved);
+      insertAll(order, Math.max(0, at), moved);
       g.clientModel.setLeafOrder(order);
     } else if (mode === 'children') {
       const cf = g.options.treeDataChildrenField!;
@@ -309,7 +309,7 @@ export class RowDragController<T> {
       const to = kidsOf(newParent);
       let at = position === 'inside' ? to.length : to.indexOf(target.data as T) + (position === 'below' ? 1 : 0);
       if (at < 0) at = to.length;
-      to.splice(at, 0, ...nodes.map((n) => n.data as T));
+      insertAll(to, at, nodes.map((n) => n.data as T));
       g.clientModel.setRowData((g.clientModel.rootRows ?? []) as T[]);
     }
     g.refreshModel();

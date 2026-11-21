@@ -779,6 +779,7 @@ ul.field-error { margin: 10px 0 0; padding-left: 18px; }
 .control-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .control-table th, .control-table td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--agr-border); vertical-align: top; }
 .control-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--agr-muted); border-top: 0; }
+.num-table td + td, .num-table th + th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .control-table td:first-child { font-weight: 700; white-space: nowrap; }
 .tag-ok { color: var(--agr-success); font-weight: 700; white-space: nowrap; }
 .tag-note { color: var(--agr-warning); font-weight: 700; white-space: nowrap; }
@@ -1086,3 +1087,12 @@ a.btn { text-decoration: none; }
 }
 @media (max-width: 1100px) { .doc-side.is-searching .doc-nav { display: grid; } .doc-side.is-searching .doc-jump { display: none; } }
 .table-scroll { max-width: 100%; overflow-x: auto; }
+
+/* Quality page: tables scroll inside their panel on phones; long labels wrap instead of widening the page */
+.quality-page .panel, .quality-page .cols-2 > * { min-width: 0; max-width: 100%; }
+.quality-page .table-scroll { overflow-x: auto; }
+.quality-page .control-table td:first-child { white-space: normal; }
+.quality-page .num-table { min-width: 560px; }
+.quality-page .num-table:has(th:nth-child(3)) { min-width: 720px; }
+.quality-page .num-table:not(:has(th:nth-child(3))) { min-width: 0; }
+.quality-page .status-pill, .quality-page [class*="pill"] { white-space: nowrap; }

@@ -304,3 +304,13 @@ export function templateFromMarkup(markup: string): HTMLElement {
   div.append(...Array.from(el.childNodes));
   return div;
 }
+
+/**
+ * Insert `items` into `arr` at `at`, in place. Unlike `arr.splice(at, 0, ...items)` this works for any
+ * number of items: spreading hundreds of thousands of values into a call overflows the call stack.
+ */
+export function insertAll<T>(arr: T[], at: number, items: readonly T[]): void {
+  const tail = at < arr.length ? arr.splice(at) : [];
+  for (const it of items) arr.push(it);
+  for (const it of tail) arr.push(it);
+}

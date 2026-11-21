@@ -9,7 +9,14 @@
 - Comparison and Gantt CSV exports neutralise spreadsheet formulas.
 - Colour-rule colours and icon names from saved state are validated.
 
+### Performance
+- **Live updates scale to a million rows.** An update-only transaction on a flat list (no grouping, pivot or tree data) now re-filters and re-places just the changed rows instead of filtering and sorting every row. Rows that stay put are left alone, and only rows whose position changed are renumbered. A 50-row update at 100,000 rows: about 70 ms → 7 ms, or 34 ms when sorted by the changing column. In the benchmark, 1,000 updates a second at 100,000 rows: 480 handled → all 1,000, with frames under 30 ms (p95). Results are identical to a full refresh; a randomised test checks every sort and filter combination.
+- Header redraws no longer walk every row to count selected and selectable rows.
+- `rowData` is patched in place after update-only transactions instead of being rebuilt.
+
 ### Fixed
+- **Grouping a million rows threw "Maximum call stack size exceeded"** (found by the new benchmark). Large groups, async transactions, pivot totals, duplicate merging, chart selections and row moves no longer spread data-sized arrays into function calls. New `insertAll(array, index, items)` helper.
+- The safe expression evaluator also refuses the global object when it is passed in data under another name.
 - Large data: `forEachNodeAfterFilter`, column insights, colour rules, the data check and selection updates were quadratic; aggregation, range totals, charts and formulas overflowed the stack above ~120,000 values; PDF export of very long cell text never finished.
 - A circular object or an invalid Date in a cell no longer breaks rendering or exports.
 - `setDataValue` on a total row no longer throws a misleading error.
@@ -17,6 +24,9 @@
 - Website: Get started and Accessibility pages no longer scroll sideways on phones; new Server-side row model and Security checklist docs pages.
 
 ### Added
+- **Quality and speed page** on the website, built only from measured results in `docs/evidence/`: benchmark at 10k / 100k / 1M rows, a 30-minute live-update soak test, 200 create/destroy cycles, framework versions, test counts, coverage, mutation score and bundle sizes.
+- Test tooling: `e2e/benchmark.spec.ts` (`BENCH=1`), `e2e/soak.spec.ts` (`SOAK_MINUTES`), `e2e/visual.spec.ts` (24 screenshots in light, dark and high contrast), `scripts/framework-matrix.mjs` (React 18.2–19, Vue 3.3–3.5, Angular 20–22), `pnpm size` (size budgets in CI), `pnpm mutation` (Stryker), coverage thresholds in `pnpm coverage`.
+- CI: Firefox, WebKit (Safari's engine), Edge and mobile Safari jobs; weekly 30-minute soak; weekly framework matrix; OpenSSF Scorecard; npm provenance on release.
 - **Colour rules, column insights and data check** (`SmartDataModule`, Enterprise): end users add highlights, data bars, colour scales and icons from the column menu; one click profiles a column (and filters on a value); "Check data" finds blanks, duplicate keys, wrong types, stray spaces and outliers.
 - **PDF in any script:** `enablePdfShaping({ harfbuzz })` shapes Devanagari, Kannada, Tamil, Thai and other complex scripts with HarfBuzz (optional `harfbuzzjs`); mixed-script text uses the right font for each run; copy and search via ActualText.
 - **PDF `.otf` fonts** (CFF outlines), subset with HarfBuzz when loaded.

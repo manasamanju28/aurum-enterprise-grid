@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { createElement, act, useState } from 'react';
+import * as React from 'react';
+import { createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+
+// `act` moved from react-dom/test-utils to react in 18.3; support the whole 18.x range
+const act: (fn: () => unknown) => Promise<void> = (React as any).act ?? (await import('react-dom/test-utils' as string)).act;
 import { AurumGrid, useAurumGrid, reactCellRenderer, reactCellEditor, reactComponent, reactFilter, type AurumGridRef, type CustomCellEditorProps, type CustomFilterProps } from '../src/index';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

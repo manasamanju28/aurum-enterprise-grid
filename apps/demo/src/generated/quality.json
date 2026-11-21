@@ -1,0 +1,452 @@
+{
+ "benchmark": {
+  "file": "docs/evidence/benchmark-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "date": "2026-11-21T19:27:00.212Z",
+   "version": "0.7.0",
+   "browser": "chromium 153.0.8010.12",
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 2,
+    "memoryGB": 8,
+    "os": "Linux 6.18.44-fc-v726"
+   },
+   "viewport": "1280×720 grid, 9 columns",
+   "method": "median of 5 runs (3 at 1M rows); each time ends after the browser paints the result; live updates are 1,000 changed rows a second for 5 seconds",
+   "results": [
+    {
+     "rows": 10000,
+     "firstRenderMs": 74.4,
+     "sortMs": 68.5,
+     "filterMs": 78.9,
+     "clearFilterMs": 53.4,
+     "groupMs": 55.6,
+     "scrollAvgFps": 59.5,
+     "scrollP95FrameMs": 22.2,
+     "liveUpdatesPerSec": 1000,
+     "liveP95FrameMs": 25,
+     "heapMB": 15.5,
+     "dataMB": 3.7
+    },
+    {
+     "rows": 100000,
+     "firstRenderMs": 529.7,
+     "sortMs": 396.3,
+     "filterMs": 397.7,
+     "clearFilterMs": 342.4,
+     "groupMs": 316.3,
+     "scrollAvgFps": 60,
+     "scrollP95FrameMs": 21.2,
+     "liveUpdatesPerSec": 1000,
+     "liveP95FrameMs": 27.2,
+     "heapMB": 115.8,
+     "dataMB": 17.7
+    },
+    {
+     "rows": 1000000,
+     "firstRenderMs": 5239.3,
+     "sortMs": 4608.9,
+     "filterMs": 3696.5,
+     "clearFilterMs": 4080.6,
+     "groupMs": 3452.2,
+     "scrollAvgFps": 58,
+     "scrollP95FrameMs": 23.6,
+     "liveUpdatesPerSec": 970,
+     "liveP95FrameMs": 35.4,
+     "heapMB": 1117,
+     "dataMB": 157.3
+    }
+   ]
+  }
+ },
+ "soak": {
+  "file": "docs/evidence/soak-30min-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "minutes": 30,
+   "updates": 1209900,
+   "userActions": 3540,
+   "baseline": {
+    "t": 60,
+    "heapMB": 15.22,
+    "nodes": 5153,
+    "listeners": 242,
+    "updates": 47000
+   },
+   "end": {
+    "t": 1800,
+    "heapMB": 15.32,
+    "nodes": 5126,
+    "listeners": 148,
+    "updates": 1209900
+   },
+   "peakHeapMB": 17.63,
+   "heapGrowthPct": 0.7,
+   "samples": [
+    {
+     "t": 60,
+     "heapMB": 15.22,
+     "nodes": 5153
+    },
+    {
+     "t": 151,
+     "heapMB": 15.23,
+     "nodes": 5153
+    },
+    {
+     "t": 242,
+     "heapMB": 15.24,
+     "nodes": 5153
+    },
+    {
+     "t": 332,
+     "heapMB": 15.24,
+     "nodes": 5174
+    },
+    {
+     "t": 423,
+     "heapMB": 15.17,
+     "nodes": 5235
+    },
+    {
+     "t": 514,
+     "heapMB": 15.27,
+     "nodes": 5174
+    },
+    {
+     "t": 604,
+     "heapMB": 15.21,
+     "nodes": 5652
+    },
+    {
+     "t": 695,
+     "heapMB": 15.3,
+     "nodes": 5743
+    },
+    {
+     "t": 786,
+     "heapMB": 15.28,
+     "nodes": 5370
+    },
+    {
+     "t": 878,
+     "heapMB": 15.2,
+     "nodes": 5312
+    },
+    {
+     "t": 969,
+     "heapMB": 15.31,
+     "nodes": 5349
+    },
+    {
+     "t": 1060,
+     "heapMB": 17.63,
+     "nodes": 5579
+    },
+    {
+     "t": 1151,
+     "heapMB": 15.32,
+     "nodes": 5195
+    },
+    {
+     "t": 1241,
+     "heapMB": 15.56,
+     "nodes": 5228
+    },
+    {
+     "t": 1332,
+     "heapMB": 15.66,
+     "nodes": 5666
+    },
+    {
+     "t": 1423,
+     "heapMB": 15.31,
+     "nodes": 5153
+    },
+    {
+     "t": 1514,
+     "heapMB": 15.25,
+     "nodes": 4954
+    },
+    {
+     "t": 1604,
+     "heapMB": 15.35,
+     "nodes": 5354
+    },
+    {
+     "t": 1695,
+     "heapMB": 15.32,
+     "nodes": 5349
+    },
+    {
+     "t": 1786,
+     "heapMB": 15.73,
+     "nodes": 5652
+    },
+    {
+     "t": 1800,
+     "heapMB": 15.32,
+     "nodes": 5126
+    }
+   ]
+  }
+ },
+ "lifecycle": {
+  "file": "docs/evidence/lifecycle-200-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "cycles": 200,
+   "before": {
+    "heapMB": 3.45,
+    "nodes": 19,
+    "listeners": 19
+   },
+   "after": {
+    "heapMB": 3.52,
+    "nodes": 19,
+    "listeners": 19
+   }
+  }
+ },
+ "frameworks": {
+  "file": "docs/evidence/framework-matrix-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "node": "v22.23.4",
+   "date": "2026-11-21T18:14:09.920Z",
+   "results": [
+    {
+     "framework": "react",
+     "label": "React 18.2",
+     "versions": {
+      "react": "18.2.0",
+      "react-dom": "18.2.0"
+     },
+     "ok": true,
+     "tests": "6 passed",
+     "ms": 4328
+    },
+    {
+     "framework": "react",
+     "label": "React 18.3",
+     "versions": {
+      "react": "18.3.1",
+      "react-dom": "18.3.1"
+     },
+     "ok": true,
+     "tests": "6 passed",
+     "ms": 4519
+    },
+    {
+     "framework": "react",
+     "label": "React 19.0",
+     "versions": {
+      "react": "19.0.0",
+      "react-dom": "19.0.0"
+     },
+     "ok": true,
+     "tests": "6 passed",
+     "ms": 3924
+    },
+    {
+     "framework": "react",
+     "label": "React 19 (latest)",
+     "versions": {
+      "react": "19.3.1",
+      "react-dom": "19.3.1"
+     },
+     "ok": true,
+     "tests": "6 passed",
+     "ms": 3984
+    },
+    {
+     "framework": "vue",
+     "label": "Vue 3.3",
+     "versions": {
+      "vue": "3.3.13"
+     },
+     "ok": true,
+     "tests": "4 passed",
+     "ms": 3748
+    },
+    {
+     "framework": "vue",
+     "label": "Vue 3.4",
+     "versions": {
+      "vue": "3.4.38"
+     },
+     "ok": true,
+     "tests": "4 passed",
+     "ms": 3228
+    },
+    {
+     "framework": "vue",
+     "label": "Vue 3.5 (latest 3.x)",
+     "versions": {
+      "vue": "3.5.46"
+     },
+     "ok": true,
+     "tests": "4 passed",
+     "ms": 3104
+    },
+    {
+     "framework": "angular",
+     "label": "Angular 20",
+     "versions": {
+      "@angular/core": "20.3.35",
+      "@angular/common": "20.3.35",
+      "@angular/compiler": "20.3.35",
+      "@angular/platform-browser": "20.3.35",
+      "@angular/platform-browser-dynamic": "20.0.7"
+     },
+     "ok": true,
+     "tests": "8 passed",
+     "ms": 6894
+    },
+    {
+     "framework": "angular",
+     "label": "Angular 21",
+     "versions": {
+      "@angular/core": "21.2.26",
+      "@angular/common": "21.2.26",
+      "@angular/compiler": "21.2.26",
+      "@angular/platform-browser": "21.2.26",
+      "@angular/platform-browser-dynamic": "21.2.26"
+     },
+     "ok": true,
+     "tests": "8 passed",
+     "ms": 6494
+    },
+    {
+     "framework": "angular",
+     "label": "Angular 22",
+     "versions": {
+      "@angular/core": "22.3.0",
+      "@angular/common": "22.3.0",
+      "@angular/compiler": "22.3.0",
+      "@angular/platform-browser": "22.3.0",
+      "@angular/platform-browser-dynamic": "22.3.0"
+     },
+     "ok": true,
+     "tests": "8 passed",
+     "ms": 7173
+    }
+   ]
+  }
+ },
+ "size": {
+  "file": "docs/evidence/size-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": [
+   {
+    "label": "core",
+    "minKB": 514.5,
+    "gzipKB": 151
+   },
+   {
+    "label": "enterprise",
+    "minKB": 221.3,
+    "gzipKB": 78.8
+   },
+   {
+    "label": "charts",
+    "minKB": 105.9,
+    "gzipKB": 36.7
+   },
+   {
+    "label": "ai",
+    "minKB": 63.7,
+    "gzipKB": 23.2
+   },
+   {
+    "label": "dashboard",
+    "minKB": 18.9,
+    "gzipKB": 6.9
+   },
+   {
+    "label": "gantt",
+    "minKB": 14,
+    "gzipKB": 5.5
+   },
+   {
+    "label": "react",
+    "minKB": 4.6,
+    "gzipKB": 1.9
+   },
+   {
+    "label": "vue",
+    "minKB": 2.5,
+    "gzipKB": 1.1
+   },
+   {
+    "label": "vanilla",
+    "minKB": 1.7,
+    "gzipKB": 0.7
+   },
+   {
+    "label": "core (createGrid only, tree-shaken)",
+    "minKB": 443.1,
+    "gzipKB": 130.3
+   }
+  ]
+ },
+ "coverage": {
+  "file": "docs/evidence/coverage-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "statements": 82.9,
+   "branches": 71.84,
+   "functions": 79.82,
+   "lines": 87.29
+  }
+ },
+ "mutation": {
+  "file": "docs/evidence/mutation-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "tool": "Stryker 9 (vitest runner)",
+   "overall": 85.1,
+   "previous": 49.5,
+   "files": [
+    {
+     "file": "packages/core/src/safe-expression.ts",
+     "what": "Safe expression evaluator (no eval)",
+     "score": 85.5,
+     "mutants": 991
+    },
+    {
+     "file": "packages/license/src/index.ts",
+     "what": "Licence verification and trial",
+     "score": 83.7,
+     "mutants": 246
+    },
+    {
+     "file": "packages/core/src/export.ts",
+     "what": "CSV / clipboard export (formula-injection guard)",
+     "score": 85.2,
+     "mutants": 229
+    }
+   ]
+  }
+ },
+ "tests": {
+  "file": "docs/evidence/tests-2026-11-21.json",
+  "date": "2026-11-21",
+  "data": {
+   "unit": 1174,
+   "e2e": 168,
+   "visual": 24,
+   "browsersRun": [
+    "Chromium (desktop and phone sizes)"
+   ],
+   "browsersInCi": [
+    "Firefox",
+    "WebKit, Safari's engine (Linux and macOS)",
+    "Microsoft Edge (Windows)",
+    "Safari on iPhone (emulated)"
+   ],
+   "note": "e2e excludes the visual, benchmark and soak specs, which are counted or reported separately"
+  }
+ }
+}

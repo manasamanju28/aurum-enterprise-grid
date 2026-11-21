@@ -4,6 +4,7 @@
 import {
   RowNode,
   defaultCompare,
+  insertAll,
   type ColumnVO,
   type GridModule,
   type IServerSideDatasource,
@@ -813,9 +814,9 @@ export class ServerSideRowModel<T = any> implements ServerSideModel<T> {
       const at = Math.max(0, tx.addIndex ?? (wasComplete ? rows.length : Number.POSITIVE_INFINITY));
       const nodes = tx.add.map((d, i) => this.makeNode(store, this.host.getRowGroupCols(), d, Math.min(at, rows.length) + i));
       added = nodes.length;
-      res.add.push(...nodes);
+      for (const n of nodes) res.add.push(n);
       // Rows added past what is loaded are counted, and appear when that part loads.
-      if (at <= rows.length) rows.splice(at, 0, ...nodes);
+      if (at <= rows.length) insertAll(rows, at, nodes);
     }
     store.blocks.clear();
     store.stubs.clear();

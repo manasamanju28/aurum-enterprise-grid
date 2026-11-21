@@ -15,3 +15,6 @@ keys/
 dist-single
 release/
 sbom.cdx.json
+.stryker-tmp
+reports/
+.framework-matrix

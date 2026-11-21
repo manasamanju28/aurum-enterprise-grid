@@ -8,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'pricing', 'security', 'features', 'gantt', 'themes', 'insights', 'tour', 'docs', 'accessibility', 'get-started'];
+const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'pricing', 'security', 'features', 'gantt', 'themes', 'insights', 'tour', 'docs', 'accessibility', 'get-started', 'quality'];
 
 async function audit(page: Page, label: string, include?: string) {
   let b = new AxeBuilder({ page }).withTags(TAGS);

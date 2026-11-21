@@ -9,7 +9,7 @@
     "typecheck": "turbo run typecheck",
     "test": "vitest run",
     "test:tz": "TZ=Asia/Kolkata vitest run packages/core/test/dates.test.ts && TZ=America/Los_Angeles vitest run packages/core/test/dates.test.ts",
-    "coverage": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"packages/*/src/**\"",
+    "coverage": "vitest run --coverage",
     "lint": "eslint \"packages/*/src/**/*.ts\" \"apps/demo/src/**/*.{ts,tsx}\"",
     "dev": "pnpm --filter @aurum-grid/demo dev",
     "e2e": "playwright test",
@@ -18,13 +18,18 @@
     "license:keygen": "node scripts/license-keygen.mjs",
     "license:issue": "node scripts/license-issue.mjs",
     "sbom": "node scripts/sbom.mjs",
-    "docs:reference": "node scripts/gen-docs-reference.mjs"
+    "docs:reference": "node scripts/gen-docs-reference.mjs",
+    "size": "node scripts/size.mjs",
+    "mutation": "stryker run"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^9.13.0",
     "@playwright/test": "1.64.1",
+    "@stryker-mutator/core": "^9",
+    "@stryker-mutator/vitest-runner": "^9",
     "@vitest/coverage-v8": "4.1.12",
+    "esbuild": "0.28.2",
     "eslint": "^9.13.0",
     "jsdom": "^25.0.1",
     "turbo": "^2.2.3",

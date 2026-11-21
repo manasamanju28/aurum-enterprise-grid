@@ -1,0 +1,122 @@
+{
+  "node": "v22.23.4",
+  "date": "2026-11-21T18:14:09.920Z",
+  "results": [
+    {
+      "framework": "react",
+      "label": "React 18.2",
+      "versions": {
+        "react": "18.2.0",
+        "react-dom": "18.2.0"
+      },
+      "ok": true,
+      "tests": "6 passed",
+      "ms": 4328
+    },
+    {
+      "framework": "react",
+      "label": "React 18.3",
+      "versions": {
+        "react": "18.3.1",
+        "react-dom": "18.3.1"
+      },
+      "ok": true,
+      "tests": "6 passed",
+      "ms": 4519
+    },
+    {
+      "framework": "react",
+      "label": "React 19.0",
+      "versions": {
+        "react": "19.0.0",
+        "react-dom": "19.0.0"
+      },
+      "ok": true,
+      "tests": "6 passed",
+      "ms": 3924
+    },
+    {
+      "framework": "react",
+      "label": "React 19 (latest)",
+      "versions": {
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "ok": true,
+      "tests": "6 passed",
+      "ms": 3984
+    },
+    {
+      "framework": "vue",
+      "label": "Vue 3.3",
+      "versions": {
+        "vue": "3.3.13"
+      },
+      "ok": true,
+      "tests": "4 passed",
+      "ms": 3748
+    },
+    {
+      "framework": "vue",
+      "label": "Vue 3.4",
+      "versions": {
+        "vue": "3.4.38"
+      },
+      "ok": true,
+      "tests": "4 passed",
+      "ms": 3228
+    },
+    {
+      "framework": "vue",
+      "label": "Vue 3.5 (latest 3.x)",
+      "versions": {
+        "vue": "3.5.46"
+      },
+      "ok": true,
+      "tests": "4 passed",
+      "ms": 3104
+    },
+    {
+      "framework": "angular",
+      "label": "Angular 20",
+      "versions": {
+        "@angular/core": "20.3.35",
+        "@angular/common": "20.3.35",
+        "@angular/compiler": "20.3.35",
+        "@angular/platform-browser": "20.3.35",
+        "@angular/platform-browser-dynamic": "20.0.7"
+      },
+      "ok": true,
+      "tests": "8 passed",
+      "ms": 6894
+    },
+    {
+      "framework": "angular",
+      "label": "Angular 21",
+      "versions": {
+        "@angular/core": "21.2.26",
+        "@angular/common": "21.2.26",
+        "@angular/compiler": "21.2.26",
+        "@angular/platform-browser": "21.2.26",
+        "@angular/platform-browser-dynamic": "21.2.26"
+      },
+      "ok": true,
+      "tests": "8 passed",
+      "ms": 6494
+    },
+    {
+      "framework": "angular",
+      "label": "Angular 22",
+      "versions": {
+        "@angular/core": "22.3.0",
+        "@angular/common": "22.3.0",
+        "@angular/compiler": "22.3.0",
+        "@angular/platform-browser": "22.3.0",
+        "@angular/platform-browser-dynamic": "22.3.0"
+      },
+      "ok": true,
+      "tests": "8 passed",
+      "ms": 7173
+    }
+  ]
+}

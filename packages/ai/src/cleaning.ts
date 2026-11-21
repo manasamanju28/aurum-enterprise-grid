@@ -183,7 +183,7 @@ export function planCleaning(rows: Row[], opts: CleaningOptions = {}): CleaningP
           const b = keys[j];
           if (!groups.has(a) || !groups.has(b) || Math.min(a.length, b.length) < 5) continue;
           if (levenshtein(a, b, 1) <= 1) {
-            groups.get(a)!.push(...groups.get(b)!);
+            for (const x of groups.get(b)!) groups.get(a)!.push(x);
             groups.delete(b);
           }
         }

@@ -212,7 +212,10 @@ function aggregateTree<T>(m: ClientRowModel<T>, node: RowNode<T>): void {
     const leaves: RowNode<T>[] = [];
     for (const c of kids) {
       if (c.data !== undefined && !c.filler && !c.detail) leaves.push(c);
-      if ((o.suppressAggFilteredOnly ? c.childrenAfterGroup : c.childrenAfterFilter).length) leaves.push(...visit(c));
+      if ((o.suppressAggFilteredOnly ? c.childrenAfterGroup : c.childrenAfterFilter).length) {
+        // a loop, not push(...list): spreading a large group (hundreds of thousands of rows) overflows the call stack
+        for (const l of visit(c)) leaves.push(l);
+      }
     }
     if (n.group && n !== m.root) fill(n, leaves);
     return leaves;

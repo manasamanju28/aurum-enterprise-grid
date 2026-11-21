@@ -75,7 +75,7 @@ export function computePivot(
       const vals = b.cells.get(pk);
       config.values.forEach((v, i) => {
         out[fieldFor(pk, v)] = vals ? aggregate(v.aggFunc, vals[i]) : null;
-        if (vals) totals[i].push(...vals[i]);
+        if (vals) for (const v of vals[i]) totals[i].push(v);
       });
     }
     if (config.totals !== false && config.columns.length) {
