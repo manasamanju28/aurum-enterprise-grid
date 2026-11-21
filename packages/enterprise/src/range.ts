@@ -1,5 +1,24 @@
 import { type Grid, type GridModule } from '@aurum-grid/core';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export interface CellRange {
   startRow: number;
   endRow: number;
@@ -48,7 +67,7 @@ export function fillSeries(source: unknown[], count: number, mode: 'series' | 'c
   if (mode === 'series' && nums && nums.length >= 2) {
     const step = (nums[nums.length - 1] - nums[0]) / (nums.length - 1);
     // keep the decimals the user typed, so 0.1 steps don't show 0.30000000000000004
-    const dp = Math.max(...nums.map((n) => (String(n).split('.')[1] ?? '').length));
+    const dp = maxOf(nums.map((n) => (String(n).split('.')[1] ?? '').length));
     return Array.from({ length: count }, (_, k) => Number((nums[nums.length - 1] + step * (k + 1)).toFixed(Math.min(dp + 2, 12))));
   }
   return Array.from({ length: count }, (_, k) => source[k % source.length]);
@@ -278,8 +297,8 @@ export const RangeSelectionModule: GridModule = {
         return {
           count, numericCount: nums.length, sum,
           avg: nums.length ? sum / nums.length : null,
-          min: nums.length ? Math.min(...nums) : null,
-          max: nums.length ? Math.max(...nums) : null,
+          min: nums.length ? minOf(nums) : null,
+          max: nums.length ? maxOf(nums) : null,
         };
       },
     };
@@ -544,7 +563,7 @@ export const RangeSelectionModule: GridModule = {
       const b = bounds();
       if (!b || !isMulti() || !matrix.length) return null;
       const h = matrix.length;
-      const w = Math.max(...matrix.map((r) => r.length));
+      const w = maxOf(matrix.map((r) => r.length));
       const rows = b.r1 - b.r0 + 1;
       const cols = b.c1 - b.c0 + 1;
       const tile = rows % h === 0 && cols % w === 0;

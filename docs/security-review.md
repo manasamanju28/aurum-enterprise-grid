@@ -1,3 +1,70 @@
+# Security and QA review — Aurum Grid 0.8 (21 November 2026)
+
+**Type:** internal review and automated penetration testing by the development team. As before, this is
+**not** an independent penetration test; a bank will still want one from an accredited firm (CREST in the UK).
+
+## Summary
+
+| Severity | Found | Fixed |
+|---|---|---|
+| High | 1 | 1 |
+| Medium | 4 | 4 |
+| Low | 8 | 8 |
+
+### High
+
+- **H-1 Expression strings ran as JavaScript.** Column-definition strings (`valueGetter: "data.a * data.b"`,
+  `valueFormatter`, `cellClassRules`…) were compiled with `new Function`. Column definitions loaded from a
+  server or an admin screen could therefore run arbitrary script in every user's browser, and the strings
+  failed under the recommended CSP. *Fix:* a closed expression evaluator (`safe-expression.ts`): no `eval`
+  or `new Function`; reads only the values it is given; no prototypes, constructors, globals or page objects;
+  calls limited to an allow-list. Apps that really need full JavaScript can opt in with
+  `setExpressionCompiler`. *Tests:* `core/test/safe-expression.test.ts` (25 attack strings), browser test.
+
+### Medium
+
+- **M-1 PDF links accepted any scheme.** `processCellHyperlinkCallback` values such as `javascript:` or
+  `file:` were written as PDF link actions. *Fix:* only `https:`, `http:` and `mailto:`.
+- **M-2 Shared view links and saved state were trusted.** A crafted link could set non-numeric widths,
+  arbitrary pinned/sort values, unknown aggregation names (reaching inherited members), a 10^12 page size or a
+  100,000-character quick filter. *Fix:* `setState` validates every field; aggregation names must be built-in
+  or the app's own.
+- **M-3 Comparison and Gantt CSV exports could carry live spreadsheet formulas** (`=HYPERLINK(…)`), the Gantt
+  one when the cell also needed quotes. *Fix:* both use the shared `toCsv`, which neutralises formulas.
+- **M-4 Denial of service with large data.** `forEachNodeAfterFilter` (and so column insights, colour rules
+  and the data check) was quadratic: 20,000 rows took 28 s, 100,000 rows never finished. `Math.min(...values)`
+  overflowed the stack above ~120,000 values (aggregation, range totals, charts, formulas). PDF export of a
+  50,000-character cell never finished. *Fix:* linear algorithms and loops; PDF text fitting by binary search
+  with a 20,000-character cap per cell. 100,000 rows now: insights 92 ms, data check 174 ms, compare 620 ms.
+
+### Low
+
+- L-1 A cell holding an object with a circular reference crashed rendering and JSON export → `safeJson`.
+- L-2 An invalid `Date` crashed exports (`toISOString` throws) → empty text.
+- L-3 Selection updates were quadratic with large selections → sets.
+- L-4 Colour-rule colours and icon names from saved state were not validated → plain colours and known names only.
+- L-5 `setDataValue` on a total row threw a misleading "not in a live grid" error.
+- L-6 Excel serial dates out of range threw during import → kept as numbers.
+- L-7 Two website pages scrolled sideways on phones.
+- L-8 Netlify built with Node 20 (end of life) → Node 22.
+
+### New surfaces tested with no findings
+
+- Script injection in the explain panel, comparison marks and tooltips, column insights, colour rules panel
+  and data check (browser test with 9 payload types).
+- PDF content-stream injection from cell text; malformed fonts (400 mutations) and images (300 random PNGs,
+  a 100,000 × 100,000 header) are refused cleanly.
+- HarfBuzz PDF shaping under the production CSP (`'wasm-unsafe-eval'` only).
+- Dependency audit: no known vulnerabilities.
+
+### QA additions
+
+- Every page on a phone; every docs page and every internal link; every "See it running" link.
+- Awkward data (empty, null, missing values, odd types, duplicates, 1 MB text, unicode, cycles) through every
+  user operation, and 100,000-row timings.
+
+---
+
 # Internal security review — Aurum Grid 0.5.1
 
 **Date:** 30 October 2026

@@ -8,7 +8,7 @@
  *  · Data check        finds blanks in required columns, duplicate keys, wrong types, stray spaces and outliers,
  *                      and takes you to each one
  */
-import type { Column, Grid, GridModule, MenuItemDef, RowNode } from '@aurum-grid/core';
+import { isoDate, safeJson, contrastRatio, readableOn as coreReadableOn, type Column, type Grid, type GridModule, type MenuItemDef, type RowNode } from '@aurum-grid/core';
 import { detectAnomalies } from './governance.js';
 
 /* ================================================================== *
@@ -52,7 +52,15 @@ const asNum = (v: unknown): number | null => {
   if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
   return null;
 };
-const keyOf = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === 'object' && v ? JSON.stringify(v) : String(v ?? ''));
+const keyOf = (v: unknown) => (v instanceof Date ? isoDate(v) : typeof v === 'object' && v ? safeJson(v) : String(v ?? ''));
+
+/** Colours from rules (which can come from saved state or a shared link) must be plain colours, nothing else. */
+function safeColor(c: unknown): string | undefined {
+  if (typeof c !== 'string') return undefined;
+  const v = c.trim();
+  if (/^#[0-9a-f]{3,8}$/i.test(v) || /^(rgb|rgba|hsl|hsla)\(\s*[\d.%\s,/+-]+\)$/i.test(v) || /^[a-z]{3,20}$/i.test(v)) return v;
+  return undefined;
+}
 
 function hexToRgb(c: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
@@ -280,16 +288,18 @@ export const SmartDataModule: GridModule = {
 
     const styleOf = (st: FormatStyle): Record<string, string> => {
       const o: Record<string, string> = {};
-      if (st.background) {
-        o.backgroundColor = st.background;
-        if (!st.color) {
-          const c = readableOn(st.background);
+      const bg = safeColor(st?.background);
+      const fg = safeColor(st?.color);
+      if (bg) {
+        o.backgroundColor = bg;
+        if (!fg) {
+          const c = readableOn(bg);
           if (c) o.color = c;
         }
       }
-      if (st.color) o.color = st.color;
-      if (st.bold) o.fontWeight = '700';
-      if (st.italic) o.fontStyle = 'italic';
+      if (fg) o.color = fg;
+      if (st?.bold) o.fontWeight = '700';
+      if (st?.italic) o.fontStyle = 'italic';
       return o;
     };
 
@@ -297,7 +307,8 @@ export const SmartDataModule: GridModule = {
     const syncFromState = () => {
       const saved = grid.moduleState.get(STATE_KEY) as FormatRule[] | undefined;
       if (saved && saved !== rules) {
-        rules = saved;
+        rules = Array.isArray(saved) ? saved.filter((r) => r && typeof r === 'object' && typeof r.colId === 'string' && typeof r.type === 'string').slice(0, 200) : [];
+        grid.moduleState.set(STATE_KEY, rules);
         invalidate();
       }
     };
@@ -314,13 +325,13 @@ export const SmartDataModule: GridModule = {
           const lo = Math.min(0, s.min);
           const span = s.max - lo || 1;
           const pct = Math.max(2, Math.min(100, ((x - lo) / span) * 100));
-          out = { ...(out ?? {}), '--agr-cf-bar': `${pct.toFixed(1)}%`, '--agr-cf-bar-color': r.color ?? (x < 0 ? '#e5534b' : '#3d8bfd') };
+          out = { ...(out ?? {}), '--agr-cf-bar': `${pct.toFixed(1)}%`, '--agr-cf-bar-color': safeColor(r.color) ?? (x < 0 ? '#e5534b' : '#3d8bfd') };
         } else if (r.type === 'colorScale') {
           if (r.colId !== col.colId) continue;
           const x = asNum(valueOf(n, col.colId));
           const s = statsFor(col.colId);
           if (x == null || s.max === s.min) continue;
-          const cs = r.colors ?? ['#f8696b', '#ffeb84', '#63be7b'];
+          const cs = Array.isArray(r.colors) && (r.colors.length === 2 || r.colors.length === 3) && r.colors.every((c) => safeColor(c)) ? r.colors : ['#f8696b', '#ffeb84', '#63be7b'];
           const t = (x - s.min) / (s.max - s.min);
           const bg = cs.length === 3 ? (t < 0.5 ? mix(cs[0], cs[1], t * 2) : mix(cs[1], cs[2], (t - 0.5) * 2)) : mix(cs[0], cs[1], t);
           out = { ...(out ?? {}), backgroundColor: bg, color: readableOn(bg) ?? '' };
@@ -331,6 +342,8 @@ export const SmartDataModule: GridModule = {
           }
         }
       }
+      // rules combine (a row colour over a colour scale): keep text readable (WCAG AA, 4.5:1)
+      if (out?.backgroundColor && out.color && contrastRatio(out.color, out.backgroundColor) < 4.5) out.color = coreReadableOn(out.backgroundColor);
       return out;
     };
 
@@ -351,7 +364,7 @@ export const SmartDataModule: GridModule = {
             if (x == null || s.max === s.min) continue;
             const t = (x - s.min) / (s.max - s.min);
             const level = t >= 2 / 3 ? 'high' : t >= 1 / 3 ? 'mid' : 'low';
-            cls.push(`agr-cf-icon agr-cf-icon-${r.icons ?? 'arrows'} agr-cf-${level}`);
+            cls.push(`agr-cf-icon agr-cf-icon-${r.icons === 'traffic' || r.icons === 'flags' ? r.icons : 'arrows'} agr-cf-${level}`);
           }
         }
       }

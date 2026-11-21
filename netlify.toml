@@ -15,7 +15,7 @@
   publish = "apps/demo/dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # Security headers. connect-src allows any https/wss endpoint on purpose: visitors can connect their own
 # AI model or data feed in the demo. A bank deploying its own copy should list its endpoints instead.

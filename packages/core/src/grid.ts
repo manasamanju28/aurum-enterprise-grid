@@ -30,6 +30,8 @@ import { toTsv, downloadText, xmlEscape, xmlTagName, writeClipboard, parseTsv } 
 import {
   h, icon, iconFromMarkup, templateFromMarkup, getPath, setPath, formatDefault, indexAtOffset, clamp, uid, prefersReducedMotion,
   localIsoDate,
+  safeJson,
+  isoDate,
 } from './utils.js';
 import type {
   AggFunc, AnyColDef, ApplyColumnStateParams, CellPosition, CellRendererParams, ColDef, ColGroupDef, ColumnFilterModel,
@@ -902,9 +904,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   }
   /** Every row that passes the filters (in data order, including group rows). */
   forEachNodeAfterFilter(callback: (node: RowNode<T>, index: number) => void): void {
+    // sets built once: this was quadratic (every node rebuilt and searched the whole list)
+    const leaves = new Set(this.getFilteredSortedLeaves());
+    const shown = new Set(this.displayed);
+    const parents = new Set<RowNode<T>>();
+    for (const l of leaves) if (l.parent) parents.add(l.parent);
     let i = 0;
     this.forEachNode((n) => {
-      if (n.group ? this.displayed.includes(n) || this.getFilteredSortedLeaves().some((l) => l.parent === n) : this.getFilteredSortedLeaves().includes(n)) callback(n, i++);
+      if (n.group ? shown.has(n) || parents.has(n) : leaves.has(n)) callback(n, i++);
     });
   }
   /** True when there are no rows (no rowData, or an empty array). */
@@ -3566,7 +3573,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (this.destroyed) return false;
     if (node.rowPinned) return this.pinnedTopNodes.includes(node) || this.pinnedBottomNodes.includes(node);
     if (this.infiniteModel) return this.infiniteModel.getLoadedNodes().includes(node) || this.displayed.includes(node);
-    return this.clientModel.getNode(node.id) === node;
+    // footer and total rows are shown but not stored by id
+    return this.clientModel.getNode(node.id) === node || this.displayed.includes(node);
   }
 
   /** @internal RowNodeOwner: node.setData / node.updateData */
@@ -3610,7 +3618,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     };
     if (this.selMode() === 'single' && newValue) {
       nodes = nodes.slice(0, 1);
-      for (const n of this.getSelectedNodes()) if (!nodes.includes(n)) {
+      const keep = new Set(nodes);
+      for (const n of this.getSelectedNodes()) if (!keep.has(n)) {
         n.selected = false;
         changed = true;
         this.dispatch('rowSelected', { node: n, data: n.data, source }, this.options.onRowSelected);
@@ -3865,7 +3874,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         if (n) range.push(n);
       }
       // Shift+tick adds the range to what is already ticked; Shift+click replaces the selection.
-      if (!(e.ctrlKey || e.metaKey) && !fromCheckbox) this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !range.includes(n)), newValue: false }, 'rowClicked');
+      if (!(e.ctrlKey || e.metaKey) && !fromCheckbox) { const inRange = new Set(range); this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !inRange.has(n)), newValue: false }, 'rowClicked'); }
       this.setNodesSelected({ nodes: range, newValue: true }, fromCheckbox ? 'checkboxSelected' : 'rowClicked');
       this.selectionAnchor = index;
       return;
@@ -6389,7 +6398,8 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       const n = this.getDisplayedRowAtIndex(i);
       if (n) nodes.push(n);
     }
-    this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !nodes.includes(n)), newValue: false }, 'keyboard');
+    const keepSel = new Set(nodes);
+    this.setNodesSelected({ nodes: this.getSelectedNodes().filter((n) => !keepSel.has(n)), newValue: false }, 'keyboard');
     this.setNodesSelected({ nodes, newValue: true }, 'keyboard');
   }
 
@@ -6493,7 +6503,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         // colDef.useValueFormatterForExport: false exports the raw value
         if ((fmt && c.colDef.useValueFormatterForExport !== false) || c.masked) return this.formattedOf(c, n);
         const v = this.valueOf(c, n);
-        return v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
+        return v == null ? '' : v instanceof Date ? isoDate(v) : String(v);
       }),
     );
     return { header: cols.map((c) => c.headerName), rows, columns: cols, nodes };
@@ -6714,7 +6724,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return { text: t, value: t, column, node };
     }
     const fmt = (useFormatted && column.colDef.useValueFormatterForExport !== false) || (node.group && node.data === undefined && showsThisGroup);
-    const text = fmt ? this.formattedOf(column, node) : raw == null ? '' : raw instanceof Date ? raw.toISOString() : String(raw);
+    const text = fmt ? this.formattedOf(column, node) : raw == null ? '' : raw instanceof Date ? isoDate(raw) : String(raw);
     void cols;
     return { text, value: raw, column, node };
   }
@@ -6794,7 +6804,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       return o;
     });
     // BigInt has no JSON form: write it as a string so the export never throws
-    return JSON.stringify(data, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
+    return safeJson(data, 2);
   }
 
   getDataAsXml(params: { onlySelected?: boolean; rootTag?: string; rowTag?: string } = {}): string {
@@ -7220,7 +7230,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     };
   }
 
-  setState(state: Partial<GridState>): void {
+  setState(input: Partial<GridState>): void {
+    // State can come from storage or a shared link: keep only well-formed values
+    const state = this.cleanState(input);
     if (state.columnState) this.applyColumnState({ state: state.columnState, applyOrder: true });
     if (state.filterModel) {
       this.filterModel = {};
@@ -7267,6 +7279,61 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (state.focusedCell) this.setFocusedCell(state.focusedCell.rowIndex, state.focusedCell.colId);
     this.dispatch('filterChanged', { source: 'state' });
     this.dispatch('stateUpdated', { state } as Partial<GridEvent<T>>, this.options.onStateUpdated);
+  }
+
+  /** Drops malformed parts of a saved state (wrong types, non-finite numbers, unknown enum values). */
+  private cleanState(st: Partial<GridState>): Partial<GridState> {
+    if (!st || typeof st !== 'object') return {};
+    const out: Partial<GridState> = {};
+    const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+    const fin = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 1_000_000) : undefined);
+    if (Array.isArray(st.columnState)) {
+      out.columnState = st.columnState.filter((c) => c && typeof c === 'object' && typeof c.colId === 'string').map((c) => {
+        const r: ColumnState = { colId: c.colId };
+        if (c.width != null && fin(c.width) !== undefined) r.width = c.width;
+        if (c.hide != null) r.hide = !!c.hide;
+        if (c.pinned !== undefined) r.pinned = c.pinned === 'left' || c.pinned === 'right' ? c.pinned : c.pinned === true ? 'left' : null;
+        if (c.sort !== undefined) r.sort = c.sort === 'asc' || c.sort === 'desc' ? c.sort : null;
+        if (c.sortIndex !== undefined) r.sortIndex = fin(c.sortIndex) ?? null;
+        if (c.rowGroup !== undefined) r.rowGroup = !!c.rowGroup;
+        if (c.rowGroupIndex !== undefined) r.rowGroupIndex = fin(c.rowGroupIndex) ?? null;
+        if (c.pivot !== undefined) r.pivot = !!c.pivot;
+        if (c.pivotIndex !== undefined) r.pivotIndex = fin(c.pivotIndex) ?? null;
+        if (c.flex !== undefined) r.flex = fin(c.flex) ?? null;
+        if (c.aggFunc !== undefined) {
+          const builtIn = ['sum', 'min', 'max', 'count', 'avg', 'first', 'last'];
+          const custom = this.options.aggFuncs ?? {};
+          r.aggFunc = c.aggFunc === null || typeof c.aggFunc === 'function' || (typeof c.aggFunc === 'string' && (builtIn.includes(c.aggFunc) || Object.prototype.hasOwnProperty.call(custom, c.aggFunc))) ? c.aggFunc : null;
+        }
+        for (const k of ['showValuesAs', 'sortType', 'valueIndex'] as const) if ((c as unknown as Record<string, unknown>)[k] !== undefined) (r as unknown as Record<string, unknown>)[k] = (c as unknown as Record<string, unknown>)[k];
+        return r;
+      });
+    }
+    if (st.filterModel && typeof st.filterModel === 'object' && !Array.isArray(st.filterModel)) {
+      const fm: FilterModel = {};
+      for (const [k, v] of Object.entries(st.filterModel)) if (v && typeof v === 'object') fm[k] = v;
+      out.filterModel = fm;
+    }
+    if (st.quickFilterText != null) out.quickFilterText = str(st.quickFilterText) ?? '';
+    if (st.pagination && typeof st.pagination === 'object') {
+      const page = fin(st.pagination.page);
+      const size = fin(st.pagination.pageSize);
+      if (page !== undefined && size !== undefined && size >= 1) out.pagination = { page: Math.max(0, Math.floor(page)), pageSize: Math.min(100_000, Math.floor(size)) };
+    }
+    if (st.selectedRowIds) out.selectedRowIds = ids(st.selectedRowIds);
+    if (st.expandedGroupIds) out.expandedGroupIds = ids(st.expandedGroupIds);
+    if (st.focusedCell && typeof st.focusedCell === 'object' && fin(st.focusedCell.rowIndex) !== undefined && typeof st.focusedCell.colId === 'string') out.focusedCell = st.focusedCell;
+    if (typeof st.viewMode === 'string' && /^[\w-]{1,40}$/.test(st.viewMode)) out.viewMode = st.viewMode;
+    if (st.pinnedRows && typeof st.pinnedRows === 'object') out.pinnedRows = { top: ids(st.pinnedRows.top) ?? [], bottom: ids(st.pinnedRows.bottom) ?? [] };
+    if (Array.isArray(st.cellNotes)) out.cellNotes = st.cellNotes.filter((n) => n && typeof n === 'object' && typeof n.text === 'string' && typeof n.colId === 'string').map((n) => ({ ...n, text: n.text.slice(0, 10_000) }));
+    if (st.selectedColumnIds) out.selectedColumnIds = ids(st.selectedColumnIds);
+    if (st.extra && typeof st.extra === 'object' && !Array.isArray(st.extra)) {
+      const ex: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(st.extra)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) ex[k] = v;
+      out.extra = ex;
+    }
+    return out;
   }
 
   logAudit(entry: Omit<AuditEntry, 'at'>): void {
@@ -10505,7 +10572,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
           }
           return;
         }
-        const json = JSON.stringify(node.data ?? null);
+        const json = safeJson(node.data ?? null);
         e.dataTransfer?.setData('application/json', json);
         e.dataTransfer?.setData('text/plain', json);
       });

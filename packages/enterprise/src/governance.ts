@@ -4,7 +4,7 @@
  *  · takeSnapshot / compareSnapshots / highlightChanges   "what changed since…" with cell-level highlights
  *  · detectAnomalies / highlightAnomalies   statistical outlier flags with a plain-English reason
  */
-import { toCsv, type Grid, type AuditEntry, type RowNode, type Column } from '@aurum-grid/core';
+import { safeJson, isoDate, toCsv, type Grid, type AuditEntry, type RowNode, type Column } from '@aurum-grid/core';
 
 /* ======================================================================
  * Tamper-evident audit trail
@@ -59,15 +59,15 @@ const MAX_VALUE = 500;
 function stringify(v: unknown): string | undefined {
   if (v === undefined) return undefined;
   if (v === null) return '';
-  if (v instanceof Date) return v.toISOString();
-  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (v instanceof Date) return isoDate(v);
+  const s = typeof v === 'object' ? safeJson(v) : String(v);
   return s.length > MAX_VALUE ? `${s.slice(0, MAX_VALUE)}…` : s;
 }
 
 /** Canonical, field-ordered JSON of everything except the hash itself. */
 function canonical(r: Omit<AuditRecord, 'hash'>): string {
   const keys: Array<keyof AuditRecord> = ['seq', 'at', 'user', 'action', 'rowId', 'colId', 'column', 'oldValue', 'newValue', 'detail', 'masked', 'prevHash'];
-  return JSON.stringify(keys.map((k) => [k, (r as Record<string, unknown>)[k] ?? null]));
+  return safeJson(keys.map((k) => [k, (r as Record<string, unknown>)[k] ?? null]));
 }
 
 export async function sha256Hex(text: string): Promise<string> {

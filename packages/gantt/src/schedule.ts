@@ -1,3 +1,23 @@
+import { toCsv } from '@aurum-grid/core';
+
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
 /* Scheduling engine (pure, unit-tested). Dates are ISO YYYY-MM-DD, end-inclusive, UTC. */
 
 export interface GanttTask {
@@ -23,7 +43,8 @@ export function toTime(d: string): number {
 }
 
 export function toIso(t: number): string {
-  return new Date(t).toISOString().slice(0, 10);
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 }
 
 export function addDays(d: string, n: number): string {
@@ -147,8 +168,8 @@ export function rollupParents(tasks: GanttTask[]): GanttTask[] {
     const kids = children.get(id);
     if (!kids?.length) return t;
     const rolled = kids.map((k) => visit(k.id));
-    t.start = toIso(Math.min(...rolled.map((k) => toTime(k.start))));
-    t.end = toIso(Math.max(...rolled.map((k) => toTime(k.end))));
+    t.start = toIso(minOf(rolled.map((k) => toTime(k.start))));
+    t.end = toIso(maxOf(rolled.map((k) => toTime(k.end))));
     const totalDur = rolled.reduce((s, k) => s + duration(k), 0);
     t.progress = Math.round(rolled.reduce((s, k) => s + k.progress * duration(k), 0) / Math.max(1, totalDur));
     return t;
@@ -223,8 +244,8 @@ export function pathOf(tasks: GanttTask[], id: string): string[] {
 }
 
 export function tasksToCsv(tasks: GanttTask[]): string {
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : /^[=+\-@]/.test(v) ? `'${v}` : v);
   const rows = [['ID', 'Name', 'Start', 'End', 'Duration (days)', 'Progress %', 'Depends on', 'Parent', 'Assignee']];
   for (const t of tasks) rows.push([t.id, t.name, t.start, t.end, String(duration(t)), String(t.progress), (t.dependencies ?? []).join(' '), t.parent ?? '', t.assignee ?? '']);
-  return rows.map((r) => r.map(esc).join(',')).join('\r\n');
+  // toCsv quotes as needed and neutralises spreadsheet formulas, even inside quoted cells
+  return toCsv(rows);
 }

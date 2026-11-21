@@ -10,6 +10,25 @@
  */
 import { validateJson, getStructuredSchema, applyAiGridState, getAiGridState, type JsonSchema, type ToolkitGrid, type StructuredSchemaOptions } from './toolkit.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export interface AgentMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
@@ -289,7 +308,7 @@ export function gridTools(grid: QueryGrid, opts: StructuredSchemaOptions & { nam
           if (!groups.has(k)) groups.set(k, []);
           if (a.agg === 'count' || Number.isFinite(v)) groups.get(k)!.push(v);
         }
-        const agg = (xs: number[]) => (a.agg === 'count' ? xs.length : !xs.length ? null : a.agg === 'sum' ? xs.reduce((s, x) => s + x, 0) : a.agg === 'avg' ? xs.reduce((s, x) => s + x, 0) / xs.length : a.agg === 'min' ? Math.min(...xs) : Math.max(...xs));
+        const agg = (xs: number[]) => (a.agg === 'count' ? xs.length : !xs.length ? null : a.agg === 'sum' ? xs.reduce((s, x) => s + x, 0) : a.agg === 'avg' ? xs.reduce((s, x) => s + x, 0) / xs.length : a.agg === 'min' ? minOf(xs) : maxOf(xs));
         const rows = [...groups].map(([key, xs]) => ({ [a.groupBy ?? 'group']: key, [`${a.agg}_${a.measure === '*' ? 'rows' : a.measure}`]: agg(xs) }));
         rows.sort((x, y) => Number(Object.values(y)[1] ?? 0) - Number(Object.values(x)[1] ?? 0));
         return { rowsConsidered: leaves.length, table: rows.slice(0, Math.min(a.limit ?? 20, opts.maxRows ?? 50)) };

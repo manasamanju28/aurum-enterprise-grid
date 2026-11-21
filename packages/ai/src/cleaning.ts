@@ -6,6 +6,16 @@
 import { isBlank } from './util.js';
 import type { Row } from './index.js';
 
+/** JSON signature that never throws on cycles or BigInt. */
+function sigOf(v: unknown): string {
+  const seen = new WeakSet<object>();
+  try {
+    return JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x && typeof x === 'object' ? (seen.has(x) ? '[Circular]' : (seen.add(x), x)) : x)) ?? '';
+  } catch {
+    return String(v);
+  }
+}
+
 export type CleaningRule = 'trim' | 'numeric' | 'spelling' | 'fill' | 'duplicates';
 
 export const RULE_LABELS: Record<CleaningRule, string> = {
@@ -223,7 +233,7 @@ export function planCleaning(rows: Row[], opts: CleaningOptions = {}): CleaningP
   if (rules.has('duplicates')) {
     const seen = new Map<string, number>();
     working.forEach((r, i) => {
-      const sig = JSON.stringify(fields.map((f) => (isBlank(r[f]) ? null : r[f])));
+      const sig = sigOf(fields.map((f) => (isBlank(r[f]) ? null : r[f])));
       const first = seen.get(sig);
       if (first != null) removals.push({ row: i, duplicateOf: first, reason: `identical to row ${first + 1}` });
       else seen.set(sig, i);

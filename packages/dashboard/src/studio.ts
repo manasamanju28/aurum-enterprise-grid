@@ -9,6 +9,25 @@
  */
 import { runQuery, matchFilter, addItem, compact, type Row, type QueryFilter, type LayoutItem, type WidgetConfig, type Agg } from './index.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 /* ------------------------------------------------------------------ *
  * Calculated fields — a small, safe expression language
  * ------------------------------------------------------------------ */
@@ -90,8 +109,8 @@ const FUNCS: Record<string, (args: unknown[]) => unknown> = {
   IF: ([c, a, b]) => (c ? a : b),
   ROUND: ([x, d]) => { const f = 10 ** (Number(d) || 0); return Math.round(num(x) * f) / f; },
   ABS: ([x]) => Math.abs(num(x)),
-  MIN: (xs) => Math.min(...xs.map(num)),
-  MAX: (xs) => Math.max(...xs.map(num)),
+  MIN: (xs) => minOf(xs.map(num)),
+  MAX: (xs) => maxOf(xs.map(num)),
   COALESCE: (xs) => xs.find((x) => x != null && x !== ''),
   LOWER: ([s]) => String(s ?? '').toLowerCase(),
   UPPER: ([s]) => String(s ?? '').toUpperCase(),

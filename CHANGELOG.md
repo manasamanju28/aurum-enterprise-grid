@@ -2,6 +2,20 @@
 
 ## Unreleased — 0.8
 
+### Security (see docs/security-review.md, 0.8 review)
+- Expression strings in column definitions now use a safe evaluator: no eval or new Function, no access to globals, prototypes or the page. `setExpressionCompiler` opts back in to full JavaScript.
+- PDF link annotations only for https, http and mailto.
+- Saved state and shared view links are validated field by field before they are applied.
+- Comparison and Gantt CSV exports neutralise spreadsheet formulas.
+- Colour-rule colours and icon names from saved state are validated.
+
+### Fixed
+- Large data: `forEachNodeAfterFilter`, column insights, colour rules, the data check and selection updates were quadratic; aggregation, range totals, charts and formulas overflowed the stack above ~120,000 values; PDF export of very long cell text never finished.
+- A circular object or an invalid Date in a cell no longer breaks rendering or exports.
+- `setDataValue` on a total row no longer throws a misleading error.
+- Colour rules keep text readable (4.5:1) when rules combine.
+- Website: Get started and Accessibility pages no longer scroll sideways on phones; new Server-side row model and Security checklist docs pages.
+
 ### Added
 - **Colour rules, column insights and data check** (`SmartDataModule`, Enterprise): end users add highlights, data bars, colour scales and icons from the column menu; one click profiles a column (and filters on a value); "Check data" finds blanks, duplicate keys, wrong types, stray spaces and outliers.
 - **PDF in any script:** `enablePdfShaping({ harfbuzz })` shapes Devanagari, Kannada, Tamil, Thai and other complex scripts with HarfBuzz (optional `harfbuzzjs`); mixed-script text uses the right font for each run; copy and search via ActualText.

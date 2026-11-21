@@ -6,7 +6,8 @@ export type { RowNodeEventType, RowNodeEvent } from './row-node.js';
 export { Column, humanize } from './column.js';
 export { ColumnGroup } from './column-group.js';
 export type { ColumnOwner, ColumnEventName, HeaderGroupInfo } from './column.js';
-export { compileExpression } from './expressions.js';
+export { compileExpression, setExpressionCompiler, type ExpressionCompiler } from './expressions.js';
+export { compileSafeExpression, ExpressionError } from './safe-expression.js';
 export { ClientRowModel, aggregate, AUTO_GROUP_COL_ID, ROW_NUMBER_COL_ID, SELECTION_COL_ID } from './row-model.js';
 export type { RowModelHost, RowGroupingEngine } from './row-model.js';
 export { InfiniteRowModel } from './infinite.js';
@@ -29,7 +30,7 @@ export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS, FORMULA_
 export { toCsv, toTsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';
-export { h, icon, isSafeUrl, getPath, setPath, defaultCompare, formatDefault, localIsoDate, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
+export { h, icon, isSafeUrl, safeJson, isoDate, getPath, setPath, defaultCompare, formatDefault, localIsoDate, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
 export * from './types.js';
 export { applyMask } from './mask.js';
 export { rowActionsRenderer } from './row-actions.js';

@@ -9,6 +9,25 @@
 
 import { isBlank, DATE_RE, fmt, prettify } from './util.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export type Row = Record<string, unknown>;
 export type FieldKind = 'number' | 'category' | 'date' | 'boolean' | 'id' | 'text';
 
@@ -57,8 +76,8 @@ export function inferSchema(rows: Row[], sampleSize = 5000): Schema {
     const p: FieldProfile = { key, kind, distinct, missing, missingPct: vals.length ? missing / vals.length : 0 };
     if (kind === 'number') {
       const n = nums.map(Number);
-      p.min = Math.min(...n);
-      p.max = Math.max(...n);
+      p.min = minOf(n);
+      p.max = maxOf(n);
       p.sum = n.reduce((a, b) => a + b, 0);
       p.mean = n.length ? p.sum / n.length : 0;
     }
@@ -103,7 +122,7 @@ export function groupAggregate(rows: Row[], dim: string, measure: string | null,
 }
 
 function bucketDate(v: unknown): string | null {
-  const s = v instanceof Date ? v.toISOString() : typeof v === 'string' ? v : null;
+  const s = v instanceof Date ? (Number.isNaN(v.getTime()) ? null : v.toISOString()) : typeof v === 'string' ? v : null;
   if (!s || !DATE_RE.test(s)) return null;
   return s.slice(0, 7); // YYYY-MM
 }
@@ -391,7 +410,7 @@ export function answerQuestion(question: string, rows: Row[], schema = inferSche
   if (measure) {
     const f = schema.fields.find((x) => x.key === measure)!;
     const vals = rows.map((r) => Number(r[measure])).filter(Number.isFinite);
-    const v = agg === 'avg' ? (f.mean ?? 0) : agg === 'min' ? Math.min(...vals) : agg === 'max' ? Math.max(...vals) : agg === 'count' ? vals.length : vals.reduce((a, b) => a + b, 0);
+    const v = agg === 'avg' ? (f.mean ?? 0) : agg === 'min' ? minOf(vals) : agg === 'max' ? maxOf(vals) : agg === 'count' ? vals.length : vals.reduce((a, b) => a + b, 0);
     return {
       ...base, ok: true,
       text: `${agg === 'sum' ? 'Total' : agg === 'avg' ? 'Average' : agg === 'min' ? 'Minimum' : agg === 'max' ? 'Maximum' : 'Count of'} ${prettify(measure)}: ${fmt(v)}.`,

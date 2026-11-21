@@ -5,7 +5,7 @@
  *  · createCellComments      comments and data-issue flags on cells, with resolve and export
  *  · createUsageTracker      privacy-first interaction analytics (never records cell values)
  */
-import { toCsv, downloadText, getPath, type Grid, type RowNode, type Column } from '@aurum-grid/core';
+import { safeJson, isoDate, toCsv, downloadText, getPath, type Grid, type RowNode, type Column } from '@aurum-grid/core';
 
 /* ======================================================================
  * Maker–checker approvals
@@ -41,7 +41,7 @@ export interface ApprovalWorkflow {
   dispose(): void;
 }
 
-const str = (v: unknown) => (v == null ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const str = (v: unknown) => (v == null ? '' : v instanceof Date ? isoDate(v) : typeof v === 'object' ? safeJson(v) : String(v));
 let seq = 0;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}-${(++seq).toString(36)}`;
 

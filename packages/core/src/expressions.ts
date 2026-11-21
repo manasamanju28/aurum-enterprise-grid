@@ -3,18 +3,39 @@
  * valueSetter / filterValueGetter / headerValueGetter, e.g. "'£' + x.toFixed(2)".
  * Variables: x (= value), value, oldValue, newValue, data, node, colDef, column, api, ctx, getValue.
  */
+import { compileSafeExpression } from './safe-expression.js';
+
 const cache = new Map<string, (p: Record<string, unknown>) => unknown>();
 
 const VARS = ['x', 'value', 'oldValue', 'newValue', 'data', 'node', 'colDef', 'column', 'columnGroup', 'api', 'ctx', 'getValue', 'location'];
 
+/**
+ * Turns an expression string into a function of its variables. The default is the built-in safe
+ * evaluator (no eval / new Function; works under a strict CSP; can only read the values it's given).
+ * Apps that need full JavaScript in expression strings can install their own compiler, at their own risk.
+ */
+export type ExpressionCompiler = (expr: string, vars: readonly string[]) => (...args: unknown[]) => unknown;
+let custom: ExpressionCompiler | null = null;
+export function setExpressionCompiler(compiler: ExpressionCompiler | null): void {
+  custom = compiler;
+  cache.clear();
+}
+
 export function compileExpression(expr: string): (p: Record<string, unknown>) => unknown {
   let fn = cache.get(expr);
   if (fn) return fn;
-  const body = /\breturn\b/.test(expr) ? expr : `return (${expr});`;
-  // AG Grid expression strings are code by design (as in AG Grid); avoid them under a strict CSP
-  // eslint-disable-next-line no-new-func
-  const raw = new Function(...VARS, body) as (...args: unknown[]) => unknown;
-  fn = (p) => raw(...VARS.map((v) => (v === 'x' ? p.value : v === 'ctx' ? p.context : p[v])));
+  if (custom) {
+    const raw = custom(expr, VARS);
+    fn = (p) => raw(...VARS.map((v) => (v === 'x' ? p.value : v === 'ctx' ? p.context : p[v])));
+  } else {
+    const safe = compileSafeExpression(expr);
+    fn = (p) => {
+      const scope: Record<string, unknown> = Object.create(null);
+      for (const v of VARS) scope[v] = v === 'x' ? p.value : v === 'ctx' ? p.context : p[v];
+      return safe(scope);
+    };
+  }
+  if (cache.size > 2000) cache.clear();
   cache.set(expr, fn);
   return fn;
 }

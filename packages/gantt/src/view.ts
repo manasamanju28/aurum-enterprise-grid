@@ -5,6 +5,25 @@ import {
   validateTasks, tasksToCsv,
 } from './schedule.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export type GanttZoom = 'day' | 'week' | 'month';
 
 export interface GanttOptions {
@@ -173,8 +192,8 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
     const starts = tasks.map((t) => toTime(t.start));
     const ends = tasks.map((t) => toTime(t.end));
     const pad = zoom === 'month' ? 30 : zoom === 'week' ? 10 : 3;
-    const min = starts.length ? Math.min(...starts, toTime(today)) : toTime(today);
-    const max = ends.length ? Math.max(...ends, toTime(today)) : toTime(today);
+    const min = starts.length ? Math.min(minOf(starts), toTime(today)) : toTime(today);
+    const max = ends.length ? Math.max(maxOf(ends), toTime(today)) : toTime(today);
     let from = addDays(toIso(min), -pad);
     if (zoom !== 'day') {
       const d = new Date(toTime(from));

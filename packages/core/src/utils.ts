@@ -60,14 +60,39 @@ export function localIsoDate(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** ISO text of a Date, or '' for an invalid Date (toISOString() throws on those). */
+export function isoDate(d: Date): string {
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
+
+/**
+ * JSON for display and comparison that never throws: BigInt becomes text and a repeated (circular)
+ * reference becomes "[Circular]".
+ */
+export function safeJson(value: unknown, space?: number): string {
+  const seen = new WeakSet<object>();
+  try {
+    return JSON.stringify(value, (_k, v) => {
+      if (typeof v === 'bigint') return v.toString();
+      if (v && typeof v === 'object') {
+        if (seen.has(v)) return '[Circular]';
+        seen.add(v);
+      }
+      return v;
+    }, space) ?? '';
+  } catch {
+    return String(value);
+  }
+}
+
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 export function formatDefault(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'number') return Number.isFinite(value) ? numberFormat.format(value) : '';
   if (typeof value === 'bigint') return value.toLocaleString();
-  if (value instanceof Date) return localIsoDate(value);
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : localIsoDate(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object') return JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+  if (typeof value === 'object') return safeJson(value);
   return String(value);
 }
 

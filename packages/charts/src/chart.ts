@@ -4,6 +4,25 @@ import {
 } from './transform.js';
 import { rasterizeSvg } from './raster.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export type ChartType =
   | 'column' | 'bar' | 'stackedColumn' | 'stackedBar' | 'normalizedColumn' | 'normalizedBar' | 'line' | 'area' | 'stackedArea'
   | 'normalizedArea' | 'pie' | 'donut' | 'nightingale' | 'scatter' | 'bubble' | 'histogram' | 'boxPlot' | 'rangeBar' | 'heatmap'
@@ -611,8 +630,8 @@ export class Chart {
     } else {
       const all = primaryIdx.flatMap((i) => values[i]);
       for (const st of comboStacks.values()) for (const [a, b] of st) all.push(a, b);
-      lo = all.length ? Math.min(...all) : 0;
-      hi = all.length ? Math.max(...all) : 1;
+      lo = all.length ? minOf(all) : 0;
+      hi = all.length ? maxOf(all) : 1;
       for (const p of fc) {
         lo = Math.min(lo, p.low);
         hi = Math.max(hi, p.high);
@@ -647,9 +666,9 @@ export class Chart {
     }
     const sMin = sTicks[0] ?? 0;
     const sMax = sTicks[sTicks.length - 1] ?? 1;
-    const maxCatLen = Math.max(...categories.map((c) => c.length), 1);
-    const valLabelW = Math.max(...tickLabels.map((t) => t.length)) * 7 + 14;
-    const sLabelW = sTicks.length ? Math.max(...sTicks.map((t) => this.fmt(t).length)) * 7 + 14 : 16;
+    const maxCatLen = Math.max(maxOf(categories.map((c) => c.length)), 1);
+    const valLabelW = maxOf(tickLabels.map((t) => t.length)) * 7 + 14;
+    const sLabelW = sTicks.length ? maxOf(sTicks.map((t) => this.fmt(t).length)) * 7 + 14 : 16;
     const m = { top: o.highlights ? 24 : 14, right: secondaryIdx.length ? sLabelW : 16, bottom: 30, left: horizontal ? Math.min(160, maxCatLen * 7 + 16) : valLabelW + (o.axisLabel ? 14 : 0) };
     const plotW = Math.max(20, box.w - m.left - m.right);
     const band0 = (horizontal ? box.h - m.top - m.bottom : plotW) / Math.max(1, categories.length);
@@ -903,10 +922,10 @@ export class Chart {
     const o = this.options;
     const s = o.series[0];
     const rows = o.data.map((d) => ({ d, c: String(d[o.categoryKey]), v: Math.max(0, toNumber(d[s.key])) }));
-    const max = Math.max(...rows.map((r) => r.v), 1);
+    const max = Math.max(maxOf(rows.map((r) => r.v)), 1);
     const first = rows[0]?.v || 1;
     const rowH = Math.min(46, (box.h - 10) / rows.length);
-    const labelW = Math.min(140, Math.max(...rows.map((r) => r.c.length)) * 7 + 12);
+    const labelW = Math.min(140, maxOf(rows.map((r) => r.c.length)) * 7 + 12);
     const valueW = 110;
     const maxW = Math.max(40, box.w - labelW - valueW - 20);
     const g = svg('g', { transform: 'translate(0,5)' }, this.svgEl);
@@ -949,9 +968,9 @@ export class Chart {
     const cats = o.data.map((d) => String(d[o.categoryKey]));
     const vals = o.data.map((d) => series.map((s) => toNumber(d[s.key])));
     const flat = vals.flat();
-    const lo = Math.min(...flat);
-    const hi = Math.max(...flat);
-    const m = { top: 26, left: Math.min(150, Math.max(...cats.map((c) => c.length)) * 7 + 14), right: 8, bottom: 6 };
+    const lo = minOf(flat);
+    const hi = maxOf(flat);
+    const m = { top: 26, left: Math.min(150, maxOf(cats.map((c) => c.length)) * 7 + 14), right: 8, bottom: 6 };
     const cw = (box.w - m.left - m.right) / Math.max(1, series.length);
     const ch = (box.h - m.top - m.bottom) / Math.max(1, cats.length);
     const g = svg('g', { transform: `translate(${m.left},${m.top})` }, this.svgEl);
@@ -1021,11 +1040,11 @@ export class Chart {
     const raw = o.data.map((d) => series.map((s) => toNumber(d[s.key])));
     const vals = o.normalize
       ? raw.map((row) => {
-        const mx = Math.max(...row.map(Math.abs), 1e-9);
+        const mx = Math.max(maxOf(row.map(Math.abs)), 1e-9);
         return row.map((v) => (Math.max(0, v) / mx) * 100);
       })
       : raw;
-    const max = o.normalize ? 100 : niceTicks(0, Math.max(...vals.flat(), 1), 4).pop()!;
+    const max = o.normalize ? 100 : niceTicks(0, Math.max(maxOf(vals.flat()), 1), 4).pop()!;
     const cx = box.w / 2;
     const cy = box.h / 2;
     const r = Math.min(box.w, box.h) / 2 - 36;
@@ -1071,7 +1090,7 @@ export class Chart {
     const o = this.options;
     const s = o.series[0];
     const vals = o.data.map((d) => Math.max(0, toNumber(d[s.key])));
-    const max = Math.max(...vals, 1e-9);
+    const max = Math.max(maxOf(vals), 1e-9);
     const cx = box.w / 2;
     const cy = box.h / 2;
     const R = Math.max(10, Math.min(box.w * 0.34, box.h / 2 - 22));
@@ -1098,7 +1117,7 @@ export class Chart {
     const o = this.options;
     const s = o.series[0];
     const vals = o.data.map((d) => Math.max(0, toNumber(d[s.key])));
-    const max = niceTicks(0, Math.max(...vals, 1), 4).pop()!;
+    const max = niceTicks(0, Math.max(maxOf(vals), 1), 4).pop()!;
     const cx = box.w / 2;
     const cy = box.h / 2;
     const R = Math.max(20, Math.min(box.w / 2 - 20, box.h / 2 - 12));
@@ -1192,7 +1211,7 @@ export class Chart {
       if (!changed) break;
     }
     // Sinks go to the last column so every path ends on the right.
-    const maxDepth = Math.max(...depth.values());
+    const maxDepth = maxOf(depth.values());
     for (const n of nodes) if (!links.some((l) => l.from === n)) depth.set(n, maxDepth);
     const inSum = new Map<string, number>();
     const outSum = new Map<string, number>();
@@ -1211,7 +1230,7 @@ export class Chart {
     const left = 4;
     const right = labelRoom;
     const colX = (c: number) => left + (cols.length === 1 ? 0 : (c * (box.w - left - right - nodeW)) / (cols.length - 1));
-    const k = Math.min(...cols.map((c) => (usableH - pad * (c.length - 1)) / (c.reduce((a, n) => a + value(n), 0) || 1)));
+    const k = minOf(cols.map((c) => (usableH - pad * (c.length - 1)) / (c.reduce((a, n) => a + value(n), 0) || 1)));
     const pos = new Map<string, { x: number; y: number; h: number; i: number; outY: number; inY: number }>();
     const place = (c: string[], ci: number) => {
       const total = c.reduce((a, n) => a + value(n) * k, 0) + pad * (c.length - 1);
@@ -1394,12 +1413,12 @@ export class Chart {
       return { c, min: v[0], q1: q(v, 0.25), med: q(v, 0.5), q3: q(v, 0.75), max: v[v.length - 1], mean: v.reduce((a, b) => a + b, 0) / v.length, n: v.length };
     });
     if (!stats.length) return;
-    const ticks = niceTicks(Math.min(...stats.map((x) => x.min)), Math.max(...stats.map((x) => x.max)), 5);
+    const ticks = niceTicks(minOf(stats.map((x) => x.min)), maxOf(stats.map((x) => x.max)), 5);
     const lo = ticks[0];
     const hi = ticks[ticks.length - 1];
     const horizontal = kind === 'rangeBar';
-    const catW = Math.min(150, Math.max(...stats.map((x) => x.c.length)) * 7 + 16);
-    const valW = Math.max(...ticks.map((t) => this.fmt(t).length)) * 7 + 14;
+    const catW = Math.min(150, maxOf(stats.map((x) => x.c.length)) * 7 + 16);
+    const valW = maxOf(ticks.map((t) => this.fmt(t).length)) * 7 + 14;
     const m = { top: 12, right: 16, bottom: 28, left: horizontal ? catW : valW };
     const pw = box.w - m.left - m.right;
     const ph = box.h - m.top - m.bottom;
@@ -1449,9 +1468,9 @@ export class Chart {
     const xs = o.data.map((d) => toNumber(d[xKey]));
     const ys = o.data.map((d) => toNumber(d[yKey]));
     const ss = o.data.map((d) => (sKey ? Math.abs(toNumber(d[sKey])) : 1));
-    const xt = niceTicks(Math.min(...xs), Math.max(...xs), 5);
-    const yt = niceTicks(Math.min(...ys), Math.max(...ys), 5);
-    const m = { top: 14, right: 18, bottom: 40, left: Math.max(...yt.map((t) => this.fmt(t).length)) * 7 + 16 };
+    const xt = niceTicks(minOf(xs), maxOf(xs), 5);
+    const yt = niceTicks(minOf(ys), maxOf(ys), 5);
+    const m = { top: 14, right: 18, bottom: 40, left: maxOf(yt.map((t) => this.fmt(t).length)) * 7 + 16 };
     const pw = box.w - m.left - m.right;
     const ph = box.h - m.top - m.bottom;
     const g = svg('g', { transform: `translate(${m.left},${m.top})` }, this.svgEl);
@@ -1467,7 +1486,7 @@ export class Chart {
     }
     const name = (k: string) => o.series.find((s) => s.key === k)?.name ?? k;
     this.text(g, pw / 2, ph + 34, name(xKey), { 'text-anchor': 'middle', class: 'agc-axis-title' });
-    const smax = Math.max(...ss, 1);
+    const smax = Math.max(maxOf(ss), 1);
     o.data.forEach((d, i) => {
       const r = bubble ? 4 + Math.sqrt(ss[i] / smax) * 18 : 4.5;
       const c = svg('circle', { cx: sx(xs[i]), cy: sy(ys[i]), r, class: 'agc-scatter-dot' }, g);

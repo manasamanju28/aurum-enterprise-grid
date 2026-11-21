@@ -37,3 +37,27 @@ test('website pages load under the production CSP without violations', async ({ 
   expect(r1!.y).toBeGreaterThan(r0!.y + 10);
   expect(errors).toEqual([]);
 });
+
+test('PDF in any language (HarfBuzz WebAssembly) works under the production CSP', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('https://aurum.test/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const file = join(dist, path === '/' ? 'index.html' : path);
+    if (!file.startsWith(dist) || !existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ status: 200, headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': CSP }, body: readFileSync(file) });
+  });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: '' }));
+  await page.addInitScript(() => {
+    (window as unknown as { __v: string[] }).__v = [];
+    document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { __v: string[] }).__v.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await page.goto('https://aurum.test/#/features?f=exports');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /PDF in any language/ }).click()]);
+  const pdf = readFileSync((await dl.path())!).toString('latin1');
+  expect(pdf.startsWith('%PDF-')).toBe(true);
+  // Devanagari and Kannada were shaped (ActualText is only written for shaped complex-script runs)
+  expect(pdf).toContain('/ActualText');
+  expect(await page.evaluate(() => (window as unknown as { __v: string[] }).__v)).toEqual([]);
+  expect(errors).toEqual([]);
+});

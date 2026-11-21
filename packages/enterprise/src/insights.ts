@@ -4,7 +4,7 @@
  *  · Compare with a snapshot: reconcile the grid against earlier data; added, removed and changed cells are marked.
  * Licensed under the Aurum Grid Enterprise licence.
  */
-import { columnLetter, parseA1, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
+import { isoDate, safeJson, columnLetter, parseA1, toCsv, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
 
 /* ------------------------------------------------------------------ *
  * Explain this number
@@ -285,7 +285,7 @@ function sameValue(a: unknown, b: unknown, tol: number): boolean {
   if (a == null && b == null) return true;
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= tol;
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
-  if (typeof a === 'object' || typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b);
+  if (typeof a === 'object' || typeof b === 'object') return safeJson(a) === safeJson(b);
   return String(a) === String(b);
 }
 
@@ -429,12 +429,13 @@ export const InsightsModule: GridModule = {
       },
       getComparisonCsv(): string {
         if (!cmp) return '';
-        const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const lines = [['Change', 'Row', 'Column', 'Before', 'After'].map(q).join(',')];
-        for (const c of cmp.result.changed) lines.push(['changed', c.rowId, grid.getDisplayNameForColumn(grid.getColumn(c.colId)!, null), c.before, c.after].map(q).join(','));
-        for (const id of cmp.result.added) lines.push(['added', id, '', '', ''].map(q).join(','));
-        for (const d of cmp.result.removed) lines.push(['removed', rowIdOf(d), '', '', ''].map(q).join(','));
-        return lines.join('\r\n');
+        const t = (v: unknown) => (v == null ? '' : v instanceof Date ? isoDate(v) : String(v));
+        // toCsv quotes as needed and neutralises spreadsheet formulas (= + - @ at the start)
+        const rows: string[][] = [['Change', 'Row', 'Column', 'Before', 'After']];
+        for (const c of cmp.result.changed) rows.push(['changed', c.rowId, grid.getDisplayNameForColumn(grid.getColumn(c.colId)!, null), t(c.before), t(c.after)]);
+        for (const id of cmp.result.added) rows.push(['added', id, '', '', '']);
+        for (const d of cmp.result.removed) rows.push(['removed', rowIdOf(d), '', '', '']);
+        return toCsv(rows);
       },
     };
     Object.assign(grid, api);

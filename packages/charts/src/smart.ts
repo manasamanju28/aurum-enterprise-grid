@@ -1,6 +1,25 @@
 import { type Datum, toNumber, linearRegression, holtForecast, nextLabels, compactNumber, extremes } from './transform.js';
 import { CHART_TYPES, looksLikeTime, type ChartOptions, type ChartType } from './chart.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 export interface ChartRecommendation {
   type: ChartType;
   label: string;
@@ -24,8 +43,8 @@ export function recommendCharts(data: Datum[], categoryKey: string, seriesKeys: 
   const allPos = all.every((v) => v >= 0);
   const time = looksLikeTime(labels);
   const longLabels = Math.max(0, ...labels.map((l) => l.length)) > 12;
-  const maxes = values.map((v) => Math.max(...v.map(Math.abs), 1e-9));
-  const ratio = s >= 2 ? Math.max(...maxes) / Math.min(...maxes) : 1;
+  const maxes = values.map((v) => Math.max(maxOf(v.map(Math.abs)), 1e-9));
+  const ratio = s >= 2 ? maxOf(maxes) / minOf(maxes) : 1;
   const out: Array<Omit<ChartRecommendation, 'label'>> = [];
   const add = (type: ChartType, score: number, reason: string) => score > 0 && out.push({ type, score: Math.round(Math.min(99, score)), reason });
 

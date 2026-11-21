@@ -66,19 +66,19 @@ export default function AccessibilityPage() {
 
       <Panel id="a11y-scripted" title="Scripted checks for what axe can't judge" description="Browser tests that drive the keyboard and measure the page.">
         <div className="table-wrap" style={{ maxHeight: 'none' }}>
-          <table className="control-table" data-testid="a11y-checks">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways on small screens)"><table className="control-table" data-testid="a11y-checks">
             <thead><tr><th scope="col">WCAG criterion</th><th scope="col">What the test does</th></tr></thead>
             <tbody>{CHECKS.map(([c, t]) => <tr key={c}><td>{c}</td><td>{t}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </div>
       </Panel>
 
       <div className="cols-2">
         <Panel id="a11y-keys" title="Keyboard" description="One Tab stop per grid; the focused cell is announced through aria-activedescendant, so it works with virtual scrolling.">
-          <table className="control-table">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways on small screens)"><table className="control-table">
             <thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead>
             <tbody>{KEYS.map(([k, a]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{a}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </Panel>
         <Panel id="a11y-try" flush title="Try it" description="Tab into the grid, then use the keys on the left. Sorting and filtering are announced.">
           <GridView<Trade> height={360} ariaLabel="Keyboard practice grid" rowData={rows} persistLayout={false} rowSelection="multiple"

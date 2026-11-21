@@ -198,6 +198,44 @@ grid.exportDataAsPdf({ fonts: [
     ],
     tryIt: ['Scroll fast: placeholder rows appear and fill in as blocks load.', 'Sort a column: the cache reloads from the start.'],
   },
+  datasource: {
+    summary: 'For data sets too large to send to the browser: the grid asks your server for one block of rows at a time, and grouping, sorting, filtering and totals run on the server. A group\'s rows are fetched only when it is opened.',
+    edition: 'enterprise',
+    steps: [
+      INSTALL_ENT,
+      CREATE(`  rowModelType: 'serverSide',
+  cacheBlockSize: 100,
+  columnDefs: [
+    { field: 'region', rowGroup: true, hide: true },
+    { field: 'status', filter: 'set' },
+    { field: 'exposure', aggFunc: 'sum' },
+    { field: 'caseId' },
+  ],
+  getRowId: ({ data, parentKeys }) => [...(parentKeys ?? []), data.caseId ?? data.region].join('/'),
+  serverSideDatasource: {
+    getRows: async ({ request, success, fail }) => {
+      try {
+        const res = await fetch('/api/cases', { method: 'POST', body: JSON.stringify(request) });
+        const { rows, total } = await res.json();
+        success({ rowData: rows, rowCount: total });
+      } catch { fail(); }
+    },
+  },`),
+      {
+        title: 'Answer the request on your server',
+        body: 'The request has startRow / endRow, rowGroupCols, groupKeys (the group being opened; [] is the top level), valueCols with their aggFunc, sortModel and filterModel. While groupKeys is shorter than rowGroupCols, return one row per group with its totals (and childCount); otherwise return the leaf rows.',
+        code: `-- groupKeys = [], rowGroupCols = [region]  → top-level groups
+SELECT region, COUNT(*) AS "childCount", SUM(exposure) AS exposure
+FROM cases WHERE <filters> GROUP BY region ORDER BY region
+LIMIT :endRow - :startRow OFFSET :startRow;`,
+      },
+      {
+        title: 'Keep the server safe',
+        body: 'Everything in the request comes from the browser, so treat it as untrusted: bind group keys and filter values as query parameters (never paste them into SQL), check every colId and field against an allow-list of your column names before using it in ORDER BY or GROUP BY, cap endRow - startRow, and apply the user\'s own data permissions on the server: the grid only shows what you return.',
+      },
+    ],
+    tryIt: ['Open the Big data page: a million rows, grouped and totalled on the server model.', 'See "Server-side tree & transactions" and "Server-side pivoting" for the other server modes.'],
+  },
   tree: {
     summary: 'Show hierarchies (files, org charts, accounts) where each row says where it sits.',
     edition: 'enterprise',

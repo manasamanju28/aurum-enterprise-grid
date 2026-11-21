@@ -131,7 +131,7 @@ describe('Compare with a snapshot', () => {
     expect(grid.getComparison()!.changed.map((c) => c.colId)).toEqual(['price']);
     grid.getRowNode('2')!.setDataValue('desk', 'Credit');
     expect(grid.getComparisonCsv().split('\r\n')).toEqual([
-      '"Change","Row","Column","Before","After"', '"changed","2","Desk","Rates","Credit"', '"changed","2","Price","4.0001","4"', '"added","3","","",""', '"removed","9","","",""',
+      'Change,Row,Column,Before,After', 'changed,2,Desk,Rates,Credit', 'changed,2,Price,4.0001,4', 'added,3,,,', 'removed,9,,,',
     ]);
     grid.clearComparison();
     expect(grid.getComparison()).toBeNull();

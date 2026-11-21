@@ -1,3 +1,22 @@
+
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
 /** Pure data transforms used by the chart renderers (unit-tested). */
 
 export type Datum = Record<string, unknown>;
@@ -50,8 +69,8 @@ export interface Bin {
 export function histogramBins(values: number[], bins = 10): Bin[] {
   const v = values.filter((x) => Number.isFinite(x));
   if (!v.length) return [];
-  let min = Math.min(...v);
-  let max = Math.max(...v);
+  let min = minOf(v);
+  let max = maxOf(v);
   if (min === max) {
     min -= 0.5;
     max += 0.5;
@@ -119,8 +138,8 @@ export function treemap(values: number[], box: Rect): Rect[] {
   let rect = { ...box };
   const worst = (row: number[], side: number) => {
     const s = row.reduce((a, b) => a + b, 0);
-    const mx = Math.max(...row);
-    const mn = Math.min(...row);
+    const mx = maxOf(row);
+    const mn = minOf(row);
     return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
   };
   let row: typeof items = [];
@@ -180,8 +199,8 @@ export function aggregateBy(rows: Datum[], categoryKey: string, measures: Array<
       out[m.key] =
         m.agg === 'count' ? list.length
           : m.agg === 'avg' ? (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0)
-            : m.agg === 'min' ? Math.min(...nums)
-              : m.agg === 'max' ? Math.max(...nums)
+            : m.agg === 'min' ? minOf(nums)
+              : m.agg === 'max' ? maxOf(nums)
                 : nums.reduce((a, b) => a + b, 0);
     }
     return out;

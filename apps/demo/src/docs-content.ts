@@ -376,6 +376,7 @@ const CORE: DocPage[] = [
     { field: 'pnl', columnGroupShow: 'open' }, // only when the group is expanded
   ] },
 ];`),
+      note('Expression strings such as `"data.qty * data.price"` are evaluated by a built-in safe evaluator, never by eval: they can only read the values they are given and call an allow-list of methods (toFixed, toUpperCase, Math.round…). That keeps column definitions loaded from a server safe, and they work under a strict Content-Security-Policy. For anything more, pass a function.', 'tip'),
       p('Every column property is listed in the [column properties reference](#/docs?p=ref-column).'),
     ],
   },
@@ -484,6 +485,33 @@ grid.setGridOption('theme', themeLight.withPart(colorSchemeDarkBlue).withPart(ic
     ],
   },
 ];
+
+CORE.push({
+  slug: 'security',
+  title: 'Security checklist',
+  section: 'Core concepts',
+  summary: 'What Aurum Grid does for you, and what your app and server must still do, for regulated environments such as banking.',
+  blocks: [
+    h('What the grid does'),
+    list([
+      'Cell text, headers, tooltips and menus are always set as text, never as HTML. The library never uses innerHTML, eval or new Function, and works under a strict Content-Security-Policy with Trusted Types.',
+      'Expression strings in column definitions use a safe evaluator (no code execution).',
+      'CSV and other exports neutralise spreadsheet formulas (cells starting with = + - @).',
+      'Imports refuse zip bombs, XML entity attacks and oversized files; field names like __proto__ are renamed.',
+      'Saved state and shared view links are validated before they are applied.',
+      'PDF links are limited to https, http and mailto.',
+    ]),
+    h('What your app must do'),
+    list([
+      '**Authorise on the server.** The grid only shows what you send it. Never send a user rows or columns they may not see: masking in the grid is a display control.',
+      '**Treat server-side requests as untrusted.** Bind filter values and group keys as query parameters; check every column id against an allow-list; cap page sizes.',
+      '**Keep a strict CSP.** See the recommended policy on the [Security page](#/security). Add \'wasm-unsafe-eval\' only if you turn on PDF text shaping.',
+      '**Stream the audit trail** to your SIEM with onRecord; the browser copy is for display.',
+      '**Keep the licence key in an environment variable**, not in source control.',
+      '**Commission an independent penetration test** of your application (in the UK, a CREST-accredited firm). Our own review is in docs/security-review.md.',
+    ]),
+  ],
+});
 
 /* ------------------------------------------------------------------ *
  * Feature pages, built from the guides shown beside each live example

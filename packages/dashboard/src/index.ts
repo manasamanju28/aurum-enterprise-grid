@@ -1,3 +1,22 @@
+
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
 /* Aurum Grid Dashboard — framework-agnostic engines (layout, query, KPI, cross-filter, state). */
 
 export type Row = Record<string, unknown>;
@@ -183,8 +202,8 @@ export function runQuery(rows: Row[], q: Query): Row[] {
           m.agg === 'count' ? list.length
             : m.agg === 'distinct' ? new Set(list.map((r) => String(r[m.field]))).size
               : m.agg === 'avg' ? (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null)
-                : m.agg === 'min' ? (nums.length ? Math.min(...nums) : null)
-                  : m.agg === 'max' ? (nums.length ? Math.max(...nums) : null)
+                : m.agg === 'min' ? (nums.length ? minOf(nums) : null)
+                  : m.agg === 'max' ? (nums.length ? maxOf(nums) : null)
                     : nums.reduce((a, b) => a + b, 0);
       }
       return out;

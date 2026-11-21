@@ -1,5 +1,24 @@
 import { toNumber } from './transform.js';
 
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export interface SparklineOptions {
@@ -33,8 +52,8 @@ export function createSparkline(values: unknown[], o: SparklineOptions = {}): SV
     svgEl.setAttribute('aria-label', 'Not enough history');
     return svgEl;
   }
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
+  const lo = minOf(vals);
+  const hi = maxOf(vals);
   const x = (i: number) => 1 + (i / (vals.length - 1)) * (w - 4);
   const y = (v: number) => (hi === lo ? h / 2 : 2 + (1 - (v - lo) / (hi - lo)) * (h - 4));
   const first = vals[0];

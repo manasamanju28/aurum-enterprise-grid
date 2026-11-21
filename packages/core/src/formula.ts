@@ -1,3 +1,22 @@
+
+
+/** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
+function minOf(xs: Iterable<number>): number {
+  let m = Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x < m) m = x;
+  }
+  return m;
+}
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
 /**
  * Safe spreadsheet-style formula evaluation for calculated columns and cell formulas.
  * Supports numbers, strings, field references (incl. dotted paths), A1 cell references and ranges
@@ -316,11 +335,11 @@ export function compileFormula(formula: string, funcs?: FormulaFuncs): FormulaFn
           case 'ABS': return Math.abs(num(args[0]));
           case 'MIN': {
             const list = nums(args);
-            return list.length ? Math.min(...list) : 0;
+            return list.length ? minOf(list) : 0;
           }
           case 'MAX': {
             const list = nums(args);
-            return list.length ? Math.max(...list) : 0;
+            return list.length ? maxOf(list) : 0;
           }
           case 'SQRT': return Math.sqrt(num(args[0]));
           case 'IF': return args[0] ? args[1] : args[2];

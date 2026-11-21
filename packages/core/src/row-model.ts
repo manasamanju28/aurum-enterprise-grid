@@ -52,7 +52,7 @@ function absValue(v: unknown): unknown {
  * A name that isn't built in is looked up in gridOptions.aggFuncs.
  */
 export function aggregate(fn: AggFunc, values: unknown[], ctx?: { custom?: Record<string, (p: any) => unknown>; column?: unknown; colDef?: unknown; rowNode?: unknown; api?: unknown; context?: unknown }): unknown {
-  if (typeof fn === 'string' && ctx?.custom?.[fn]) fn = ctx.custom[fn] as AggFunc;
+  if (typeof fn === 'string' && ctx?.custom && Object.prototype.hasOwnProperty.call(ctx.custom, fn) && typeof ctx.custom[fn] === 'function') fn = ctx.custom[fn] as AggFunc;
   if (typeof fn === 'function') {
     const arg = Object.assign([...values], { values, column: ctx?.column, colDef: ctx?.colDef, rowNode: ctx?.rowNode, data: undefined, api: ctx?.api, context: ctx?.context });
     return (fn as (v: unknown) => unknown)(arg);
@@ -67,12 +67,13 @@ export function aggregate(fn: AggFunc, values: unknown[], ctx?: { custom?: Recor
       case 'max': return bigs.reduce((a, b) => (b > a ? b : a));
     }
   }
+  // loops, not Math.min(...nums): spreading hundreds of thousands of values overflows the call stack
   const nums = values.filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
   switch (fn) {
     case 'sum': return nums.reduce((a, b) => a + b, 0);
     case 'avg': return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
-    case 'min': return nums.length ? Math.min(...nums) : null;
-    case 'max': return nums.length ? Math.max(...nums) : null;
+    case 'min': return nums.length ? nums.reduce((a, b) => (b < a ? b : a)) : null;
+    case 'max': return nums.length ? nums.reduce((a, b) => (b > a ? b : a)) : null;
     case 'count': return values.length;
     case 'first': return values[0];
     case 'last': return values[values.length - 1];

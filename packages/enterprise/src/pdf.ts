@@ -5,7 +5,18 @@
  */
 import { decodeImage, firstStrongRtl, parseTrueType, shapeArabic, subsetTrueType, visualOrder, type DecodedImage, type TrueTypeFont } from './pdf-media.js';
 import { getPdfShaper, type ShapedGlyph } from './pdf-shaping.js';
-import { downloadBlob, type BaseExportParams, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
+import { downloadBlob, isSafeUrl, type BaseExportParams, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
+
+
+/** Math.max over a list of any length (spreading a long list overflows the call stack). */
+function maxOf(xs: Iterable<number>): number {
+  let m = -Infinity;
+  for (const x of xs) {
+    if (Number.isNaN(x)) return NaN;
+    if (x > m) m = x;
+  }
+  return m;
+}
 
 export type PdfFontFamily = 'Helvetica' | 'Helvetica-Bold' | 'Times-Roman' | 'Times-Bold' | 'Courier' | 'Courier-Bold' | (string & {});
 export interface PdfMargin { top?: number; right?: number; bottom?: number; left?: number }
@@ -542,14 +553,8 @@ function resolve(style: PdfCellStyle, fallbackBold: boolean): Resolved {
   };
 }
 
-/** Drop the last user-perceived character (a whole conjunct or base + marks, never half of one). */
+/** Grapheme segmenter: cuts never split a conjunct or a base letter from its marks. */
 const SEG = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-function dropLast(s: string): string {
-  if (!SEG) return s.slice(0, -1);
-  let last = 0;
-  for (const g of SEG.segment(s)) last = g.index;
-  return s.slice(0, last);
-}
 /** The grapheme boundaries in a string (offsets), for breaking long words. */
 function boundaries(s: string): number[] {
   if (!SEG) return Array.from({ length: s.length }, (_, i) => i + 1);
@@ -559,17 +564,26 @@ function boundaries(s: string): number[] {
 }
 
 /** Lines of text for a cell width (wrapping on spaces; very long words break). */
-function layoutLines(text: string, r: Resolved, width: number): string[] {
+function layoutLines(input: string, r: Resolved, width: number): string[] {
+  // a PDF cell can't show more than this; very long values are clipped before measuring
+  const text = input.length > 20_000 ? `${input.slice(0, 20_000)}…` : input;
   const avail = Math.max(1, width - r.padding.left - r.padding.right);
+  /** The longest prefix (cut at a grapheme boundary) that fits: binary search, not one character at a time. */
+  const longestFitting = (s: string, suffix = '') => {
+    const b = boundaries(s);
+    let lo = 0;
+    let hi = b.length;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (textWidth(`${s.slice(0, b[mid - 1])}${suffix}`, r.font, r.size) <= avail) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo ? s.slice(0, b[lo - 1]) : '';
+  };
   const fit = (s: string) => {
     if (textWidth(s, r.font, r.size) <= avail) return s;
-    if (r.overflow === 'clip') {
-      let t = s;
-      while (t && textWidth(t, r.font, r.size) > avail) t = dropLast(t);
-      return t;
-    }
-    let t = s;
-    while (t && textWidth(`${t}…`, r.font, r.size) > avail) t = dropLast(t);
+    if (r.overflow === 'clip') return longestFitting(s);
+    const t = longestFitting(s, '…');
     return t ? `${t}…` : '';
   };
   const raw = r.wrap ? text.split(/\r?\n/) : [text.replace(/\r?\n/g, ' ')];
@@ -584,11 +598,10 @@ function layoutLines(text: string, r: Resolved, width: number): string[] {
         if (line) lines.push(line);
         line = word;
         while (textWidth(line, r.font, r.size) > avail && boundaries(line).length > 1) {
-          const b = boundaries(line);
-          let i = b.length - 2;
-          while (i > 0 && textWidth(line.slice(0, b[i]), r.font, r.size) > avail) i--;
-          lines.push(line.slice(0, b[i]));
-          line = line.slice(b[i]);
+          // at least one character per line, so a very narrow column still makes progress
+          const head = longestFitting(line) || line.slice(0, boundaries(line)[0]);
+          lines.push(head);
+          line = line.slice(head.length);
         }
       }
     }
@@ -713,7 +726,7 @@ function buildPdf(grid: Grid<any>, input: PdfExportParams): Uint8Array {
 
   // page frame: header / footer text, watermark, page background
   const hfFor = (pageNo: number): PdfHeaderFooter | undefined => (pageNo === 1 && p.headerFooterConfig?.first) || (pageNo % 2 === 0 && p.headerFooterConfig?.even) || p.headerFooterConfig?.all;
-  const hfHeight = (parts?: PdfHeaderFooterContent[]) => (parts?.length ? Math.max(...parts.map((x) => Math.max((x.style?.fontSize ?? 9) * 1.4, x.image ? (x.image.height ?? x.style?.fontSize ?? 9) + 4 : 0))) + 6 : 0);
+  const hfHeight = (parts?: PdfHeaderFooterContent[]) => (parts?.length ? maxOf(parts.map((x) => Math.max((x.style?.fontSize ?? 9) * 1.4, x.image ? (x.image.height ?? x.style?.fontSize ?? 9) + 4 : 0))) + 6 : 0);
   const topReserve = Math.max(hfHeight(p.headerFooterConfig?.all?.header), hfHeight(p.headerFooterConfig?.first?.header), hfHeight(p.headerFooterConfig?.even?.header));
   const bottomReserve = Math.max(hfHeight(p.headerFooterConfig?.all?.footer), hfHeight(p.headerFooterConfig?.first?.footer), hfHeight(p.headerFooterConfig?.even?.footer));
   const contentTop = ph - margin.top - topReserve;
@@ -797,7 +810,8 @@ function buildPdf(grid: Grid<any>, input: PdfExportParams): Uint8Array {
         const baseline = top - r.padding.top - r.size * 0.85 - li * r.lineHeight;
         text(line, r.font, r.size, r.color, textX + off, baseline, r.rtl);
       });
-      if (c.link) page.links.push({ rect: [x, top - h, x + w, top], uri: c.link });
+      // only web and mail links: a PDF link to javascript:, file: or a launch target is never written
+      if (c.link && /^(https?:|mailto:)/i.test(c.link.trim()) && isSafeUrl(c.link)) page.links.push({ rect: [x, top - h, x + w, top], uri: c.link.trim() });
       ci += c.span;
     }
     y -= h;

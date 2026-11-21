@@ -185,3 +185,32 @@ test('zip bomb: a ~200 KB workbook that claims 100 bytes but expands to 200 MB i
   expect(res.msg).toMatch(/more data than it declares/);
   expect(res.ms).toBeLessThan(2000);
 });
+
+test('payloads in explain, compare, column insights, colour rules and the data check stay inert', async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate((P) => {
+    const A = (window as any).AurumGrid;
+    const rows = P.map((p, i) => ({ id: `r${i}`, desk: p, note: ` ${p} `, amount: i + 1 }));
+    const grid = A.createGrid(document.getElementById('g'), {
+      rowData: rows,
+      getRowId: ({ data }: any) => data.id,
+      statusBar: true,
+      columnDefs: [{ field: 'id' }, { field: 'desk', rowGroup: true, hide: true, headerName: P[0] }, { field: 'note', headerName: P[1] }, { field: 'amount', aggFunc: 'sum' }],
+      groupDefaultExpanded: -1,
+      formatRules: [{ colId: 'amount', type: 'greaterThan', value: 2, style: { background: P[0] } }, { colId: 'amount', type: 'dataBar', color: P[3] }],
+    });
+    (window as any).grid = grid;
+    grid.showCellExplanation({ rowNode: grid.getDisplayedRowAtIndex(0), colKey: 'amount' });
+    grid.compareWith(rows.map((r: any) => ({ ...r, note: P[2], amount: r.amount + 1 })).slice(1).concat([{ id: P[4], desk: P[5], note: P[6], amount: 1 }]));
+  }, PAYLOADS);
+  await assertInert(page);
+  await page.evaluate(() => (window as any).grid.showColumnProfile('note'));
+  await assertInert(page);
+  await page.evaluate(() => (window as any).grid.showFormatRules('amount'));
+  await assertInert(page);
+  await page.evaluate(() => (window as any).grid.showDataQuality({ required: ['note'], unique: ['note'] }));
+  await assertInert(page);
+  const csv = await page.evaluate(() => (window as any).grid.getComparisonCsv());
+  for (const line of csv.split(/\r?\n/).slice(1)) for (const cell of line.split(',')) expect(cell.replace(/^"/, '')).not.toMatch(/^[=+\-@\t\r]/);
+  expect(errors).toEqual([]);
+});

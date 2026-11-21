@@ -238,7 +238,9 @@ const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46
 /** Excel serial date (1900 system) → ISO date or date-time string. */
 export function excelSerialToIso(serial: number): string {
   const ms = Math.round((serial - 25569) * 86_400_000);
-  const iso = new Date(ms).toISOString();
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return String(serial); // out of the date range: keep the number
+  const iso = d.toISOString();
   return serial % 1 === 0 ? iso.slice(0, 10) : iso.slice(0, 19).replace('T', ' ');
 }
 
