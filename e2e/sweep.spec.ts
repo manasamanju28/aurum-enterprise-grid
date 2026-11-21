@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const FEATURES = ['ai-commands', 'ai-agent', 'mcp', 'import', 'exports', 'infinite', 'tree', 'ss-tree', 'viewport', 'grouping', 'pivot', 'ss-pivot', 'charts', 'formulas', 'filtering', 'views', 'selection', 'editing', 'fill', 'drag', 'master', 'pinning', 'spanning', 'rtl', 'a11y'];
-const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'tour', 'get-started', 'pricing', 'security', 'features', 'compatibility', 'accessibility', 'gantt', 'themes', 'insights'];
+const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'tour', 'get-started', 'pricing', 'security', 'features', 'docs', 'accessibility', 'gantt', 'themes', 'insights'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 function watchErrors(page: Page): string[] {

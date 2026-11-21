@@ -19,7 +19,7 @@ const COMMUNITY_STEPS: Array<{ title: string; text: string; code: string; label:
   },
   {
     title: 'Create a grid',
-    text: 'Columns and rows are plain objects, in the same shape as AG Grid.',
+    text: 'Columns and rows are plain objects: describe your columns, hand over your data, done.',
     code: `import { createGrid } from '@aurum-grid/core';
 import '@aurum-grid/core/styles.css';
 
@@ -32,12 +32,6 @@ createGrid(document.querySelector('#grid'), {
   pagination: true,
 });`,
     label: 'Community grid code',
-  },
-  {
-    title: 'Coming from AG Grid?',
-    text: 'The codemod rewrites imports, options and API calls, and lists anything it will not guess.',
-    code: 'npx @aurum-grid/migrate src/',
-    label: 'Migration command',
   },
 ];
 

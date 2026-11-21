@@ -431,7 +431,7 @@ grid.onRowHeightChanged();`,
     tryIt: ['Scroll: the target and total rows stay in place.', 'Right-click a row → Pin row to top.', 'Drag the bottom edge of a row number to make that row taller.'],
   },
   components: {
-    summary: 'Use your own header, filter, floating filter, tooltip, overlay, status-bar and tool-panel components. They are classes with init / getGui / destroy (or functions), the same contract as AG Grid.',
+    summary: 'Use your own header, filter, floating filter, tooltip, overlay, status-bar and tool-panel components. They are classes with init / getGui / destroy (or functions), so any framework can supply them.',
     edition: 'community',
     editionNote: 'Custom side-bar tool panels need Enterprise (the side bar is an Enterprise feature).',
     steps: [
@@ -513,7 +513,7 @@ grid.setCellNote('T-100003', 'pnl', 'Includes a one-off fee');`,
   ],`),
       {
         title: 'Filter from code',
-        body: 'Filter models use AG Grid\'s shape, so saved filters carry over.',
+        body: 'Filter models are plain JSON, so you can save them, share them and load them later.',
         code: `grid.setFilterModel({ pnl: { filterType: 'number', type: 'greaterThan', filter: 0 } });
 grid.setGridOption('quickFilterText', 'emea');`,
       },

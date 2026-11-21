@@ -33,7 +33,7 @@ export function Modal({ open, title, onClose, children, actions, wide }: { open:
 }
 
 function buildPrompt(page: string, md: string, max = 6000): string {
-  return `I'm exploring the "${page}" page of Aurum Grid, an enterprise JavaScript data grid (AG Grid-style API with pivoting, charts, dashboards and AI tools). Here is the page content in Markdown:\n\n${md.slice(0, max)}\n\nHelp me understand what it shows and how I'd build this with the Aurum Grid API.`;
+  return `I'm exploring the "${page}" page of Aurum Grid, an enterprise JavaScript data grid (pivoting, charts, dashboards and AI tools). Here is the page content in Markdown:\n\n${md.slice(0, max)}\n\nHelp me understand what it shows and how I'd build this with the Aurum Grid API.`;
 }
 
 interface Item {

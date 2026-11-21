@@ -645,7 +645,7 @@ function LayoutExample() {
 
 function ComponentsExample() {
   return (
-    <Example title="Custom components" note={<>The P&L header, its "between" filter, the trade tooltip and the right-hand status panel are your own components, written the AG Grid way. In React, Vue and Angular wrap them with <code>reactComponent</code> / <code>reactFilter</code> and their Vue and Angular twins.</>}>
+    <Example title="Custom components" note={<>The P&L header, its "between" filter, the trade tooltip and the right-hand status panel are your own components, written as simple classes or functions. In React, Vue and Angular wrap them with <code>reactComponent</code> / <code>reactFilter</code> and their Vue and Angular twins.</>}>
       <RunExample id="components" height={440} />
     </Example>
   );
@@ -677,7 +677,7 @@ function LanguagesExample() {
 
 function ExplainExample() {
   return (
-    <Example title="Explain this number" note={<>Right-click any subtotal, grand total, pivot cell or formula and choose <b>Explain this number</b>: the rows that went in, largest first, with a check that they add up. Click a row in the panel to go to it. Not in AG Grid.</>}>
+    <Example title="Explain this number" note={<>Right-click any subtotal, grand total, pivot cell or formula and choose <b>Explain this number</b>: the rows that went in, largest first, with a check that they add up. Click a row in the panel to go to it.</>}>
       <RunExample id="explain" height={480} />
     </Example>
   );
@@ -685,7 +685,7 @@ function ExplainExample() {
 
 function CompareExample() {
   return (
-    <Example title="Compare with a snapshot" note={<>Reconcile today's rows with yesterday's file: changed cells are amber (hover for the old value), new rows green, removed rows struck through at the bottom, and the status bar counts the changes. <code>grid.getComparisonCsv()</code> gives the differences as a file. Not in AG Grid.</>}>
+    <Example title="Compare with a snapshot" note={<>Reconcile today's rows with yesterday's file: changed cells are amber (hover for the old value), new rows green, removed rows struck through at the bottom, and the status bar counts the changes. <code>grid.getComparisonCsv()</code> gives the differences as a file.</>}>
       <RunExample id="compare" height={480} />
     </Example>
   );

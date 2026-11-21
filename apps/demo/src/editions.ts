@@ -12,7 +12,7 @@ export const EDITION_ROWS: Array<{ feature: string; edition: Edition }> = [
   { feature: 'CSV export, calculated columns, PII masking', edition: 'community' },
   { feature: 'Themes, keyboard navigation, WCAG 2.2 AA tests, strict CSP', edition: 'community' },
   { feature: 'React, Angular 20–22, Vue, web component and plain JavaScript', edition: 'community' },
-  { feature: 'AG Grid migration codemod and one-prompt migration for AI coding assistants', edition: 'community' },
+  { feature: 'Migration codemod and one-prompt migration for AI coding assistants', edition: 'community' },
   { feature: 'Row grouping, aggregation, group footers and grand totals', edition: 'enterprise' },
   { feature: 'Tree data and master / detail', edition: 'enterprise' },
   { feature: 'Pivoting', edition: 'enterprise' },

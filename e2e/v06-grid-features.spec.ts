@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// The 0.6.0 grid features on the Features page, and the one-prompt migration on the compatibility page.
+// The 0.6.0 grid features on the Features page.
 test('row spanning merges equal cells and tells screen readers', async ({ page }) => {
   await page.goto('/#/features?f=spanning');
   const span = page.locator('#feature .agr-cell-span').first();
@@ -33,12 +33,3 @@ test('viewport rows arrive from the server', async ({ page }) => {
   await expect(page.locator('#feature .agr-row[data-row-index="0"]')).toContainText('SYM00000');
 });
 
-test('the compatibility page builds a migration prompt from package.json', async ({ page }) => {
-  await page.goto('/#/compatibility');
-  const prompt = page.getByRole('region', { name: /Migrate a whole project/ }).or(page.locator('#compat-prompt'));
-  await expect(prompt.getByLabel('Migration prompt')).toContainText('@aurum-grid/enterprise');
-  await page.getByTestId('compat-pkg').fill('{"dependencies":{"vue":"^3","ag-grid-vue3":"^34","ag-grid-community":"^34"}}');
-  await prompt.getByLabel('Package manager').selectOption('pnpm');
-  await expect(prompt.getByLabel('Migration prompt')).toContainText('pnpm add @aurum-grid/core @aurum-grid/vue');
-  await expect(prompt.getByLabel('Migration prompt')).toContainText('Community is enough');
-});

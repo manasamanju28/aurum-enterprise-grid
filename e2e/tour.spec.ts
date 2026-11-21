@@ -6,9 +6,9 @@ test('product tour: header button opens the videos page; every video is served a
   await expect(page).toHaveURL(/#\/tour/);
   await expect(page.locator('h1')).toHaveText('Product tour');
 
-  const POSTERS: Record<string, string> = { overview: 'aurum-grid-promo', beyond: 'aurum-grid-beyond-ag-grid', 'every-feature': 'aurum-grid-every-feature', community: 'aurum-grid-community-guide', enterprise: 'aurum-grid-enterprise-guide' };
-  const CHAPTERS: Record<string, number> = { overview: 6, beyond: 4, 'every-feature': 6, community: 9, enterprise: 11 };
-  for (const id of ['overview', 'beyond', 'every-feature', 'community', 'enterprise']) {
+  const POSTERS: Record<string, string> = { overview: 'aurum-grid-promo', why: 'aurum-grid-why', 'every-feature': 'aurum-grid-every-feature', community: 'aurum-grid-community-guide', enterprise: 'aurum-grid-enterprise-guide' };
+  const CHAPTERS: Record<string, number> = { overview: 6, why: 7, 'every-feature': 6, community: 9, enterprise: 11 };
+  for (const id of ['overview', 'why', 'every-feature', 'community', 'enterprise']) {
     await page.getByTestId(`video-tab-${id}`).click();
     await expect(page.getByTestId(`video-tab-${id}`)).toHaveAttribute('aria-selected', 'true');
     const video = page.getByTestId('tour-video');

@@ -1,7 +1,7 @@
 import { createGrid } from '@aurum-grid/core';
 import { makeTrades } from './data.js';
 
-// Your own components, written the AG Grid way (a class with init / getGui / destroy):
+// Your own components, written as plain classes (init / getGui / destroy):
 // a header with an icon, a "between" filter, a tooltip, status-bar panels and a "no rows" message.
 class MoneyHeader {
   init(p) {

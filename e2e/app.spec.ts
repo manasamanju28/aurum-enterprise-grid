@@ -23,7 +23,7 @@ test('every navigation item loads its page without errors', async ({ page }) => 
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
   // every page is listed in the header: nothing sits behind a "More" menu
-  for (const name of ['All features', 'Product tour', 'Compatibility', 'Get started', 'Pricing', 'Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio', 'Governance', 'Security', 'Accessibility', 'Themes', 'Usage insights']) {
+  for (const name of ['All features', 'Product tour', 'Get started', 'Docs', 'Pricing', 'Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio', 'Governance', 'Security', 'Accessibility', 'Themes', 'Usage insights']) {
     const link = nav.getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
     await link.click();
@@ -536,7 +536,7 @@ test('on phones every page is one tap away under "All pages" @mobile', async ({ 
   await expect(toggle).toContainText('All pages (18)');
   await toggle.click();
   const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  for (const name of ['All features', 'Compatibility', 'Security', 'Usage insights']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  for (const name of ['All features', 'Docs', 'Security', 'Usage insights']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   await nav.getByRole('link', { name: 'All features', exact: true }).click();
   await expect(page.locator('h1')).toHaveText('Feature catalog');
   await expect(nav).toBeHidden();

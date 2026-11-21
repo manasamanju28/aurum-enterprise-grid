@@ -17,7 +17,8 @@
     "build:preview": "pnpm --filter @aurum-grid/demo build:single",
     "license:keygen": "node scripts/license-keygen.mjs",
     "license:issue": "node scripts/license-issue.mjs",
-    "sbom": "node scripts/sbom.mjs"
+    "sbom": "node scripts/sbom.mjs",
+    "docs:reference": "node scripts/gen-docs-reference.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",

@@ -25,12 +25,12 @@ export default function example(container, { theme, log }) {
     ],
   });
   // open the explanation for the first desk's P&L total
-  setTimeout(() => {
+  const timer = setTimeout(() => {
     const desk = grid.getDisplayedRowAtIndex(0);
     if (!desk) return;
     const ex = grid.explainCell({ rowNode: desk, colKey: 'pnl' });
     log(`${ex.summary}. ${ex.checks}`);
     grid.showCellExplanation({ rowNode: desk, colKey: 'pnl' });
   }, 300);
-  return () => grid.destroy();
+  return () => { clearTimeout(timer); grid.destroy(); };
 }

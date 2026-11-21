@@ -19,7 +19,6 @@ import { AiOptionsMenu } from './ai-options';
 import TradesPage from './pages/Trades';
 import BigDataPage from './pages/BigData';
 import GetStartedPage from './pages/GetStarted';
-import CompatibilityPage from './pages/Compatibility';
 import AccessibilityPage from './pages/Accessibility';
 import FinanceDashboardPage from './pages/FinanceDashboard';
 import PeopleDashboardPage from './pages/PeopleDashboard';
@@ -34,6 +33,7 @@ import ImportPage from './pages/ImportPage';
 import InsightsPage from './pages/Insights';
 import StudioPage from './pages/Studio';
 import TourPage from './pages/Tour';
+import DocsPage from './pages/Docs';
 import { FeedbackWidget, PageHelpful } from './feedback';
 import { ConsentBanner, trackPage } from './analytics';
 import { SITE } from './site-config';
@@ -72,8 +72,8 @@ type Group = 'Product' | 'Live demos' | 'AI' | 'Trust' | 'Tools';
 const ROUTES: Array<{ path: string; label: string; Component: ComponentType; group: Group }> = [
   { path: 'features', label: 'All features', Component: FeaturesPage, group: 'Product' },
   { path: 'tour', label: 'Product tour', Component: TourPage, group: 'Product' },
-  { path: 'compatibility', label: 'Compatibility', Component: CompatibilityPage, group: 'Product' },
   { path: 'get-started', label: 'Get started', Component: GetStartedPage, group: 'Product' },
+  { path: 'docs', label: 'Docs', Component: DocsPage, group: 'Product' },
   { path: 'pricing', label: 'Pricing', Component: PricingPage, group: 'Product' },
   { path: 'trades', label: 'Trades', Component: TradesPage, group: 'Live demos' },
   { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage, group: 'Live demos' },
@@ -184,6 +184,7 @@ function Shell() {
         <span>Aurum Grid Enterprise Data Grid · v0.7.0</span>
         <PageHelpful page={current.path} />
         <nav className="footer-links" aria-label="Footer">
+          <a href="#/docs">Docs</a>
           <a href="#/pricing">Pricing</a>
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
           <a href="#/security">Security</a>
@@ -196,7 +197,6 @@ function Shell() {
             }}>Reset demo settings</button>
         </nav>
         <span>Community: free, MIT licence. Enterprise: {SITE.trialDays}-day free trial, then ${SITE.pricePerDeveloper} per developer per year.</span>
-        <p className="footer-legal">AG Grid is a trademark of AG Grid Ltd. Aurum Grid is an independent product and is not affiliated with, endorsed by or sponsored by AG Grid Ltd.</p>
       </footer>
     </>
   );

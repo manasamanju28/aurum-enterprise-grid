@@ -83,15 +83,3 @@ test('Saved views: share as a link and open it', async ({ page, context }) => {
   await expect(other.locator('.chip').filter({ hasText: 'By P&L' })).toBeVisible();
 });
 
-test('AG Grid compatibility page converts code live and runs the result', async ({ page }) => {
-  await page.goto('/#/compatibility');
-  await expect(page.getByLabel('Converted code')).toContainText("import { AurumGrid } from '@aurum-grid/react';");
-  await expect(page.getByLabel('Converted code')).toContainText("filter: 'set'");
-  await expect(page.getByTestId('compat-warnings')).toContainText('license key');
-  await page.getByTestId('compat-src').fill("const opts = { rowModelType: 'serverSide', enableFillHandle: true };");
-  // server-side and the fill handle are supported now, so nothing is left to check by hand
-  await expect(page.getByTestId('compat-warnings')).toBeEmpty();
-  await expect(page.getByRole('treegrid', { name: 'Converted sample' })).toBeVisible();
-  await expect(page.getByTestId('compat-matrix')).toContainText('Viewport');
-  await expect(page.getByTestId('compat-matrix').locator('tr', { hasText: 'Fill handle' })).toContainText('Supported');
-});
