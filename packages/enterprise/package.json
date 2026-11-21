@@ -40,5 +40,16 @@
     "pivot",
     "ag-grid alternative",
     "aurum-grid-enterprise"
-  ]
+  ],
+  "peerDependencies": {
+    "harfbuzzjs": ">=1.6.0"
+  },
+  "peerDependenciesMeta": {
+    "harfbuzzjs": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "harfbuzzjs": "1.6.4"
+  }
 }

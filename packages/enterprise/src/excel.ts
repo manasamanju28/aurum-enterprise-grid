@@ -611,7 +611,14 @@ export const ExcelExportModule: GridModule = {
             ...(typeof tbl === 'object' ? tbl : {}),
           }
         : undefined;
-      const columnOutline = p.suppressColumnOutline ? undefined : cols.map((c) => (c.colDef.columnGroupShow === 'open' ? 1 : 0));
+      // Columns shown only while their group is open are outlined; nested groups nest the outline.
+      const columnOutline = p.suppressColumnOutline ? undefined : cols.map((c) => {
+        let level = c.colDef.columnGroupShow === 'open' ? 1 : 0;
+        for (let g = (c as { getParent?: () => { getColGroupDef(): { columnGroupShow?: string }; getParent(): unknown } | null }).getParent?.() ?? null; g; g = g.getParent() as typeof g) {
+          if (g.getColGroupDef().columnGroupShow === 'open') level++;
+        }
+        return Math.min(7, level);
+      });
       return {
         name, rows, widths, freezeRows, freezeColumns, table, columnOutline, fontSize: p.fontSize,
         margins: p.margins, pageSetup: p.pageSetup, headerFooter: p.headerFooterConfig as XSheet['headerFooter'], rightToLeft: !!grid.options.enableRtl, images: images.length ? images : undefined,

@@ -31,5 +31,5 @@ export const EDITION_ROWS: Array<{ feature: string; edition: Edition }> = [
 /** Feature-catalog entries that need Enterprise (shown with a badge on the Features page). */
 export const ENTERPRISE_EXAMPLES = new Set([
   'ai-commands', 'ai-agent', 'mcp', 'import', 'tree', 'grouping', 'pivot', 'charts', 'views', 'master',
-  'ss-tree', 'ss-pivot', 'viewport', 'fill', 'selection', 'group-totals', 'explain', 'compare',
+  'ss-tree', 'ss-pivot', 'viewport', 'fill', 'selection', 'group-totals', 'explain', 'compare', 'smart-data',
 ]);

@@ -7,6 +7,7 @@ import { AdvancedFilterModule } from './advanced-filter.js';
 import { SideBarModule } from './sidebar.js';
 import { ContextMenuModule, SavedViewsModule } from './extras.js';
 import { InsightsModule } from './insights.js';
+import { SmartDataModule } from './smart-data.js';
 import { RowGroupingModule } from './row-grouping.js';
 import { ServerSideRowModelModule } from './server-side.js';
 import { ViewportRowModelModule } from './viewport.js';
@@ -17,6 +18,8 @@ export * from './range.js';
 export * from './excel.js';
 export * from './excel-writer.js';
 export * from './pdf.js';
+export * from './pdf-shaping.js';
+export * from './smart-data.js';
 export * from './advanced-filter.js';
 export * from './sidebar.js';
 export * from './extras.js';
@@ -54,6 +57,7 @@ export const AllEnterpriseModules: GridModule[] = [
   ContextMenuModule,
   SavedViewsModule,
   InsightsModule,
+  SmartDataModule,
 ];
 
 /**

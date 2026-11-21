@@ -499,6 +499,7 @@ const FEATURES: Array<{ id: string; title: string; section: DocPage['section'] }
   { id: 'formulas', title: 'Formulas & calculated columns', section: 'Analysis' },
   { id: 'explain', title: 'Explain this number', section: 'Analysis' },
   { id: 'compare', title: 'Compare with a snapshot', section: 'Analysis' },
+  { id: 'smart-data', title: 'Colour rules, insights & data check', section: 'Analysis' },
   { id: 'import', title: 'Import & export studio', section: 'Data' },
   { id: 'exports', title: 'Exports: CSV, Excel and PDF', section: 'Data' },
   { id: 'infinite', title: 'Infinite scrolling', section: 'Data' },
@@ -526,7 +527,7 @@ const FEATURES: Array<{ id: string; title: string; section: DocPage['section'] }
 ];
 
 /** Feature ids that have a live example on the Features page. */
-const HAS_DEMO = new Set(['filtering', 'grouping', 'group-totals', 'pivot', 'ss-pivot', 'charts', 'formulas', 'explain', 'compare', 'import', 'exports', 'infinite', 'tree', 'ss-tree', 'viewport', 'selection', 'editing', 'fill', 'drag', 'find-notes', 'views', 'components', 'master', 'pinning', 'spanning', 'layout', 'languages', 'rtl', 'a11y', 'ai-commands', 'ai-agent', 'mcp']);
+const HAS_DEMO = new Set(['filtering', 'grouping', 'group-totals', 'pivot', 'ss-pivot', 'charts', 'formulas', 'explain', 'compare', 'smart-data', 'import', 'exports', 'infinite', 'tree', 'ss-tree', 'viewport', 'selection', 'editing', 'fill', 'drag', 'find-notes', 'views', 'components', 'master', 'pinning', 'spanning', 'layout', 'languages', 'rtl', 'a11y', 'ai-commands', 'ai-agent', 'mcp']);
 
 function featurePage(f: (typeof FEATURES)[number]): DocPage | null {
   const g = FEATURE_GUIDES[f.id];

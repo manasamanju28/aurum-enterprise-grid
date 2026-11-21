@@ -212,9 +212,33 @@ describe('tree data from parent ids and nested rows', () => {
     expect(shown()).toEqual(['docs', 'docs/a.txt', 'docs/lib', 'docs/lib/x.ts', 'src']);
     vi.useRealTimers();
   });
-  it('without setDataPath, getDataPath trees still block managed dragging with a reason', () => {
-    make({ treeData: true, getDataPath: (d: { p: string[] }) => d.p, rowDragManaged: true, rowData: [{ id: '1', p: ['a'] }] as never, columnDefs: [{ field: 'id', rowDrag: true }] } as never);
-    expect((grid as unknown as { rowDrag: { blockedReason(): string | null } }).rowDrag?.blockedReason?.() ?? 'blocked').toBeTruthy();
+  it('without setDataPath, dragging writes a "/"-joined path string back by itself', () => {
+    vi.useFakeTimers();
+    const H = 30;
+    interface F { id: string; file: string }
+    const files: F[] = [{ id: '1', file: 'docs' }, { id: '2', file: 'docs/a.txt' }, { id: '3', file: 'src' }, { id: '4', file: 'src/lib' }, { id: '5', file: 'src/lib/x.ts' }];
+    make({
+      treeData: true, getDataPath: (d: F) => d.file.split('/'), groupDefaultExpanded: -1, rowDragManaged: true, rowHeight: H, rowDragInsertDelay: 100,
+      rowData: files.map((f) => ({ ...f })) as never, getRowId: ({ data }: { data: F }) => data.id, columnDefs: [{ field: 'id', rowDrag: true }],
+    } as never);
+    const rd = (grid as unknown as { rowDrag: { blockedReason(): string | null; treeDrag(): string | null } }).rowDrag;
+    expect(rd.treeDrag()).toBe('path');
+    expect(rd.blockedReason()).toBeNull();
+    const handle = host.querySelector<HTMLElement>('.agr-row[data-row-id="4"] .agr-row-drag-handle')!;
+    const ev = (t: string, y: number) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: y });
+    handle.dispatchEvent(ev('pointerdown', 3 * H + 5));
+    document.dispatchEvent(ev('pointermove', 3 * H + 20));
+    document.dispatchEvent(ev('pointermove', 0 * H + 15));
+    vi.advanceTimersByTime(150);
+    document.dispatchEvent(ev('pointerup', 0 * H + 15));
+    expect((grid.getRowNode('5')!.data as unknown as F).file).toBe('docs/lib/x.ts');
+    expect(grid.getRowNode('4')!.parent!.id).toBe('1');
+    vi.useRealTimers();
+  });
+  it('a path built from several fields can\'t be written back: dragging stays off with a reason', () => {
+    make({ treeData: true, getDataPath: (d: { a: string; b: string }) => [d.a, d.b], rowDragManaged: true, rowData: [{ id: '1', a: 'x', b: 'y' }] as never, columnDefs: [{ field: 'id', rowDrag: true }] } as never);
+    const rd = (grid as unknown as { rowDrag: { blockedReason(): string | null } }).rowDrag;
+    expect(rd.blockedReason()).toBeTruthy();
   });
 });
 

@@ -2,6 +2,7 @@ import {
   type Datum, toNumber, niceTicks, compactNumber, histogramBins, stack, waterfall, treemap, linearRegression,
   holtForecast, nextLabels, extremes,
 } from './transform.js';
+import { rasterizeSvg } from './raster.js';
 
 export type ChartType =
   | 'column' | 'bar' | 'stackedColumn' | 'stackedBar' | 'normalizedColumn' | 'normalizedBar' | 'line' | 'area' | 'stackedArea'
@@ -227,8 +228,33 @@ export class Chart {
     return new XMLSerializer().serializeToString(clone);
   }
 
+  /** The chart drawn on a canvas right now (null where there is no 2D canvas). */
+  private toCanvas(scale: number): HTMLCanvasElement | null {
+    const vb = this.viewSize();
+    const bg = getComputedStyle(this.root).getPropertyValue('--agr-bg').trim() || '#ffffff';
+    return rasterizeSvg(this.svgEl, vb.w, vb.h, scale, bg);
+  }
+
+  /**
+   * A PNG or JPEG data URL of the chart, made synchronously (null where there is no 2D canvas).
+   * `quality` (0–1) is used for JPEG.
+   */
+  toImageDataUrl(type: 'image/png' | 'image/jpeg' = 'image/png', scale = 1, quality?: number): string | null {
+    const canvas = this.toCanvas(scale);
+    if (!canvas) return null;
+    try {
+      const url = canvas.toDataURL(type, quality);
+      return url.startsWith(`data:${type}`) ? url : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Rasterise the chart to PNG (2× by default). */
   async toPngBlob(scale = 2): Promise<Blob> {
+    const direct = this.toCanvas(scale);
+    if (direct) return new Promise<Blob>((res, rej) => direct.toBlob((b) => (b ? res(b) : rej(new Error('PNG encoding failed'))), 'image/png'));
+    // no canvas drawing here: let the browser render the SVG as an image
     const svgText = this.toSvgString();
     const vb = this.viewSize();
     const w = Math.round(vb.w * scale);

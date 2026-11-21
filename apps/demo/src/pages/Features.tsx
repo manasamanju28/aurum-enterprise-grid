@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { compileFormula, createGrid, writeClipboard, type AnyColDef, type ColDef, type Grid, type IDatasource } from '@aurum-grid/core';
+import { enablePdfShaping } from '@aurum-grid/enterprise';
 import { PageHeader, GridView, Btn, Select, Field, Toggle, Panel } from '../components';
 import { Playground, CodeBlock, type ExampleFn } from '../playground';
 import { ImportStudio } from '../import-studio';
@@ -333,21 +334,36 @@ function FilteringExample() {
 
 /* ---------------- exports ---------------- */
 /** A PDF with your own TrueType font (any script, including Arabic right-to-left) and a logo in the header. */
+/** Full text shaping for the Indic scripts in the demo PDF (harfbuzzjs, loaded on first use). */
+let shapingReady: Promise<unknown> | null = null;
+function loadShaping() {
+  shapingReady ??= Promise.all([import('harfbuzzjs'), import('harfbuzzjs/dist/harfbuzz-subset.wasm?url')])
+    .then(([harfbuzz, wasm]) => enablePdfShaping({ harfbuzz: harfbuzz as never, subsetWasm: wasm.default }))
+    .catch(() => null); // without it, the PDF still exports (Indic letters unjoined)
+  return shapingReady;
+}
+
 async function exportWorldPdf(api: Grid<Trade>) {
   const base = import.meta.env.BASE_URL ?? '/';
-  const [font, logo] = await Promise.all([
-    fetch(`${base}fonts/DejaVuSans.ttf`).then((r) => r.arrayBuffer()),
+  const font = (name: string) => fetch(`${base}fonts/${name}`).then((r) => r.arrayBuffer());
+  const [dejavu, deva, kannada, logo] = await Promise.all([
+    font('DejaVuSans.ttf'),
+    font('NotoSansDevanagari.ttf'),
+    font('NotoSansKannada.ttf'),
     fetch(`${base}favicon.png`).then((r) => r.blob()).then((b) => new Promise<string>((ok) => {
       const fr = new FileReader();
       fr.onload = () => ok(String(fr.result));
       fr.readAsDataURL(b);
     })),
+    loadShaping(),
   ]);
   api.exportDataAsPdf({
     fileName: 'trades-world.pdf',
-    fonts: [{ family: 'DejaVu Sans', faces: [{ data: font }] }],
+    // each piece of text uses the font that has its letters
+    fonts: [{ family: 'DejaVu Sans', faces: [{ data: dejavu }] }, { family: 'Noto Sans Devanagari', faces: [{ data: deva }] }, { family: 'Noto Sans Kannada', faces: [{ data: kannada }] }],
     defaultCellStyle: { fontFamily: 'DejaVu Sans' },
     documentTitle: 'Trades · Geschäfte · Сделки · Συναλλαγές · الصفقات',
+    documentSubtitle: 'व्यापार रिपोर्ट · ವಹಿವಾಟು ವರದಿ',
     headerFooterConfig: { all: { header: [{ value: 'Aurum Grid', image: { id: 'logo', base64: logo, imageType: 'png', height: 14 } }], footer: [{ value: 'Page &[Page] of &[Pages]', position: 'Right' }] } },
   } as never);
 }
@@ -691,6 +707,14 @@ function CompareExample() {
   );
 }
 
+function SmartDataExample() {
+  return (
+    <Example title="Colour rules, column insights & data check" note={<>Open any column's menu: <b>Column insights</b> shows blanks, repeats, spread and top values (click one to filter); <b>Colour rules…</b> adds highlights, data bars, colour scales or icons with no code. Right-click → <b>Check data</b> finds blanks, duplicate ids, wrong types and stray spaces.</>}>
+      <RunExample id="smart-data" height={480} />
+    </Example>
+  );
+}
+
 const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: string }> = [
   { id: 'ai-commands', label: 'Ask the grid (AI)', C: AiCommandsExample, group: 'AI & integrations' },
   { id: 'ai-agent', label: 'AI agent with your own model', C: AiAgentExample, group: 'AI & integrations' },
@@ -709,6 +733,7 @@ const FEATURES: Array<{ id: string; label: string; C: () => JSX.Element; group: 
   { id: 'group-totals', label: 'Subtotals & group layouts', C: GroupTotalsExample, group: 'Analysis' },
   { id: 'explain', label: 'Explain this number', C: ExplainExample, group: 'Analysis' },
   { id: 'compare', label: 'Compare with a snapshot', C: CompareExample, group: 'Analysis' },
+  { id: 'smart-data', label: 'Colour rules, insights & data check', C: SmartDataExample, group: 'Analysis' },
   { id: 'filtering', label: 'Filtering', C: FilteringExample, group: 'Analysis' },
   { id: 'views', label: 'Managing views', C: SavedViewsExample, group: 'Interaction' },
   { id: 'selection', label: 'Selection & clipboard', C: SelectionExample, group: 'Interaction' },

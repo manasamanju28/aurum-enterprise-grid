@@ -1012,6 +1012,9 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
     },
     imageDataUrl(format = 'image/png') {
       if (format === 'image/svg+xml') return svgUrl();
+      // drawn on a canvas straight away; the cached image is only for places with no canvas drawing
+      const now = format === 'image/jpeg' || format === 'image/png' ? chart.toImageDataUrl(format, 1, 0.92) : null;
+      if (now) return now;
       return lastPng && lastPng.format === format ? lastPng.url : lastPng && format === 'image/png' ? lastPng.url : null;
     },
     async imageDataUrlAsync(format = 'image/png', dimensions) {

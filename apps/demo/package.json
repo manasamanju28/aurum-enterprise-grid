@@ -21,6 +21,7 @@
     "@aurum-grid/mcp": "workspace:*",
     "@aurum-grid/migrate": "workspace:*",
     "@aurum-grid/react": "workspace:*",
+    "harfbuzzjs": "1.6.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

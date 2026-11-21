@@ -361,7 +361,8 @@ function sheetXml(s: XSheet, styles: StyleSheet, tableRelId: string | null, draw
     pane = `<pane${fc ? ` xSplit="${fc}"` : ''}${fr ? ` ySplit="${fr}"` : ''} topLeftCell="${top}" activePane="${active}" state="frozen"/>`;
   }
   const view = `<sheetViews><sheetView workbookViewId="0"${s.rightToLeft ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews>`;
-  const fmtPr = `<sheetFormatPr defaultRowHeight="15"${maxOutline ? ` outlineLevelRow="${maxOutline}"` : ''}/>`;
+  const maxColOutline = Math.max(0, ...(s.columnOutline ?? []));
+  const fmtPr = `<sheetFormatPr defaultRowHeight="15"${maxOutline ? ` outlineLevelRow="${maxOutline}"` : ''}${maxColOutline ? ` outlineLevelCol="${maxColOutline}"` : ''}/>`;
   const outlinePr = maxOutline || s.columnOutline?.some(Boolean) ? '<sheetPr><outlinePr summaryBelow="0"/></sheetPr>' : '';
   const m = s.margins ?? {};
   const margins = `<pageMargins left="${m.left ?? 0.7}" right="${m.right ?? 0.7}" top="${m.top ?? 0.75}" bottom="${m.bottom ?? 0.75}" header="${m.header ?? 0.3}" footer="${m.footer ?? 0.3}"/>`;

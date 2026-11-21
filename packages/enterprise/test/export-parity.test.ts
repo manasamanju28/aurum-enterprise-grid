@@ -136,6 +136,22 @@ describe('Excel export (AG Grid params)', () => {
     expect(table).toContain('ref="A2:C5"');
     expect(await xml(blob, 'xl/workbook.xml')).toContain('name="P&amp;L"');
   });
+  it('column outlines follow nested column groups (columns shown only when a group is open)', async () => {
+    make({
+      columnDefs: [
+        { field: 'region' },
+        { headerName: 'Figures', openByDefault: true, children: [
+          { field: 'pnl' },
+          { headerName: 'Detail', columnGroupShow: 'open', openByDefault: true, children: [{ field: 'desk' }, { field: 'qty', columnGroupShow: 'open' } as never] },
+        ] },
+      ] as never,
+    });
+    const sheet = await xml(grid.getDataAsExcel({ allColumns: true }), 'xl/worksheets/sheet1.xml');
+    expect(sheet).toMatch(/<col min="1" max="1" width="[\d.]+" customWidth="1"\/>/);
+    expect(sheet).toMatch(/<col min="3" max="3" width="[\d.]+" customWidth="1" outlineLevel="1"\/>/);
+    expect(sheet).toMatch(/<col min="4" max="4" width="[\d.]+" customWidth="1" outlineLevel="2"\/>/);
+    expect(sheet).toContain('outlineLevelCol="2"');
+  });
   it('row outline for groups, rowGroupExpandState, prepend content with styles, page setup and header / footer', async () => {
     make({ columnDefs: [{ field: 'region', rowGroup: true, hide: true }, { field: 'pnl', aggFunc: 'sum' }], excelStyles: [{ id: 'title', font: { size: 16 } }] });
     const blob = grid.getDataAsExcel({

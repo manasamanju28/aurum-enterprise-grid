@@ -339,6 +339,8 @@ export interface TrueTypeFont {
   bbox: [number, number, number, number];
   italicAngle: number;
   weight: number;
+  /** Outlines are CFF (an OpenType .otf font) rather than TrueType glyf. */
+  cff: boolean;
   advance: (gid: number) => number;
   glyph: (codePoint: number) => number;
 }
@@ -347,8 +349,8 @@ export function parseTrueType(input: ArrayBuffer | Uint8Array): TrueTypeFont {
   const data = input instanceof Uint8Array ? input : new Uint8Array(input);
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const tag = dv.getUint32(0);
-  if (tag === 0x4f54544f) throw new Error('PDF export: OpenType fonts with CFF outlines are not supported; use a TrueType (.ttf) font');
-  if (tag !== 0x00010000 && tag !== 0x74727565) throw new Error('PDF export: not a TrueType font');
+  const cff = tag === 0x4f54544f; // 'OTTO'
+  if (!cff && tag !== 0x00010000 && tag !== 0x74727565) throw new Error('PDF export: not a TrueType or OpenType font');
   const n = dv.getUint16(4);
   const tables: Record<string, { off: number; len: number }> = {};
   for (let i = 0; i < n; i++) {
@@ -458,7 +460,7 @@ export function parseTrueType(input: ArrayBuffer | Uint8Array): TrueTypeFont {
     }
   }
   name = (name || 'CustomFont').replace(/[^A-Za-z0-9+\-_]/g, '') || 'CustomFont';
-  return { name, data, unitsPerEm, ascent, descent, capHeight, bbox, italicAngle, weight, advance, glyph };
+  return { name, data, unitsPerEm, ascent, descent, capHeight, bbox, italicAngle, weight, cff, advance, glyph };
 }
 
 /* ---------------- Arabic shaping and right-to-left ordering ---------------- */

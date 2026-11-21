@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — 0.8
+
+### Added
+- **Colour rules, column insights and data check** (`SmartDataModule`, Enterprise): end users add highlights, data bars, colour scales and icons from the column menu; one click profiles a column (and filters on a value); "Check data" finds blanks, duplicate keys, wrong types, stray spaces and outliers.
+- **PDF in any script:** `enablePdfShaping({ harfbuzz })` shapes Devanagari, Kannada, Tamil, Thai and other complex scripts with HarfBuzz (optional `harfbuzzjs`); mixed-script text uses the right font for each run; copy and search via ActualText.
+- **PDF `.otf` fonts** (CFF outlines), subset with HarfBuzz when loaded.
+- **Core `cellStyle` hook** for modules that style cells inline.
+
+### Changed
+- `getChartImageDataURL` returns PNG / JPEG straight away (charts are drawn onto a canvas synchronously).
+- Managed tree dragging with `getDataPath` no longer needs `setDataPath` when the path is an array or delimited-string field.
+- Exact standard-font widths for every WinAnsi character (Times italic and bold italic included).
+- Excel: nested column groups give nested column outline levels.
+
 ## Unreleased — AG Grid 36.3 parity
 
 Every public AG Grid 36.3.0 grid option, column property, column group property, API method, row node member, column member and event is now in Aurum Grid. That is 1,119 names, and 0 are missing; see `docs/ag-grid-compatibility.md`. Known limits inside these features are listed in `docs/ag-parity-limits.md`.

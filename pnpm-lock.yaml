@@ -74,6 +74,9 @@ importers:
       '@aurum-grid/react':
         specifier: workspace:*
         version: link:../../packages/react
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -183,6 +186,10 @@ importers:
       '@aurum-grid/license':
         specifier: workspace:*
         version: link:../license
+    devDependencies:
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
 
   packages/gantt:
     dependencies:
@@ -1789,6 +1796,9 @@ packages:
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
+
+  harfbuzzjs@1.6.4:
+    resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -3935,6 +3945,8 @@ snapshots:
 
   graceful-fs@4.2.11:
     optional: true
+
+  harfbuzzjs@1.6.4: {}
 
   has-flag@4.0.0: {}
 

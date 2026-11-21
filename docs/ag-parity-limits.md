@@ -4,21 +4,22 @@
 column member and event. This page lists the places where a supported name does not yet do everything
 AG Grid 36.3 does. It is updated with each parity batch.
 
-## Export
+**There are no known limits.** The last ones were closed in 0.8:
 
-- **PDF (`getDataAsPdf`, `exportDataAsPdf`)**
-  - Your own TrueType fonts (`fonts`) are embedded as a subset, so a PDF carries only the letters it uses. Text in any script the font covers works, with copy and search.
-  - Arabic letters are joined (initial, medial, final and lam-alef forms), and right-to-left text is put in reading order.
-  - Scripts that need full OpenType shaping (for example Devanagari, Kannada, Tamil and Thai) are drawn letter by letter, without their ligatures or vowel re-ordering.
-  - OpenType fonts with CFF outlines (`.otf`) are not accepted; use a TrueType (`.ttf`) font.
-  - Times italic text is measured with the upright Times widths.
-- **Excel**
-  - Column outlines come from `columnGroupShow: 'open'` only.
+- **PDF text in complex scripts** (Devanagari, Kannada, Tamil, Telugu, Bengali, Thai and others): shaped with
+  HarfBuzz once `enablePdfShaping({ harfbuzz })` is called (optional `harfbuzzjs` package). Text that mixes
+  scripts is drawn in runs, each with a registered font that has its letters; copy and search use ActualText.
+- **OpenType fonts with CFF outlines (`.otf`)**: embedded as `FontFile3 /OpenType` (subset when HarfBuzz's
+  subsetter is loaded, otherwise whole).
+- **Times italic / bold italic widths**: exact Adobe metrics for every WinAnsi character (codes 32–255) in all
+  standard fonts.
+- **Excel column outlines**: nested column groups give nested outline levels (`outlineLevelCol`).
+- **`getChartImageDataURL` PNG / JPEG**: drawn synchronously onto a canvas; ready the moment it is asked for.
+- **Managed row dragging with `getDataPath`**: works without `setDataPath` when the path comes from an array
+  field or a delimited string (`d => d.path`, `d => d.path.split('/')`, one level down too); `setDataPath`
+  remains for paths built any other way.
 
-## Integrated charts
+Notes:
 
-- **`getChartImageDataURL`** returns SVG straight away (`fileFormat: 'image/svg+xml'`). For PNG / JPEG it returns the image drawn in the background after the chart's last change, or `undefined` for the first moments after the chart opens: browsers can't turn a chart into a PNG instantly. `downloadChart` always waits for the image.
-
-## Groups and tree data
-
-- **Managed row dragging with `getDataPath`** needs the Aurum Grid option `setDataPath`, so the grid can write each moved row's new path into your data. Trees from `treeDataParentIdField` or `treeDataChildrenField` need nothing extra.
+- PDF shaping runs HarfBuzz as WebAssembly: under a Content-Security-Policy add `'wasm-unsafe-eval'` to
+  `script-src`. Nothing else in Aurum Grid needs it.

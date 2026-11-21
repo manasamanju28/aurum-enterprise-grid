@@ -148,7 +148,7 @@ grid.exportDataAsExcel({ fileName: 'trades.xlsx', sheetName: 'Trades' });`,
       },
       {
         title: 'Images, logos and any language (Enterprise)',
-        body: 'Put an image in any cell, header or footer. For PDF, give your own TrueType font: Arabic, Hebrew, Cyrillic, Greek and more are embedded (only the letters used), with right-to-left text in reading order.',
+        body: 'Put an image in any cell, header or footer. For PDF, give your own TrueType (.ttf) or OpenType (.otf) fonts: Arabic, Hebrew, Cyrillic, Greek and more are embedded (only the letters used), with right-to-left text in reading order. Register several fonts and each piece of text uses the one that has its letters.',
         code: `grid.exportDataAsExcel({
   addImageToCell: (rowIndex, column, value) =>
     column.getColId() === 'country' ? { image: { id: value, base64: flags[value], imageType: 'png', width: 20, height: 12 }, value } : undefined,
@@ -159,8 +159,23 @@ grid.exportDataAsPdf({
   headerFooterConfig: { all: { header: [{ value: 'Acme Ltd', image: { id: 'logo', base64: logo, imageType: 'png', height: 14 } }] } },
 });`,
       },
+      {
+        title: 'Hindi, Kannada, Tamil, Thai and other complex scripts (Enterprise)',
+        body: 'Turn on full text shaping once (it uses the free harfbuzzjs package, loaded only when you call this). Conjuncts, vowel signs and stacked marks then come out right, and copy and search work in the PDF. It also makes .otf fonts embed only the letters used. With a Content-Security-Policy, add \'wasm-unsafe-eval\' to script-src.',
+        code: `npm install harfbuzzjs
+
+import * as harfbuzz from 'harfbuzzjs';
+import subsetWasm from 'harfbuzzjs/dist/harfbuzz-subset.wasm?url'; // Vite; or serve the file and pass its URL
+import { enablePdfShaping } from '@aurum-grid/enterprise';
+await enablePdfShaping({ harfbuzz, subsetWasm });
+
+grid.exportDataAsPdf({ fonts: [
+  { family: 'Noto Sans Devanagari', faces: [{ data: devanagariTtf }] },
+  { family: 'Noto Sans Kannada', faces: [{ data: kannadaTtf }] },
+] });`,
+      },
     ],
-    tryIt: ['The log shows the first CSV lines.', 'Click "PDF in any language, with a logo": the title is in five scripts.', 'Right-click a cell and choose Export.'],
+    tryIt: ['The log shows the first CSV lines.', 'Click "PDF in any language, with a logo": the title is in five scripts, the subtitle in Hindi and Kannada.', 'Right-click a cell and choose Export.'],
   },
   infinite: {
     summary: 'Load rows page by page from your server as the user scrolls. Good for long, flat lists.',
@@ -380,6 +395,33 @@ grid.clearComparison();`,
       },
     ],
     tryIt: ['Hover an amber cell to see yesterday\'s value.', 'Scroll to the bottom: the removed trade is struck through.', 'Edit a P&L back to its old value: the mark goes away.'],
+  },
+  'smart-data': {
+    summary: 'Tools your users see straight away: colour rules (highlights, data bars, colour scales, icons) set up from the column menu, column insights (blanks, repeats, spread, top values; click to filter) and a data check that finds problems and takes you to them. An Aurum Grid extra.',
+    edition: 'enterprise',
+    steps: [
+      INSTALL_ENT,
+      CREATE(`  statusBar: true,
+  columnDefs,
+  rowData,
+  // optional: rules to start with (users add their own from the column menu; saved with getState())
+  formatRules: [
+    { colId: 'quantity', type: 'dataBar' },
+    { colId: 'pnl', type: 'colorScale' },
+    { colId: 'pnl', type: 'greaterThan', value: 50000, style: { background: '#d1fae5', bold: true } },
+    { colId: 'status', type: 'equals', value: 'Cancelled', style: { color: '#b42318' }, applyToRow: true },
+  ],`),
+      {
+        title: 'Column insights and the data check from code',
+        body: 'Both are also in the menus: Column insights and Colour rules… in every column menu, Check data in the right-click menu. Set suppressSmartDataMenu: true to hide them.',
+        code: `const profile = grid.getColumnProfile('pnl');
+// { rows, blanks, distinct, duplicateValues, type, numbers: { min, max, mean, median, sum, stdDev }, top, histogram }
+const issues = grid.checkDataQuality({ required: ['trader'], unique: ['tradeId'] });
+// [{ kind: 'duplicate', colId: 'tradeId', rowIds: [...], message: 'Trade: 1 values appear more than once' }, ...]
+grid.showDataQuality({ required: ['trader'], unique: ['tradeId'] }); // panel + marked cells`,
+      },
+    ],
+    tryIt: ['Open the Desk column menu → Column insights, then click "Rates" to filter to it.', 'Open the P&L menu → Colour rules… → Greater than 50000.', 'Right-click any cell → Check data, then click a problem to go to it.'],
   },
   'group-totals': {
     summary: 'Subtotal rows, one group column per level, date grouping by month, Show Values As percentages, totals you can edit, and dragging rows between groups.',

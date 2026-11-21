@@ -93,6 +93,8 @@ export interface GridHooks<T> {
   cellMouseOver: Set<CellHook<T>>;
   keyDown: Set<(e: KeyboardEvent) => boolean | void>;
   cellClass: Set<(node: RowNode<T>, col: Column<T>, rowIndex: number) => string | null>;
+  /** Inline styles for a cell (applied after colDef.cellStyle): e.g. colour rules, data bars. CSS custom properties allowed. */
+  cellStyle: Set<(node: RowNode<T>, col: Column<T>, rowIndex: number) => Record<string, string> | null>;
   statusBarItems: Set<() => Array<{ label: string; value: string }>>;
   /** A plain tooltip (title) for a cell, e.g. a comparison's old value. */
   cellTooltip: Set<(node: RowNode<T>, col: Column<T>) => string | null>;
@@ -223,7 +225,7 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   /** Full-row editing state (editType: 'fullRow' or api.startEditingRow). */
   private rowEdit: { node: RowNode<T>; rowIndex: number; drafts: Map<string, unknown>; errors: Map<string, string>; comps: Map<string, ICellEditor<T>>; popup?: () => void } | null = null;
   readonly hooks: GridHooks<T> = {
-    cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), beforeCopy: new Set(),
+    cellMouseDown: new Set(), cellMouseOver: new Set(), keyDown: new Set(), cellClass: new Set(), cellStyle: new Set(), beforeCopy: new Set(),
     statusBarItems: new Set(), cellTooltip: new Set(), contextMenuItems: new Set(), columnMenuItems: new Set(), copyText: new Set(), cutCells: new Set(), optionsChanged: new Set(), menuItemByName: new Set(), contextMenuNames: new Set(),
     paste: new Set(), afterRender: new Set(),
     audit: new Set(),
@@ -10468,6 +10470,14 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     if (def.cellStyle) {
       const st = typeof def.cellStyle === 'function' ? def.cellStyle(params) : def.cellStyle;
       if (st) Object.assign(cell.style, st);
+    }
+    for (const f of this.hooks.cellStyle) {
+      const st = f(node, col, rowIndex);
+      if (!st) continue;
+      for (const [k, v] of Object.entries(st)) {
+        if (k.startsWith('--') || k.includes('-')) cell.style.setProperty(k, v);
+        else (cell.style as unknown as Record<string, string>)[k] = v;
+      }
     }
     let hookTitle: string | null = null;
     for (const f of this.hooks.cellTooltip) if ((hookTitle = f(node, col))) break;

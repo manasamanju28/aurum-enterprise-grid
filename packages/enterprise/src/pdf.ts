@@ -4,6 +4,7 @@
  * and JPEG / PNG images in cells, headers and footers. Licensed under the Aurum Grid Enterprise licence.
  */
 import { decodeImage, firstStrongRtl, parseTrueType, shapeArabic, subsetTrueType, visualOrder, type DecodedImage, type TrueTypeFont } from './pdf-media.js';
+import { getPdfShaper, type ShapedGlyph } from './pdf-shaping.js';
 import { downloadBlob, type BaseExportParams, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
 
 export type PdfFontFamily = 'Helvetica' | 'Helvetica-Bold' | 'Times-Roman' | 'Times-Bold' | 'Courier' | 'Courier-Bold' | (string & {});
@@ -87,10 +88,10 @@ export interface PdfExportParams extends BaseExportParams {
   appendContent?: PdfCell[][] | string;
 }
 
-/* ---------------- fonts: standard 14 widths (1/1000 em) ---------------- */
+/* ---------------- fonts: standard 14 widths (1/1000 em), WinAnsi codes 32–255 (Adobe AFM metrics) ---------------- */
 
-const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
-const HELV_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+const HELV = [278,  278,  355,  556,  556,  889,  667,  191,  333,  333,  389,  584,  278,  333,  278,  278,  556,  556,  556,  556,  556,  556,  556,  556,  556,  556,  278,  278,  584,  584,  584,  556,  1015,  667,  667,  722,  722,  667,  611,  778,  722,  278,  500,  667,  556,  833,  722,  778,  667,  778,  722,  667,  611,  722,  667,  944,  667,  667,  611,  278,  278,  278,  469,  556,  333,  556,  556,  500,  556,  556,  278,  556,  556,  222,  222,  500,  222,  833,  556,  556,  556,  556,  333,  500,  278,  556,  500,  722,  500,  500,  500,  334,  260,  334,  584,  761,  556,  0,  222,  556,  333,  1000,  556,  556,  333,  1000,  667,  333,  1000,  0,  611,  0,  0,  222,  222,  333,  333,  350,  556,  1000,  333,  1000,  500,  333,  944,  0,  500,  667,  278,  333,  556,  556,  556,  556,  260,  556,  333,  737,  370,  556,  584,  333,  737,  333,  400,  584,  333,  333,  333,  556,  537,  278,  333,  333,  365,  556,  834,  834,  834,  611,  667,  667,  667,  667,  667,  667,  1000,  722,  667,  667,  667,  667,  278,  278,  278,  278,  722,  722,  778,  778,  778,  778,  778,  584,  778,  722,  722,  722,  722,  667,  667,  611,  556,  556,  556,  556,  556,  556,  889,  500,  556,  556,  556,  556,  278,  278,  278,  278,  556,  556,  556,  556,  556,  556,  556,  584,  611,  556,  556,  556,  556,  500,  556,  500];
+const HELV_B = [278,  333,  474,  556,  556,  889,  722,  238,  333,  333,  389,  584,  278,  333,  278,  278,  556,  556,  556,  556,  556,  556,  556,  556,  556,  556,  333,  333,  584,  584,  584,  611,  975,  722,  722,  722,  722,  667,  611,  778,  722,  278,  556,  722,  611,  833,  722,  778,  667,  778,  722,  667,  611,  722,  667,  944,  667,  667,  611,  333,  278,  333,  584,  556,  333,  556,  611,  556,  611,  556,  333,  611,  611,  278,  278,  556,  278,  889,  611,  611,  611,  611,  389,  556,  333,  611,  556,  778,  556,  556,  500,  389,  280,  389,  584,  761,  556,  0,  278,  556,  500,  1000,  556,  556,  333,  1000,  667,  333,  1000,  0,  611,  0,  0,  278,  278,  500,  500,  350,  556,  1000,  333,  1000,  556,  333,  944,  0,  500,  667,  278,  333,  556,  556,  556,  556,  280,  556,  333,  737,  370,  556,  584,  333,  737,  333,  400,  584,  333,  333,  333,  611,  556,  278,  333,  333,  365,  556,  834,  834,  834,  611,  722,  722,  722,  722,  722,  722,  1000,  722,  667,  667,  667,  667,  278,  278,  278,  278,  722,  722,  778,  778,  778,  778,  778,  584,  778,  722,  722,  722,  722,  667,  667,  611,  556,  556,  556,  556,  556,  556,  889,  556,  556,  556,  556,  556,  278,  278,  278,  278,  611,  611,  611,  611,  611,  611,  611,  584,  611,  611,  611,  611,  611,  556,  611,  556];
 
 type BaseFont = 'Helvetica' | 'Helvetica-Bold' | 'Helvetica-Oblique' | 'Helvetica-BoldOblique' | 'Times-Roman' | 'Times-Bold' | 'Times-Italic' | 'Times-BoldItalic' | 'Courier' | 'Courier-Bold' | 'Courier-Oblique' | 'Courier-BoldOblique';
 
@@ -103,19 +104,31 @@ function baseFont(family: string | undefined, bold: boolean, italic: boolean): B
   return isBold ? (italic ? 'Helvetica-BoldOblique' : 'Helvetica-Bold') : italic ? 'Helvetica-Oblique' : 'Helvetica';
 }
 
-const TIMES = [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541];
-const TIMES_B = [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520];
+const TIMES = [250,  333,  408,  500,  500,  833,  778,  180,  333,  333,  500,  564,  250,  333,  250,  278,  500,  500,  500,  500,  500,  500,  500,  500,  500,  500,  278,  278,  564,  564,  564,  444,  921,  722,  667,  667,  722,  611,  556,  722,  722,  333,  389,  722,  611,  889,  722,  722,  556,  722,  667,  556,  611,  722,  722,  944,  722,  722,  611,  333,  278,  333,  469,  500,  333,  444,  500,  444,  500,  444,  333,  500,  500,  278,  278,  500,  278,  778,  500,  500,  500,  500,  333,  389,  278,  500,  500,  722,  500,  500,  444,  480,  200,  480,  541,  761,  500,  0,  333,  500,  444,  1000,  500,  500,  333,  1000,  556,  333,  889,  0,  611,  0,  0,  333,  333,  444,  444,  350,  500,  1000,  333,  980,  389,  333,  722,  0,  444,  722,  250,  333,  500,  500,  500,  500,  200,  500,  333,  760,  276,  500,  564,  333,  760,  333,  400,  564,  300,  300,  333,  500,  453,  250,  333,  300,  310,  500,  750,  750,  750,  444,  722,  722,  722,  722,  722,  722,  889,  667,  611,  611,  611,  611,  333,  333,  333,  333,  722,  722,  722,  722,  722,  722,  722,  564,  722,  722,  722,  722,  722,  722,  556,  500,  444,  444,  444,  444,  444,  444,  667,  444,  444,  444,  444,  444,  278,  278,  278,  278,  500,  500,  500,  500,  500,  500,  500,  564,  500,  500,  500,  500,  500,  500,  500,  500];
+const TIMES_B = [250,  333,  555,  500,  500,  1000,  833,  278,  333,  333,  500,  570,  250,  333,  250,  278,  500,  500,  500,  500,  500,  500,  500,  500,  500,  500,  333,  333,  570,  570,  570,  500,  930,  722,  667,  722,  722,  667,  611,  778,  778,  389,  500,  778,  667,  944,  722,  778,  611,  778,  722,  556,  667,  722,  722,  1000,  722,  722,  667,  333,  278,  333,  581,  500,  333,  500,  556,  444,  556,  444,  333,  500,  556,  278,  333,  556,  278,  833,  556,  500,  556,  556,  444,  389,  333,  556,  500,  722,  500,  500,  444,  394,  220,  394,  520,  761,  500,  0,  333,  500,  500,  1000,  500,  500,  333,  1000,  556,  333,  1000,  0,  667,  0,  0,  333,  333,  500,  500,  350,  500,  1000,  333,  1000,  389,  333,  722,  0,  444,  722,  250,  333,  500,  500,  500,  500,  220,  500,  333,  747,  300,  500,  570,  333,  747,  333,  400,  570,  300,  300,  333,  556,  540,  250,  333,  300,  330,  500,  750,  750,  750,  500,  722,  722,  722,  722,  722,  722,  1000,  722,  667,  667,  667,  667,  389,  389,  389,  389,  722,  722,  778,  778,  778,  778,  778,  570,  778,  722,  722,  722,  722,  722,  611,  556,  500,  500,  500,  500,  500,  500,  722,  444,  444,  444,  444,  444,  278,  278,  278,  278,  500,  556,  500,  500,  500,  500,  500,  570,  500,  556,  556,  556,  556,  500,  556,  500];
+const TIMES_I = [250,  333,  420,  500,  500,  833,  778,  214,  333,  333,  500,  675,  250,  333,  250,  278,  500,  500,  500,  500,  500,  500,  500,  500,  500,  500,  333,  333,  675,  675,  675,  500,  920,  611,  611,  667,  722,  611,  611,  722,  722,  333,  444,  667,  556,  833,  667,  722,  611,  722,  611,  500,  556,  722,  611,  833,  611,  556,  556,  389,  278,  389,  422,  500,  333,  500,  500,  444,  500,  444,  278,  500,  500,  278,  278,  444,  278,  722,  500,  500,  500,  500,  389,  389,  278,  500,  444,  667,  444,  444,  389,  400,  275,  400,  541,  761,  500,  0,  333,  500,  556,  889,  500,  500,  333,  1000,  500,  333,  944,  0,  556,  0,  0,  333,  333,  556,  556,  350,  500,  889,  333,  980,  389,  333,  667,  0,  389,  556,  250,  389,  500,  500,  500,  500,  275,  500,  333,  760,  276,  500,  675,  333,  760,  333,  400,  675,  300,  300,  333,  500,  523,  250,  333,  300,  310,  500,  750,  750,  750,  500,  611,  611,  611,  611,  611,  611,  889,  667,  611,  611,  611,  611,  333,  333,  333,  333,  722,  667,  722,  722,  722,  722,  722,  675,  722,  722,  722,  722,  722,  556,  611,  500,  500,  500,  500,  500,  500,  500,  667,  444,  444,  444,  444,  444,  278,  278,  278,  278,  500,  500,  500,  500,  500,  500,  500,  675,  500,  500,  500,  500,  500,  444,  500,  444];
+const TIMES_BI = [250,  389,  555,  500,  500,  833,  778,  278,  333,  333,  500,  570,  250,  333,  250,  278,  500,  500,  500,  500,  500,  500,  500,  500,  500,  500,  333,  333,  570,  570,  570,  500,  832,  667,  667,  667,  722,  667,  667,  722,  778,  389,  500,  667,  611,  889,  722,  722,  611,  722,  667,  556,  611,  722,  667,  889,  667,  611,  611,  333,  278,  333,  570,  500,  333,  500,  500,  444,  500,  444,  333,  500,  556,  278,  278,  500,  278,  778,  556,  500,  500,  500,  389,  389,  278,  556,  444,  667,  500,  444,  389,  348,  220,  348,  570,  761,  500,  0,  333,  500,  500,  1000,  500,  500,  333,  1000,  556,  333,  944,  0,  611,  0,  0,  333,  333,  500,  500,  350,  500,  1000,  333,  1000,  389,  333,  722,  0,  389,  611,  250,  389,  500,  500,  500,  500,  220,  500,  333,  747,  266,  500,  606,  333,  747,  333,  400,  570,  300,  300,  333,  576,  500,  250,  333,  300,  300,  500,  750,  750,  750,  500,  667,  667,  667,  667,  667,  667,  944,  667,  667,  667,  667,  667,  389,  389,  389,  389,  722,  722,  722,  722,  722,  722,  722,  570,  722,  722,  722,  722,  722,  611,  611,  500,  500,  500,  500,  500,  500,  500,  722,  444,  444,  444,  444,  444,  278,  278,  278,  278,  500,  556,  500,  500,  500,  500,  500,  570,  500,  556,  556,  556,  556,  444,  500,  444];
 
 function charWidth(font: BaseFont, code: number): number {
   if (font.startsWith('Courier')) return 600;
   const bold = font.includes('Bold');
-  const table = font.startsWith('Times') ? (bold ? TIMES_B : TIMES) : bold ? HELV_B : HELV;
-  return code >= 32 && code <= 126 ? table[code - 32] : font.startsWith('Times') ? 500 : 556;
+  const italic = font.includes('Italic');
+  const table = font.startsWith('Times') ? (bold ? (italic ? TIMES_BI : TIMES_B) : italic ? TIMES_I : TIMES) : bold ? HELV_B : HELV;
+  return code >= 32 && code <= 255 && table[code - 32] ? table[code - 32] : font.startsWith('Times') ? 500 : 556;
 }
 
 /* ---------------- custom TrueType faces ---------------- */
 
-interface CustomFace { kind: 'ttf'; font: TrueTypeFont; weight: number; italic: boolean; used: Map<number, number> }
+interface CustomFace {
+  kind: 'ttf';
+  font: TrueTypeFont;
+  weight: number;
+  italic: boolean;
+  /** Glyphs drawn, with the text each stands for (for copy and search). */
+  used: Map<number, string>;
+  /** Shaped runs, cached for the export (layout measures the same text many times). */
+  runs: Map<string, ShapedGlyph[]>;
+}
 type FontKey = BaseFont | CustomFace;
 const isCustom = (f: FontKey): f is CustomFace => typeof f !== 'string';
 /** Set while an export runs: the face used for text the standard fonts can't show. */
@@ -132,10 +145,32 @@ const canWinAnsi = (text: string) => {
   }
   return true;
 };
-/** The face that will actually draw this text. */
+/** How many of the letters in a text a face has glyphs for (spaces and punctuation don't count). */
+function coverage(text: string, f: CustomFace): number {
+  let n = 0;
+  for (const ch of text) if (/\p{L}|\p{M}|\p{N}/u.test(ch) && f.font.glyph(ch.codePointAt(0)!) !== 0) n++;
+  return n;
+}
+const letters = (text: string) => [...text].filter((ch) => /\p{L}|\p{M}|\p{N}/u.test(ch)).length;
+
+/**
+ * The face that will actually draw this text: the chosen font when it has every letter; otherwise the
+ * registered font family that covers the most of it (so Tamil text picks your Tamil font, Thai your Thai font).
+ */
 function faceFor(text: string, font: FontKey): FontKey {
-  if (isCustom(font) || !FALLBACK.length || canWinAnsi(text)) return font;
-  return pickFace(FALLBACK, font.includes('Bold'), /Italic|Oblique/.test(font));
+  if (!isCustom(font) && (!FALLBACK.length || canWinAnsi(text))) return font;
+  const need = letters(text);
+  if (isCustom(font) && coverage(text, font) >= need) return font;
+  const bold = isCustom(font) ? font.weight >= 600 : font.includes('Bold');
+  const italic = isCustom(font) ? font.italic : /Italic|Oblique/.test(font);
+  let best: FontKey = font;
+  let bestN = isCustom(font) ? coverage(text, font) : -1;
+  for (const faces of CUSTOM.values()) {
+    const f = pickFace(faces, bold, italic);
+    const n = coverage(text, f);
+    if (n > bestN) [best, bestN] = [f, n];
+  }
+  return best;
 }
 const shaped = (text: string, f: CustomFace) => shapeArabic(text, (cp) => f.font.glyph(cp) !== 0);
 
@@ -153,26 +188,127 @@ function winAnsi(text: string): number[] {
   return out;
 }
 
+/** Mixed right-to-left and left-to-right text (e.g. Arabic with digits) keeps the built-in bidi path. */
+const STRONG_RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
+const COMPLEX = /[\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/;
+const INDIC_THAI = '\\p{sc=Deva}\\p{sc=Beng}\\p{sc=Guru}\\p{sc=Gujr}\\p{sc=Orya}\\p{sc=Taml}\\p{sc=Telu}\\p{sc=Knda}\\p{sc=Mlym}\\p{sc=Sinh}\\p{sc=Thai}\\p{sc=Laoo}';
+const STRONG_LTR_OR_DIGIT = new RegExp(`[A-Za-z0-9\\u00c0-\\u024f${INDIC_THAI}]`, 'u');
+
+/** The glyphs that draw a piece of text with a TrueType / OpenType face, in drawing order. */
+function glyphRun(text: string, f: CustomFace, rtl: boolean): ShapedGlyph[] {
+  const key = `${rtl ? 'r' : 'l'}${text}`;
+  const hit = f.runs.get(key);
+  if (hit) return hit;
+  const shaper = getPdfShaper();
+  let run: ShapedGlyph[];
+  if (shaper && !(STRONG_RTL.test(text) && STRONG_LTR_OR_DIGIT.test(text))) {
+    run = shaper.shape(f.font.data, text, STRONG_RTL.test(text) ? true : false);
+  } else {
+    run = [];
+    for (const ch of visualOrder(shaped(text, f), rtl)) {
+      const gid = f.font.glyph(ch.codePointAt(0)!);
+      run.push({ gid, advance: f.font.advance(gid), dx: 0, dy: 0, text: ch });
+    }
+  }
+  if (f.runs.size > 5000) f.runs.clear();
+  f.runs.set(key, run);
+  return run;
+}
+
+/**
+ * Text that mixes scripts no single font covers (e.g. Hindi and Kannada in one title) is split into runs,
+ * each drawn with a font that has its letters. Spaces and punctuation stay with the run they sit in.
+ * Right-to-left text and text one font covers stay as one run.
+ */
+function fontRuns(text: string, font: FontKey): Array<{ text: string; face: FontKey }> {
+  const whole = faceFor(text, font);
+  if (!CUSTOM.size || STRONG_RTL.test(text)) return [{ text, face: whole }];
+  const need = letters(text);
+  if (isCustom(whole) ? coverage(text, whole) >= need : canWinAnsi(text)) return [{ text, face: whole }];
+  const faces = [...(isCustom(font) ? [font] : []), ...[...CUSTOM.values()].map((f) => pickFace(f, isCustom(font) ? font.weight >= 600 : font.includes('Bold'), isCustom(font) ? font.italic : /Italic|Oblique/.test(font)))];
+  const faceOfChar = (ch: string): FontKey | null => {
+    if (!/\p{L}|\p{M}|\p{N}/u.test(ch)) return null; // neutral: joins the current run
+    if (!isCustom(font) && canWinAnsi(ch)) return font;
+    const cp = ch.codePointAt(0)!;
+    return faces.find((f) => isCustom(f) && f.font.glyph(cp) !== 0) ?? whole;
+  };
+  const canDraw = (f: FontKey, ch: string) => (isCustom(f) ? f.font.glyph(ch.codePointAt(0)!) !== 0 : canWinAnsi(ch));
+  const runs: Array<{ text: string; face: FontKey }> = [];
+  for (const ch of text) {
+    let f = faceOfChar(ch);
+    const last = runs[runs.length - 1];
+    // a space or punctuation mark the current font lacks (e.g. · in a Devanagari font) goes to one that has it
+    if (f === null && last && !canDraw(last.face, ch)) f = [font, ...faces].find((x) => canDraw(x, ch)) ?? last.face;
+    if (last && (f === null || f === last.face)) last.text += ch;
+    else if (!last && f === null) runs.push({ text: ch, face: whole });
+    else runs.push({ text: ch, face: f ?? whole });
+  }
+  // a leading neutral run joins the first real run
+  if (runs.length > 1 && !letters(runs[0].text)) {
+    runs[1].text = runs[0].text + runs[1].text;
+    runs.shift();
+  }
+  return runs;
+}
+
 function textWidth(text: string, font: FontKey, size: number): number {
-  const f = faceFor(text, font);
+  const runs = fontRuns(text, font);
+  if (runs.length > 1) return runs.reduce((w, r) => w + runWidth(r.text, r.face, size), 0);
+  return runWidth(text, runs[0].face, size);
+}
+
+function runWidth(text: string, f: FontKey, size: number): number {
   let w = 0;
   if (isCustom(f)) {
-    for (const ch of shaped(text, f)) w += (f.font.advance(f.font.glyph(ch.codePointAt(0)!)) * 1000) / f.font.unitsPerEm;
-  } else for (const c of winAnsi(text)) w += charWidth(f, c);
+    for (const g of glyphRun(text, f, false)) w += g.advance;
+    return (w * size) / f.font.unitsPerEm;
+  }
+  for (const c of winAnsi(text)) w += charWidth(f, c);
   return (w * size) / 1000;
 }
 
-/** The PDF string operand for text in a font (glyph ids for TrueType faces, in visual order). */
-function encodeText(text: string, f: FontKey, rtl: boolean): string {
-  if (!isCustom(f)) return pdfString(winAnsi(rtl || /[\u0590-\u08ff]/.test(text) ? visualOrder(text, rtl) : text));
-  let hex = '<';
-  for (const ch of visualOrder(shaped(text, f), rtl)) {
-    const cp = ch.codePointAt(0)!;
-    const g = f.font.glyph(cp);
-    if (!f.used.has(g)) f.used.set(g, cp);
-    hex += g.toString(16).padStart(4, '0');
+/**
+ * The operators that show text: `(…) Tj` for the standard fonts; for TrueType / OpenType faces, glyph ids
+ * in a TJ array whose numbers carry the shaped advances and mark offsets (and Ts for raised or lowered marks).
+ */
+function showText(text: string, f: FontKey, rtl: boolean, size: number): string {
+  if (!isCustom(f)) return `${pdfString(winAnsi(rtl || /[\u0590-\u08ff]/.test(text) ? visualOrder(text, rtl) : text))} Tj`;
+  const k = 1000 / f.font.unitsPerEm;
+  const ops: string[] = [];
+  let parts: string[] = [];
+  let pending = 0; // a TJ adjustment waiting to be written (thousandths of the font size, positive moves left)
+  let rise = 0;
+  const flush = () => {
+    if (pending) parts.push(num(pending));
+    pending = 0;
+    if (parts.length) ops.push(`[${parts.join(' ')}] TJ`);
+    parts = [];
+  };
+  for (const g of glyphRun(text, f, rtl)) {
+    if (g.dy !== rise) {
+      flush();
+      rise = g.dy;
+      ops.push(`${num((rise * size) / f.font.unitsPerEm)} Ts`);
+    }
+    if (!f.used.has(g.gid) || (!f.used.get(g.gid) && g.text)) f.used.set(g.gid, g.text);
+    pending -= g.dx * k;
+    if (Math.abs(pending) > 0.001) parts.push(num(pending));
+    pending = 0;
+    const hex = g.gid.toString(16).padStart(4, '0');
+    const last = parts.length - 1;
+    // glyphs with no adjustment between them share one string
+    if (last >= 0 && parts[last].endsWith('>')) parts[last] = `${parts[last].slice(0, -1)}${hex}>`;
+    else parts.push(`<${hex}>`);
+    // the font's own width for this glyph is what the viewer advances; correct it to the shaped advance
+    pending = (f.font.advance(g.gid) - g.advance + g.dx) * k;
   }
-  return `${hex}>`;
+  pending = Math.abs(pending) > 0.001 ? pending : 0;
+  flush();
+  if (rise) ops.push('0 Ts');
+  // Shaped scripts re-order and merge letters; ActualText gives copy, search and screen readers the
+  // text in reading order.
+  if (COMPLEX.test(text)) return `/Span << /ActualText ${pdfText(text)} >> BDC ${ops.join(' ')} EMC`;
+  return ops.join(' ');
 }
 
 /** A PDF text string: a literal when WinAnsi can hold it, else UTF-16BE (for titles and other metadata). */
@@ -219,6 +355,8 @@ const pad4 = (p: number | PdfMargin | undefined, fallback: number): Required<Pdf
 interface PageOut { ops: string[]; links: Array<{ rect: [number, number, number, number]; uri: string }> }
 
 class PdfDoc {
+  /** 1.6 once a font with CFF outlines is embedded (FontFile3 /OpenType); 1.4 otherwise. */
+  version = '1.4';
   fonts = new Map<FontKey, string>();
   images = new Map<string, { ref: string; img: DecodedImage }>();
   pages: PageOut[] = [];
@@ -277,22 +415,30 @@ class PdfDoc {
       const t = f.font;
       const k = 1000 / t.unitsPerEm;
       const name = `AGRD${ref}+${t.name}`;
-      const sub = subsetTrueType(t.data, f.used.keys());
-      const file = add({ dict: `/Length1 ${sub.length}`, data: sub });
-      const desc = add(`<< /Type /FontDescriptor /FontName /${name} /Flags ${t.italicAngle ? 96 : 32} /FontBBox [${t.bbox.map((v) => Math.round(v * k)).join(' ')}] /ItalicAngle ${num(t.italicAngle)} /Ascent ${Math.round(t.ascent * k)} /Descent ${Math.round(t.descent * k)} /CapHeight ${Math.round(t.capHeight * k)} /StemV ${t.weight >= 600 ? 140 : 80} /FontFile2 ${file} 0 R >>`);
+      // TrueType outlines: our own subsetter. CFF outlines (.otf): HarfBuzz's subsetter when it is
+      // turned on (glyph ids kept), else the whole font file.
+      let file: number;
+      if (t.cff) {
+        const sub = getPdfShaper()?.subset?.(t.data, f.used.keys()) ?? t.data;
+        file = add({ dict: '/Subtype /OpenType', data: sub });
+        this.version = '1.6';
+      } else {
+        const sub = subsetTrueType(t.data, f.used.keys());
+        file = add({ dict: `/Length1 ${sub.length}`, data: sub });
+      }
+      const desc = add(`<< /Type /FontDescriptor /FontName /${name} /Flags ${t.italicAngle ? 96 : 32} /FontBBox [${t.bbox.map((v) => Math.round(v * k)).join(' ')}] /ItalicAngle ${num(t.italicAngle)} /Ascent ${Math.round(t.ascent * k)} /Descent ${Math.round(t.descent * k)} /CapHeight ${Math.round(t.capHeight * k)} /StemV ${t.weight >= 600 ? 140 : 80} /${t.cff ? 'FontFile3' : 'FontFile2'} ${file} 0 R >>`);
       const gids = [...f.used.keys()].sort((a, b) => a - b);
       const w = gids.map((g) => `${g} [${Math.round(t.advance(g) * k)}]`).join(' ');
-      const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /DW ${Math.round(t.advance(0) * k)} /W [${w}] /CIDToGIDMap /Identity >>`);
-      const utf16 = (cp: number) => {
-        const s = String.fromCodePoint(cp);
+      const cid = add(`<< /Type /Font /Subtype /${t.cff ? 'CIDFontType0' : 'CIDFontType2'} /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /DW ${Math.round(t.advance(0) * k)} /W [${w}]${t.cff ? '' : ' /CIDToGIDMap /Identity'} >>`);
+      const utf16 = (s: string) => {
         let h = '';
         for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(4, '0');
         return h;
       };
       const chunks: string[] = [];
       for (let i = 0; i < gids.length; i += 100) {
-        const part = gids.slice(i, i + 100);
-        chunks.push(`${part.length} beginbfchar\n${part.map((g) => `<${g.toString(16).padStart(4, '0')}> <${utf16(f.used.get(g)!)}>`).join('\n')}\nendbfchar`);
+        const part = gids.slice(i, i + 100).filter((g) => f.used.get(g));
+        if (part.length) chunks.push(`${part.length} beginbfchar\n${part.map((g) => `<${g.toString(16).padStart(4, '0')}> <${utf16(f.used.get(g)!)}>`).join('\n')}\nendbfchar`);
       }
       const cmap = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${chunks.join('\n')}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
       const toUni = add({ dict: '', data: enc0.encode(cmap) });
@@ -327,7 +473,7 @@ class PdfDoc {
       parts.push(b);
       offset += b.length;
     };
-    push('%PDF-1.4\n%âãÏÓ\n');
+    push(`%PDF-${this.version}\n%âãÏÓ\n`);
     const offsets: number[] = [];
     objs.forEach((body, i) => {
       offsets.push(offset);
@@ -396,6 +542,22 @@ function resolve(style: PdfCellStyle, fallbackBold: boolean): Resolved {
   };
 }
 
+/** Drop the last user-perceived character (a whole conjunct or base + marks, never half of one). */
+const SEG = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function dropLast(s: string): string {
+  if (!SEG) return s.slice(0, -1);
+  let last = 0;
+  for (const g of SEG.segment(s)) last = g.index;
+  return s.slice(0, last);
+}
+/** The grapheme boundaries in a string (offsets), for breaking long words. */
+function boundaries(s: string): number[] {
+  if (!SEG) return Array.from({ length: s.length }, (_, i) => i + 1);
+  const out: number[] = [];
+  for (const g of SEG.segment(s)) out.push(g.index + g.segment.length);
+  return out;
+}
+
 /** Lines of text for a cell width (wrapping on spaces; very long words break). */
 function layoutLines(text: string, r: Resolved, width: number): string[] {
   const avail = Math.max(1, width - r.padding.left - r.padding.right);
@@ -403,11 +565,11 @@ function layoutLines(text: string, r: Resolved, width: number): string[] {
     if (textWidth(s, r.font, r.size) <= avail) return s;
     if (r.overflow === 'clip') {
       let t = s;
-      while (t && textWidth(t, r.font, r.size) > avail) t = t.slice(0, -1);
+      while (t && textWidth(t, r.font, r.size) > avail) t = dropLast(t);
       return t;
     }
     let t = s;
-    while (t && textWidth(`${t}…`, r.font, r.size) > avail) t = t.slice(0, -1);
+    while (t && textWidth(`${t}…`, r.font, r.size) > avail) t = dropLast(t);
     return t ? `${t}…` : '';
   };
   const raw = r.wrap ? text.split(/\r?\n/) : [text.replace(/\r?\n/g, ' ')];
@@ -421,11 +583,12 @@ function layoutLines(text: string, r: Resolved, width: number): string[] {
       else {
         if (line) lines.push(line);
         line = word;
-        while (textWidth(line, r.font, r.size) > avail && line.length > 1) {
-          let cut = line.length - 1;
-          while (cut > 1 && textWidth(line.slice(0, cut), r.font, r.size) > avail) cut--;
-          lines.push(line.slice(0, cut));
-          line = line.slice(cut);
+        while (textWidth(line, r.font, r.size) > avail && boundaries(line).length > 1) {
+          const b = boundaries(line);
+          let i = b.length - 2;
+          while (i > 0 && textWidth(line.slice(0, b[i]), r.font, r.size) > avail) i--;
+          lines.push(line.slice(0, b[i]));
+          line = line.slice(b[i]);
         }
       }
     }
@@ -475,7 +638,7 @@ export function buildGridPdf(grid: Grid<any>, input: PdfExportParams = {}): Uint
   for (const fam of p0.fonts ?? []) {
     const faces = (fam.faces ?? []).map((face): CustomFace => {
       const w = face.weight === 'bold' ? 700 : face.weight === 'normal' || face.weight == null ? 400 : Number(face.weight);
-      return { kind: 'ttf', font: parseTrueType(face.data), weight: w, italic: face.style === 'italic' || face.style === 'oblique', used: new Map() };
+      return { kind: 'ttf', font: parseTrueType(face.data), weight: w, italic: face.style === 'italic' || face.style === 'oblique', used: new Map(), runs: new Map() };
     });
     if (faces.length) families.set(fam.family.toLowerCase(), faces);
   }
@@ -564,8 +727,9 @@ function buildPdf(grid: Grid<any>, input: PdfExportParams): Uint8Array {
   const isRtl = (s: string, dir: boolean | null | undefined) => dir ?? (p.direction === 'rtl' ? true : p.direction === 'ltr' ? false : p.direction === 'auto' ? firstStrongRtl(s) : rtl || firstStrongRtl(s));
   const text = (s: string, font: FontKey, size: number, rgb: [number, number, number], x: number, baseline: number, dir?: boolean | null) => {
     if (!s) return;
-    const f = faceFor(s, font);
-    page.ops.push(`BT /${doc.fontRef(f)} ${num(size)} Tf ${rgb.map(num).join(' ')} rg ${num(x)} ${num(baseline)} Td ${encodeText(s, f, isRtl(s, dir))} Tj ET`);
+    const runs = fontRuns(s, font);
+    const shows = runs.map((r) => `/${doc.fontRef(r.face)} ${num(size)} Tf ${showText(r.text, r.face, isRtl(r.text, dir), size)}`).join(' ');
+    page.ops.push(`BT ${rgb.map(num).join(' ')} rg ${num(x)} ${num(baseline)} Td ${shows} ET`);
   };
   /** Image size in points: intrinsic at 96 DPI, or the given width / height (one of them keeps the aspect ratio). */
   const imageSize = (im: PdfImage): { w: number; h: number; ref: string } | null => {
@@ -819,7 +983,7 @@ function buildPdf(grid: Grid<any>, input: PdfExportParams): Uint8Array {
       const sin = Math.sin(-a);
       const cx = pw / 2 - (w / 2) * cos;
       const cy = ph / 2 - (w / 2) * sin;
-      page.ops.push(`q /${doc.gs(wm.opacity ?? 0.12)} gs BT /${doc.fontRef(wf)} ${num(r.size)} Tf ${r.color.map(num).join(' ')} rg ${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(cx)} ${num(cy)} Tm ${encodeText(wm.text, wf, isRtl(wm.text, r.rtl))} Tj ET Q`);
+      page.ops.push(`q /${doc.gs(wm.opacity ?? 0.12)} gs BT /${doc.fontRef(wf)} ${num(r.size)} Tf ${r.color.map(num).join(' ')} rg ${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(cx)} ${num(cy)} Tm ${showText(wm.text, wf, isRtl(wm.text, r.rtl), r.size)} ET Q`);
     }
   });
   return doc.bytes({ title: p.documentTitle, language: p.language });

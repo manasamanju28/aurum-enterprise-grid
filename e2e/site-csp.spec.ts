@@ -6,7 +6,7 @@ import { join, extname } from 'node:path';
 const dist = join(__dirname, '..', 'apps', 'demo', 'dist');
 const toml = readFileSync(join(__dirname, '..', 'netlify.toml'), 'utf8');
 const CSP = /Content-Security-Policy = "([^"]+)"/.exec(toml)![1] + (process.env.EXTRA_CSP ?? '');
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 
 test.skip(!existsSync(join(dist, 'index.html')), 'run `pnpm --filter @aurum-grid/demo build` first');
 

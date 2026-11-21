@@ -28,14 +28,13 @@ An item stays "missing" if it is typed but not working yet (`docs/ag-parity-pend
 
 ## Known limits inside covered features
 
-The few places where a covered name doesn't yet do everything AG Grid does are listed in [`ag-parity-limits.md`](ag-parity-limits.md). In short:
-
-- **PDF export:** scripts that need full OpenType shaping are drawn letter by letter, without their joined forms or re-ordering. That covers Devanagari, Kannada, Tamil and Thai. Arabic letters are joined, and right-to-left text is put in reading order.
-- **PDF export:** fonts must be TrueType (`.ttf`); `.otf` fonts with CFF outlines are not accepted.
-- **Chart images:** a PNG of a chart is ready a moment after the chart draws, because browsers can't turn a chart into a PNG instantly. SVG is ready at once, and `downloadChart` always waits.
-- **Tree data:** managed row dragging with `getDataPath` needs the Aurum Grid option `setDataPath`, so the grid can write the new paths into your data.
+None. The last ones (complex-script and `.otf` fonts in PDF, instant chart PNGs, tree dragging without `setDataPath`, Times italic widths, nested Excel column outlines) were closed; see [`ag-parity-limits.md`](ag-parity-limits.md).
 
 ## Extras that AG Grid does not have
+
+- **Colour rules** (`formatRules`, `setFormatRules`, column menu → Colour rules…): highlights, data bars, colour scales and icon sets that end users set up without code, saved with the grid's state.
+- **Column insights** (`getColumnProfile`, `showColumnProfile`): blanks, repeats, spread and top values of a column; click a value or bar to filter.
+- **Data check** (`checkDataQuality`, `showDataQuality`): blanks in required columns, duplicate keys, wrong types, stray spaces and outliers, marked in the cells.
 
 - **Explain this number** (`explainCell`, `showCellExplanation`): for any total, subtotal, pivot cell or formula, it shows the rows or cells that went in, largest first, with a check that they add up.
 - **Compare with a snapshot** (`compareWith`, `getComparisonCsv`, `clearComparison`): reconciles the grid against earlier data. Changed cells, new rows and removed rows are marked, counted in the status bar and can be exported.

@@ -135,7 +135,7 @@ export class RowDragController<T> {
     if (g.isInfinite()) return g.t('reorderNotAvailable', 'Reordering is not available with server-loaded rows');
     if (g.getSortColumns().length) return g.t('reorderClearSort', 'Clear sorting to reorder rows');
     if (g.isAnyFilterPresent()) return g.t('reorderClearFilters', 'Clear filters to reorder rows');
-    // tree data can be rearranged when the tree comes from parent ids, nested rows, or getDataPath with setDataPath
+    // tree data can be rearranged when the tree comes from parent ids, nested rows, or getDataPath
     if (g.options.treeData && !this.treeDrag()) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     if (g.getRowGroupColumns().length && !g.options.rowDragRegroup) return g.t('reorderRemoveGrouping', 'Remove grouping to reorder rows');
     return null;
@@ -145,8 +145,60 @@ export class RowDragController<T> {
   treeDrag(): 'parentId' | 'children' | 'path' | null {
     const o = this.grid.options;
     if (!o.treeData || !o.rowDragManaged) return null;
-    if (o.getDataPath) return o.setDataPath ? 'path' : null;
+    if (o.getDataPath) return o.setDataPath || this.pathWriter() ? 'path' : null;
     return o.treeDataParentIdField ? 'parentId' : o.treeDataChildrenField ? 'children' : null;
+  }
+
+  private writer: { sample: unknown; write: ((data: T, path: string[]) => void) | null } | null = null;
+
+  /**
+   * Without setDataPath: work out where getDataPath reads the path from, so dragging can write the new one
+   * back. Handles an array field (`d => d.path`), a delimited string (`d => d.path.split('/')`), and either
+   * one level down (`d => d.meta.path`). Checked on a copy of a row first; null if it can't be worked out.
+   */
+  pathWriter(): ((data: T, path: string[]) => void) | null {
+    const g = this.grid;
+    const get = g.options.getDataPath;
+    if (!get) return null;
+    const sample = g.clientModel.leafOrder().find((n) => n.data !== undefined)?.data;
+    if (sample === undefined) return null;
+    if (this.writer && this.writer.sample === sample) return this.writer.write;
+    let write: ((data: T, path: string[]) => void) | null = null;
+    try {
+      const path = get(sample as T);
+      const SEPS = ['/', ' / ', '\\', '|', ' > ', '>', '.', ':', ',', ' '];
+      const find = (obj: Record<string, unknown>, depth: number, at: string[]): string[] | { keys: string[]; sep: string } | null => {
+        for (const [k, v] of Object.entries(obj)) {
+          if (v === path || (Array.isArray(v) && v.length === path.length && v.every((x, i) => String(x) === path[i]))) return [...at, k];
+          if (typeof v === 'string') for (const sep of SEPS) if (v.split(sep).length === path.length && v.split(sep).every((x, i) => x === path[i])) return { keys: [...at, k], sep };
+          if (depth > 0 && v && typeof v === 'object' && !Array.isArray(v)) {
+            const r = find(v as Record<string, unknown>, depth - 1, [...at, k]);
+            if (r) return r;
+          }
+        }
+        return null;
+      };
+      const hit = sample && typeof sample === 'object' ? find(sample as Record<string, unknown>, 1, []) : null;
+      if (hit) {
+        const keys = Array.isArray(hit) ? hit : hit.keys;
+        const sep = Array.isArray(hit) ? null : hit.sep;
+        const candidate = (data: T, p: string[]) => {
+          let o = data as Record<string, unknown>;
+          for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
+          o[keys[keys.length - 1]] = sep == null ? [...p] : p.join(sep);
+        };
+        // prove it on a copy: writing a path must make getDataPath return it
+        const copy = JSON.parse(JSON.stringify(sample)) as T;
+        const probe = ['__agr_a', '__agr_b'];
+        candidate(copy, probe);
+        const back = get(copy);
+        if (back.length === 2 && back[0] === probe[0] && back[1] === probe[1]) write = candidate;
+      }
+    } catch {
+      write = null;
+    }
+    this.writer = { sample, write };
+    return write;
   }
 
   private hover: { node: RowNode<T> | null; since: number; timer: ReturnType<typeof setTimeout> | null } = { node: null, since: 0, timer: null };
@@ -210,6 +262,7 @@ export class RowDragController<T> {
         for (let p: RowNode<T> | null = n; p && p.level >= 0; p = p.parent) if (p.key != null) keys.unshift(String(p.key));
         return keys;
       };
+      const writePath = o.setDataPath ?? this.pathWriter()!;
       const parentPath = pathOf(newParent);
       const leaves = g.clientModel.leafOrder();
       const moved: RowNode<T>[] = [];
@@ -220,7 +273,7 @@ export class RowDragController<T> {
           if (leaf.data === undefined) continue;
           const lp = o.getDataPath!(leaf.data as T);
           if (lp.length < old.length || old.some((k, i) => lp[i] !== k)) continue;
-          o.setDataPath!(leaf.data as T, [...base, ...lp.slice(old.length)]);
+          writePath(leaf.data as T, [...base, ...lp.slice(old.length)]);
           moved.push(leaf);
         }
       }

@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => ({
       { find: '@aurum-grid/migrate', replacement: pkg('migrate/src/index.ts') },
     ],
   },
-  build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 2000, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096 },
+  // es2022: the optional PDF text shaper (harfbuzzjs) uses top-level await
+  build: { target: 'es2022', outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 2000, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096 },
+  optimizeDeps: { esbuildOptions: { target: 'es2022' } },
   server: { port: 5173, host: true },
 }));

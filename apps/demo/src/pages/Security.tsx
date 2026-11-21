@@ -63,6 +63,7 @@ export default function SecurityPage() {
   base-uri 'none';
   frame-ancestors 'none';
   require-trusted-types-for 'script';`}</pre>
+          <p className="hint">Only if you turn on PDF text shaping for scripts such as Hindi, Kannada, Tamil or Thai (it runs HarfBuzz as WebAssembly): add <code>'wasm-unsafe-eval'</code> to <code>script-src</code>. It allows WebAssembly only, not JavaScript eval.</p>
         </Panel>
         <Panel id="report" title={<><Icon name="shield" />Report a vulnerability</>} description="We welcome responsible disclosure and reply within two business days.">
           <ul className="check-list">
