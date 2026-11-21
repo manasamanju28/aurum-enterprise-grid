@@ -1,3 +1,4 @@
+import { ProofStrip } from '../proof';
 import { useEffect, useRef, useState } from 'react';
 import { LicenseManager, TRIAL_DAYS, type LicenseStatus } from '@aurum-grid/enterprise';
 import { PageHeader, Panel, Btn, StatusPill, Ctl, Icon } from '../components';
@@ -144,6 +145,7 @@ export default function PricingPage() {
         Aurum Grid Community is free for everyone. Aurum Grid Enterprise adds the features large teams need, with a
         {' '}{TRIAL_DAYS}-day free trial and one simple price per developer.
       </PageHeader>
+      <ProofStrip />
 
       <div className="plans">
         <section className="plan" aria-labelledby="plan-community">

@@ -1,3 +1,4 @@
+import { ProofStrip } from '../proof';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob, rowActionsRenderer, type ColDef, type Grid } from '@aurum-grid/core';
 import { createStreamBuffer, connectWebSocketStream, validateStreamUrl, type StreamStatus } from '@aurum-grid/enterprise';
@@ -370,6 +371,7 @@ export default function TradesPage() {
       <PageHeader title="Trade blotter" actions={streamPill}>
         Live trades you can search, filter, chart and question with AI.
       </PageHeader>
+      <ProofStrip />
 
       <TourBanner video={PROMO_VIDEO} />
 
