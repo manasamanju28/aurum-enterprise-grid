@@ -5,6 +5,9 @@ import {
   validateTasks, tasksToCsv,
 } from './schedule.js';
 
+/** CSS.escape where the browser has it; otherwise escape the characters that end a quoted attribute value. */
+const cssEscape = (s: string): string => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(s) : s.replace(/["\\\n]/g, '\\$&'));
+
 
 /** Math.min / Math.max over a list of any length (spreading a long list overflows the call stack). */
 function minOf(xs: Iterable<number>): number {
@@ -331,7 +334,7 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
       const delta = e.key === 'ArrowRight' ? 1 : -1;
       const res = e.shiftKey && !isParent ? resizeTask(tasks, t.id, addDays(t.end, delta)) : moveTask(tasks, t.id, delta);
       commit(res.tasks, t.id, res.moved);
-      requestAnimationFrame(() => (tBody.querySelector<HTMLElement>(`[data-task-id="${CSS.escape(t.id)}"]`))?.focus());
+      requestAnimationFrame(() => (tBody.querySelector<HTMLElement>(`[data-task-id="${cssEscape(t.id)}"]`))?.focus());
     });
     if (opts.readOnly) return;
     bar.addEventListener('pointerdown', (e) => {

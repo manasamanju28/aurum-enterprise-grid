@@ -6,6 +6,9 @@
  */
 import { isoDate, safeJson, columnLetter, parseA1, toCsv, type Column, type Grid, type GridModule, type RowNode } from '@aurum-grid/core';
 
+/** CSS.escape where the browser has it; otherwise escape the characters that end a quoted attribute value. */
+const cssEscape = (s: string): string => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(s) : s.replace(/["\\\n]/g, '\\$&'));
+
 /* ------------------------------------------------------------------ *
  * Explain this number
  * ------------------------------------------------------------------ */
@@ -222,7 +225,7 @@ function showExplanation<T>(grid: Grid<T>, node: RowNode<T>, col: Column<T>, ex:
   }
   const remove = () => {
     panel.remove();
-    const cell = node.rowIndex != null ? grid.eRoot.querySelector<HTMLElement>(`.agr-row[data-row-index="${node.rowIndex}"] [data-col-id="${CSS?.escape ? CSS.escape(col.colId) : col.colId}"]`) : null;
+    const cell = node.rowIndex != null ? grid.eRoot.querySelector<HTMLElement>(`.agr-row[data-row-index="${node.rowIndex}"] [data-col-id="${cssEscape(col.colId)}"]`) : null;
     cell?.focus?.();
   };
   close.addEventListener('click', remove);
