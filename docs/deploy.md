@@ -57,7 +57,7 @@ git checkout main && git pull
 git tag v0.7.0 && git push origin v0.7.0
 ```
 
-The **Release to npm** workflow runs every check, then publishes all packages with npm provenance and
+The **Release to npm** workflow runs every check, then publishes all packages (without npm provenance while the source repository is private) and
 attaches the tarballs to a GitHub release. Check:
 
 ```bash

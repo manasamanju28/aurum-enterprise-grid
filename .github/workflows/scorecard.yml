@@ -11,6 +11,8 @@ permissions: read-all
 
 jobs:
   analysis:
+    # Scorecard results can only be published for public repositories
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       security-events: write

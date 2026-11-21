@@ -26,7 +26,7 @@
 ### Added
 - **Quality and speed page** on the website, built only from measured results in `docs/evidence/`: benchmark at 10k / 100k / 1M rows, a 30-minute live-update soak test, 200 create/destroy cycles, framework versions, test counts, coverage, mutation score and bundle sizes.
 - Test tooling: `e2e/benchmark.spec.ts` (`BENCH=1`), `e2e/soak.spec.ts` (`SOAK_MINUTES`), `e2e/visual.spec.ts` (24 screenshots in light, dark and high contrast), `scripts/framework-matrix.mjs` (React 18.2–19, Vue 3.3–3.5, Angular 20–22), `pnpm size` (size budgets in CI), `pnpm mutation` (Stryker), coverage thresholds in `pnpm coverage`.
-- CI: Firefox, WebKit (Safari's engine), Edge and mobile Safari jobs; weekly 30-minute soak; weekly framework matrix; OpenSSF Scorecard; npm provenance on release.
+- CI: Firefox, WebKit (Safari's engine), Edge and mobile Safari jobs; weekly 30-minute soak; weekly framework matrix; OpenSSF Scorecard. (npm provenance stays off while the repository is private.)
 - **Colour rules, column insights and data check** (`SmartDataModule`, Enterprise): end users add highlights, data bars, colour scales and icons from the column menu; one click profiles a column (and filters on a value); "Check data" finds blanks, duplicate keys, wrong types, stray spaces and outliers.
 - **PDF in any script:** `enablePdfShaping({ harfbuzz })` shapes Devanagari, Kannada, Tamil, Thai and other complex scripts with HarfBuzz (optional `harfbuzzjs`); mixed-script text uses the right font for each run; copy and search via ActualText.
 - **PDF `.otf` fonts** (CFF outlines), subset with HarfBuzz when loaded.

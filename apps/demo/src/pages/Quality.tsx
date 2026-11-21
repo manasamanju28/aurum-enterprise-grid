@@ -137,8 +137,8 @@ export default function QualityPage() {
           <ul className="check-list">
             <li>No runtime dependencies outside Aurum Grid's own packages.</li>
             <li>A CycloneDX software bill of materials (SBOM) is produced for each release.</li>
-            <li>Packages are published with npm provenance, linking each version to the build that made it.</li>
-            <li>Every CI action is pinned to an exact commit, and the OpenSSF Scorecard checks the repository weekly.</li>
+            <li>Releases are built and published only by the automated release workflow, after every check has passed.</li>
+            <li>Every automated build step is pinned to an exact, reviewed version.</li>
           </ul>
         </Panel>
       </div>

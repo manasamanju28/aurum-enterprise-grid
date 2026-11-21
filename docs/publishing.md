@@ -30,7 +30,7 @@ pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites works
 4. `.github/workflows/release.yml` then:
    - audits dependencies;
    - runs every check;
-   - publishes with npm provenance;
+   - publishes to npm (provenance is off while the repository is private: npm requires a public repository for it);
    - attaches the `.tgz` tarballs to a GitHub release.
 
 ## Try the tarballs locally first

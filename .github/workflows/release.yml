@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write # npm provenance: each package is signed with a link to this build
 
 jobs:
   publish:
@@ -31,7 +30,6 @@ jobs:
       - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: 'true'
       - run: mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/release"
       - name: Software bill of materials (CycloneDX)
         run: node scripts/sbom.mjs release/aurum-grid-sbom.cdx.json
