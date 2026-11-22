@@ -44,19 +44,26 @@ test('governance: PII masked for analysts, revealed for compliance; audited edit
 });
 
 test('pricing: buy flow and contact form validation', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __opened: string[] }).__opened = [];
+    window.open = ((url?: string | URL) => { (window as unknown as { __opened: string[] }).__opened.push(String(url)); return null; }) as typeof window.open;
+  });
   await page.goto('/#/license'); // old links still work
   await expect(page.locator('h1')).toHaveText('Pricing');
   await page.getByTestId('dev-count').fill('12');
   await expect(page.locator('.plan-total')).toContainText('$2,400'); // 12 × $200
+  await expect(page.getByTestId('buy-now')).toHaveText(/Buy now/);
   await page.getByTestId('buy-now').click();
-  // without a checkout link configured, buying opens a prefilled contact request
-  const form = page.getByRole('form', { name: 'Contact us' });
-  await expect(form.getByLabel('Message')).toHaveValue(/12 developer licences/);
-  // with no form endpoint/email configured the form says so instead of failing silently
-  await expect(form.getByRole('button', { name: /Send message/ })).toBeDisabled();
-  await expect(form.getByRole('note')).toContainText('VITE_CONTACT_ENDPOINT');
+  // Buy now opens the live Stripe payment link in a new tab
+  const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
+  expect(opened).toEqual(['https://buy.stripe.com/4gMbJ0gUTbFT5l2a7ffbq00']);
   await page.getByTestId('contact-sales').click();
   await expect(page.getByTestId('contact-topic')).toHaveValue('enterprise');
+  const form = page.getByRole('form', { name: 'Contact us' });
+  await expect(form.getByLabel('Message')).toHaveValue(/volume pricing/);
+  // with no form endpoint/email configured the form says so instead of failing silently
+  await expect(form.getByRole('button', { name: /Send message/ })).toBeDisabled();
+  await expect(form.getByRole('note')).toContainText('Buy now');
 });
 
 test('security page explains controls', async ({ page }) => {

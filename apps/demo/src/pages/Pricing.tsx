@@ -117,7 +117,7 @@ function ContactForm({ preset }: { preset: { topic: Topic; message: string; seq:
         <Btn type="submit" variant="primary" disabled={state === 'sending' || !canContact()}><Icon name="mail" />{state === 'sending' ? 'Sending…' : 'Send message'}</Btn>
         <span className="hint-line">We only use your details to reply. No newsletters.</span>
       </div>
-      {!canContact() && <p className="notice" role="note">The contact form isn't connected yet. Site owner: set <code>VITE_CONTACT_ENDPOINT</code> or <code>VITE_SALES_EMAIL</code> in your hosting settings.</p>}
+      {!canContact() && <p className="notice" role="note">Our message form is being set up. To buy now, use <em>Buy now</em> above — Stripe emails your receipt and we follow up with your key.</p>}
     </form>
   );
 }
@@ -176,7 +176,7 @@ export default function PricingPage() {
             <div className="plan-total" aria-live="polite"><span className="ctl-label">Total per year</span><strong>${total.toLocaleString()}</strong></div>
           </div>
           <Btn variant="primary" className="plan-cta" onClick={buy} data-testid="buy-now"><Icon name="cart" />{SITE.checkoutUrl ? 'Buy now' : 'Request licences'}</Btn>
-          <p className="hint-line">{SITE.checkoutUrl ? 'Secure checkout. Your licence key arrives by email within one business day.' : 'We\'ll send an invoice and your licence key by email.'} <a href="#/get-started?track=enterprise">Start the free trial</a></p>
+          <p className="hint-line">{SITE.checkoutUrl ? 'Opens Stripe secure checkout, where you set the number of developers. Your licence key arrives by email within one business day.' : 'We\'ll send an invoice and your licence key by email.'} <a href="#/get-started?track=enterprise">Start the free trial</a></p>
         </section>
 
         <section className="plan" aria-labelledby="plan-ent">
@@ -211,7 +211,7 @@ export default function PricingPage() {
       <Panel id="how" title="How buying Enterprise works" description="From trial to licensed in a few minutes.">
         <ol className="steps">
           <li><strong>Try</strong><span>Install <code>@aurum-grid/enterprise</code> and call <code>registerEnterprise()</code>. Every feature works for {TRIAL_DAYS} days.</span></li>
-          <li><strong>Buy</strong><span>Pay by card at checkout, or ask us for an invoice. Your signed licence key (AGRID1…) arrives by email.</span></li>
+          <li><strong>Buy</strong><span>Click <em>Buy now</em>, set the number of developers and pay by card on Stripe's secure checkout. You get a receipt straight away; your signed licence key (AGRID1…) arrives by email within one business day. Prefer an invoice? Use <em>Contact sales</em>.</span></li>
           <li><strong>Add the key</strong><span><code>registerEnterprise({'{'} licenseKey {'}'})</code> — the trial notice never appears. No server calls.</span></li>
         </ol>
       </Panel>
