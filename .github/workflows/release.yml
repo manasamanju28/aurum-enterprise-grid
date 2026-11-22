@@ -1,9 +1,18 @@
 name: Release to npm
-# Publishes every package when a tag like v0.2.0 is pushed. Requires the NPM_TOKEN secret
-# (an npm "automation" token with publish rights to the @aurum-grid scope and the aurum-grid package).
+# Publishes every package when a new version reaches main (run `pnpm release X.Y.Z`, commit, push), or when a
+# tag like v0.8.0 is pushed. Versions already on npm are never published again. After publishing it tags the
+# commit vX.Y.Z and creates the GitHub release. Requires the NPM_TOKEN secret (npm token with publish rights
+# to the @aurum-grid scope and the aurum-grid package).
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['packages/*/package.json', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -20,21 +29,39 @@ jobs:
           node-version: 22
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --prod --audit-level high
-      - run: pnpm typecheck && pnpm lint && pnpm build && pnpm test
-      - name: Check tag matches package versions
+      - name: Is this version new?
+        id: check
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          node -e "const v=require('./packages/aurum-grid/package.json').version; if (v !== process.argv[1]) { console.error('tag', process.argv[1], '!= version', v); process.exit(1) }" "$TAG"
-      - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks
+          V=$(node -p "require('./packages/aurum-grid/package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$V" ]; then echo "::error::tag $GITHUB_REF_NAME does not match package version $V"; exit 1; fi
+          if npm view "@aurum-grid/core@$V" version >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"; echo "Version $V is already on npm: nothing to publish."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"; echo "Publishing version $V."
+          fi
+      - if: steps.check.outputs.publish == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.check.outputs.publish == 'true'
+        run: pnpm audit --prod --audit-level high
+      # build before testing: some tests check the built packages, as npm users get them
+      - if: steps.check.outputs.publish == 'true'
+        run: pnpm typecheck && pnpm lint && pnpm build && pnpm test
+      - if: steps.check.outputs.publish == 'true'
+        run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - run: mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/release"
+      - if: steps.check.outputs.publish == 'true'
+        run: mkdir -p release && pnpm -r --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/release"
       - name: Software bill of materials (CycloneDX)
+        if: steps.check.outputs.publish == 'true'
         run: node scripts/sbom.mjs release/aurum-grid-sbom.cdx.json
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+      - if: steps.check.outputs.publish == 'true'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
+          tag_name: v${{ steps.check.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Aurum Grid v${{ steps.check.outputs.version }}
           files: |
             release/*.tgz
             release/*.cdx.json

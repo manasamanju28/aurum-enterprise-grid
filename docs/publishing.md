@@ -26,12 +26,14 @@ pnpm -r --filter "./packages/*" publish --access public    # pnpm rewrites works
 ## 4. Or publish from CI (recommended)
 1. Create an npm **automation** token and add it to GitHub as the `NPM_TOKEN` secret, in an environment named `npm`.
 2. Bump versions: `pnpm release 0.6.1` (sets every version).
-3. Commit, then tag and push: `git tag v0.6.1 && git push --tags`.
-4. `.github/workflows/release.yml` then:
+3. Commit and push to `main` (a tag such as `v0.6.1` also works, but is not needed).
+4. `.github/workflows/release.yml` sees a version that is not on npm yet, and then:
    - audits dependencies;
    - runs every check;
    - publishes to npm (provenance is off while the repository is private: npm requires a public repository for it);
-   - attaches the `.tgz` tarballs to a GitHub release.
+   - tags the commit `vX.Y.Z` and attaches the `.tgz` tarballs to a GitHub release.
+
+   Pushes that do not change the version do nothing: a version already on npm is never published twice.
 
 ## Try the tarballs locally first
 ```bash
