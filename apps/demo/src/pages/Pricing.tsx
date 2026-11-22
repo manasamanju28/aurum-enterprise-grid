@@ -176,7 +176,7 @@ export default function PricingPage() {
             <div className="plan-total" aria-live="polite"><span className="ctl-label">Total per year</span><strong>${total.toLocaleString()}</strong></div>
           </div>
           <Btn variant="primary" className="plan-cta" onClick={buy} data-testid="buy-now"><Icon name="cart" />{SITE.checkoutUrl ? 'Buy now' : 'Request licences'}</Btn>
-          <p className="hint-line">{SITE.checkoutUrl ? 'Secure checkout. Your licence key arrives by email right after payment.' : 'We\'ll send an invoice and your licence key by email.'} <a href="#/get-started?track=enterprise">Start the free trial</a></p>
+          <p className="hint-line">{SITE.checkoutUrl ? 'Secure checkout. Your licence key arrives by email within one business day.' : 'We\'ll send an invoice and your licence key by email.'} <a href="#/get-started?track=enterprise">Start the free trial</a></p>
         </section>
 
         <section className="plan" aria-labelledby="plan-ent">
