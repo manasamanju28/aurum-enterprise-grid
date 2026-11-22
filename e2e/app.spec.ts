@@ -20,16 +20,40 @@ const viewOption = async (page: Page, testId: string) => { await page.getByTestI
 
 test('every navigation item loads its page without errors', async ({ page }) => {
   const errors = await collectErrors(page);
+  await page.setViewportSize({ width: 1288, height: 800 });
   await page.goto('/');
-  const nav = page.getByRole('navigation', { name: 'Demo pages' });
-  // every page is listed in the header: nothing sits behind a "More" menu
-  for (const name of ['All features', 'Product tour', 'Get started', 'Docs', 'Pricing', 'Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio', 'Governance', 'Security', 'Accessibility', 'Themes', 'Usage insights']) {
-    const link = nav.getByRole('link', { name, exact: true });
-    await expect(link).toBeVisible();
-    await link.click();
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  // one header row; every page is reachable from it: Docs and Pricing directly, the rest from a labelled panel
+  const header = await page.locator('.app-header').boundingBox();
+  expect(header!.height).toBeLessThan(70);
+  const MENUS: Record<string, string[]> = {
+    Product: ['All features', 'Product tour', 'Get started', 'Themes', 'Usage insights'],
+    'Live demos': ['Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio'],
+    Trust: ['Governance', 'Security', 'Quality & speed', 'Accessibility'],
+  };
+  for (const name of ['Docs', 'Pricing']) {
+    await nav.getByRole('link', { name, exact: true }).click();
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();
   }
+  for (const [menu, pages] of Object.entries(MENUS)) {
+    for (const name of pages) {
+      const button = nav.getByRole('button', { name: new RegExp(`^${menu}`) });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      const link = nav.getByRole('group', { name: menu }).getByRole('link', { name: new RegExp(`^${name.replace(/[&]/g, '\\$&')}`) });
+      await link.click();
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await expect(button).toHaveClass(/is-here/);
+    }
+  }
+  // Escape closes a panel and returns focus to its button
+  const product = nav.getByRole('button', { name: /^Product/ });
+  await product.click();
+  await page.keyboard.press('Escape');
+  await expect(product).toHaveAttribute('aria-expanded', 'false');
+  await expect(product).toBeFocused();
   expect(errors).toEqual([]);
 });
 

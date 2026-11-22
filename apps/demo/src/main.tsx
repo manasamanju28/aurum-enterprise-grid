@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, type ComponentType } from 'react';
+import { StrictMode, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerEnterprise } from '@aurum-grid/enterprise';
 import { THEMES, THEME_NAMES, setDownloadHandler } from '@aurum-grid/core';
@@ -70,33 +70,92 @@ void host?.use?.('downloads').then((dl) => {
 }).catch(() => {});
 
 type Group = 'Product' | 'Live demos' | 'AI' | 'Trust' | 'Tools';
-const ROUTES: Array<{ path: string; label: string; Component: ComponentType; group: Group }> = [
-  { path: 'features', label: 'All features', Component: FeaturesPage, group: 'Product' },
-  { path: 'tour', label: 'Product tour', Component: TourPage, group: 'Product' },
-  { path: 'get-started', label: 'Get started', Component: GetStartedPage, group: 'Product' },
-  { path: 'docs', label: 'Docs', Component: DocsPage, group: 'Product' },
-  { path: 'pricing', label: 'Pricing', Component: PricingPage, group: 'Product' },
-  { path: 'trades', label: 'Trades', Component: TradesPage, group: 'Live demos' },
-  { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage, group: 'Live demos' },
-  { path: 'people', label: 'People', Component: PeopleDashboardPage, group: 'Live demos' },
-  { path: 'big-data', label: 'Big data', Component: BigDataPage, group: 'Live demos' },
-  { path: 'gantt', label: 'Gantt', Component: GanttPage, group: 'Live demos' },
-  { path: 'import', label: 'Import', Component: ImportPage, group: 'Live demos' },
-  { path: 'ai', label: 'AI Lab', Component: AiLabPage, group: 'AI' },
-  { path: 'studio', label: 'AI Studio', Component: StudioPage, group: 'AI' },
-  { path: 'governance', label: 'Governance', Component: GovernancePage, group: 'Trust' },
-  { path: 'security', label: 'Security', Component: SecurityPage, group: 'Trust' },
-  { path: 'quality', label: 'Quality & speed', Component: QualityPage, group: 'Trust' },
-  { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, group: 'Trust' },
-  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, group: 'Tools' },
-  { path: 'insights', label: 'Usage insights', Component: InsightsPage, group: 'Tools' },
+/** `menu`: which top-bar item lists the page (null = a top-bar link of its own). `desc`: its line in that menu. */
+type Menu = 'Product' | 'Live demos' | 'Trust' | null;
+const ROUTES: Array<{ path: string; label: string; Component: ComponentType; group: Group; menu: Menu; desc: string }> = [
+  { path: 'features', label: 'All features', Component: FeaturesPage, group: 'Product', menu: 'Product', desc: 'Every feature, live and runnable, with its code' },
+  { path: 'tour', label: 'Product tour', Component: TourPage, group: 'Product', menu: 'Product', desc: 'Short videos of the grid in action' },
+  { path: 'get-started', label: 'Get started', Component: GetStartedPage, group: 'Product', menu: 'Product', desc: 'Install the free edition in a couple of minutes' },
+  { path: 'docs', label: 'Docs', Component: DocsPage, group: 'Product', menu: null, desc: 'Guides and API reference for every feature' },
+  { path: 'pricing', label: 'Pricing', Component: PricingPage, group: 'Product', menu: null, desc: 'Free Community edition, or Enterprise from $200' },
+  { path: 'trades', label: 'Trades', Component: TradesPage, group: 'Live demos', menu: 'Live demos', desc: 'Live trade blotter: filter, chart and ask questions' },
+  { path: 'dashboard', label: 'Finance', Component: FinanceDashboardPage, group: 'Live demos', menu: 'Live demos', desc: 'Finance dashboard with charts and drill-down' },
+  { path: 'people', label: 'People', Component: PeopleDashboardPage, group: 'Live demos', menu: 'Live demos', desc: 'HR dashboard with an organisation tree' },
+  { path: 'big-data', label: 'Big data', Component: BigDataPage, group: 'Live demos', menu: 'Live demos', desc: 'One million rows, grouped and filtered server-side' },
+  { path: 'gantt', label: 'Gantt', Component: GanttPage, group: 'Live demos', menu: 'Live demos', desc: 'Project schedules with a critical path' },
+  { path: 'import', label: 'Import', Component: ImportPage, group: 'Live demos', menu: 'Live demos', desc: 'Bring in CSV and Excel files' },
+  { path: 'ai', label: 'AI Lab', Component: AiLabPage, group: 'AI', menu: 'Live demos', desc: 'Forecasts, chart suggestions and data-cleaning agents' },
+  { path: 'studio', label: 'AI Studio', Component: StudioPage, group: 'AI', menu: 'Live demos', desc: 'Reports and dashboards built from a sentence' },
+  { path: 'governance', label: 'Governance', Component: GovernancePage, group: 'Trust', menu: 'Trust', desc: 'Data masking, audit trail and change tracking' },
+  { path: 'security', label: 'Security', Component: SecurityPage, group: 'Trust', menu: 'Trust', desc: 'How the grid keeps your data and users safe' },
+  { path: 'quality', label: 'Quality & speed', Component: QualityPage, group: 'Trust', menu: 'Trust', desc: 'Measured speed, stability and test results' },
+  { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, group: 'Trust', menu: 'Trust', desc: 'Aiming for WCAG 2.2 AA: what is tested today' },
+  { path: 'themes', label: 'Themes', Component: ThemeStudioPage, group: 'Tools', menu: 'Product', desc: 'Build a theme in your own brand colours' },
+  { path: 'insights', label: 'Usage insights', Component: InsightsPage, group: 'Tools', menu: 'Product', desc: 'See which features your users rely on' },
 ];
 const GROUPS: Group[] = ['Product', 'Live demos', 'AI', 'Trust', 'Tools'];
 
 /**
- * Every page is always visible: a second header row lists them all, in labelled groups, and wraps
- * instead of scrolling. On phones the same list sits behind a clearly labelled "All pages" button.
+ * Desktop: one header row. Docs and Pricing are links; Product, Live demos and Trust open a panel that lists
+ * every page in that group with a one-line description, so nothing is tucked away under "More".
  */
+const TOP: Array<{ kind: 'menu'; name: Exclude<Menu, null> } | { kind: 'link'; path: string }> = [
+  { kind: 'menu', name: 'Product' },
+  { kind: 'menu', name: 'Live demos' },
+  { kind: 'link', path: 'docs' },
+  { kind: 'link', path: 'pricing' },
+  { kind: 'menu', name: 'Trust' },
+];
+
+function TopNav({ current }: { current: (typeof ROUTES)[number] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => setOpen(null), [current]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(null); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const btn = ref.current?.querySelector<HTMLButtonElement>(`[data-menu="${open}"]`);
+      setOpen(null);
+      btn?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  return (
+    <nav ref={ref} className="top-nav" aria-label="Main">
+      {TOP.map((item) => {
+        if (item.kind === 'link') {
+          const r = ROUTES.find((x) => x.path === item.path)!;
+          return <a key={r.path} className="top-nav-item" href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>{r.label}</a>;
+        }
+        const items = ROUTES.filter((r) => r.menu === item.name);
+        const here = items.includes(current);
+        const id = `menu-${item.name.replace(/\s+/g, '-').toLowerCase()}`;
+        return (
+          <div key={item.name} className={`top-nav-menu ${open === item.name ? 'is-open' : ''}`}>
+            <button type="button" className={`top-nav-item ${here ? 'is-here' : ''}`} data-menu={item.name} aria-expanded={open === item.name} aria-controls={id}
+              onClick={() => setOpen((o) => (o === item.name ? null : item.name))}>
+              {item.name}<span className="top-nav-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id={id} className={`top-nav-panel ${items.length > 5 ? 'two-col' : ''}`} role="group" aria-label={item.name} hidden={open !== item.name}>
+              {items.map((r) => (
+                <a key={r.path} href={`#/${r.path}`} aria-current={r === current ? 'page' : undefined}>
+                  <span className="tnp-label">{r.label}</span>
+                  <span className="tnp-desc">{r.desc}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Phones: every page behind one clearly labelled "All pages" button, in labelled groups. */
 function SiteNav({ current }: { current: (typeof ROUTES)[number] }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [current]);
@@ -161,6 +220,7 @@ function Shell() {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <header className="app-header">
         <Brand />
+        <TopNav current={current} />
         <div className="app-header-tools">
           <Field label="Theme:" className="theme-field">
             {(id) => (
