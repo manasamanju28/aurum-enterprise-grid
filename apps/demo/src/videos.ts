@@ -35,20 +35,20 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 export const PROMO_VIDEO: SiteVideo = {
   id: 'overview',
-  title: 'Aurum Grid in 80 seconds',
+  title: 'Aurum Grid in 85 seconds',
   summary: 'What Aurum Grid does: the free Community grid, Enterprise features, formulas, Excel and PDF export, integrated charts, AI, the MCP server, how easy it is to start, and pricing.',
   src: safeHttpsUrl(env.VITE_PROMO_VIDEO_URL) ?? `${base}media/aurum-grid-promo.mp4`,
   poster: `${base}media/aurum-grid-promo-poster.jpg`,
-  duration: 77.9,
-  recordedWith: '0.7',
+  duration: 83.4,
+  recordedWith: '0.8',
   audio: 'music',
   chapters: [
     { start: 0, title: 'Aurum Grid', shows: ['Aurum Grid — the data grid for serious apps', 'Free grid. Enterprise power. React · Angular · Vue · JavaScript'] },
-    { start: 7.27, title: 'Free in Community', shows: ['Filter as you type', 'Paste straight from Excel', 'Right-to-left, built in'] },
-    { start: 17.84, title: 'Enterprise', shows: ['Group and total in one drag', 'Excel-style fill handle', 'Spreadsheet formulas, built in (free)', 'Export to Excel and PDF', 'Server-side tree data', 'Live data on 50,000 rows', 'Chart any selection, any type'] },
-    { start: 46.79, title: 'AI and MCP', shows: ['Ask in plain English', 'Connect your own AI model', 'Let AI assistants query your data with the MCP server'] },
-    { start: 59.93, title: 'Scale, and easy to start', shows: ['1,000,000 rows on the server-side model', 'WCAG 2.2 AA · Right-to-left · Live data · 32 runnable examples', 'One install, a grid in minutes: npm install @aurum-grid/core', 'React · Angular · Vue · JavaScript · fully typed · copy-paste examples'] },
-    { start: 69.17, title: 'Pricing', shows: ['Community: free, MIT licence', 'Enterprise: $200 per developer per year', '30-day free trial · unlimited end users · no sales call', 'npm install @aurum-grid/core'] },
+    { start: 7.27, title: 'Free in Community', shows: ['Filter from the column header', 'Paste straight from Excel', 'Right-to-left, built in'] },
+    { start: 22.3, title: 'Enterprise', shows: ['Group and total in one drag', 'Excel-style fill handle', 'Spreadsheet formulas, built in (free)', 'Export to Excel and PDF', 'Server-side tree data', 'Live data on 50,000 rows', 'Chart any selection, any type'] },
+    { start: 51.25, title: 'AI and MCP', shows: ['Ask in plain English', 'Connect your own AI model', 'Let AI assistants query your data with the MCP server'] },
+    { start: 64.66, title: 'Scale, and easy to start', shows: ['1,000,000 rows on the server-side model', 'WCAG 2.2 AA · Right-to-left · Live data · 32 runnable examples', 'One install, a grid in minutes: npm install @aurum-grid/core', 'React · Angular · Vue · JavaScript · fully typed · copy-paste examples'] },
+    { start: 73.83, title: 'Pricing', shows: ['Community: free, MIT licence', 'Enterprise: $200 per developer per year', '30-day free trial · unlimited end users · no sales call', 'Try it free, buy online at aurum-grid-enterprise.netlify.app', 'npm install @aurum-grid/core'] },
   ],
 };
 
@@ -65,7 +65,7 @@ export const COMMUNITY_VIDEO: SiteVideo = {
     { start: 0, title: 'Introduction', shows: ['How to use Aurum Grid Community — the free, MIT-licensed data grid, step by step'] },
     { start: 11.2, title: 'Install and your framework', shows: ['Step 1: npm install @aurum-grid/core — no licence key, no watermark, no dependencies', 'Step 2: the same options in React, Angular, Vue, the web component and plain JavaScript'] },
     { start: 30.6, title: 'The code playground', shows: ['Every feature has runnable code: edit it in the browser, press Run, then copy it into your app', 'Changing the formula recalculates the totals'] },
-    { start: 48.8, title: 'Filtering and editing', shows: ['Filter as you type in the boxes under the headers', 'Edit like a spreadsheet; validators explain what is wrong', 'Ctrl+Z undoes, Ctrl+Y redoes', 'Paste a block from Excel or Sheets; values are checked like typed edits'] },
+    { start: 48.8, title: 'Filtering and editing', shows: ['Filter from the funnel on any column header', 'Edit like a spreadsheet; validators explain what is wrong', 'Ctrl+Z undoes, Ctrl+Y redoes', 'Paste a block from Excel or Sheets; values are checked like typed edits'] },
     { start: 100.7, title: 'Layout', shows: ['Pinned columns and column groups', 'Merge equal cells with spanRows', 'Right-to-left with enableRtl', 'Reorder rows by dragging, or with Alt+Shift+↑/↓'] },
     { start: 172.1, title: 'Formulas, find and languages', shows: ['Spreadsheet formulas: column formulas by field name, cell formulas with A1 references', 'Find across every cell; notes on any cell', 'Every built-in text translated: English, German, French, Spanish'] },
     { start: 244.5, title: 'Export, big lists and keyboard', shows: ['CSV, JSON and XML export are free', '50,000 rows loaded in blocks with the infinite row model', 'Everything works from the keyboard; tested to WCAG 2.2 AA'] },

@@ -323,7 +323,7 @@ function FilteringExample() {
         )}
         <Btn onClick={() => { api?.setFilterModel(null); api?.setAdvancedFilterModel?.(null); }}>Clear all</Btn>
       </>
-    } note="Type in the boxes under the headers: text, or comparisons like > 50000 for numbers. Each column's filter menu combines two conditions with AND / OR. Text, number and date filters are free; the set filter and the advanced filter builder need Enterprise.">
+    } note="Click the funnel on any column header: tick the values you want, or open the rules to write conditions like greater than 50,000. Each column combines two conditions with AND / OR. Text, number and date filters are free; the set filter and the advanced filter builder need Enterprise.">
       <p className="hint" role="status">{count.toLocaleString()} of {rows.length.toLocaleString()} rows{expr ? ` · Advanced: ${expr}` : ''}</p>
       <div style={{ height: 380 }}>
         <GridView<Trade> autoSizeStrategy={FIT} height="100%" rowData={rows} onReady={setApi} defaultColDef={FILTER_DEFAULTS}
