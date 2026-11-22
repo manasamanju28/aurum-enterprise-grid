@@ -31,7 +31,7 @@ test('product tour: header button opens the videos page; every video is served a
   expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(196);
   await video.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(197);
-  expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1920, 1080]);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1280, 720]); // 720p keeps text sharp at a third less size (Netlify uploads)
   await expect(page.getByRole('heading', { name: /Server-side and live data/ })).toBeVisible(); // text version
 });
 
