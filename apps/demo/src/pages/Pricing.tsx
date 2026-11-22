@@ -217,7 +217,7 @@ export default function PricingPage() {
       </Panel>
 
       <div className="cols-2">
-        <Panel id="contact" title={<><Icon name="mail" />Contact us</>} description="Questions about licences, security reviews or support? We reply within one business day.">
+        <Panel id="contact" title={<><Icon name="mail" />Contact us</>} description={<>Questions about licences, security reviews or support? We reply within one business day. Or email <a href={`mailto:${SITE.salesEmail}`}>{SITE.salesEmail}</a>.</>}>
           <ContactForm preset={preset} />
         </Panel>
         <div className="stack">

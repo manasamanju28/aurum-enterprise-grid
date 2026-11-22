@@ -249,6 +249,7 @@ function Shell() {
           <a href="#/docs">Docs</a>
           <a href="#/pricing">Pricing</a>
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
+          <a href={`mailto:${SITE.salesEmail}`} data-testid="footer-email">{SITE.salesEmail}</a>
           <a href="#/security">Security</a>
           <a href="#/quality">Quality &amp; speed</a>
           <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>

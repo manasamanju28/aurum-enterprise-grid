@@ -32,8 +32,8 @@ export const SITE = {
   /** Live Stripe Payment Link ($200/developer/year, quantity = developers). Env var overrides. */
   checkoutUrl: safeHttpsUrl(env.VITE_CHECKOUT_URL) ?? 'https://buy.stripe.com/4gMbJ0gUTbFT5l2a7ffbq00',
   contactEndpoint: safeHttpsUrl(env.VITE_CONTACT_ENDPOINT),
-  salesEmail: safeEmail(env.VITE_SALES_EMAIL),
-  securityEmail: safeEmail(env.VITE_SECURITY_EMAIL),
+  salesEmail: safeEmail(env.VITE_SALES_EMAIL) ?? 'manasaneelavar@gmail.com',
+  securityEmail: safeEmail(env.VITE_SECURITY_EMAIL) ?? 'manasaneelavar@gmail.com',
   npmUrl: 'https://www.npmjs.com/package/aurum-grid',
 } as const;
 

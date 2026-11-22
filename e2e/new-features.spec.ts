@@ -61,9 +61,12 @@ test('pricing: buy flow and contact form validation', async ({ page }) => {
   await expect(page.getByTestId('contact-topic')).toHaveValue('enterprise');
   const form = page.getByRole('form', { name: 'Contact us' });
   await expect(form.getByLabel('Message')).toHaveValue(/volume pricing/);
-  // with no form endpoint/email configured the form says so instead of failing silently
-  await expect(form.getByRole('button', { name: /Send message/ })).toBeDisabled();
-  await expect(form.getByRole('note')).toContainText('Buy now');
+  // contact email is configured: the form is live and validates before sending
+  const send = form.getByRole('button', { name: /Send message/ });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(form.getByRole('alert')).toContainText('Please enter your name.');
+  await expect(page.getByTestId('footer-email')).toHaveAttribute('href', 'mailto:manasaneelavar@gmail.com');
 });
 
 test('security page explains controls', async ({ page }) => {
