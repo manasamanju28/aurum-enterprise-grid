@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.8
+## 0.8.0 — 2026-11-22
 
 ### Security (see docs/security-review.md, 0.8 review)
 - Expression strings in column definitions now use a safe evaluator: no eval or new Function, no access to globals, prototypes or the page. `setExpressionCompiler` opts back in to full JavaScript.
