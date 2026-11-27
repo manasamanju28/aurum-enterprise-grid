@@ -14,6 +14,7 @@ await build({
   globalName: 'AurumGrid',
   minify: true,
   sourcemap: true,
+  sourcesContent: false, // ship line mappings only, never our original source
   target: 'es2020',
   legalComments: 'none',
   charset: 'ascii',
@@ -31,6 +32,7 @@ await build({
   mainFields: ['module', 'main'],
   minify: false,
   sourcemap: true,
+  sourcesContent: false, // ship line mappings only, never our original source
   target: 'es2020',
   legalComments: 'none',
   banner: { js: banner },
