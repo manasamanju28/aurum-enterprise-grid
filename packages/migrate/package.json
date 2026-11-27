@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/migrate",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Aurum Grid migration codemods for AG Grid applications.",
   "license": "MIT",
   "type": "module",

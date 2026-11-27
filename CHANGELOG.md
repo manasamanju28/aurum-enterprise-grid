@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.1 — 2026-11-27
+
+### Security
+- The `aurum-grid` package no longer ships the original TypeScript source inside its source maps (`sourcesContent` removed). Line mappings for debugging are unchanged.
+
+### Website
+- Filters open from the funnel on each column header (no always-on filter row); updated filtering guide text.
+- Buy now opens secure Stripe checkout ($200 per developer per year); contact email added to the footer, Pricing and Security pages.
+- `/.well-known/security.txt` for reporting vulnerabilities.
+
+### Tooling
+- Strix AI security scans in CI (quick on pull requests, weekly full scan).
+
 ## 0.8.0 — 2026-11-22
 
 ### Security (see docs/security-review.md, 0.8 review)

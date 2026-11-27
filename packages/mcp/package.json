@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/mcp",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Aurum Grid MCP server: safe, read-only-by-default data tools for AI assistants.",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
