@@ -2,7 +2,7 @@
   "name": "aurum-grid-monorepo",
   "private": true,
   "version": "0.8.1",
-  "description": "Aurum Grid \u2014 Enterprise Data Grid",
+  "description": "Aurum Grid — Enterprise Data Grid",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "build": "turbo run build",
@@ -39,7 +39,9 @@
   },
   "pnpm": {
     "overrides": {
-      "@typescript-eslint/typescript-estree>minimatch": "^11.0.1"
+      "@typescript-eslint/typescript-estree>minimatch": "^11.0.1",
+      "qs": "^6.17.1",
+      "@stryker-mutator/core>minimatch": "^11.0.1"
     }
   }
 }

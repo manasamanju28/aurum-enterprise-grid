@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please email **divastyleray@gmail.com** (replace before publishing) with steps to reproduce.
+Please email **manasaneelavar@gmail.com** with steps to reproduce.
 Do not open a public issue. We aim to acknowledge reports within 2 working days and to ship a fix
 for confirmed high-severity issues within 14 days. Supported versions: the latest minor release.
 
