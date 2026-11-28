@@ -70,7 +70,7 @@ async function runBenchmark(size: number): Promise<BenchRow[]> {
 
   // The grid itself: jump to the middle of an ungrouped list and wait until the rows are on screen.
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:500px';
+  Object.assign(host.style, { position: 'fixed', left: '-10000px', top: '0', width: '900px', height: '500px' });
   document.body.append(host);
   const grid = createGrid<CaseRecord>(host, { rowModelType: 'serverSide', serverSideDatasource: server.datasource, cacheBlockSize: 100, columnDefs: columnDefs.map((c) => ({ ...c, filter: false })) });
   try {

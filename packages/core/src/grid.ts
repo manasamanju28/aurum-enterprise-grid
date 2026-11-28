@@ -9571,10 +9571,32 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
         else this.paintFocus(null);
       } else this.paintFocus(null);
     });
+    // Safari and Firefox only fire 'copy' / 'cut' when something is selected. A focused cell is not a text
+    // selection, so give them a tiny hidden one; the browser then fires the event and the handler below copies.
+    on(vp, 'keydown', (e) => {
+      const ke = e as KeyboardEvent;
+      if (this.editing || ke.altKey || !(ke.ctrlKey || ke.metaKey)) return;
+      const k = ke.key.toLowerCase();
+      if (k !== 'c' && k !== 'x') return;
+      const sel = globalThis.getSelection?.();
+      if (!sel || (!sel.isCollapsed && sel.toString())) return; // the user's own text selection wins
+      const sink = h('span', { class: 'agr-copy-sink', 'aria-hidden': 'true', text: '\u00a0' });
+      vp.append(sink);
+      const range = document.createRange();
+      range.selectNodeContents(sink);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      setTimeout(() => {
+        sink.remove();
+        sel.removeAllRanges(); // there was no user selection before, so leave none behind
+      }, 0);
+    });
     on(vp, 'copy', (e) => {
       if (this.editing) return;
       // enableCellTextSelection: the user's own text selection wins over the focused cell
-      const native = this.options.enableCellTextSelection ? (globalThis.getSelection?.()?.toString() ?? '') : '';
+      const s = globalThis.getSelection?.();
+      const inSink = !!s?.anchorNode && !!(s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode.parentElement)?.closest('.agr-copy-sink');
+      const native = this.options.enableCellTextSelection && !inSink ? (s?.toString() ?? '') : '';
       const raw = native || this.copyText(!!this.options.copyHeadersToClipboard);
       if (!raw) return;
       const text = this.guardCopy(raw, 'keyboard');

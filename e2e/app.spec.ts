@@ -124,6 +124,8 @@ test('row drag: opaque preview with identifying text, labelled drop target, sync
   const grid = page.locator('.agr-root').first();
   const handle = grid.locator('.agr-row[data-row-index="0"] .agr-row-drag-handle');
   const target = grid.locator('.agr-row[data-row-index="3"]');
+  await expect(handle).toBeVisible(); // boundingBox() does not wait for the grid to draw
+  await expect(target).toBeVisible();
   const hb = (await handle.boundingBox())!;
   const tb = (await target.boundingBox())!;
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
@@ -190,13 +192,13 @@ test('blotter: quick filter, column filter, sorting, selection and editing', asy
   // edit with validation
   const cell = grid.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="price"]');
   await cell.dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('-1');
   await page.keyboard.press('Enter');
   await expect(grid.locator('.agr-cell-error')).toHaveText('Price must be positive');
   await page.keyboard.press('Escape');
   await cell.dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('123.45');
   await page.keyboard.press('Enter');
   await expect(cell).toHaveText('123.45');
@@ -270,7 +272,7 @@ test('Ask the grid: commands with row count, undo, saved prompts; questions go t
 
 test('Copilot: Ctrl+I, quick prompts, slash commands, new conversation', async ({ page }) => {
   await page.goto('/#/trades');
-  await page.locator('body').press('Control+i');
+  await page.locator('body').press('ControlOrMeta+i');
   const c = page.getByTestId('copilot');
   await expect(c).toBeVisible();
   await c.getByRole('button', { name: /Quick prompts/ }).click();
@@ -420,7 +422,7 @@ test('import studio: CSV upload, inferred schema, editable grid, POST then order
   const cell = page.getByRole('grid', { name: 'Imported data' }).locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="notionalUSD"]');
   await cell.dblclick();
   await expect(page.locator('.agr-cell-editor')).toBeFocused();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('4200');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('sync-status')).toContainText(/saved \(revision [1-9]/i, { timeout: 8000 });

@@ -64,9 +64,21 @@ export function AiOptionsMenu({ pageName }: { pageName: string }) {
     const onDown = (e: PointerEvent) => {
       if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
     };
+    // Escape closes the menu wherever focus is (Safari does not focus a button on click, so focus may be on the page)
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      setOpen(false);
+      btn.current?.focus();
+    };
     document.addEventListener('pointerdown', onDown, true);
-    requestAnimationFrame(() => menu.current?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"], [role^="menuitem"]')?.focus());
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onEsc);
+    // move focus into the menu straight away (the menu is already in the DOM when this effect runs)
+    menu.current?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"], [role^="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onEsc);
+    };
   }, [open]);
 
   const close = (refocus = true) => {

@@ -114,6 +114,37 @@ export function isSafeUrl(url: string): boolean {
 
 const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'data', 'cite', 'background', 'ping']);
 
+/**
+ * Apply a CSS declaration string ("a: 1px; b: url(x;y)") with style.setProperty, one property at a time.
+ * Unlike style.cssText or a style attribute, this is allowed under a strict CSP (style-src without
+ * 'unsafe-inline') in Safari as well as Chrome, Edge and Firefox. Semicolons inside (), quotes are kept.
+ */
+export function setStyles(el: HTMLElement | SVGElement, css: string): void {
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  const apply = (decl: string) => {
+    const i = decl.indexOf(':');
+    if (i < 0) return;
+    const name = decl.slice(0, i).trim();
+    let value = decl.slice(i + 1).trim();
+    if (!name || !value) return;
+    let priority = '';
+    const imp = /\s*!important\s*$/i.exec(value);
+    if (imp) { priority = 'important'; value = value.slice(0, imp.index).trim(); }
+    el.style.setProperty(name.startsWith('--') ? name : name.toLowerCase(), value, priority);
+  };
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (c === ';' && depth === 0) { apply(css.slice(start, i)); start = i + 1; }
+  }
+  apply(css.slice(start));
+}
+
 /** Tiny DOM builder. Text is always set via textContent (never HTML). */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -125,8 +156,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     if (v == null || v === false) continue;
     if (k === 'text') el.textContent = String(v);
     else if (k === 'class') el.className = String(v);
-    // CSSOM, not the style attribute: works under a strict CSP (style-src without 'unsafe-inline').
-    else if (k === 'style') el.style.cssText = String(v);
+    // One CSSOM property at a time: works under a strict CSP in every browser (Safari blocks style.cssText).
+    else if (k === 'style') setStyles(el, String(v));
     else if (k.startsWith('on')) {
       // Event handlers are only ever attached as functions — never as inline attribute strings.
       if (typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);

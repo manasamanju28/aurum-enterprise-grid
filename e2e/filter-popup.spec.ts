@@ -17,6 +17,10 @@ test('filter popup never covers its column header, at any scroll position', asyn
     await header.locator('.agr-header-filter-btn').click();
     const popup = page.locator('.agr-popup').filter({ has: page.locator('.agr-filter-popup') });
     await expect(popup).toBeVisible();
+    // measure the header again now: clicking may have scrolled the page (e.g. when the sticky site header covered it)
+    const hb2 = (await header.boundingBox())!;
+    hb.y = hb2.y;
+    hb.height = hb2.height;
     const pb = (await popup.boundingBox())!;
     const overlaps = pb.y < hb.y + hb.height - 1 && pb.y + pb.height > hb.y + 1;
     expect(overlaps, `scroll ${y}: popup ${Math.round(pb.y)}-${Math.round(pb.y + pb.height)}, header ${Math.round(hb.y)}-${Math.round(hb.y + hb.height)}`).toBe(false);

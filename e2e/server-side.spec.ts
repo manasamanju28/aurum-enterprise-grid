@@ -62,8 +62,13 @@ test('Governance: bulk update of selected accounts, and through four-eyes approv
   await expect(page.locator('#gov-approvals')).toContainText('3 draft changes');
 });
 
-test('Saved views: share as a link and open it', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Saved views: share as a link and open it', async ({ page, browser }) => {
+  // capture what the app copies (reading the real clipboard is not allowed in every browser)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { w.__copied.push(t); }, readText: async () => w.__copied.at(-1) ?? '' } });
+  });
   await page.goto('/#/features?f=views');
   const ex = page.locator('section, .example').filter({ has: page.getByRole('heading', { name: 'Saved views' }) }).first();
   await ex.scrollIntoViewIfNeeded();
@@ -71,15 +76,15 @@ test('Saved views: share as a link and open it', async ({ page, context }) => {
   await ex.getByLabel('Name:').fill('By P&L');
   await ex.getByRole('button', { name: 'Save view' }).click();
   await ex.getByTestId('views-share').click();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.length)).toBeGreaterThan(0);
+  const link = await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.at(-1)!);
   expect(link).toMatch(/#\/features\?f=views&view=agv1\.[A-Za-z0-9_-]+$/);
-  const view = new URL(link).hash.split('view=')[1];
-  // a colleague with an empty browser opens the link
-  const other = await context.newPage();
-  await other.goto('/');
-  await other.evaluate(() => localStorage.clear());
-  await other.goto(`/#/features?f=views&view=${view}`);
+  // a colleague opens the link in their own, empty browser
+  const colleague = await browser.newContext();
+  const other = await colleague.newPage();
+  await other.goto(link); // full address: a fresh context has no baseURL
   await expect(other.getByText('Opened shared view "By P&L".')).toBeVisible();
   await expect(other.locator('.chip').filter({ hasText: 'By P&L' })).toBeVisible();
+  await colleague.close();
 });
 

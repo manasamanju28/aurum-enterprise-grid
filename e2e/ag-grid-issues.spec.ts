@@ -20,7 +20,7 @@ async function page0(page: Page, body: string) {
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, desk: ['FX', 'Rates', 'Credit'][i % 3], qty: (i + 1) * 10, note: `Row ${i} with a deliberately long note that will be truncated in a narrow column` }));
 
 test('#12547 keyboard users can Tab into the grid and Tab out again (no keyboard trap)', async ({ page }) => {
-  await page0(page, '<button id="before">Before</button><div id="g" style="height:300px;width:600px"></div><button id="after">After</button>');
+  await page0(page, '<input id="before" aria-label="Before"><div id="g" style="height:300px;width:600px"></div><input id="after" aria-label="After">');
   await page.evaluate((data) => (window as any).AurumGrid.createGrid(document.getElementById('g'), {
     rowData: data, columnDefs: [{ field: 'id' }, { field: 'desk', editable: true }, { field: 'qty' }], tabNavigation: 'leave',
   }), rows(20));
@@ -38,7 +38,7 @@ test('#12547 keyboard users can Tab into the grid and Tab out again (no keyboard
 });
 
 test('default Tab moves cell to cell (AG Grid) and leaves after the last cell', async ({ page }) => {
-  await page0(page, '<button id="before">Before</button><div id="g" style="height:300px;width:600px"></div><button id="after">After</button>');
+  await page0(page, '<input id="before" aria-label="Before"><div id="g" style="height:300px;width:600px"></div><input id="after" aria-label="After">');
   await page.evaluate((data) => (window as any).AurumGrid.createGrid(document.getElementById('g'), {
     rowData: data, columnDefs: [{ field: 'id' }, { field: 'desk' }],
   }), rows(1));

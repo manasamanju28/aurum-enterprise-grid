@@ -60,7 +60,7 @@ test('library runs under strict CSP + Trusted Types with no violations', async (
   await page.keyboard.press('Escape');
   await page.locator('.agr-header-cell[data-col-id="amount"] .agr-header-label').click();
   await page.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="amount"]').dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
   await expect(page.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="amount"]')).toHaveText('5');

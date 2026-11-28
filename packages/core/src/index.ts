@@ -30,7 +30,7 @@ export { compileFormula, evaluateFormula, FormulaError, FORMULA_LIMITS, FORMULA_
 export { toCsv, toTsv, csvEscape, downloadText, downloadBlob, setDownloadHandler, safeFileName, parseTsv, xmlEscape, writeClipboard } from './export.js';
 export { PopupManager, buildMenu, clampToViewport } from './menus.js';
 export { buildFilterPanel } from './filter-ui.js';
-export { h, icon, isSafeUrl, safeJson, isoDate, insertAll, getPath, setPath, defaultCompare, formatDefault, localIsoDate, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
+export { h, icon, setStyles, isSafeUrl, safeJson, isoDate, insertAll, getPath, setPath, defaultCompare, formatDefault, localIsoDate, contrastRatio, readableOn, parseColor, clamp } from './utils.js';
 export * from './types.js';
 export { applyMask } from './mask.js';
 export { rowActionsRenderer } from './row-actions.js';

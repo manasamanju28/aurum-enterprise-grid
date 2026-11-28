@@ -638,3 +638,6 @@
 @keyframes agr-slide-out { to { transform: translateX(-120%); opacity: 0; } }
 @keyframes agr-slide-in { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .agr-value-change-delta, .agr-value-slide-out, .agr-value-slide-current { animation: none; } .agr-value-slide-out { display: none; } }
+
+/* hidden selection target so Ctrl/Cmd+C fires 'copy' in Safari and Firefox (see grid.ts) */
+.agr-copy-sink { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; white-space: pre; user-select: text; -webkit-user-select: text; pointer-events: none; }

@@ -1,3 +1,5 @@
+import { setStyles } from './utils.js';
+
 export function csvEscape(value: string, sep = ','): string {
   // Guard against CSV/formula injection when opened in spreadsheet apps.
   let v = value;
@@ -133,7 +135,7 @@ export async function writeClipboard(text: string, suppressApi = false): Promise
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+  setStyles(ta, 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;');
   const active = document.activeElement as HTMLElement | null;
   document.body.append(ta);
   ta.select();

@@ -830,7 +830,7 @@ export function openIntegratedChart(grid: IntegratedGrid, opts: IntegratedChartO
   const place = () => {
     if (embedded) return;
     if (dlg.classList.contains('agc-ic-max')) {
-      dlg.style.cssText += ';left:12px;top:12px;width:calc(100vw - 24px);height:calc(100vh - 24px)';
+      Object.assign(dlg.style, { left: '12px', top: '12px', width: 'calc(100vw - 24px)', height: 'calc(100vh - 24px)' });
       return;
     }
     const r = gridRoot.getBoundingClientRect();

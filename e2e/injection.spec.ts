@@ -146,7 +146,7 @@ test('links built with the h() helper from cell data never get a javascript: or 
   const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')));
   expect(hrefs.slice(0, bad.length)).toEqual(bad.map(() => null)); // unsafe URL dropped
   expect(hrefs[bad.length]).toBe('https://example.com/ok');
-  for (const a of await links.all()) await a.click({ modifiers: ['Control'] }).catch(() => undefined);
+  for (const a of await links.all()) await a.click({ modifiers: ['ControlOrMeta'] }).catch(() => undefined);
   await assertInert(page);
 });
 

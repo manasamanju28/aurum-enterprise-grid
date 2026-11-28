@@ -8,7 +8,7 @@ test('trades: full-row edit with ✎, review mode keeps edits pending until Save
   await row.getByRole('button', { name: 'Edit row' }).click();
   await expect(row).toHaveClass(/agr-row-editing/);
   await expect(row.locator('input:focus')).toHaveCount(1);
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('77000');
   await page.keyboard.press('Enter');
   await expect(row).not.toHaveClass(/agr-row-editing/);
@@ -23,7 +23,7 @@ test('trades: Escape cancels a row edit without changing data', async ({ page })
   const row = page.locator('.agr-root').first().locator('.agr-row[data-row-index="2"]');
   const before = await row.innerText();
   await row.getByRole('button', { name: 'Edit row' }).click();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('1');
   await page.keyboard.press('Escape');
   await expect(row).not.toHaveClass(/agr-row-editing/);
@@ -59,7 +59,7 @@ test('governance: four-eyes approval — maker cannot approve, compliance can', 
   await page.getByTestId('gov-approvals').click();
   const cell = page.getByRole('grid', { name: 'Customer accounts' }).locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="risk"]');
   await cell.dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('91');
   await page.keyboard.press('Enter');
   await page.getByTestId('gov-submit').click();

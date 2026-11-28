@@ -42,7 +42,7 @@ test('governance: card numbers masked to BIN + last 4; auditor cannot copy; wate
   await expect(card).toHaveText(/^4000 00•• •••• \d{4}$/);
   await page.getByTestId('gov-role').selectOption('auditor');
   await g.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="balance"]').click();
-  await page.keyboard.press('Control+c');
+  await page.keyboard.press('ControlOrMeta+c');
   await expect(page.locator('.toast').last()).toContainText('not allowed to copy');
   await expect(page.locator('.agr-screen-watermark')).toHaveCount(0); // off unless switched on
   await page.getByTestId('gov-controls').click();

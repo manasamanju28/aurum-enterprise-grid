@@ -28,7 +28,7 @@ test('governance: PII masked for analysts, revealed for compliance; audited edit
   await expect(iban).toHaveText(/^•••• /);
   const bal = grid.locator('.agr-row[data-row-index="0"] .agr-cell[data-col-id="risk"]');
   await bal.dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('77');
   await page.keyboard.press('Enter');
   await expect(page.locator('.audit-table tbody tr')).toHaveCount(1);
