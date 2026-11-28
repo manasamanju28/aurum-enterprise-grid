@@ -94,12 +94,14 @@ test('every dashboard table can be filtered from its header funnels', async ({ p
     const funnels = header.locator('.agr-header-filter-btn');
     expect(await funnels.count()).toBeGreaterThan(3);
     // wait for the tab's grid to be laid out, then hover its first header so the funnel is shown
-    const cell = header.locator('.agr-header-cell').filter({ has: page.locator('.agr-header-filter-btn') }).first();
-    await cell.scrollIntoViewIfNeeded();
-    await cell.hover();
-    await expect(cell.locator('.agr-header-filter-btn')).toBeVisible();
-    await cell.locator('.agr-header-filter-btn').click();
-    await expect(page.locator('.agr-popup .agr-filter-popup')).toBeVisible();
+    // (the header may re-render once while the new tab's columns size themselves, so retry the whole step)
+    await expect(async () => {
+      const cell = header.locator('.agr-header-cell').filter({ has: page.locator('.agr-header-filter-btn') }).first();
+      await cell.scrollIntoViewIfNeeded({ timeout: 2000 });
+      await cell.hover({ timeout: 2000 });
+      await cell.locator('.agr-header-filter-btn').click({ timeout: 2000 });
+      await expect(page.locator('.agr-popup .agr-filter-popup')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press('Escape');
   }
 });
