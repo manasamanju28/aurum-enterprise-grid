@@ -42,16 +42,43 @@ export class PopupManager {
     this.close();
     const el = h('div', { class: `agr-popup ${opts.className ?? ''}`, role: opts.role ?? 'dialog', 'aria-label': opts.label ?? 'Menu', tabindex: '-1' }, [content]);
     this.host.append(el);
+    // a button inside a column header (filter funnel, column menu) always opens directly below its header,
+    // in the same place every time: never flipped above it. When there isn't room below, the page is
+    // scrolled once (on opening) so the header moves up, and the popup scrolls inside itself if still needed.
+    const headerCell = anchor instanceof HTMLElement ? anchor.closest<HTMLElement>('.agr-header-cell, .agr-floating-cell') : null;
+    let opening = true;
     const place = () => {
       const a = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, top: anchor.y, right: anchor.x };
-      // a button inside a column header opens below/above the whole header row, never on top of it
-      const cell = anchor instanceof HTMLElement ? anchor.closest<HTMLElement>('.agr-header-cell, .agr-floating-cell') : null;
-      const v = cell ? cell.getBoundingClientRect() : a;
+      const cell = headerCell;
       el.style.maxHeight = '';
+      el.style.overflowY = '';
       const pw = el.offsetWidth || 260;
       let ph = el.offsetHeight || 200;
       const vh = globalThis.innerHeight || 768;
       const gap = 4;
+      if (cell) {
+        let v = cell.getBoundingClientRect();
+        let below = vh - v.bottom - gap - 8;
+        if (opening && below < ph) {
+          // too close to the bottom of the window: bring the header up so the whole popup fits under it,
+          // but keep the header itself in view (below a sticky site header)
+          const need = Math.max(0, Math.min(ph - below, v.top - 80));
+          const scroller = document.scrollingElement;
+          if (scroller) scroller.scrollTop += need;
+          v = cell.getBoundingClientRect();
+          below = vh - v.bottom - gap - 8;
+        }
+        if (ph > below) {
+          el.style.maxHeight = `${Math.max(120, Math.floor(below))}px`;
+          el.style.overflowY = 'auto';
+          ph = Math.max(120, below);
+        }
+        const x = clampToViewport(Math.max(v.left, a.left - 24), 0, pw, 0).x;
+        el.style.left = `${Math.round(x)}px`;
+        el.style.top = `${Math.round(v.bottom + gap)}px`;
+        return;
+      }
+      const v = a;
       const below = vh - v.bottom - gap - 8;
       const above = v.top - gap - 8;
       let y: number;
@@ -65,11 +92,12 @@ export class PopupManager {
         ph = Math.min(ph, room);
         y = below >= above ? v.bottom + gap : v.top - gap - ph;
       }
-      const p = clampToViewport(cell ? Math.max(v.left, a.left - 24) : a.left, y, pw, ph);
+      const p = clampToViewport(a.left, y, pw, ph);
       el.style.left = `${Math.round(p.x)}px`;
       el.style.top = `${Math.round(Math.max(8, y))}px`;
     };
     place();
+    opening = false;
     const onDown = (e: PointerEvent) => {
       if (!el.contains(e.target as Node) && !(anchor instanceof HTMLElement && anchor.contains(e.target as Node))) this.close();
     };

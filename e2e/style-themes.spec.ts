@@ -39,14 +39,15 @@ for (const theme of ['neumorphism', 'liquid-glass', 'claymorphism']) {
     const hbg = await page.locator('.agr-header').first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(ratio(hfg, flatten(hbg, 'rgb(255, 255, 255)'))).toBeGreaterThanOrEqual(4.5);
 
-    // the filter popup opens next to its column and never covers the header cell
+    // the filter popup opens directly below its header (the popup box, not its inner content)
     await header.hover();
     await header.locator('.agr-header-filter-btn').click();
-    const popup = page.locator('.agr-popup .agr-filter-popup').first();
+    const popup = page.locator('.agr-popup').filter({ has: page.locator('.agr-filter-popup') }).first();
     await expect(popup).toBeVisible();
     const pb = (await popup.boundingBox())!;
     const hb = (await header.boundingBox())!;
-    expect(pb.y + pb.height <= hb.y + 1 || pb.y >= hb.y + hb.height - 1).toBe(true);
+    expect(pb.y - (hb.y + hb.height)).toBeGreaterThanOrEqual(0);
+    expect(pb.y - (hb.y + hb.height)).toBeLessThanOrEqual(8);
     await page.keyboard.press('Escape');
 
     // pinned cells are fully opaque (no scrolled text bleeding through)

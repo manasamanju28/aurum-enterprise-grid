@@ -7,6 +7,14 @@ import '@aurum-grid/core/styles.css';
 import '@aurum-grid/enterprise/styles.css';
 import '@aurum-grid/charts/styles.css';
 import '@aurum-grid/gantt/styles.css';
+// Fonts are served from this site, not Google Fonts, so visitors' IP addresses are not sent to a third party.
+import '@fontsource/cinzel/latin-500.css';
+import '@fontsource/cinzel/latin-600.css';
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/hanken-grotesk/latin-400.css';
+import '@fontsource/hanken-grotesk/latin-500.css';
+import '@fontsource/hanken-grotesk/latin-600.css';
+import '@fontsource/hanken-grotesk/latin-700.css';
 import './styles.css';
 import emblem from './assets/emblem.png';
 import { ThemeProvider, useTheme } from './theme';
@@ -28,6 +36,7 @@ import FeaturesPage from './pages/Features';
 import GanttPage from './pages/Gantt';
 import PricingPage from './pages/Pricing';
 import SecurityPage from './pages/Security';
+import PrivacyPage from './pages/Privacy';
 import QualityPage from './pages/Quality';
 import GovernancePage from './pages/Governance';
 import ImportPage from './pages/ImportPage';
@@ -89,6 +98,7 @@ const ROUTES: Array<{ path: string; label: string; Component: ComponentType; gro
   { path: 'governance', label: 'Governance', Component: GovernancePage, group: 'Trust', menu: 'Trust', desc: 'Data masking, audit trail and change tracking' },
   { path: 'security', label: 'Security', Component: SecurityPage, group: 'Trust', menu: 'Trust', desc: 'How the grid keeps your data and users safe' },
   { path: 'quality', label: 'Quality & speed', Component: QualityPage, group: 'Trust', menu: 'Trust', desc: 'Measured speed, stability and test results' },
+  { path: 'privacy', label: 'Privacy', Component: PrivacyPage, group: 'Trust', menu: 'Trust', desc: 'What this website collects, why and for how long' },
   { path: 'accessibility', label: 'Accessibility', Component: AccessibilityPage, group: 'Trust', menu: 'Trust', desc: 'Aiming for WCAG 2.2 AA: what is tested today' },
   { path: 'themes', label: 'Themes', Component: ThemeStudioPage, group: 'Tools', menu: 'Product', desc: 'Build a theme in your own brand colours' },
   { path: 'insights', label: 'Usage insights', Component: InsightsPage, group: 'Tools', menu: 'Product', desc: 'See which features your users rely on' },
@@ -251,6 +261,7 @@ function Shell() {
           <a href="#/pricing" onClick={() => setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50)}>Contact</a>
           <a href={`mailto:${SITE.salesEmail}`} data-testid="footer-email">{SITE.salesEmail}</a>
           <a href="#/security">Security</a>
+          <a href="#/privacy" data-testid="footer-privacy">Privacy</a>
           <a href="#/quality">Quality &amp; speed</a>
           <a href={SITE.npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
           <button type="button" className="link-btn" data-testid="reset-prefs" title="Forget your theme, grid layouts, dismissed tips and saved reports in this browser"

@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-// The column filter opens from the header's funnel, below (or, when there is no room, above) the whole
-// header row, never on top of it, at any page scroll. No always-visible filter row on the website.
-test('filter popup never covers its column header, at any scroll position', async ({ page }) => {
+// The column filter always opens directly BELOW its header, under the funnel, at any page scroll:
+// never above it and never on top of it. While it is open it stays attached under the funnel as the page
+// scrolls. No always-visible filter row on the website.
+test('filter popup always opens directly below its column header, at any scroll position', async ({ page }) => {
   await page.setViewportSize({ width: 1288, height: 703 });
   await page.goto('/#/trades');
   const header = page.locator('.agr-header-cell[data-col-id="desk"]').first();
@@ -24,12 +25,48 @@ test('filter popup never covers its column header, at any scroll position', asyn
     const pb = (await popup.boundingBox())!;
     const overlaps = pb.y < hb.y + hb.height - 1 && pb.y + pb.height > hb.y + 1;
     expect(overlaps, `scroll ${y}: popup ${Math.round(pb.y)}-${Math.round(pb.y + pb.height)}, header ${Math.round(hb.y)}-${Math.round(hb.y + hb.height)}`).toBe(false);
+    // directly below the header, not above it
+    expect(pb.y - (hb.y + hb.height), `scroll ${y}: popup must start just under the header`).toBeGreaterThanOrEqual(0);
+    expect(pb.y - (hb.y + hb.height), `scroll ${y}: popup must start just under the header`).toBeLessThanOrEqual(8);
+    // under the funnel horizontally
+    const fb = (await header.locator('.agr-header-filter-btn').boundingBox())!;
+    expect(fb.x + fb.width / 2).toBeGreaterThanOrEqual(pb.x);
+    expect(fb.x + fb.width / 2).toBeLessThanOrEqual(pb.x + pb.width);
     expect(pb.y).toBeGreaterThanOrEqual(0);
     expect(pb.y + pb.height).toBeLessThanOrEqual(703);
     await page.keyboard.press('Escape');
     checked++;
   }
   expect(checked).toBeGreaterThan(4);
+});
+
+test('an open filter popup stays attached under its funnel while the page scrolls, and opens in the same place every time', async ({ page }) => {
+  await page.setViewportSize({ width: 1288, height: 703 });
+  await page.goto('/#/trades');
+  const header = page.locator('.agr-header-cell[data-col-id="desk"]').first();
+  await header.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -150));
+  const popup = page.locator('.agr-popup').filter({ has: page.locator('.agr-filter-popup') });
+  const open = async () => {
+    await header.hover();
+    await header.locator('.agr-header-filter-btn').click();
+    await expect(popup).toBeVisible();
+    return (await popup.boundingBox())!;
+  };
+  const first = await open();
+  await page.keyboard.press('Escape');
+  const again = await open();
+  expect(Math.abs(again.x - first.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(again.y - first.y)).toBeLessThanOrEqual(1);
+  for (const dy of [60, -40, 30]) {
+    await page.mouse.wheel(0, dy);
+    await page.waitForTimeout(150);
+    if (!(await popup.isVisible())) break; // header scrolled out of view: closing is fine
+    const hb = (await header.boundingBox())!;
+    const pb = (await popup.boundingBox())!;
+    expect(pb.y - (hb.y + hb.height), `after scrolling ${dy}px the popup must still sit under the header`).toBeGreaterThanOrEqual(0);
+    expect(pb.y - (hb.y + hb.height)).toBeLessThanOrEqual(8);
+  }
 });
 
 test('charts recolour when the theme changes', async ({ page }) => {
