@@ -1143,3 +1143,38 @@ a.btn { text-decoration: none; }
 .proof-strip strong { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .proof-strip span { font-size: 12.5px; color: var(--agr-muted); }
 .proof-link { font-weight: 600; white-space: nowrap; }
+
+/* ---------- Liquid glass showcase: glass only shows over colour, so this theme gets a colourful backdrop ----------
+   Blur (backdrop-filter) goes only on elements that do not contain a grid: on an ancestor of a grid it would
+   become the containing block for the grid's position:fixed popups and move them. Grid panels are see-through
+   glass with a bright rim instead; the grid's own header and popups carry the blur. */
+html[data-agr-theme="liquid-glass"] body {
+  background:
+    radial-gradient(42vw 42vw at 8% 12%, rgba(86, 140, 255, 0.55), transparent 70%),
+    radial-gradient(38vw 38vw at 92% 8%, rgba(255, 120, 196, 0.45), transparent 70%),
+    radial-gradient(46vw 46vw at 78% 92%, rgba(64, 214, 180, 0.45), transparent 70%),
+    radial-gradient(36vw 36vw at 20% 88%, rgba(255, 190, 92, 0.4), transparent 70%),
+    linear-gradient(160deg, #e7eefc, #f3ecfb);
+  background-attachment: fixed;
+}
+html[data-agr-theme="liquid-glass"] .app-header,
+html[data-agr-theme="liquid-glass"] .proof-strip,
+html[data-agr-theme="liquid-glass"] .tour-banner {
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(31, 45, 90, 0.12);
+}
+html[data-agr-theme="liquid-glass"] .panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.4));
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 14px 36px rgba(31, 45, 90, 0.14);
+}
+/* the grid itself: let the colour through between rows and around the edges */
+html[data-agr-theme="liquid-glass"] .agr-root[data-agr-theme="liquid-glass"] { background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.22)); }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-agr-theme="liquid-glass"] body { background: var(--agr-bg); }
+  html[data-agr-theme="liquid-glass"] .app-header, html[data-agr-theme="liquid-glass"] .proof-strip,
+  html[data-agr-theme="liquid-glass"] .tour-banner, html[data-agr-theme="liquid-glass"] .panel { background: var(--surface, var(--agr-row-bg)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
