@@ -457,7 +457,7 @@ createGrid(el, {
 // change it later
 grid.setGridOption('theme', themeLight.withPart(colorSchemeDarkBlue).withPart(iconSetMaterial));`),
       list([
-        'Built-in themes: `themeAurum`, `themeIvory`, `themeLight`, `themeDark`, `themeMaterial`, `themeFluent`, `themeBootstrap` and `themeHighContrast`. A theme name string (`theme: \'dark\'`) works too.',
+        'Built-in themes: `themeAurum`, `themeIvory`, `themeLight`, `themeDark`, `themeMaterial`, `themeFluent`, `themeBootstrap`, `themeHighContrast`, and three style themes: `themeNeumorphism` (soft raised surfaces), `themeLiquidGlass` (frosted, translucent layers) and `themeClaymorphism` (puffy pastel cards). A theme name string (`theme: \'liquid-glass\'`) works too. The style themes keep WCAG AA text contrast; liquid glass turns solid for people who ask for reduced transparency and in browsers without blur.',
         'Colour schemes such as `colorSchemeLightWarm`, `colorSchemeDark` and `colorSchemeDarkBlue`, and icon sets, are parts you add with `withPart`.',
         '`withParams(params, \'dark\')` sets values for dark mode only.',
         'Every value is also a CSS variable, so you can override it in your own stylesheet.',

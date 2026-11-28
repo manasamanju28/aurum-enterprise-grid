@@ -1,6 +1,6 @@
 # Theming
 
-Built-in themes: `aurum` (brand dark, default), `ivory` (brand light), `light`, `dark`, `material`, `fluent`, `bootstrap`, `high-contrast`.
+Built-in themes: `aurum` (brand dark, default), `ivory` (brand light), `light`, `dark`, `material`, `fluent`, `bootstrap`, `high-contrast`, and the style themes `neumorphism`, `liquid-glass` and `claymorphism`. The style themes add depth with CSS scoped to `.agr-root[data-agr-theme="…"]`; their colours pass the same WCAG AA audit, liquid glass falls back to solid surfaces under `prefers-reduced-transparency` or without `backdrop-filter`, and all three drop their shadows in forced-colours mode.
 
 Each theme is a coordinated token set (`ThemeTokens`) written to CSS custom properties on `.agr-root`
 (`--agr-bg`, `--agr-fg`, `--agr-row-bg`, `--agr-header-bg`, `--agr-header-fg`, `--agr-accent`, `--agr-border`, …).

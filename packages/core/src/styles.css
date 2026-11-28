@@ -641,3 +641,92 @@
 
 /* hidden selection target so Ctrl/Cmd+C fires 'copy' in Safari and Firefox (see grid.ts) */
 .agr-copy-sink { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; white-space: pre; user-select: text; -webkit-user-select: text; pointer-events: none; }
+
+/* ===================================================================================================
+   Style themes: neumorphism, liquid glass and claymorphism.
+   Colours come from the theme tokens (all pass WCAG AA); these rules add depth only.
+   Never put filter/backdrop-filter/transform on .agr-root: it would make the root the containing
+   block for the position:fixed popups and move them. Blur sits on the header and popups themselves.
+   =================================================================================================== */
+
+/* ---------- Neumorphism: one soft surface, depth from paired light and dark shadows ---------- */
+.agr-root[data-agr-theme="neumorphism"] {
+  --agr-shadow: 8px 8px 18px #c3c8d1, -8px -8px 18px #ffffff;
+  border-color: transparent;
+  box-shadow: 10px 10px 22px #c3c8d1, -10px -10px 22px #ffffff;
+}
+.agr-root[data-agr-theme="neumorphism"] .agr-header { border-bottom-color: transparent; box-shadow: 0 4px 10px -4px #c3c8d1; }
+.agr-root[data-agr-theme="neumorphism"] .agr-row { border-bottom-color: transparent; }
+.agr-root[data-agr-theme="neumorphism"] .agr-row-selected { box-shadow: inset 3px 3px 7px #c0c6d6, inset -3px -3px 7px #f4f6ff; }
+.agr-root[data-agr-theme="neumorphism"] .agr-popup,
+.agr-root[data-agr-theme="neumorphism"] .agr-menu-flyout,
+.agr-root[data-agr-theme="neumorphism"] .agr-overlay-panel { border-color: transparent; box-shadow: 8px 8px 18px #b9bfc9, -8px -8px 18px #ffffff; }
+.agr-root[data-agr-theme="neumorphism"] .agr-input { border-color: transparent; border-radius: 10px; box-shadow: inset 2px 2px 5px #c6cbd4, inset -2px -2px 5px #ffffff; }
+.agr-root[data-agr-theme="neumorphism"] .agr-btn { border-radius: 10px; box-shadow: 4px 4px 9px #c3c8d1, -4px -4px 9px #ffffff; }
+.agr-root[data-agr-theme="neumorphism"] .agr-btn:active { box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.25); }
+.agr-root[data-agr-theme="neumorphism"] .agr-btn-ghost { border-color: transparent; }
+
+/* ---------- Liquid glass: translucent layers with a bright rim, frosted header and popups ---------- */
+.agr-root[data-agr-theme="liquid-glass"] {
+  --agr-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 40px rgba(15, 23, 38, 0.18);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(232, 240, 250, 0.6));
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 38, 0.06), 0 14px 36px rgba(15, 23, 38, 0.16);
+}
+/* rows keep at least 70% of their solid colour so text contrast holds over any page background */
+.agr-root[data-agr-theme="liquid-glass"] .agr-row { background: color-mix(in srgb, var(--agr-row-bg) 74%, transparent); border-bottom-color: rgba(15, 23, 38, 0.06); }
+.agr-root[data-agr-theme="liquid-glass"].agr-zebra .agr-row-odd { background: color-mix(in srgb, var(--agr-row-alt-bg) 74%, transparent); }
+.agr-root[data-agr-theme="liquid-glass"]:not(.agr-no-row-hover) .agr-row:hover { background: color-mix(in srgb, var(--agr-row-hover-bg) 84%, transparent); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-row-selected { background: color-mix(in srgb, var(--agr-selected-bg) 88%, transparent); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-header,
+.agr-root[data-agr-theme="liquid-glass"] .agr-popup,
+.agr-root[data-agr-theme="liquid-glass"] .agr-menu-flyout {
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+.agr-root[data-agr-theme="liquid-glass"] .agr-header { background: color-mix(in srgb, var(--agr-header-bg) 72%, transparent); border-bottom-color: rgba(255, 255, 255, 0.7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-popup,
+.agr-root[data-agr-theme="liquid-glass"] .agr-menu-flyout { background: color-mix(in srgb, var(--agr-popup-bg) 82%, transparent); border-color: rgba(255, 255, 255, 0.8); box-shadow: var(--agr-shadow); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-btn { border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(10, 95, 207, 0.25); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-input { border-radius: 10px; border-color: rgba(15, 23, 38, 0.12); }
+/* pinned cells slide over the scrolled ones, so they stay solid (otherwise text shows through) */
+.agr-root[data-agr-theme="liquid-glass"] .agr-row .agr-pinned-left, .agr-root[data-agr-theme="liquid-glass"] .agr-row .agr-pinned-right { background-color: var(--agr-row-bg); }
+.agr-root[data-agr-theme="liquid-glass"].agr-zebra .agr-row-odd .agr-pinned-left, .agr-root[data-agr-theme="liquid-glass"].agr-zebra .agr-row-odd .agr-pinned-right { background-color: var(--agr-row-alt-bg); }
+.agr-root[data-agr-theme="liquid-glass"]:not(.agr-no-row-hover) .agr-row:hover .agr-pinned-left, .agr-root[data-agr-theme="liquid-glass"]:not(.agr-no-row-hover) .agr-row:hover .agr-pinned-right { background-color: var(--agr-row-hover-bg); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-row-selected .agr-pinned-left, .agr-root[data-agr-theme="liquid-glass"] .agr-row-selected .agr-pinned-right { background-color: var(--agr-selected-bg); }
+.agr-root[data-agr-theme="liquid-glass"] .agr-header .agr-pinned-left, .agr-root[data-agr-theme="liquid-glass"] .agr-header .agr-pinned-right { background-color: var(--agr-header-bg); }
+/* browsers without blur, or people who asked for less transparency: solid surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .agr-root[data-agr-theme="liquid-glass"] .agr-header { background: var(--agr-header-bg); }
+  .agr-root[data-agr-theme="liquid-glass"] .agr-popup, .agr-root[data-agr-theme="liquid-glass"] .agr-menu-flyout { background: var(--agr-popup-bg); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .agr-root[data-agr-theme="liquid-glass"] { background: var(--agr-bg); }
+  .agr-root[data-agr-theme="liquid-glass"] .agr-row { background: var(--agr-row-bg); }
+  .agr-root[data-agr-theme="liquid-glass"].agr-zebra .agr-row-odd { background: var(--agr-row-alt-bg); }
+  .agr-root[data-agr-theme="liquid-glass"] .agr-row-selected { background: var(--agr-selected-bg); }
+  .agr-root[data-agr-theme="liquid-glass"] .agr-header { background: var(--agr-header-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .agr-root[data-agr-theme="liquid-glass"] .agr-popup, .agr-root[data-agr-theme="liquid-glass"] .agr-menu-flyout { background: var(--agr-popup-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Claymorphism: puffy pastel cards with soft outer shadow and inner highlight ---------- */
+.agr-root[data-agr-theme="claymorphism"] {
+  --agr-shadow: 10px 12px 24px rgba(91, 63, 208, 0.22), inset -4px -4px 10px rgba(91, 63, 208, 0.08), inset 4px 4px 10px rgba(255, 255, 255, 0.9);
+  border-color: transparent;
+  box-shadow: 12px 14px 28px rgba(91, 63, 208, 0.18), inset -6px -6px 14px rgba(91, 63, 208, 0.07), inset 6px 6px 14px rgba(255, 255, 255, 0.85);
+}
+.agr-root[data-agr-theme="claymorphism"] .agr-header { border-bottom-color: transparent; box-shadow: inset 0 -3px 8px rgba(91, 63, 208, 0.08), inset 0 3px 8px rgba(255, 255, 255, 0.8); }
+.agr-root[data-agr-theme="claymorphism"] .agr-row { border-bottom-color: rgba(91, 63, 208, 0.07); }
+.agr-root[data-agr-theme="claymorphism"] .agr-row-selected { box-shadow: inset 0 0 0 1px rgba(91, 63, 208, 0.18), inset 4px 4px 10px rgba(255, 255, 255, 0.7); }
+.agr-root[data-agr-theme="claymorphism"] .agr-popup,
+.agr-root[data-agr-theme="claymorphism"] .agr-menu-flyout,
+.agr-root[data-agr-theme="claymorphism"] .agr-overlay-panel { border-color: transparent; box-shadow: var(--agr-shadow); }
+.agr-root[data-agr-theme="claymorphism"] .agr-btn { border-radius: 14px; border-color: transparent; box-shadow: 4px 6px 12px rgba(91, 63, 208, 0.3), inset -2px -3px 6px rgba(0, 0, 0, 0.15), inset 2px 3px 6px rgba(255, 255, 255, 0.35); }
+.agr-root[data-agr-theme="claymorphism"] .agr-btn-ghost { box-shadow: 3px 4px 10px rgba(91, 63, 208, 0.14), inset 2px 2px 5px rgba(255, 255, 255, 0.9); }
+.agr-root[data-agr-theme="claymorphism"] .agr-input { border-radius: 12px; border-color: transparent; box-shadow: inset 3px 3px 7px rgba(91, 63, 208, 0.12), inset -3px -3px 7px rgba(255, 255, 255, 0.9); }
+
+/* Windows High Contrast / forced colours: drop the decorative depth */
+@media (forced-colors: active) {
+  .agr-root[data-agr-theme="neumorphism"], .agr-root[data-agr-theme="liquid-glass"], .agr-root[data-agr-theme="claymorphism"],
+  .agr-root[data-agr-theme="neumorphism"] *, .agr-root[data-agr-theme="liquid-glass"] *, .agr-root[data-agr-theme="claymorphism"] * { box-shadow: none !important; backdrop-filter: none !important; }
+}

@@ -17,7 +17,7 @@ export type { GridModule, EnterpriseFeature } from './modules.js';
 export {
   THEMES, THEME_NAMES, resolveTheme, themeToCssVars, applyThemeVars, chartPaletteFor, readThemeVars, auditThemeContrast,
   createTheme, isGridTheme, themeParamsToTokens, themeAurum, themeIvory, themeLight, themeDark, themeMaterial, themeFluent,
-  themeBootstrap, themeHighContrast, themeQuartz, themeAlpine, themeBalham,
+  themeBootstrap, themeHighContrast, themeNeumorphism, themeLiquidGlass, themeClaymorphism, themeQuartz, themeAlpine, themeBalham,
   createPart, colorSchemeLight, colorSchemeLightWarm, colorSchemeLightCold, colorSchemeDark, colorSchemeDarkWarm, colorSchemeDarkBlue, colorSchemeVariable,
   iconSetQuartz, iconSetQuartzLight, iconSetQuartzRegular, iconSetQuartzBold, iconSetAlpine, iconSetMaterial, iconSetBalham, iconOverrides,
   inputStyleBase, inputStyleBordered, inputStyleUnderlined, checkboxStyleDefault, tabStyleBase, tabStyleQuartz, tabStyleMaterial, tabStyleAlpine, tabStyleRolodex,

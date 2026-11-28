@@ -74,6 +74,36 @@ export const THEMES: Record<string, ThemeTokens> = {
     popupBg: '#ffffff', inputBg: '#ffffff', font: SANS, fontSize: 14, rowHeight: 38, headerHeight: 42, radius: 6,
     chart: ['#025add', '#198754', '#fd7e14', '#6f42c1', '#d63384', '#20a988', '#c79100', '#6c757d'],
   },
+  neumorphism: {
+    name: 'neumorphism', label: 'Neumorphism (soft light)', scheme: 'light',
+    bg: '#e4e8ee', fg: '#1d2330', muted: '#4b5464',
+    rowBg: '#e4e8ee', rowAltBg: '#e0e4eb', rowHoverBg: '#d9dee7',
+    headerBg: '#e4e8ee', headerFg: '#1d2330', border: '#cdd3dc',
+    accent: '#3045c4', accentFg: '#ffffff', selectedBg: '#d2d9ef', rangeBg: 'rgba(48,69,196,0.14)',
+    focus: '#3045c4', danger: '#a11d17', success: '#15633a', warning: '#6f4900',
+    popupBg: '#e4e8ee', inputBg: '#e9edf2', font: SANS, fontSize: 13, rowHeight: 38, headerHeight: 44, radius: 14,
+    chart: ['#3045c4', '#0f7f74', '#c2552a', '#7046c9', '#b3367e', '#2f7d3e', '#9a7300', '#56606f'],
+  },
+  'liquid-glass': {
+    name: 'liquid-glass', label: 'Liquid glass', scheme: 'light',
+    bg: '#eef3fa', fg: '#0f1726', muted: '#45516a',
+    rowBg: '#f5f8fc', rowAltBg: '#eef3f9', rowHoverBg: '#e3ebf6',
+    headerBg: '#eaf0f8', headerFg: '#0f1726', border: '#d2dceb',
+    accent: '#0a5fcf', accentFg: '#ffffff', selectedBg: '#d5e5fb', rangeBg: 'rgba(10,95,207,0.14)',
+    focus: '#0a5fcf', danger: '#b42318', success: '#17703a', warning: '#875800',
+    popupBg: '#f8fafd', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 36, headerHeight: 42, radius: 18,
+    chart: ['#0a5fcf', '#0e8a7d', '#d9622b', '#7a4fdc', '#c9378a', '#2c8a45', '#b48700', '#5a6680'],
+  },
+  claymorphism: {
+    name: 'claymorphism', label: 'Claymorphism (soft pastel)', scheme: 'light',
+    bg: '#f3efff', fg: '#231d3a', muted: '#564e6f',
+    rowBg: '#fbf9ff', rowAltBg: '#f5f1ff', rowHoverBg: '#ece5ff',
+    headerBg: '#e9e1ff', headerFg: '#2b2147', border: '#ddd3fa',
+    accent: '#5b3fd0', accentFg: '#ffffff', selectedBg: '#e2d8ff', rangeBg: 'rgba(91,63,208,0.14)',
+    focus: '#5b3fd0', danger: '#ad2234', success: '#196b3f', warning: '#7d5000',
+    popupBg: '#fbf9ff', inputBg: '#ffffff', font: SANS, fontSize: 13, rowHeight: 38, headerHeight: 44, radius: 18,
+    chart: ['#5b3fd0', '#16897a', '#e06b3d', '#d0468f', '#3a7bd5', '#4c9a3f', '#c49100', '#6e6688'],
+  },
   'high-contrast': {
     name: 'high-contrast', label: 'High contrast', scheme: 'dark',
     bg: '#000000', fg: '#ffffff', muted: '#e0e0e0',
@@ -363,6 +393,9 @@ export const themeMaterial = createTheme('material');
 export const themeFluent = createTheme('fluent');
 export const themeBootstrap = createTheme('bootstrap');
 export const themeHighContrast = createTheme('high-contrast');
+export const themeNeumorphism = createTheme('neumorphism');
+export const themeLiquidGlass = createTheme('liquid-glass');
+export const themeClaymorphism = createTheme('claymorphism');
 /** For code moving from AG Grid: our nearest built-in looks (not pixel copies of AG Grid's themes). */
 export const themeQuartz = createTheme('light', 'quartz');
 export const themeAlpine = createTheme('light', 'alpine');

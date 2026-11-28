@@ -37,6 +37,8 @@ test('integrated charts: ticks survive cell clicks; right-click → Chart N sele
   await fresh(page, '/#/features?f=charts');
   const grid = page.getByRole('grid', { name: 'Trades to chart' });
   const selected = () => grid.locator('.agr-row[aria-selected="true"]').count();
+  // the example ticks a few rows when it starts: wait for that before counting
+  await expect.poll(selected).toBeGreaterThan(0);
   const start = await selected();
   for (const i of [10, 11, 12]) await grid.locator(`.agr-row[data-row-index="${i}"] .agr-row-checkbox`).click();
   await expect.poll(selected).toBe(start + 3);
