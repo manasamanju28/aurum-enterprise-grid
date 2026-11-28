@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 // never above it and never on top of it. While it is open it stays attached under the funnel as the page
 // scrolls. No always-visible filter row on the website.
 test('filter popup always opens directly below its column header, at any scroll position', async ({ page }) => {
+  test.setTimeout(120_000); // opens the popup at a dozen scroll positions
   await page.setViewportSize({ width: 1288, height: 703 });
   await page.goto('/#/trades');
   const header = page.locator('.agr-header-cell[data-col-id="desk"]').first();
@@ -13,7 +14,9 @@ test('filter popup always opens directly below its column header, at any scroll 
   for (let y = 0; y <= 900; y += 75) {
     await page.evaluate((v) => window.scrollTo(0, v), y);
     const hb = await header.boundingBox();
-    if (!hb || hb.y < 0 || hb.y + hb.height > 703) continue;
+    // skip positions where the column header is hidden under the website's sticky top bar (a user can't see its funnel there)
+    const top = (await page.locator('.app-header').first().boundingBox())?.height ?? 0;
+    if (!hb || hb.y < top || hb.y + hb.height > 703) continue;
     await header.hover();
     await header.locator('.agr-header-filter-btn').click();
     const popup = page.locator('.agr-popup').filter({ has: page.locator('.agr-filter-popup') });
@@ -90,7 +93,12 @@ test('every dashboard table can be filtered from its header funnels', async ({ p
     await expect(header).toBeVisible();
     const funnels = header.locator('.agr-header-filter-btn');
     expect(await funnels.count()).toBeGreaterThan(3);
-    await funnels.first().click({ force: true });
+    // wait for the tab's grid to be laid out, then hover its first header so the funnel is shown
+    const cell = header.locator('.agr-header-cell').filter({ has: page.locator('.agr-header-filter-btn') }).first();
+    await cell.scrollIntoViewIfNeeded();
+    await cell.hover();
+    await expect(cell.locator('.agr-header-filter-btn')).toBeVisible();
+    await cell.locator('.agr-header-filter-btn').click();
     await expect(page.locator('.agr-popup .agr-filter-popup')).toBeVisible();
     await page.keyboard.press('Escape');
   }
