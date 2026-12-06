@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.8.1 — 2026-11-27
+## 0.8.1 — 2026-12-06
+
+### Added
+- Three style themes: neumorphism, liquid glass and claymorphism (`themeNeumorphism`, `themeLiquidGlass`, `themeClaymorphism`). All pass the same WCAG AA contrast audit as the other themes.
+- `setStyles()` helper for setting styles under a strict Content Security Policy.
+
+### Fixed
+- Column filter and menu popups always open directly below their header, never flip above it, and stay attached while the page scrolls.
+- Ctrl/Cmd+C and Ctrl/Cmd+X on a focused cell now copy in Safari and Firefox.
+- Library styles no longer use `style.cssText`, which Safari blocks under a strict CSP.
 
 ### Security
 - The `aurum-grid` package no longer ships the original TypeScript source inside its source maps (`sourcesContent` removed). Line mappings for debugging are unchanged.
@@ -9,6 +18,8 @@
 - Filters open from the funnel on each column header (no always-on filter row); updated filtering guide text.
 - Buy now opens secure Stripe checkout ($200 per developer per year); contact email added to the footer, Pricing and Security pages.
 - `/.well-known/security.txt` for reporting vulnerabilities.
+- Liquid Glass showcase; Privacy notice page; fonts are self-hosted instead of loaded from Google.
+- AI Options menu takes focus when opened and closes with Escape.
 
 ### Tooling
 - Strix AI security scans in CI (quick on pull requests, weekly full scan).
