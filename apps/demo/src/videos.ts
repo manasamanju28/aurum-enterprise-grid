@@ -33,29 +33,35 @@ export interface SiteVideo {
 const base = import.meta.env.BASE_URL;
 const env = import.meta.env as Record<string, string | undefined>;
 
-export const LAUNCH_VIDEO: SiteVideo = {
-  id: 'open-source',
-  title: 'Aurum Grid is now open source',
-  summary: 'In 40 seconds: every Aurum Grid feature is now free under the MIT licence. Grouping, pivot tables, charts and live data, shown in the real product, for React, Angular, Vue and plain JavaScript.',
-  src: safeHttpsUrl(env.VITE_PROMO_VIDEO_URL) ?? `${base}media/aurum-grid-open-source.mp4`,
-  poster: `${base}media/aurum-grid-open-source-poster.jpg`,
-  duration: 39,
+export const DEMO_VIDEO: SiteVideo = {
+  id: 'every-feature',
+  title: 'Every feature, in two minutes',
+  summary: 'A voiced walk through all of Aurum Grid in the real product: filtering, editing, formulas, grouping, pivots, a million server-side rows, live data, charts, dashboards, Gantt, exports, AI and governance. Free and open source (MIT).',
+  src: safeHttpsUrl(env.VITE_PROMO_VIDEO_URL) ?? `${base}media/aurum-grid-every-feature.mp4`,
+  poster: `${base}media/aurum-grid-every-feature-poster.jpg`,
+  duration: 130,
   recordedWith: '0.9',
   audio: 'speech',
   chapters: [
-    { start: 0, title: 'Free?', shows: ['What if every enterprise data grid feature was free?'] },
-    { start: 3.55, title: 'Now open source', shows: ['Aurum Grid is now fully open source', 'MIT licence · no licence key · no trial · no watermark'] },
-    { start: 11.47, title: 'Group and total', shows: ['Group and total your data in one drag'] },
-    { start: 14.32, title: 'Pivot tables', shows: ['Turn it into a pivot table in a click'] },
-    { start: 17.17, title: 'Charts', shows: ['Chart any rows you select'] },
-    { start: 19.35, title: 'Live data', shows: ['Stream live prices across 50,000 rows'] },
-    { start: 22.94, title: 'Your framework', shows: ['React, Angular, Vue or plain JavaScript'] },
-    { start: 27.22, title: 'Install', shows: ['One command: npm install aurum-grid'] },
-    { start: 30.77, title: 'Your turn', shows: ['What would you build with it? Tell us in the comments', 'Star it on GitHub so other developers can find it'] },
+    { start: 0, title: 'Every feature, free', shows: ['Free and open source under the MIT licence'] },
+    { start: 7.3, title: 'Filter, edit and calculate', shows: ['Filters on every column', 'Edit cells or whole rows', 'Spreadsheet formulas', 'Fill handle'] },
+    { start: 23.06, title: 'Select, pin and arrange', shows: ['Range selection, copy and paste', 'Pin, move and span columns'] },
+    { start: 31.37, title: 'Group, tree and master/detail', shows: ['Group rows with totals', 'Tree data', 'Master and detail grids'] },
+    { start: 42.34, title: 'Pivot tables', shows: ['Pivot your data in a click'] },
+    { start: 44.76, title: 'Big and live data', shows: ['One million rows on the server', 'Live prices across 50,000 rows'] },
+    { start: 55.51, title: 'Charts and dashboards', shows: ['Integrated charts', 'Dashboards that cross-filter', 'Finance and HR examples'] },
+    { start: 65.71, title: 'Gantt', shows: ['Project plans with the critical path'] },
+    { start: 69.45, title: 'Export, views and notes', shows: ['Excel, CSV and PDF', 'Saved views', 'Find and cell notes'] },
+    { start: 80.83, title: 'Understand the numbers', shows: ['Compare with a snapshot', 'Explain this number'] },
+    { start: 87.74, title: 'AI', shows: ['Commands in plain English', 'AI Studio reports'] },
+    { start: 96.52, title: 'Governance', shows: ['Masking by role', 'Tamper-evident audit trail', 'Four-eyes approval'] },
+    { start: 103.61, title: 'Themes, accessibility, languages', shows: ['Your brand colours', 'Keyboard and screen readers', 'Right-to-left languages'] },
+    { start: 112.13, title: 'Frameworks and licence', shows: ['React, Angular, Vue or JavaScript', 'MIT: no key, no trial, no watermark'] },
+    { start: 121.15, title: 'Get it', shows: ['npm install aurum-grid', 'Star it on GitHub'] },
   ],
 };
 
-export const VIDEOS: SiteVideo[] = [LAUNCH_VIDEO];
+export const VIDEOS: SiteVideo[] = [DEMO_VIDEO];
 
 /** Short silent clip of a Features example (public/media/clips/<id>.mp4), shown next to its guide. */
 export const FEATURE_CLIPS = new Set(['filtering', 'editing', 'pinning', 'spanning', 'rtl', 'drag', 'infinite', 'a11y', 'formulas', 'find-notes', 'languages', 'grouping', 'pivot', 'ss-tree', 'ss-pivot', 'viewport', 'selection', 'fill', 'master', 'charts', 'ai-commands', 'ai-agent', 'exports', 'group-totals', 'views', 'tree', 'explain', 'compare']);

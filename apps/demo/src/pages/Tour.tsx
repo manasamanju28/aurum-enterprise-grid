@@ -25,7 +25,7 @@ export default function TourPage() {
           </>
         }
       >
-        See Aurum Grid in action: free and open source, every feature included.
+        Every feature, in the real product, in two minutes. Free and open source.
       </PageHeader>
 
       {VIDEOS.length > 1 && <div className="tabs" role="tablist" aria-label="Videos">

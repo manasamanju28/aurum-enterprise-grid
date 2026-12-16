@@ -8,7 +8,7 @@ test('product tour: header button opens the launch video; it is served, voiced a
   await expect(page.getByRole('tab')).toHaveCount(0); // one video, no tabs
 
   const video = page.getByTestId('tour-video');
-  await expect(video).toHaveAttribute('poster', /aurum-grid-open-source-poster\.jpg$/);
+  await expect(video).toHaveAttribute('poster', /aurum-grid-every-feature-poster\.jpg$/);
   await expect(video).toHaveAttribute('preload', 'metadata');
   const src = await page.locator('[data-testid="tour-video"] source').getAttribute('src');
   const res = await page.request.get(src!, { headers: { Range: 'bytes=0-1023' } });
@@ -19,7 +19,7 @@ test('product tour: header button opens the launch video; it is served, voiced a
   expect(head.includes(Buffer.from('moov'))).toBe(true); // faststart
 
   const chapters = page.getByTestId('tour-chapter');
-  await expect(chapters).toHaveCount(9);
+  await expect(chapters).toHaveCount(15);
   await chapters.filter({ hasText: 'Pivot tables' }).click();
   await expect(chapters.filter({ hasText: 'Pivot tables' })).toHaveAttribute('aria-current', 'true');
   expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(14);
@@ -32,7 +32,7 @@ test('product tour: header button opens the launch video; it is served, voiced a
 });
 
 test('product tour: a shared link opens the video at the right time', async ({ page }) => {
-  await page.goto('/#/tour?v=open-source&t=20');
+  await page.goto('/#/tour?v=every-feature&t=20');
   const video = page.getByTestId('tour-video');
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 ? Math.round(v.currentTime) : -1), { timeout: 15_000 }).toBe(20);
 });
@@ -42,8 +42,8 @@ test('landing page banner links to the tour and can be dismissed for good', asyn
   await page.evaluate(() => localStorage.removeItem('aurum-demo.tour-banner.dismissed'));
   await page.reload();
   const banner = page.getByTestId('tour-banner');
-  await expect(banner).toContainText('40-second product tour');
-  await expect(banner.locator('a')).toHaveAttribute('href', '#/tour?v=open-source');
+  await expect(banner).toContainText('2-minute product tour');
+  await expect(banner.locator('a')).toHaveAttribute('href', '#/tour?v=every-feature');
   await banner.getByRole('button', { name: 'Hide the product tour banner' }).click();
   await expect(banner).toHaveCount(0);
   await page.reload();
