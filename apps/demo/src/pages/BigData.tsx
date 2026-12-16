@@ -158,8 +158,8 @@ export default function BigDataPage() {
 
       {!ModuleRegistry.isRegistered('ServerSideRowModel') && (
         <div className="notice" role="note" data-testid="bd-needs-enterprise">
-          This page uses the server-side row model, which is part of <strong>Aurum Grid Enterprise</strong>. You are viewing the
-          {' '}Community edition, so the grid below stays empty. <a href={`${location.pathname}#/big-data`}>Open it with Enterprise</a>.
+          This page uses the server-side row model, which is in <code>@aurum-grid/enterprise</code> (free). You are viewing the
+          {' '}core-only preview, so the grid below stays empty. <a href={`${location.pathname}#/big-data`}>Open the full site</a>.
         </div>
       )}
 

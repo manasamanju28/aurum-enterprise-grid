@@ -1,16 +1,29 @@
 <p align="center"><img src="apps/demo/src/assets/logo-full.png" width="160" alt="Aurum Grid"></p>
 
-# Aurum Grid — Data Grid for JavaScript, React, Angular and Vue
+# Aurum Grid — the free, open-source enterprise data grid
 
-A framework-agnostic, AG Grid–compatible data grid in two editions:
+<p align="center">
+  <a href="https://www.npmjs.com/package/aurum-grid"><img src="https://img.shields.io/npm/v/aurum-grid?color=c9a227" alt="npm version"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/licence-MIT-c9a227" alt="MIT licence"></a>
+  <a href="https://github.com/manasamanju28/aurum-enterprise-grid/stargazers"><img src="https://img.shields.io/github/stars/manasamanju28/aurum-enterprise-grid?style=social" alt="GitHub stars"></a>
+</p>
 
-- **Aurum Grid Community** — free and open source (MIT). Sorting, filtering, editing, selection, CSV,
-  pinning, pagination, infinite scrolling, themes and accessibility, for React, Angular, Vue and plain JavaScript.
-- **Aurum Grid Enterprise** — **$200 per developer per year**, 30-day free trial. Adds grouping and aggregation,
-  tree data, master/detail, pivoting, the server-side row model, Excel, range selection, tool panels, saved views,
-  bulk update, governance (audit, approvals), charts, dashboards, Gantt and AI.
+<p align="center">
+  <a href="https://aurum-grid-enterprise.netlify.app"><b>Live demo</b></a> ·
+  <a href="https://aurum-grid-enterprise.netlify.app/#/docs"><b>Docs</b></a> ·
+  <a href="https://aurum-grid-enterprise.netlify.app/#/sponsor"><b>Sponsor</b></a>
+</p>
 
-Feature by feature: [docs/editions.md](docs/editions.md). Licences: [LICENSE.md](LICENSE.md), [docs/licensing.md](docs/licensing.md).
+A data grid for JavaScript, React, Angular and Vue with **every enterprise feature included, free under the MIT licence**:
+grouping and aggregation, tree data, master/detail, pivoting, the server-side row model, Excel import and export,
+range selection, tool panels, saved views, governance (audit, approvals, masking), charts, dashboards, Gantt and AI.
+No licence key, no trial, no watermark.
+
+Two packages so you only ship what you use: `@aurum-grid/core` is the grid; `@aurum-grid/enterprise` adds the
+advanced features. Feature by feature: [docs/editions.md](docs/editions.md).
+
+> ⭐ If Aurum Grid saves you time, **star the repo** — it is the easiest way to help other developers find it.
+> Companies that depend on it can [sponsor it](https://aurum-grid-enterprise.netlify.app/#/sponsor) to keep it maintained.
 
 ## Why teams choose Aurum Grid
 
@@ -37,23 +50,23 @@ See [docs/governance.md](docs/governance.md), [docs/security-overview.md](docs/s
 ## Quick start
 
 ```bash
-# Community (free, MIT)
+# The grid (free, MIT)
 npm install @aurum-grid/core            # + @aurum-grid/react | @aurum-grid/angular | @aurum-grid/vue | @aurum-grid/vanilla
 
-# Enterprise (30-day trial, then a licence key)
-npm install @aurum-grid/enterprise      # Enterprise grid features
-npm install aurum-grid                  # or everything at once: grid, Enterprise, charts, dashboards, Gantt, AI
+# Advanced features (also free, MIT)
+npm install @aurum-grid/enterprise      # grouping, pivoting, Excel, server-side rows…
+npm install aurum-grid                  # or everything at once: grid, advanced features, charts, dashboards, Gantt, AI
 ```
 
 CDN: `https://cdn.jsdelivr.net/npm/aurum-grid/dist/aurum-grid.umd.js` (exposes `window.AurumGrid`) + `dist/aurum-grid.css`.
 
 ```ts
 import { createGrid } from '@aurum-grid/core';
-import { registerEnterprise } from '@aurum-grid/enterprise';   // Enterprise only; leave out for Community
+import { registerEnterprise } from '@aurum-grid/enterprise';   // advanced features; leave out for the core grid
 import '@aurum-grid/core/styles.css';
 import '@aurum-grid/enterprise/styles.css';
 
-registerEnterprise({ licenseKey: import.meta.env.VITE_AGRID_KEY }); // key optional during the trial
+registerEnterprise(); // grouping, pivoting, Excel, server-side rows… no key needed
 
 const api = createGrid(document.querySelector('#grid')!, {
   columnDefs: [
@@ -82,7 +95,6 @@ import { AurumGrid, reactCellRenderer } from '@aurum-grid/react';
 | --- | --- |
 | `aurum-grid` | Umbrella: everything above in one import, plus an ESM + CDN (UMD) bundle and combined CSS |
 | `@aurum-grid/core` | Grid engine, DOM renderer, row models (client, infinite), themes, API |
-| `@aurum-grid/license` | 30-day trial + Ed25519-signed annual keys |
 | `@aurum-grid/enterprise` | Pivot, range selection, Excel import/export, PDF print, advanced filter, side bar, context menu, saved views, streaming & server-side helpers |
 | `@aurum-grid/charts` | 19 SVG chart types, forecasts, trend lines, annotations, recommender, sparklines, ChartStudio toolbar, grid-integrated charts |
 | `@aurum-grid/react` / `@aurum-grid/angular` / `@aurum-grid/vue` / `@aurum-grid/vanilla` | Framework components (Angular 20–22 standalone component) and the `<aurum-grid>` web component |
@@ -105,7 +117,15 @@ pnpm build:preview  # single-file demo in apps/demo/dist-single/index.html
 Docs: [getting started](docs/getting-started.md) · [API](docs/api.md) · [editing & custom editors](docs/editing.md) · [theming](docs/theming.md) · [studio](docs/studio.md) · [regulatory controls](docs/compliance.md) · [AG Grid issue audit](docs/ag-grid-issue-audit.md) ·
 [enterprise](docs/enterprise.md) · [charts & dashboards](docs/charts-dashboards.md) · [AI](docs/ai.md) ·
 [Gantt](docs/gantt.md) · [accessibility](docs/accessibility.md) · [migration](docs/migration.md) · [MCP](docs/mcp.md) ·
-[licensing & selling](docs/licensing.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md) · [publishing](docs/publishing.md) · [architecture](docs/architecture.md) · [roadmap](docs/roadmap.md)
+[licensing](docs/licensing.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md) · [publishing](docs/publishing.md) · [architecture](docs/architecture.md) · [roadmap](docs/roadmap.md)
+
+## Contributing and sponsoring
+
+- **Bugs and ideas:** open an [issue](https://github.com/manasamanju28/aurum-enterprise-grid/issues). Pull requests for fixes, docs, examples and translations are welcome.
+- **Sponsors:** Aurum Grid is free and stays free. If your product depends on it, [sponsor it](https://aurum-grid-enterprise.netlify.app/#/sponsor): sponsors get their logo here, a say in the roadmap and faster answers.
+- **Spread the word:** a ⭐ on GitHub helps more than you'd think.
+
+Made by [A2 Labs](https://aurum-grid-enterprise.netlify.app).
 
 ---
 

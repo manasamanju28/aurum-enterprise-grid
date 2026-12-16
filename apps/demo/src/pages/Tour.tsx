@@ -25,10 +25,10 @@ export default function TourPage() {
           </>
         }
       >
-        Two short videos: the free Community edition, and what Enterprise adds.
+        See Aurum Grid in action: free and open source, every feature included.
       </PageHeader>
 
-      <div className="tabs" role="tablist" aria-label="Videos">
+      {VIDEOS.length > 1 && <div className="tabs" role="tablist" aria-label="Videos">
         {VIDEOS.map((v) => (
           <button key={v.id} id={`video-tab-${v.id}`} type="button" role="tab" aria-selected={v.id === video.id} aria-controls="video-panel"
             tabIndex={v.id === video.id ? 0 : -1} onClick={() => choose(v)} data-testid={`video-tab-${v.id}`}
@@ -42,9 +42,9 @@ export default function TourPage() {
             {v.title} · {fmtTime(v.duration)}
           </button>
         ))}
-      </div>
+      </div>}
 
-      <div id="video-panel" role="tabpanel" aria-labelledby={`video-tab-${video.id}`} className="stack">
+      <div id="video-panel" role={VIDEOS.length > 1 ? 'tabpanel' : undefined} aria-labelledby={VIDEOS.length > 1 ? `video-tab-${video.id}` : undefined} className="stack">
         <p className="hint">{video.summary}</p>
         <VideoPlayer key={video.id} video={video} startAt={startTimeFromHash()} />
 
@@ -57,7 +57,7 @@ export default function TourPage() {
               </li>
             ))}
           </ol>
-          <p className="hint-line">Recorded with version {video.recordedWith}. The soundtrack is music only; everything said on screen is listed above.</p>
+          <p className="hint-line">Recorded with version {video.recordedWith}. {video.audio === 'speech' ? 'The voiceover follows the chapters above.' : 'The soundtrack is music only; everything said on screen is listed above.'}</p>
         </Panel>
       </div>
     </div>

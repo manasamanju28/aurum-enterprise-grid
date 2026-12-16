@@ -73,9 +73,6 @@ importers:
       '@aurum-grid/gantt':
         specifier: workspace:*
         version: link:../../packages/gantt
-      '@aurum-grid/license':
-        specifier: workspace:*
-        version: link:../../packages/license
       '@aurum-grid/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -181,9 +178,6 @@ importers:
       '@aurum-grid/gantt':
         specifier: workspace:*
         version: link:../gantt
-      '@aurum-grid/license':
-        specifier: workspace:*
-        version: link:../license
     devDependencies:
       esbuild:
         specifier: ^0.28.2
@@ -200,9 +194,6 @@ importers:
       '@aurum-grid/core':
         specifier: workspace:*
         version: link:../core
-      '@aurum-grid/license':
-        specifier: workspace:*
-        version: link:../license
     devDependencies:
       harfbuzzjs:
         specifier: 1.6.4
@@ -216,8 +207,6 @@ importers:
       '@aurum-grid/enterprise':
         specifier: workspace:*
         version: link:../enterprise
-
-  packages/license: {}
 
   packages/mcp:
     dependencies:

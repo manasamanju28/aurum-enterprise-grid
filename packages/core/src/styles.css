@@ -365,14 +365,6 @@
 }
 @keyframes agr-spin { to { transform: rotate(360deg); } }
 
-.agr-watermark {
-  position: absolute; right: 16px; bottom: 44px; z-index: 9; pointer-events: none;
-  padding: 6px 12px; border-radius: 6px; font-size: 12px;
-  background: var(--agr-popup-bg); color: var(--agr-fg); border: 1px solid var(--agr-accent); box-shadow: var(--agr-shadow);
-}
-.agr-watermark[hidden] { display: none; }
-.agr-watermark-link { margin-left: 10px; color: var(--agr-accent); font-weight: 700; pointer-events: auto; }
-
 /* ---------- popups & menus ---------- */
 .agr-popup {
   position: fixed; z-index: 1001; min-width: 200px; max-width: 340px; max-height: min(72vh, 560px); overflow: auto;

@@ -68,7 +68,7 @@ function ReferenceTableView({ table }: { table: ReferenceTable }) {
                 ) : (
                   <>
                     <td className="doc-ref-name">
-                      <code>{r.name}</code>{isEnterprise(r) && <span className="edition-badge is-small" title="Needs Aurum Grid Enterprise">Ent</span>}
+                      <code>{r.name}</code>{isEnterprise(r) && <span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)">Ent</span>}
                       <div className="doc-ref-type">{r.type}</div>
                     </td>
                     <td className="doc-ref-doc">{r.doc ? inline(r.doc) : <span className="muted">—</span>}</td>
@@ -123,7 +123,7 @@ function DocNav({ current, query }: { current: DocPage; query: string }) {
             <p className="feature-group-label">{s}</p>
             {pages.map((d) => (
               <a key={d.slug} href={`#/docs?p=${d.slug}`} aria-current={d.slug === current.slug ? 'page' : undefined}>
-                {d.title}{d.edition === 'enterprise' && <span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span>}
+                {d.title}{d.edition === 'enterprise' && <span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span>}
               </a>
             ))}
           </div>
@@ -174,7 +174,7 @@ export default function DocsPage() {
           <p className="doc-crumb">{page.section}</p>
           <h2 id="doc-title" className="doc-title">{page.title}</h2>
           <p className="doc-summary">
-            {page.edition && <span className={`edition-badge ${page.edition === 'community' ? 'is-free' : ''}`}>{page.edition === 'community' ? 'Community · free' : 'Enterprise'}</span>}
+            {page.edition && <span className={`edition-badge ${page.edition === 'community' ? 'is-free' : ''}`}>{page.edition === 'community' ? '@aurum-grid/core' : '@aurum-grid/enterprise'}</span>}
             {inline(page.summary)}
           </p>
           {page.editionNote && <p className="hint">{page.editionNote}</p>}

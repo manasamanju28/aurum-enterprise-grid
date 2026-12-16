@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const fresh = async (page: Page, route: string) => {
-  await page.goto('/#/pricing');
+  await page.goto('/#/sponsor');
   await page.evaluate(() => localStorage.clear());
   await page.goto(route);
   await page.reload();
@@ -103,8 +103,12 @@ test('framework tabs include Angular, and the choice is remembered', async ({ pa
   await expect(page.getByTestId('fw-angular')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('pricing is $200 per developer per year', async ({ page }) => {
-  await page.goto('/#/pricing');
-  await expect(page.locator('.plan-price').filter({ hasText: 'per developer' })).toContainText('$200');
-  await expect(page.locator('footer')).toContainText('$200 per developer per year');
+test('nothing on the site asks for money: no prices, trial or Buy button', async ({ page }) => {
+  for (const route of ['/#/sponsor', '/#/get-started', '/#/docs?p=licence', '/#/trades']) {
+    await page.goto(route);
+    await expect(page.locator('h1').first()).toBeVisible();
+    const text = await page.locator('body').innerText();
+    expect(text).not.toMatch(/\$\s?\d|per developer|30-day|free trial|Buy now|licence needed/i);
+  }
+  await expect(page.locator('footer')).toContainText('MIT');
 });

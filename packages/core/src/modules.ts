@@ -14,7 +14,7 @@ const registered = new Map<string, GridModule>();
 const providers = new Map<string, unknown>();
 const warned = new Set<string>();
 
-/** Enterprise features, and the module that turns each one on. */
+/** Features in @aurum-grid/enterprise, and the module that turns each one on. */
 export const ENTERPRISE_FEATURES = {
   rowGrouping: { module: 'RowGrouping', label: 'Row grouping and aggregation' },
   treeData: { module: 'RowGrouping', label: 'Tree data' },
@@ -35,7 +35,7 @@ export function hasEnterpriseFeature(feature: EnterpriseFeature): boolean {
   if (registered.has(f.module)) return true;
   if (!warned.has(feature)) {
     warned.add(feature);
-    console.warn(`Aurum Grid: ${f.label} is an Enterprise feature. Install @aurum-grid/enterprise and call registerEnterprise() to use it (free 30-day trial). https://www.npmjs.com/package/@aurum-grid/enterprise`);
+    console.warn(`Aurum Grid: ${f.label} needs @aurum-grid/enterprise (free, MIT). Install it and call registerEnterprise() to use it. https://www.npmjs.com/package/@aurum-grid/enterprise`);
   }
   return false;
 }

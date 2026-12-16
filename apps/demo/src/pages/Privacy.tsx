@@ -2,22 +2,20 @@ import { PageHeader, Panel } from '../components';
 import { SITE } from '../site-config';
 
 /** Privacy notice (UK GDPR Articles 13 and 14). Keep it in step with what the site really does: analytics.ts,
- *  feedback.tsx, Pricing.tsx (contact form and Buy button), prefs.ts and ai-context.tsx. */
-const UPDATED = '28 November 2026';
+ *  feedback.tsx, Sponsor.tsx (contact form), prefs.ts and ai-context.tsx. */
+const UPDATED = '16 December 2026';
 
 const ROWS: Array<[string, string, string, string]> = [
   ['Visiting the site', 'Your IP address, browser type and the pages requested, in the hosting provider\'s server logs.', 'Legitimate interests: keeping the site running and secure.', 'Kept by Netlify for a short period under its own retention policy.'],
   ['Usage statistics, only if you accept', 'Page names, feature names and button ids, with a random id for this browser tab. Never what you type, search for or put in a grid. No cookies.', 'Your consent. Turned off automatically if your browser sends Global Privacy Control or Do Not Track.', 'Up to 13 months.'],
-  ['Contact and sales messages', 'Your name, work email, company, team size and message.', 'Legitimate interests: answering you. If you are asking to buy, steps before a contract.', 'Up to 2 years after our last message.'],
+  ['Contact messages', 'Your name, work email, company, team size and message.', 'Legitimate interests: answering you.', 'Up to 2 years after our last message.'],
   ['Feedback button', 'Your rating, topic and message, the page you were on, and your email only if you give it.', 'Legitimate interests: improving the product.', 'Up to 2 years.'],
-  ['Buying Enterprise', 'Stripe takes your card details on its own page; we never see them. We receive your name, email, billing address and what you bought, and email you a licence key.', 'Contract, and legal obligation for tax records.', '6 years after the purchase, as UK tax law requires.'],
 ];
 
 const PROCESSORS: Array<[string, string]> = [
   ['Netlify', 'Hosts this website.'],
-  ['Stripe', 'Takes payments on its own checkout page.'],
   ['Our form provider', 'Receives contact and feedback messages and passes them to us.'],
-  ['Google (Gmail)', 'Our email: replies, receipts and licence keys.'],
+  ['Google (Gmail)', 'Our email: replies to your messages.'],
 ];
 
 export default function PrivacyPage() {
@@ -58,7 +56,7 @@ export default function PrivacyPage() {
         </Panel>
         <Panel id="library" title="The Aurum Grid library">
           <p>
-            The npm packages you install send nothing to us. Licence keys are checked offline, and the grid makes no network requests
+            The npm packages you install send nothing to us, and the grid makes no network requests
             unless you set up an AI gateway or a sync address yourself. Data in your grids stays in your systems.
           </p>
         </Panel>

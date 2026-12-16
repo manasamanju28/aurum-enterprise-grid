@@ -1,7 +1,7 @@
 {
   "name": "@aurum-grid/demo",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,6 @@
     "@aurum-grid/dashboard": "workspace:*",
     "@aurum-grid/enterprise": "workspace:*",
     "@aurum-grid/gantt": "workspace:*",
-    "@aurum-grid/license": "workspace:*",
     "@aurum-grid/mcp": "workspace:*",
     "@aurum-grid/migrate": "workspace:*",
     "@aurum-grid/react": "workspace:*",

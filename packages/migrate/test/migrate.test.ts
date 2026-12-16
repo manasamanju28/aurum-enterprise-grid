@@ -20,7 +20,7 @@ describe('migrateSource', () => {
     expect(r.code).toContain('<AurumGrid rowData={rows} />');
     expect(r.code).toContain('gridApi.setColumnsVisible(["price"], false);');
     expect(r.warnings.map((w) => w.message).join(' ')).toMatch(/server-side/);
-    expect(r.warnings.map((w) => w.message).join(' ')).toMatch(/license key/);
+    expect(r.warnings.map((w) => w.message).join(' ')).toMatch(/no license key/);
   });
   it('turns new Grid() into createGrid() and fixes the import', () => {
     const r = migrateSource("import { Grid } from 'ag-grid-community';\nnew Grid(el, gridOptions);");
@@ -70,11 +70,11 @@ describe('Angular and the one-prompt migration', () => {
     }, 'pnpm');
     expect(prompt).toContain('pnpm remove ag-grid-react ag-grid-enterprise ag-grid-community');
     expect(prompt).toContain('pnpm add @aurum-grid/core @aurum-grid/react @aurum-grid/enterprise');
-    expect(prompt).toContain('registerEnterprise({ licenseKey');
+    expect(prompt).toContain('registerEnterprise();');
     expect(prompt).toContain('`src/Grid.tsx`\n  - line 12: Use @aurum-grid/charts createGridChart');
     expect(prompt).toContain('Run `pnpm build`, `pnpm test`');
     const community = buildMigrationPrompt({ ...reportFromPackageJson({ dependencies: { 'ag-grid-community': '^33' } }), wrote: false, files: [] });
-    expect(community).toContain('MIT-licensed Aurum Grid Community is enough');
+    expect(community).toContain('@aurum-grid/core is enough');
     expect(community).not.toContain('registerEnterprise');
   });
 });

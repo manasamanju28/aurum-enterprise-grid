@@ -1,6 +1,6 @@
 # Publishing to GitHub and npm
 
-For the full 0.6 release checklist (both editions, Stripe, website, onboarding) see [deploy.md](deploy.md).
+For the website and release checklist see [deploy.md](deploy.md).
 All packages are public on npm: Community packages are MIT, Enterprise packages carry the Enterprise licence.
 
 ## 1. Push to GitHub

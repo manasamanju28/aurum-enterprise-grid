@@ -3,7 +3,7 @@ import { registerEnterprise } from '@aurum-grid/enterprise';
 import { parseGridCommand, applyGridActions } from '@aurum-grid/ai';
 import { makeTrades, DESKS, REGIONS } from './data.js';
 
-registerEnterprise(); // set filters and row grouping are Enterprise features
+registerEnterprise(); // set filters and row grouping are in @aurum-grid/enterprise
 
 // "Ask the grid": type what you want to see, in plain English.
 // This runs entirely in the browser with Aurum Grid's built-in rules — no AI account, no data leaves the page.

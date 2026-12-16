@@ -43,25 +43,16 @@ test('governance: PII masked for analysts, revealed for compliance; audited edit
   await expect(page.locator('.gov-banner')).toContainText(/[1-9]\d* changed cells/);
 });
 
-test('pricing: buy flow and contact form validation', async ({ page }) => {
-  await page.addInitScript(() => {
-    (window as unknown as { __opened: string[] }).__opened = [];
-    window.open = ((url?: string | URL) => { (window as unknown as { __opened: string[] }).__opened.push(String(url)); return null; }) as typeof window.open;
-  });
-  await page.goto('/#/license'); // old links still work
-  await expect(page.locator('h1')).toHaveText('Pricing');
-  await page.getByTestId('dev-count').fill('12');
-  await expect(page.locator('.plan-total')).toContainText('$2,400'); // 12 × $200
-  await expect(page.getByTestId('buy-now')).toHaveText(/Buy now/);
-  await page.getByTestId('buy-now').click();
-  // Buy now opens the live Stripe payment link in a new tab
-  const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
-  expect(opened).toEqual(['https://buy.stripe.com/4gMbJ0gUTbFT5l2a7ffbq00']);
-  await page.getByTestId('contact-sales').click();
-  await expect(page.getByTestId('contact-topic')).toHaveValue('enterprise');
+test('sponsor page: old pricing links land here, sponsor button opens the contact form, which validates', async ({ page }) => {
+  for (const old of ['/#/license', '/#/pricing']) {
+    await page.goto(old); // old links still work
+    await expect(page.locator('h1')).toHaveText('Free and open source');
+  }
+  await expect(page.getByTestId('star-cta')).toHaveAttribute('href', 'https://github.com/manasamanju28/aurum-enterprise-grid');
+  await page.getByTestId('sponsor-cta').click();
+  await expect(page.getByTestId('contact-topic')).toHaveValue('sponsor');
   const form = page.getByRole('form', { name: 'Contact us' });
-  await expect(form.getByLabel('Message')).toHaveValue(/volume pricing/);
-  // contact email is configured: the form is live and validates before sending
+  await expect(form.getByLabel('Message')).toHaveValue(/sponsor/);
   const send = form.getByRole('button', { name: /Send message/ });
   await expect(send).toBeEnabled();
   await send.click();

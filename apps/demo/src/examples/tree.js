@@ -1,7 +1,7 @@
 import { createGrid } from '@aurum-grid/core';
 import { registerEnterprise } from '@aurum-grid/enterprise';
 
-registerEnterprise(); // tree data is an Enterprise feature
+registerEnterprise(); // tree data needs @aurum-grid/enterprise
 
 // Tree data: each row carries its path; folders are created automatically.
 export default function example(container, { theme }) {

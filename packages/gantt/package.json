@@ -1,8 +1,8 @@
 {
   "name": "@aurum-grid/gantt",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Aurum Grid Gantt: scheduling engine and timeline view built on Aurum Grid.",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

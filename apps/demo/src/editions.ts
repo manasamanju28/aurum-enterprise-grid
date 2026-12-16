@@ -1,4 +1,4 @@
-/** Which features are in Aurum Grid Community (free, MIT) and Enterprise. Mirrors docs/editions.md. */
+/** Which features are in @aurum-grid/core and which need @aurum-grid/enterprise (both free, MIT). Mirrors docs/editions.md. */
 export type Edition = 'community' | 'enterprise';
 
 export const EDITION_ROWS: Array<{ feature: string; edition: Edition }> = [
@@ -25,10 +25,9 @@ export const EDITION_ROWS: Array<{ feature: string; edition: Edition }> = [
   { feature: 'Saved and shareable views, bulk update', edition: 'enterprise' },
   { feature: 'Governance: audit trail, four-eyes approvals, export policy, change tracking', edition: 'enterprise' },
   { feature: 'Charts, dashboards, Gantt, AI Copilot, AI Studio and MCP server', edition: 'enterprise' },
-  { feature: 'Email support and a licence key', edition: 'enterprise' },
 ];
 
-/** Feature-catalog entries that need Enterprise (shown with a badge on the Features page). */
+/** Feature-catalog entries that need @aurum-grid/enterprise (shown with a badge on the Features page). */
 export const ENTERPRISE_EXAMPLES = new Set([
   'ai-commands', 'ai-agent', 'mcp', 'import', 'tree', 'grouping', 'pivot', 'charts', 'views', 'master',
   'ss-tree', 'ss-pivot', 'viewport', 'fill', 'selection', 'group-totals', 'explain', 'compare', 'smart-data',

@@ -1,6 +1,6 @@
-# MIT License — Aurum Grid Community
+MIT License
 
-Copyright (c) 2026 the Aurum Grid authors
+Copyright (c) 2026 A2 Labs and the Aurum Grid contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation
@@ -14,10 +14,3 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
----
-
-Aurum Grid Enterprise features (row grouping and aggregation, tree data, master/detail, pivoting, the server-side
-row model, set filter, Excel export, range selection, side bar, charts, Gantt, AI and governance) are not part of
-this package. They are in `@aurum-grid/enterprise` and the other Enterprise packages, under the Aurum Grid
-Enterprise licence.

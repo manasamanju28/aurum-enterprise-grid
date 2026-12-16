@@ -1,28 +1,23 @@
 import { test, expect } from '@playwright/test';
 
-test('pricing shows a free Community edition and a paid Enterprise edition, with a comparison', async ({ page }) => {
-  await page.goto('/#/pricing');
-  await expect(page.getByRole('heading', { name: 'Community', exact: true })).toBeVisible();
-  await expect(page.locator('.plan', { has: page.locator('#plan-community') }).locator('.plan-price')).toContainText('Free');
-  await expect(page.locator('.plan').filter({ hasText: 'Most popular' }).locator('h2')).toHaveText('Enterprise');
+test('sponsor page: every package free, with a package comparison', async ({ page }) => {
+  await page.goto('/#/sponsor');
+  await expect(page.locator('h1')).toHaveText('Free and open source');
+  await expect(page.getByRole('heading', { name: 'Sponsor', exact: true })).toBeVisible();
   const table = page.getByTestId('editions-table');
   await expect(table.getByRole('row', { name: /Row grouping/ }).getByLabel('Not included')).toHaveCount(1);
   await expect(table.getByRole('row', { name: /Sorting, text/ }).getByLabel('Included')).toHaveCount(2);
-  await page.getByTestId('plan-community-cta').click();
-  await expect(page.locator('h1')).toHaveText('Get started');
+  await expect(page.locator('.plan-price')).toHaveCount(0);
 });
 
-test('get started: Community and Enterprise onboarding tracks', async ({ page }) => {
+test('get started: one free path from install to advanced features', async ({ page }) => {
   await page.goto('/#/get-started');
-  await expect(page.getByTestId('track-community')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('community-steps')).toContainText('npm install @aurum-grid/core');
-  await expect(page.getByTestId('community-steps')).not.toContainText('registerEnterprise');
-  await page.getByTestId('track-enterprise').click();
-  await expect(page).toHaveURL(/#\/get-started\?track=enterprise$/);
-  const steps = page.getByTestId('enterprise-steps');
+  const steps = page.getByTestId('get-started-steps');
+  await expect(steps.locator(':scope > li')).toHaveCount(4);
+  await expect(steps).toContainText('npm install @aurum-grid/core');
   await expect(steps).toContainText('npm install @aurum-grid/enterprise');
-  await expect(steps).toContainText('registerEnterprise({ licenseKey');
-  await expect(steps.locator('li')).toHaveCount(5);
+  await expect(steps).toContainText('registerEnterprise();');
+  await expect(steps).not.toContainText('licenseKey');
 });
 
 test('feature catalog marks Enterprise examples', async ({ page }) => {
@@ -32,15 +27,15 @@ test('feature catalog marks Enterprise examples', async ({ page }) => {
   await expect(nav.getByRole('button', { name: 'Filtering', exact: true })).toBeVisible();
 });
 
-test('the website can run as Community only (?edition=community)', async ({ page }) => {
+test('the website can run with the core package only (?edition=community)', async ({ page }) => {
   const warnings: string[] = [];
   page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
   await page.goto('/?edition=community#/big-data');
-  await expect(page.getByTestId('community-preview')).toHaveText('Community edition · free');
+  await expect(page.getByTestId('community-preview')).toHaveText('Core package only');
   await expect(page.getByTestId('bd-needs-enterprise')).toBeVisible();
-  await expect.poll(() => warnings.some((w) => w.includes('server-side row model is an Enterprise feature'))).toBe(true);
+  await expect.poll(() => warnings.some((w) => w.includes('server-side row model needs @aurum-grid/enterprise'))).toBe(true);
   await expect(page.locator('.agr-watermark:visible')).toHaveCount(0);
-  // Without the flag, Enterprise is back.
+  // Without the flag, the advanced features are back.
   await page.goto('/#/big-data');
   await expect(page.getByTestId('bd-needs-enterprise')).toHaveCount(0);
   await expect(page.locator('.agr-row').filter({ hasText: 'EMEA' }).first()).toBeVisible({ timeout: 15_000 });

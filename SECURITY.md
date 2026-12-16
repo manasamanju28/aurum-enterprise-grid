@@ -41,7 +41,7 @@ for confirmed high-severity issues within 14 days. Supported versions: the lates
 - Changes proposed by an AI agent require explicit approval and can be undone.
 
 **Licensing**
-- Licence keys are Ed25519-signed and verified offline with WebCrypto; no phone-home.
+- No licence keys and no phone-home: the packages make no network calls unless you configure one.
 - An expired or invalid licence shows a watermark and console notice. It never breaks your application.
 
 **Supply chain**

@@ -31,7 +31,7 @@ for (const f of files) {
 const mcp = 'packages/mcp/src/index.ts';
 writeFileSync(mcp, readFileSync(mcp, 'utf8').replace(/(serverInfo: \{ name: 'aurum-grid-mcp', version: ')[^']+(')/, `$1${version}$2`));
 const main = 'apps/demo/src/main.tsx';
-if (existsSync(main)) writeFileSync(main, readFileSync(main, 'utf8').replace(/(Aurum Grid Enterprise Data Grid · v)[\d.]+(-[0-9A-Za-z.-]+)?/, `$1${version}`));
+if (existsSync(main)) writeFileSync(main, readFileSync(main, 'utf8').replace(/(Aurum Grid · free and open source · v)[\d.]+(-[0-9A-Za-z.-]+)?/, `$1${version}`));
 const log = join(root, 'CHANGELOG.md');
 const changelog = existsSync(log) ? readFileSync(log, 'utf8') : '# Changelog\n';
 if (!changelog.includes(`## ${version}`)) {

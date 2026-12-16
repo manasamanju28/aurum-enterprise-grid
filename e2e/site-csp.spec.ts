@@ -24,7 +24,7 @@ test('website pages load under the production CSP without violations', async ({ 
     (window as unknown as { __v: string[] }).__v = [];
     document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { __v: string[] }).__v.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`));
   });
-  for (const r of ['trades', 'dashboard', 'people', 'import', 'ai', 'studio', 'governance', 'features', 'gantt', 'themes', 'insights', 'tour', 'pricing', 'security', 'privacy']) {
+  for (const r of ['trades', 'dashboard', 'people', 'import', 'ai', 'studio', 'governance', 'features', 'gantt', 'themes', 'insights', 'tour', 'sponsor', 'security', 'privacy']) {
     await page.goto(`https://aurum.test/#/${r}`);
     await expect(page.locator('h1')).toBeVisible();
     await page.waitForTimeout(300);

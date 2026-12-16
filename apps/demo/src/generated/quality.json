@@ -431,11 +431,11 @@
   }
  },
  "tests": {
-  "file": "docs/evidence/tests-2026-11-21.json",
-  "date": "2026-11-21",
+  "file": "docs/evidence/tests-2026-12-16.json",
+  "date": "2026-12-16",
   "data": {
-   "unit": 1174,
-   "e2e": 168,
+   "unit": 1131,
+   "e2e": 173,
    "visual": 24,
    "browsersRun": [
     "Chromium (desktop and phone sizes)"

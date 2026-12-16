@@ -68,7 +68,7 @@ const WARN_PATTERNS: Array<[RegExp, string]> = [
   [/\benableCharts\b|\bcreateRangeChart\b/, 'Use @aurum-grid/charts createGridChart(grid, el, {...}) for integrated charts.'],
   [/\bthemeQuartz\b|\bthemeAlpine\b|\bthemeBalham\b/, "themeQuartz / themeAlpine / themeBalham are exported by @aurum-grid/core as our nearest built-in looks (not pixel copies); .withParams() takes AG Grid's common parameter names (accentColor, backgroundColor, headerBackgroundColor, spacing…). Check the result and adjust."],
   [/\blocaleText\b|\bgetLocaleText\b/, 'localeText / getLocaleText work, but the keys are Aurum Grid\'s own (see LOCALE_EN in @aurum-grid/core); AG Grid locale objects need their keys mapped. German, French and Spanish packs are included (LOCALE_DE, LOCALE_FR, LOCALE_ES).'],
-  [/\bLicenseManager\.setLicenseKey\b/, 'Aurum Grid also uses LicenseManager.setLicenseKey (from @aurum-grid/enterprise) — replace the key with your Aurum Grid license key, and call registerEnterprise() once so Enterprise features (grouping, pivoting, server-side rows…) switch on.'],
+  [/\bLicenseManager\.setLicenseKey\b/, 'Aurum Grid needs no license key: every feature is free (MIT). Remove LicenseManager.setLicenseKey and call registerEnterprise() once so the advanced features (grouping, pivoting, server-side rows…) switch on.'],
 ];
 
 export function migrateSource(code: string): MigrationResult {

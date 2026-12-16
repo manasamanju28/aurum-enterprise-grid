@@ -5,7 +5,7 @@ test('footer Privacy link opens the privacy notice with contact, data table and 
   await page.getByTestId('footer-privacy').click();
   await expect(page).toHaveURL(/#\/privacy$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
-  await expect(page.getByTestId('privacy-table').locator('tbody tr')).toHaveCount(5);
+  await expect(page.getByTestId('privacy-table').locator('tbody tr')).toHaveCount(4);
   await expect(page.locator('#who a[href^="mailto:"]')).toHaveAttribute('href', /^mailto:.+@.+/);
   await expect(page.getByRole('link', { name: 'ico.org.uk' })).toHaveAttribute('href', 'https://ico.org.uk/make-a-complaint/');
   // the page fits a phone without sideways scrolling of the page itself
@@ -19,7 +19,7 @@ test('the website sends no request to Google Fonts or any other font host; its o
     const u = new URL(r.url());
     if (u.hostname !== 'localhost' && u.protocol.startsWith('http')) thirdParty.push(u.hostname);
   });
-  for (const r of ['trades', 'pricing', 'privacy', 'security']) {
+  for (const r of ['trades', 'sponsor', 'privacy', 'security']) {
     await page.goto(`/#/${r}`);
     await expect(page.locator('h1')).toBeVisible();
   }

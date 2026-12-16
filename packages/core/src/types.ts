@@ -1698,6 +1698,7 @@ export interface GridOptions<T = any> extends GridEventCallbacks<T> {
   unmaskedColumns?: string[];
   /** 'autoHeight': as tall as its rows; 'print': every row and column drawn, no scrolling (for printing). */
   domLayout?: 'normal' | 'autoHeight' | 'print';
+  /** @deprecated Ignored: every feature is free (MIT). Kept so 0.8 apps still compile. */
   licenseKey?: string;
 
   // Event callbacks (AG Grid style)

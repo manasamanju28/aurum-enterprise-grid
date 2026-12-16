@@ -2,8 +2,8 @@
  * Business settings for the website. Set them as environment variables in your host
  * (Netlify: Site configuration → Environment variables) and redeploy — no code changes needed.
  *
- *   VITE_CHECKOUT_URL     Stripe Payment Link (or Lemon Squeezy / Paddle checkout), https only
- *   VITE_SALES_EMAIL      Where "Contact sales" emails go when no form endpoint is set
+ *   VITE_SPONSOR_URL      Where "Become a sponsor" goes (e.g. GitHub Sponsors); without it the button opens the contact form
+ *   VITE_SALES_EMAIL      Where contact-form emails go when no form endpoint is set
  *   VITE_CONTACT_ENDPOINT Form backend that accepts a JSON POST (e.g. Formspree), https only
  *   VITE_SECURITY_EMAIL   Address for vulnerability reports (shown on the Security page)
  */
@@ -26,11 +26,8 @@ const safeEmail = (v: string | undefined) => (v && isEmail(v) ? v.trim() : null)
 
 export const SITE = {
   product: 'Aurum Grid',
-  pricePerDeveloper: 200,
-  currency: 'USD',
-  trialDays: 30,
-  /** Live Stripe Payment Link ($200/developer/year, quantity = developers). Env var overrides. */
-  checkoutUrl: safeHttpsUrl(env.VITE_CHECKOUT_URL) ?? 'https://buy.stripe.com/4gMbJ0gUTbFT5l2a7ffbq00',
+  githubUrl: 'https://github.com/manasamanju28/aurum-enterprise-grid',
+  sponsorUrl: safeHttpsUrl(env.VITE_SPONSOR_URL),
   contactEndpoint: safeHttpsUrl(env.VITE_CONTACT_ENDPOINT),
   salesEmail: safeEmail(env.VITE_SALES_EMAIL) ?? 'manasaneelavar@gmail.com',
   securityEmail: safeEmail(env.VITE_SECURITY_EMAIL) ?? 'manasaneelavar@gmail.com',

@@ -356,7 +356,6 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
   private pinnedNodeCache = new Map<string, RowNode<T>>();
   private tooltipEl: HTMLElement | null = null;
   private tooltipTimer: ReturnType<typeof setTimeout> | null = null;
-  private eWatermark: HTMLElement;
   readonly popups: PopupManager;
   readonly rowDrag: RowDragController<T>;
 
@@ -406,10 +405,9 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.eMain = h('div', { class: 'agr-main' }, [center, this.eSideHost]);
     this.eStatus = h('div', { class: 'agr-status-bar', role: 'status', 'aria-live': 'off' });
     this.ePaging = h('div', { class: 'agr-paging', role: 'navigation', 'aria-label': this.t('pagination', 'Pagination') });
-    this.eWatermark = h('div', { class: 'agr-watermark', hidden: true, 'aria-hidden': 'true' });
     this.eToolbar = h('div', { class: 'agr-toolbar', role: 'toolbar', hidden: true, 'aria-label': this.t('toolbar', 'Toolbar') });
     this.eRoot = h('div', { class: 'agr-root', 'data-grid-id': this.gridId }, [
-      this.eToolbar, this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eWatermark, this.eLive,
+      this.eToolbar, this.eGroupPanel, this.eToolHost, this.eMain, this.eStatus, this.ePaging, this.eLive,
     ]);
     if (prefersReducedMotion()) this.eRoot.classList.add('agr-reduced-motion');
     this.applyRtl();
@@ -423,8 +421,6 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
     this.initialColumnState = this.getColumnState();
     this.setupRowModel();
     this.wireDom();
-    // Enterprise: a licence key passed as a grid option goes to the licence manager.
-    if (this.options.licenseKey) ModuleRegistry.getProvider<(key: string | null | undefined) => void>('setLicenseKey')?.(this.options.licenseKey);
 
     for (const m of ModuleRegistry.getRegistered()) {
       try {
@@ -604,7 +600,6 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       else if (this.eFindBar) this.eFindBar.hidden = true;
     }
     if ('loading' in patch) this.renderOverlay();
-    if ('licenseKey' in patch) ModuleRegistry.getProvider<(key: string | null | undefined) => void>('setLicenseKey')?.(patch.licenseKey);
     if ('ariaLabel' in patch) this.eViewport.setAttribute('aria-label', patch.ariaLabel ?? this.t('dataGrid', 'Data grid'));
     if (('localeText' in patch || 'getLocaleText' in patch)) {
       // built-in text in the new language: toolbars, the find bar and the auto group column
@@ -11256,17 +11251,6 @@ export class Grid<T = any> implements GridApi<T>, RowNodeOwner<T>, ColumnOwner<T
       }
     }
     this.ePaging.replaceChildren(...parts);
-  }
-
-  /**
-   * Show or clear the notice drawn over the grid. Community grids never show one; the Enterprise
-   * licence module uses it during an expired trial or with an invalid key.
-   */
-  setWatermark(content: Array<Node | string> | null): void {
-    const show = !!content?.length;
-    this.eWatermark.hidden = !show;
-    this.eRoot.classList.toggle('agr-unlicensed', show);
-    this.eWatermark.replaceChildren(...(content ?? []));
   }
 
   /* ======================================================================

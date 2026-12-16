@@ -8,7 +8,6 @@
     "types": ["vite/client"],
     "paths": {
       "@aurum-grid/core": ["../../packages/core/src/index.ts"],
-      "@aurum-grid/license": ["../../packages/license/src/index.ts"],
       "@aurum-grid/enterprise": ["../../packages/enterprise/src/index.ts"],
       "@aurum-grid/charts": ["../../packages/charts/src/index.ts"],
       "@aurum-grid/react": ["../../packages/react/src/index.tsx"],

@@ -1,5 +1,5 @@
 import { createGrid, h, downloadText, ModuleRegistry, type Grid, type RowNode, type ThemeTokens } from '@aurum-grid/core';
-import { RowGroupingModule, LicenseModule } from '@aurum-grid/enterprise';
+import { RowGroupingModule } from '@aurum-grid/enterprise';
 import {
   type GanttTask, addDays, diffDays, duration, toTime, toIso, autoSchedule, moveTask, resizeTask, pathOf, criticalPath,
   validateTasks, tasksToCsv,
@@ -94,8 +94,8 @@ export function createGantt(container: HTMLElement, opts: GanttOptions): GanttAp
     if (moved.length) grid.announce(`${moved.length} dependent task${moved.length === 1 ? '' : 's'} rescheduled`);
   };
 
-  // The task list is tree data (an Enterprise row feature), and Gantt is licensed with Enterprise.
-  for (const m of [LicenseModule, RowGroupingModule]) if (!ModuleRegistry.isRegistered(m.name)) ModuleRegistry.register(m);
+  // The task list is tree data, which needs the row grouping module.
+  if (!ModuleRegistry.isRegistered(RowGroupingModule.name)) ModuleRegistry.register(RowGroupingModule);
   const grid = createGrid<GanttTask>(gridHost, {
     theme: opts.theme,
     treeData: true,

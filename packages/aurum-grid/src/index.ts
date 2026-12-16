@@ -4,7 +4,7 @@
  *   import { createGrid, registerEnterprise } from 'aurum-grid';
  *   import 'aurum-grid/styles.css';
  *
- * Enterprise features are registered automatically when you import this entry point.
+ * The advanced features (@aurum-grid/enterprise) are registered automatically when you import this entry point.
  */
 import { registerEnterprise } from '@aurum-grid/enterprise';
 

@@ -319,7 +319,7 @@ function FilteringExample() {
     <Example title="Filtering" controls={
       <>
         {typeof api?.showAdvancedFilterBuilder === 'function' && (
-          <Btn onClick={(e) => api.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+          <Btn onClick={(e) => api.showAdvancedFilterBuilder(e.currentTarget)}>Advanced filter<span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
         )}
         <Btn onClick={() => { api?.setFilterModel(null); api?.setAdvancedFilterModel?.(null); }}>Clear all</Btn>
       </>
@@ -387,11 +387,11 @@ function ExportExample() {
         <Select label="Preview:" value={fmt} onChange={(e) => setFmt(e.target.value as 'csv')} options={[{ value: 'csv', label: 'CSV' }, { value: 'json', label: 'JSON' }, { value: 'xml', label: 'XML' }]} />
         <Btn onClick={() => api?.exportDataAsCsv({ fileName: 'trades.csv' })}>Download CSV</Btn>
         {typeof api?.exportDataAsExcel === 'function' && (
-          <Btn onClick={() => api.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+          <Btn onClick={() => api.exportDataAsExcel({ fileName: 'trades.xlsx' })}>Download Excel<span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
         )}
         <Btn className="print-btn" onClick={() => api?.exportDataAsPdf({ documentTitle: 'Trades', fileName: 'trades.pdf' })}>Download PDF</Btn>
         {typeof api?.exportDataAsPdf === 'function' && (
-          <Btn onClick={() => void exportWorldPdf(api)}>PDF in any language, with a logo<span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
+          <Btn onClick={() => void exportWorldPdf(api)}>PDF in any language, with a logo<span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span></Btn>
         )}
       </>
     } note="Exports follow the grid's current filters, sort and visible columns. CSV cells that begin with = + − @ are escaped against formula injection.">
@@ -765,7 +765,7 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
     >
       <div className="guide">
         <p className="guide-summary">
-          <span className={`edition-badge${g.edition === 'community' ? ' is-free' : ''}`}>{g.edition === 'community' ? 'Free · Community' : 'Enterprise'}</span>
+          <span className={`edition-badge${g.edition === 'community' ? ' is-free' : ''}`}>{g.edition === 'community' ? '@aurum-grid/core' : '@aurum-grid/enterprise'}</span>
           <span>{g.summary}</span>
         </p>
         {g.editionNote && <p className="hint guide-note">{g.editionNote}</p>}
@@ -799,10 +799,10 @@ function FeatureGuidePanel({ id, label, onShowCode }: { id: string; label: strin
   );
 }
 
-const INSTALL = `# Community (free, MIT)
+const INSTALL = `# The grid (free, MIT)
 npm install @aurum-grid/core
 
-# Enterprise (30-day trial): add the Enterprise packages you use
+# Advanced features (also free, MIT): add the packages you use
 npm install @aurum-grid/enterprise @aurum-grid/charts
 # or everything at once
 npm install aurum-grid`;
@@ -842,7 +842,7 @@ export default function FeaturesPage() {
   };
   return (
     <div className="stack">
-      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app. Examples marked <span className="edition-badge is-small">Ent</span> need <a href="#/get-started?track=enterprise">Aurum Grid Enterprise</a>; the rest are free in Community.</PageHeader>
+      <PageHeader title="Feature catalog">Runnable examples. Switch to <strong>Code</strong> to read, edit and run the same feature in plain JavaScript, then copy it into your app. Examples marked <span className="edition-badge is-small">Ent</span> need <a href="#/get-started"><code>@aurum-grid/enterprise</code></a>; the rest run on <code>@aurum-grid/core</code>. Both are free (MIT).</PageHeader>
       <div className="cols-side-main">
         <nav className="feature-nav" aria-label="Features">
           {GROUPS.map((g) => (
@@ -850,7 +850,7 @@ export default function FeaturesPage() {
               <p className="feature-group-label">{g}</p>
               {FEATURES.filter((f) => f.group === g).map((f) => (
                 <button key={f.id} type="button" aria-current={f.id === active} onClick={() => go(f.id, tab)}>
-                  {f.label}{ENTERPRISE_EXAMPLES.has(f.id) && <span className="edition-badge is-small" title="Needs Aurum Grid Enterprise"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span>}
+                  {f.label}{ENTERPRISE_EXAMPLES.has(f.id) && <span className="edition-badge is-small" title="Needs @aurum-grid/enterprise (free, MIT)"><span aria-hidden="true">Ent</span><span className="vh"> (Enterprise)</span></span>}
                 </button>
               ))}
             </div>

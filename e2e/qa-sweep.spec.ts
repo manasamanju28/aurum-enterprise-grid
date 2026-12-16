@@ -4,7 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 
-const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'tour', 'get-started', 'pricing', 'security', 'features', 'docs', 'accessibility', 'gantt', 'themes', 'insights'];
+const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'tour', 'get-started', 'sponsor', 'security', 'features', 'docs', 'accessibility', 'gantt', 'themes', 'insights'];
 
 test('every page fits a phone screen without sideways scrolling and without errors', async ({ page }) => {
   test.setTimeout(180_000);

@@ -25,16 +25,16 @@ export interface FeatureGuide {
 
 const INSTALL_CORE: GuideStep = {
   title: 'Install',
-  body: 'Add the free Community package. It has no dependencies.',
+  body: 'Add the core package (free, MIT). It has no dependencies.',
   code: 'npm install @aurum-grid/core',
 };
 const INSTALL_ENT: GuideStep = {
-  title: 'Install and register Enterprise',
-  body: 'Add the Enterprise package and call registerEnterprise() once, before you create grids. Without a licence key it runs as a 30-day trial.',
+  title: 'Install and register the advanced features',
+  body: 'Add @aurum-grid/enterprise (free, MIT) and call registerEnterprise() once, before you create grids.',
   code: `npm install @aurum-grid/core @aurum-grid/enterprise
 
 import { registerEnterprise } from '@aurum-grid/enterprise';
-registerEnterprise({ licenseKey: import.meta.env.VITE_AURUM_LICENSE });`,
+registerEnterprise();`,
 };
 const CREATE = (options: string): GuideStep => ({
   title: 'Create the grid',
@@ -513,7 +513,7 @@ grid.onRowHeightChanged();`,
   components: {
     summary: 'Use your own header, filter, floating filter, tooltip, overlay, status-bar and tool-panel components. They are classes with init / getGui / destroy (or functions), so any framework can supply them.',
     edition: 'community',
-    editionNote: 'Custom side-bar tool panels need Enterprise (the side bar is an Enterprise feature).',
+    editionNote: 'Custom side-bar tool panels need @aurum-grid/enterprise (the side bar is in that package).',
     steps: [
       INSTALL_CORE,
       {

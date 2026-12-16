@@ -1,6 +1,6 @@
 /**
  * Every Features example is also the code developers copy. Each one must run on its own, in a fresh
- * page where nothing has been registered yet: no errors, and no "is an Enterprise feature" warning
+ * page where nothing has been registered yet: no errors, and no "needs @aurum-grid/enterprise" warning
  * (an Enterprise example has to call registerEnterprise() itself).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -28,7 +28,7 @@ describe('Features examples run on their own', () => {
       const mod = await import(`../src/examples/${id}.js`);
       const cleanup = await mod.default(host, { theme: 'ivory', log: (m: string) => logs.push(m) });
       await new Promise((r) => setTimeout(r, 50));
-      const enterpriseWarnings = warn.mock.calls.map((c) => String(c[0])).filter((m) => /is an Enterprise feature/.test(m));
+      const enterpriseWarnings = warn.mock.calls.map((c) => String(c[0])).filter((m) => /needs @aurum-grid\/enterprise/.test(m));
       expect(enterpriseWarnings).toEqual([]);
       expect(error.mock.calls.map((c) => String(c[0]))).toEqual([]);
       expect(host.childElementCount).toBeGreaterThan(0);

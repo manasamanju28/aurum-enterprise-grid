@@ -1,6 +1,6 @@
 {
   "name": "@aurum-grid/vue",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Aurum Grid Vue 3 adapter.",
   "license": "MIT",
   "type": "module",

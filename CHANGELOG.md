@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 — 2026-12-16
+
+Aurum Grid is now **free and open source**. Every package — including `@aurum-grid/enterprise`, charts,
+dashboards, Gantt, AI and the MCP server — is released under the MIT licence.
+
+### Changed
+- All packages are MIT licensed. No licence key, no trial, no watermark.
+- `registerEnterprise()` simply registers the advanced modules. A `licenseKey` passed to it, or to the grid
+  options, is ignored, so 0.8 apps keep working.
+- The website's Pricing page is replaced by a Sponsor page (star, sponsor, contribute).
+
+### Removed
+- `@aurum-grid/license`, `LicenseManager`, `LicenseModule`, `TRIAL_DAYS`, `needsWatermark` and the grid's
+  `setWatermark()` method. If you imported `LicenseManager`, delete those lines.
+- The `license:keygen` and `license:issue` scripts.
+
 ## 0.8.1 — 2026-12-06
 
 ### Added

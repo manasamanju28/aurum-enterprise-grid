@@ -8,35 +8,15 @@
 
 | Variable | Example | What it does |
 |---|---|---|
-| `VITE_CHECKOUT_URL` | `https://buy.stripe.com/abc123` | "Buy now" button and the watermark's "Buy a licence" link |
+| `VITE_SPONSOR_URL` | `https://github.com/sponsors/you` | Where "Become a sponsor" goes; without it the button opens the contact form |
 | `VITE_CONTACT_ENDPOINT` | `https://formspree.io/f/xyzabcd` | Contact form submissions (JSON POST) |
-| `VITE_SALES_EMAIL` | `sales@yourdomain.com` | Fallback for the contact form (opens the visitor's email app) |
+| `VITE_SALES_EMAIL` | `contact@yourdomain.com` | Fallback for the contact form (opens the visitor's email app) |
 | `VITE_SECURITY_EMAIL` | `security@yourdomain.com` | Shown on the Security page for vulnerability reports |
 | `VITE_FEEDBACK_ENDPOINT` | `https://formspree.io/f/feedback1` | Where the Feedback button sends messages (defaults to the contact endpoint) |
 | `VITE_ANALYTICS_ENDPOINT` | `https://your-api.example.com/events` | Usage analytics, sent only after the visitor clicks "Allow analytics" |
 
 4. **Deploys → Trigger deploy** so the settings take effect.
 5. **Domain management → Add a domain** to use your own domain (HTTPS is automatic).
-
-## Taking payments (Stripe Payment Link)
-
-1. Stripe dashboard → **Product catalogue → Add product**: "Aurum Grid Developer licence", $200, recurring yearly.
-2. **Create payment link**, tick **"Let customers adjust quantity"** (one per developer).
-3. Under **After payment**, choose a confirmation message telling the customer their key arrives by email.
-4. Copy the link into `VITE_CHECKOUT_URL`.
-5. When a payment arrives, issue a key on **your** computer and email it to the customer:
-   `node scripts/license-issue.mjs "Customer Ltd" 1 5`   (licensee, years, seats)
-
-## Your licence signing key (do this once, before selling)
-
-Licence keys are signed with a private key that only you hold; the library contains the matching public key.
-
-1. In the project folder run `node scripts/license-keygen.mjs --force`.
-   It creates `keys/license-signing.private.pem` (git-ignored — never commit it) and writes the new
-   public key into `packages/license/src/public-key.ts`.
-2. **Back up the private key** somewhere safe (a password manager or an encrypted drive). If you lose it you
-   cannot issue renewals; if it leaks, anyone can create keys.
-3. Commit the updated `public-key.ts` and release a new version so customers' keys verify.
 
 ## Contact form (Formspree, free tier)
 
@@ -47,7 +27,7 @@ in your inbox. Without it, set `VITE_SALES_EMAIL` and the form opens the visitor
 
 - **Feedback**: every page has a *Feedback* button (bottom-left). Messages are saved in the visitor's browser and,
   when `VITE_FEEDBACK_ENDPOINT` (or `VITE_CONTACT_ENDPOINT`) is set, emailed to you via Formspree.
-  Tip: make a separate Formspree form called "Aurum feedback" so feedback and sales enquiries land in different folders.
+  Tip: make a separate Formspree form called "Aurum feedback" so feedback and other messages land in different folders.
 - **Analytics**: set `VITE_ANALYTICS_ENDPOINT` to an https URL that accepts `POST {session, events:[{name, at, page, props}]}`.
   Visitors then see a consent banner; nothing is sent until they click *Allow analytics*, and browsers sending
   Global Privacy Control / Do Not Track are treated as "no". Only page names, feature names (e.g. `grid.sort`) and
@@ -84,7 +64,7 @@ The two product videos — **Aurum Grid Community** and **Aurum Grid Enterprise*
 - Videos and chapters can be shared as links: `#/tour?v=enterprise&t=73` opens the Enterprise video at 1:13.
 - The video loads only when a visitor presses play (`preload="metadata"`).
 - Plays, chapter jumps, the halfway point and completion are recorded as analytics events. They are sent to your analytics endpoint only after a visitor consents.
-- To host a large video elsewhere (a CDN), set `VITE_PROMO_VIDEO_URL` / `VITE_COMMUNITY_VIDEO_URL` / `VITE_ENTERPRISE_VIDEO_URL`. You must also add that origin to `media-src` in the Content-Security-Policy in `netlify.toml`, or browsers will block the video.
+- To host a large video elsewhere (a CDN), set `VITE_PROMO_VIDEO_URL`. You must also add that origin to `media-src` in the Content-Security-Policy in `netlify.toml`, or browsers will block the video.
 - Git is fine for a video of this size (GitHub warns above 50 MB per file and refuses files over 100 MB). For longer videos, use a CDN.
 
 ## Making changes later

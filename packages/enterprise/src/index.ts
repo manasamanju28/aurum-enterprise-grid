@@ -11,7 +11,6 @@ import { SmartDataModule } from './smart-data.js';
 import { RowGroupingModule } from './row-grouping.js';
 import { ServerSideRowModelModule } from './server-side.js';
 import { ViewportRowModelModule } from './viewport.js';
-import { LicenseModule, LicenseManager } from './licensing.js';
 
 export * from './pivot.js';
 export * from './range.js';
@@ -25,7 +24,6 @@ export * from './sidebar.js';
 export * from './extras.js';
 export * from './import.js';
 export * from './sync.js';
-export * from './licensing.js';
 export { RowGroupingModule, rowGroupingEngine } from './row-grouping.js';
 export * from './insights.js';
 export { ServerSideRowModel, ServerSideRowModelModule } from './server-side.js';
@@ -41,7 +39,6 @@ export const SetFilterModule: GridModule = { name: 'SetFilter', install() {} };
 export const BulkUpdateModule: GridModule = { name: 'BulkUpdate', install() {} };
 
 export const AllEnterpriseModules: GridModule[] = [
-  LicenseModule,
   RowGroupingModule,
   ServerSideRowModelModule,
   ViewportRowModelModule,
@@ -61,17 +58,16 @@ export const AllEnterpriseModules: GridModule[] = [
 ];
 
 /**
- * Turn on Aurum Grid Enterprise. Call once before creating grids:
+ * Turn on the advanced features (grouping, pivoting, server-side rows, Excel, ranges…). Free, MIT.
+ * Call once before creating grids:
  *   import { registerEnterprise } from '@aurum-grid/enterprise';
  *   import '@aurum-grid/enterprise/styles.css';
- *   registerEnterprise({ licenseKey: 'AGRID1.…' });   // omit the key during the 30-day trial
+ *   registerEnterprise();
  *
- * The licence check is always included, even when you pass your own module list.
+ * `licenseKey` is accepted and ignored, so apps written for 0.8 keep working.
  */
 export function registerEnterprise(opts: GridModule[] | { licenseKey?: string | null; modules?: GridModule[] } = {}): void {
-  const { licenseKey, modules = AllEnterpriseModules } = Array.isArray(opts) ? { modules: opts, licenseKey: undefined } : opts;
-  ModuleRegistry.register(LicenseModule, ...modules.filter((m) => m !== LicenseModule));
-  if (licenseKey) void LicenseManager.setLicenseKey(licenseKey);
+  ModuleRegistry.register(...(Array.isArray(opts) ? opts : opts.modules ?? AllEnterpriseModules));
 }
 export { createAuditTrail, verifyAuditChain, sha256Hex, takeSnapshot, compareSnapshots, highlightChanges, detectAnomalies, highlightAnomalies } from './governance.js';
 export type { AuditRecord, AuditTrail, AuditTrailOptions, Snapshot, SnapshotDiff, ChangeHighlighter, Anomaly, AnomalyHighlighter } from './governance.js';

@@ -5,7 +5,7 @@ const CARDS = [
   { icon: 'shield', title: 'Zero runtime dependencies', text: 'The published packages depend only on each other. No third-party code runs in your app, so there is no transitive supply chain to audit.' },
   { icon: 'x', title: 'No HTML injection paths', text: 'The library never uses innerHTML, eval or new Function. Cell text is always set as text. A lint rule blocks these APIs in CI.' },
   { icon: 'check', title: 'Strict CSP and Trusted Types', text: 'Works under script-src \'self\', style-src \'self\' (no unsafe-inline) and require-trusted-types-for \'script\'. An automated browser test enforces this.' },
-  { icon: 'live', title: 'No phone-home, no telemetry', text: 'Licence keys are verified offline with an Ed25519 signature. The library makes no network calls unless you configure an AI gateway or sync endpoint.' },
+  { icon: 'live', title: 'No phone-home, no telemetry', text: 'No licence server and no keys to check. The library makes no network calls unless you configure an AI gateway or sync endpoint.' },
   { icon: 'mask', title: 'PII masking built in', text: 'Mask columns such as names, emails and IBANs in cells, copy, every export format, charts and search. Reveal per column for authorised roles.' },
   { icon: 'history', title: 'Tamper-evident audit trail', text: 'Every change records who, when and old → new, chained with SHA-256. Any later alteration of the log is detected by verification.' },
 ];
@@ -67,10 +67,10 @@ export default function SecurityPage() {
         </Panel>
         <Panel id="report" title={<><Icon name="shield" />Report a vulnerability</>} description="We welcome responsible disclosure and reply within two business days.">
           <ul className="check-list">
-            <li>{SITE.securityEmail ? <>Email <a href={`mailto:${SITE.securityEmail}`}>{SITE.securityEmail}</a> with steps to reproduce.</> : <>Use the <a href="#/pricing">contact form</a> and choose "Security review / procurement".</>}</li>
+            <li>{SITE.securityEmail ? <>Email <a href={`mailto:${SITE.securityEmail}`}>{SITE.securityEmail}</a> with steps to reproduce.</> : <>Use the <a href="#/sponsor">contact form</a> and choose "Security review / procurement".</>}</li>
             <li>Please don't test against other customers or publish details before a fix ships.</li>
             <li>Security fixes are released as patch versions and announced in the changelog.</li>
-            <li>Need a security questionnaire, SBOM or architecture overview for procurement? Ask through <a href="#/pricing">Contact sales</a>.</li>
+            <li>Need a security questionnaire, SBOM or architecture overview for procurement? Ask through <a href="#/sponsor">the contact form</a>.</li>
           </ul>
         </Panel>
       </div>

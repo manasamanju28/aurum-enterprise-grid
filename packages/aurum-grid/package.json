@@ -1,8 +1,8 @@
 {
   "name": "aurum-grid",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Aurum Grid \u2014 enterprise JavaScript data grid with pivoting, integrated charts, dashboards, Gantt and private AI tools. One import for the whole suite.",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -41,8 +41,7 @@
     "@aurum-grid/core": "workspace:*",
     "@aurum-grid/dashboard": "workspace:*",
     "@aurum-grid/enterprise": "workspace:*",
-    "@aurum-grid/gantt": "workspace:*",
-    "@aurum-grid/license": "workspace:*"
+    "@aurum-grid/gantt": "workspace:*"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

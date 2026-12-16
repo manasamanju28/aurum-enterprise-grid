@@ -14,7 +14,7 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-const PAGES = ['trades', 'dashboard', 'people', 'import', 'ai', 'studio', 'tour', 'governance', 'themes', 'features', 'gantt', 'insights', 'pricing', 'security'];
+const PAGES = ['trades', 'dashboard', 'people', 'import', 'ai', 'studio', 'tour', 'governance', 'themes', 'features', 'gantt', 'insights', 'sponsor', 'security'];
 /** Grid display options live in the Trades "View" menu. */
 const viewOption = async (page: Page, testId: string) => { await page.getByTestId('view-menu').click(); await page.getByTestId(testId).click(); };
 
@@ -23,7 +23,7 @@ test('every navigation item loads its page without errors', async ({ page }) => 
   await page.setViewportSize({ width: 1288, height: 800 });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  // one header row; every page is reachable from it: Docs and Pricing directly, the rest from a labelled panel
+  // one header row; every page is reachable from it: Docs and Sponsor directly, the rest from a labelled panel
   const header = await page.locator('.app-header').boundingBox();
   expect(header!.height).toBeLessThan(70);
   const MENUS: Record<string, string[]> = {
@@ -31,7 +31,7 @@ test('every navigation item loads its page without errors', async ({ page }) => 
     'Live demos': ['Trades', 'Finance', 'People', 'Big data', 'Gantt', 'Import', 'AI Lab', 'AI Studio'],
     Trust: ['Governance', 'Security', 'Quality & speed', 'Accessibility'],
   };
-  for (const name of ['Docs', 'Pricing']) {
+  for (const name of ['Docs', 'Sponsor']) {
     await nav.getByRole('link', { name, exact: true }).click();
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1')).toBeVisible();

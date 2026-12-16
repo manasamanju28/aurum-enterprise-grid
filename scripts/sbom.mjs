@@ -37,7 +37,7 @@ for (const { dir, json } of pkgs) {
   components.push({
     type: 'library', 'bom-ref': purl(json.name, json.version), name: json.name, version: json.version,
     description: json.description, purl: purl(json.name, json.version), hashes,
-    licenses: [json.license === 'MIT' ? { license: { id: 'MIT' } } : { license: { name: 'Aurum Grid Enterprise Licence — see LICENSE.md' } }],
+    licenses: [{ license: { id: json.license } }],
     externalReferences: json.repository?.url ? [{ type: 'vcs', url: json.repository.url.replace(/^git\+/, '') }] : undefined,
   });
   dependencies.push({ ref: purl(json.name, json.version), dependsOn: deps.map((d) => purl(d, pkgs.find((p) => p.json.name === d).json.version)) });

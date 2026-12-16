@@ -15,7 +15,6 @@ export default defineConfig(({ mode }) => ({
       { find: '@aurum-grid/charts/styles.css', replacement: pkg('charts/src/styles.css') },
       { find: '@aurum-grid/gantt/styles.css', replacement: pkg('gantt/src/styles.css') },
       { find: '@aurum-grid/core', replacement: pkg('core/src/index.ts') },
-      { find: '@aurum-grid/license', replacement: pkg('license/src/index.ts') },
       { find: '@aurum-grid/enterprise', replacement: pkg('enterprise/src/index.ts') },
       { find: '@aurum-grid/charts', replacement: pkg('charts/src/index.ts') },
       { find: '@aurum-grid/react', replacement: pkg('react/src/index.tsx') },

@@ -6,7 +6,7 @@ import { sparklineRenderer, openIntegratedChart, type ChartOptions, type ChartTy
 import { parseGridCommand, applyGridActions, answerQuestion, createPromptStore, type CommandColumn, type CommandGrid } from '@aurum-grid/ai';
 import { formatKpi } from '@aurum-grid/dashboard';
 import { TourBanner } from '../video';
-import { PROMO_VIDEO } from '../videos';
+import { LAUNCH_VIDEO } from '../videos';
 import { PageHeader, GridView, Btn, StatusPill, Toggle, ChartStudioView, Panel, Icon, Menu, SearchField, Ctl } from '../components';
 import { CopilotPanel } from '../copilot-panel';
 import { usePageMarkdown } from '../ai-context';
@@ -373,7 +373,7 @@ export default function TradesPage() {
       </PageHeader>
       <ProofStrip />
 
-      <TourBanner video={PROMO_VIDEO} />
+      <TourBanner video={LAUNCH_VIDEO} />
 
       {placement === 'above' && selectionPanel}
 

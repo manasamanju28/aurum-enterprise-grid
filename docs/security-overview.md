@@ -17,7 +17,6 @@ configures a sync endpoint or AI gateway.
 |---|---|
 | Row data passed to the grid | Kept in browser memory only |
 | User layout / saved views (optional) | `localStorage` in the user's browser, only if `gridKey` is set |
-| Licence key | Verified offline (Ed25519); never transmitted |
 | Exports (CSV, Excel, JSON, XML, PDF) | Generated in the browser and downloaded by the user |
 | AI features (default) | Local deterministic rules — no network |
 | AI gateway (optional) | HTTPS only, no redirects, no referrer; a **redacted summary** is sent, not raw rows |
@@ -72,12 +71,6 @@ require-trusted-types-for 'script'
   with SHA-256. `verify()` / `verifyAuditChain()` detect any alteration, deletion or re-ordering. Masked
   columns are logged masked. Stream records to your SIEM with `onRecord`; the browser copy is for display.
 - **Change tracking** and **anomaly detection** run entirely in the browser.
-
-## 6. Licensing mechanism
-
-Licence keys are Ed25519-signed and verified offline. An expired or missing key never breaks the host
-application: it shows a watermark and a console notice. As with any client-side check, a determined developer
-could bypass it; the licence agreement, not the code, is the enforcement mechanism.
 
 ## 7. Vulnerability disclosure
 

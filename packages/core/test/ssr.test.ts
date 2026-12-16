@@ -2,7 +2,7 @@
 /** Every package can be imported where there is no DOM (Next.js / Nuxt / Angular SSR, Node scripts). */
 import { describe, it, expect } from 'vitest';
 
-const PACKAGES = ['core', 'enterprise', 'charts', 'license', 'migrate', 'ai', 'dashboard', 'gantt', 'vanilla', 'react', 'vue'];
+const PACKAGES = ['core', 'enterprise', 'charts', 'migrate', 'ai', 'dashboard', 'gantt', 'vanilla', 'react', 'vue'];
 
 describe('server-side import', () => {
   for (const p of PACKAGES) {

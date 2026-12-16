@@ -1,12 +1,12 @@
-# Community and Enterprise
+# Core and advanced packages
 
-Aurum Grid comes in two editions. Community is free (MIT) and on npm for anyone. Enterprise adds the
-features large teams and regulated businesses need, for **USD 200 per developer per year**, with a
-30-day free trial.
+Every Aurum Grid package is free and open source under the MIT licence. The grid is split into two
+packages so you only ship what you use: `@aurum-grid/core` is the grid, and `@aurum-grid/enterprise`
+adds the advanced features. No licence key, no trial, no watermark.
 
-## What is in each edition
+## What is in each package
 
-| Feature | Community | Enterprise |
+| Feature | `@aurum-grid/core` | + `@aurum-grid/enterprise` |
 | --- | :---: | :---: |
 | Client-side row model, virtual scrolling (100k+ rows) | ✓ | ✓ |
 | Sorting, multi-sort, text / number / date filters, quick filter, floating filters | ✓ | ✓ |
@@ -36,18 +36,17 @@ features large teams and regulated businesses need, for **USD 200 per developer 
 | Saved and shareable views, bulk update | | ✓ |
 | Governance: audit trail, maker-checker approvals, export policy, cell comments, change tracking | | ✓ |
 | Charts (`@aurum-grid/charts`), dashboards, Gantt, AI Copilot and AI Studio, MCP server | | ✓ |
-| Support by email; licence key | | ✓ |
 
-## Using Community
+## Using the core grid
 
 ```bash
 npm install @aurum-grid/core @aurum-grid/react     # or angular / vue / vanilla
 ```
 
-No key, no trial, no watermark. If your code asks for an Enterprise feature (say `rowGroup: true`),
+If your code asks for an advanced feature (say `rowGroup: true`) without `@aurum-grid/enterprise`,
 the grid keeps working without it and logs one console message naming the package that adds it.
 
-## Moving to Enterprise
+## Adding the advanced features
 
 ```bash
 npm install @aurum-grid/enterprise
@@ -57,17 +56,17 @@ npm install @aurum-grid/enterprise
 import { registerEnterprise } from '@aurum-grid/enterprise';
 import '@aurum-grid/enterprise/styles.css';
 
-registerEnterprise();                                   // starts the 30-day trial
-// after purchase:
-registerEnterprise({ licenseKey: import.meta.env.VITE_AURUM_KEY });
+registerEnterprise();
 ```
 
-Your Community code does not change: the same `createGrid` / `<AurumGrid>` options switch on the
-Enterprise features once they are registered. `aurum-grid` (one package with everything) registers
-Enterprise for you.
+Your grid code does not change: the same `createGrid` / `<AurumGrid>` options switch on the advanced
+features once they are registered. `aurum-grid` (one package with everything) registers them for you.
 
-During the trial every feature works. After 30 days without a key, the grids in an app that registers
-Enterprise show a small notice; they never stop working. Apps that use only Community never show it.
+## Upgrading from 0.8
+
+0.9 makes every package MIT. `@aurum-grid/license` and `LicenseManager` are gone, and there is no trial
+or watermark. `registerEnterprise({ licenseKey })` and the `licenseKey` grid option still compile and
+are ignored, so you can remove the key at your own pace.
 
 ## Upgrading from 0.5
 

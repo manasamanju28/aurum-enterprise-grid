@@ -49,13 +49,7 @@ They accept the same options object.
 
 ## Licence
 
-`aurum-grid` is **Aurum Grid Enterprise** in one package (Enterprise features are registered when you import it).
-You can evaluate free for 30 days. After that, a licence costs **$200 per developer per year**.
-For the free, MIT-licensed Community edition install `@aurum-grid/core` instead.
+MIT, like every Aurum Grid package: free for personal and commercial use. No licence key, no trial, no watermark.
+`aurum-grid` is the whole suite in one package (the advanced features are registered when you import it).
 
-```js
-import { LicenseManager } from 'aurum-grid';
-LicenseManager.setLicenseKey('AGRID1....');
-```
-
-An unlicensed or expired copy shows a small watermark. It never breaks your app. See LICENSE.md.
+If Aurum Grid helps your team, please [star it on GitHub](https://github.com/manasamanju28/aurum-enterprise-grid) or [sponsor it](https://aurum-grid-enterprise.netlify.app/#/sponsor).

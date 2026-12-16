@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 mkdirSync('dist', { recursive: true });
 const pkgDir = (name) => join('node_modules', name);
-const banner = `/*! Aurum Grid ${JSON.parse(readFileSync('package.json', 'utf8')).version} | Commercial licence: 30-day evaluation, then a paid licence. See LICENSE.md */`;
+const banner = `/*! Aurum Grid ${JSON.parse(readFileSync('package.json', 'utf8')).version} | MIT licence */`;
 
 await build({
   entryPoints: ['dist/index.js'],

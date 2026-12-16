@@ -8,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'pricing', 'security', 'features', 'gantt', 'themes', 'insights', 'tour', 'docs', 'accessibility', 'get-started', 'quality'];
+const PAGES = ['trades', 'dashboard', 'people', 'big-data', 'import', 'governance', 'ai', 'studio', 'sponsor', 'security', 'features', 'gantt', 'themes', 'insights', 'tour', 'docs', 'accessibility', 'get-started', 'quality'];
 
 async function audit(page: Page, label: string, include?: string) {
   let b = new AxeBuilder({ page }).withTags(TAGS);
@@ -106,7 +106,7 @@ test('WCAG 2.2 â€” 2.5.8 target size: interactive grid controls are at least 24Ã
 
 test('WCAG 1.4.10 reflow: no horizontal page scroll at 320 CSS px (grid scrolls inside itself)', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const p of ['trades', 'import', 'governance', 'pricing', 'security']) {
+  for (const p of ['trades', 'import', 'governance', 'sponsor', 'security']) {
     await page.goto(`/#/${p}`);
     await page.waitForTimeout(400);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

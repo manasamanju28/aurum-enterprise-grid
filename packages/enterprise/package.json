@@ -1,8 +1,8 @@
 {
   "name": "@aurum-grid/enterprise",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Aurum Grid Enterprise modules: pivot, range selection, Excel export, status bar, side bar, advanced filter.",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,8 +26,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@aurum-grid/core": "workspace:*",
-    "@aurum-grid/license": "workspace:*"
+    "@aurum-grid/core": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

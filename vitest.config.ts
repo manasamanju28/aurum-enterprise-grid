@@ -10,7 +10,6 @@ export default defineConfig({
     alias: [
       { find: /^@aurum-grid\/core$/, replacement: src('core/src/index.ts') },
       { find: /^@aurum-grid\/enterprise$/, replacement: src('enterprise/src/index.ts') },
-      { find: /^@aurum-grid\/license$/, replacement: src('license/src/index.ts') },
       { find: /^@aurum-grid\/migrate$/, replacement: src('migrate/src/index.ts') },
       { find: /^@aurum-grid\/charts$/, replacement: src('charts/src/index.ts') },
       { find: /^@aurum-grid\/ai$/, replacement: src('ai/src/index.ts') },

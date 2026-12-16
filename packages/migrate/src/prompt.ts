@@ -69,7 +69,6 @@ export function buildMigrationPrompt(r: ProjectReport, pm = 'npm'): string {
     '- Change only what the migration needs. Do not refactor, rename or reformat unrelated code.',
     '- Keep column definitions, renderers, editors, value getters/formatters and event handlers as they are unless a step says otherwise.',
     '- When unsure about an API, read the types in `node_modules/@aurum-grid/core/dist/*.d.ts` (they mirror AG Grid\'s names) and the package READMEs. Do not invent methods.',
-    '- Never commit licence keys. Read them from an environment variable.',
     '',
     '## 1. Packages',
     `Remove: \`${remove} ${Object.keys(r.agGridPackages).join(' ') || '(the ag-grid packages)'}\``,
@@ -78,17 +77,17 @@ export function buildMigrationPrompt(r: ProjectReport, pm = 'npm'): string {
   if (r.usesEnterprise) {
     lines.push(
       '',
-      'This project uses AG Grid Enterprise features, so it needs Aurum Grid Enterprise (30-day free trial, then a licence key).',
+      'This project uses AG Grid Enterprise features. In Aurum Grid they are in @aurum-grid/enterprise, free under the MIT licence: no licence key.',
       'Once, at app start-up (before any grid is created), add:',
       '```ts',
       "import { registerEnterprise } from '@aurum-grid/enterprise';",
       "import '@aurum-grid/enterprise/styles.css';",
-      'registerEnterprise({ licenseKey: import.meta.env.VITE_AURUM_KEY }); // or process.env.AURUM_KEY; the key is optional during the trial',
+      'registerEnterprise();',
       '```',
       'Remove `LicenseManager.setLicenseKey(<AG Grid key>)` and `ModuleRegistry.registerModules([AllEnterpriseModule…])` calls; `registerEnterprise` replaces them.',
     );
   } else {
-    lines.push('', 'No AG Grid Enterprise packages were found, so the free, MIT-licensed Aurum Grid Community is enough.');
+    lines.push('', 'No AG Grid Enterprise packages were found, so @aurum-grid/core is enough.');
   }
   lines.push(
     '',

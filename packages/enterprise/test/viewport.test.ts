@@ -58,7 +58,7 @@ describe('viewport row model', () => {
     await vi.waitFor(() => expect(grid.getDisplayedRowAtIndex(5000)!.data?.code).toBe('I5000'));
   });
 
-  it('is an Enterprise feature and cleans up on destroy', async () => {
+  it('needs @aurum-grid/enterprise and cleans up on destroy', async () => {
     const srv = priceServer();
     grid = createGrid(host, { rowModelType: 'viewport', viewportDatasource: srv.ds, columnDefs: [{ field: 'code' }] });
     grid.destroy();
@@ -67,7 +67,7 @@ describe('viewport row model', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     grid = createGrid(host, { rowModelType: 'viewport', viewportDatasource: priceServer().ds, columnDefs: [{ field: 'code' }] });
     expect(grid.getDisplayedRowCount()).toBe(0);
-    expect(String(warn.mock.calls[0][0])).toContain('The viewport row model is an Enterprise feature');
+    expect(String(warn.mock.calls[0][0])).toContain('The viewport row model needs @aurum-grid/enterprise');
     warn.mockRestore();
   });
 });
